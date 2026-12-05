@@ -1,0 +1,11 @@
+import {createWorld,command,projection} from '../src/world';
+import {publicTower} from '../src/competition';
+import {visitorModel,visitRoom} from '../src/visitor-model';
+import {addStructure,addRoom} from '../src/building';
+import {roomKey} from '../src/management';
+const ok=(v:unknown,l:string)=>{if(!v)throw Error(l);console.log('OK visitor '+l);};
+const now=600000;const w=createWorld(now);w.openDistricts=[0];
+for(const [id,slot] of [['owner',0],['neighbor',1]] as const)ok(command(w,id,{action:'join',district:0,slot,name:'Tower '+id,color:'#b57c78',emblem:'☀'},now).ok,'join '+id);
+const p=w.members[1];for(let x=0;x<6;x++)addStructure(p.game.building,x,0);addRoom(p.game.building,'entry',0,0);addRoom(p.game.building,'home1',2,0);p.game.jobs.push({id:42,target:{kind:'structure',x:3,f:1},cost:987654,workers:4,started:now,ends:now+10000});
+const t=publicTower(p);ok(t.jobs.length===1&&t.jobs[0].id===42,'public construction progress');ok(!('cost' in t.jobs[0])&&!('workers' in t.jobs[0])&&!('game' in t)&&!('economy' in t)&&!('management' in t),'no owner account data or construction cost');
+const source=JSON.stringify(t),before=JSON.stringify(p),v=visitorModel(t);ok(v.b.rooms.length===t.rooms.length&&v.b.cells.length===t.cells.length,'same building geometry');ok(v.b.rooms.every(r=>v.snapshot.rooms.get(roomKey(r))?.active===visitRoom(t,r)?.active),'public room status');ok(v.game.jobs[0].ends===t.jobs[0].ends,'visual progress timing');v.b.cells[0].x=99;v.game.jobs[0].target.x=99;v.management.settings[roomKey(v.b.rooms[0])].off=false;ok(JSON.stringify(t)===source&&JSON.stringify(p)===before,'detached rendering does not mutate owner or public data');const legacy=visitorModel({...t,jobs:undefined,reportDay:undefined,rooms:t.rooms.map(({staff,...r})=>r)});ok(legacy.game.jobs.length===0&&Object.values(legacy.report.rooms).every(r=>r.staff===0),'older public projection supported');ok(projection(w,'owner',now).competition?.towers.some(x=>x.id==='neighbor'),'neighbor available through public projection');ok(projection(w,'unknown',now).competition===null,'unregistered account cannot browse towers');
