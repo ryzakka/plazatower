@@ -66,7 +66,7 @@ export async function remote(op:Record<string,unknown>,quiet=false){
   status('Tersinkron dengan server.');finishHomeEntry();if(!quiet){notify(mutation?'Tindakan diterima server.':'Data berhasil diperbarui.');if(dialog().open)render();if(serviceDialog().open)renderService();}return true;
  }catch(e){const msg=describeFailure(e,mutation);status(msg);if(!quiet)notify(msg,true);return false;}finally{clearTimeout(timeout);busy=false;}
 }
-function startPolling(){if(timer)clearInterval(timer);timer=setInterval(()=>{if(enabled&&!document.hidden)void remote({action:'snapshot'},true);},live?30000:15000);}
+function startPolling(){if(timer)clearInterval(timer);timer=setInterval(()=>{if(enabled&&!document.hidden)void remote({action:'snapshot'},true);},view?.liveSalesEnabled?10000:live?30000:15000);}
 function signalRefresh(){signalPending=true;if(signalTimer||!enabled||document.hidden)return;signalTimer=setTimeout(()=>{signalTimer=undefined;if(!enabled||document.hidden)return;if(busy){signalRefresh();return;}if(signalPending){signalPending=false;void remote({action:'snapshot'},true);}},900);}
 function startLive(){if(!client||channel)return;channel=client.channel('plaza-revision-v1').on('postgres_changes',{event:'UPDATE',schema:'public',table:'plaza_signal_v1'},()=>signalRefresh()).subscribe((status:string)=>{live=status==='SUBSCRIBED';if(enabled)startPolling();});}
 function stopLive(){enabled=false;live=false;signalPending=false;if(timer)clearInterval(timer);if(signalTimer)clearTimeout(signalTimer);timer=undefined;signalTimer=undefined;if(client&&channel)void client.removeChannel(channel);channel=undefined;}

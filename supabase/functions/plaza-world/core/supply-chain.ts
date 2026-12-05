@@ -15,7 +15,7 @@ export type Inventory=Record<string,Stock>;
 export type WarehouseInput={key:string;capacity:number};
 export type StoreInput={key:string;commodity:Commodity;direct:number;capacity?:number};
 export type WarehouseDay={capacity:number;opening:number;received:number;issued:number;returned:number;stock:Stock};
-export type StoreSupply={commodity:Commodity;direct:number;target:number;reserved:number;used:number;sold:number;remaining:number;outOfStock:boolean;serviceLimitReached:boolean};
+export type StoreSupply={commodity:Commodity;direct:number;target:number;reserved:number;used:number;sold:number;remaining:number;outOfStock:boolean;serviceLimitReached:boolean;availableReserve?:number};
 export type SupplyReport={warehouses:Record<string,WarehouseDay>;stores:Record<string,StoreSupply>;capacity:number;stock:number;received:number;issued:number;returned:number;loadingBonus:number;loadingUsed:number;direct:number;reserved:number;uncovered:number};
 // Daily opening stock is separate from the number of customers a shop can serve.
 export const dailyStock=(capacity:number)=>Math.ceil(Math.max(0,capacity)*.8);
@@ -41,5 +41,5 @@ export function planSupply(old:Inventory|undefined,warehouses:WarehouseInput[],s
  const report:SupplyReport={warehouses:warehouseDays,stores:storeDays,capacity:ordered.reduce((n,w)=>n+w.capacity,0),stock:0,received:0,issued:0,returned:orphanReturns,loadingBonus:maxBonus,loadingUsed:maxBonus-bonus,direct:0,reserved:0,uncovered:0};
  function finish(sold:Readonly<Record<string,number>>){for(const [key,s] of Object.entries(storeDays)){s.sold=Math.min(s.direct+s.reserved,Math.max(0,Math.floor(sold[key]??0)));s.used=Math.max(0,s.sold-s.direct);s.remaining=Math.max(0,s.direct-s.sold);s.serviceLimitReached=s.target>0&&s.sold>=s.target;s.outOfStock=s.target>0&&s.sold>=s.direct+s.reserved;let left=s.used;for(const w of ordered){const wd=warehouseDays[w.key],n=Math.min(left,wd.stock[s.commodity]??0);if(n){wd.stock[s.commodity]=(wd.stock[s.commodity]??0)-n;wd.issued+=n;left-=n;}if(!left)break;}}
  report.stock=0;report.received=0;report.issued=0;report.returned=orphanReturns;for(const wd of Object.values(warehouseDays)){report.stock+=stockTotal(wd.stock);report.received+=wd.received;report.issued+=wd.issued;report.returned+=wd.returned;}report.direct=Object.values(storeDays).reduce((n,s)=>n+s.direct,0);report.reserved=Object.values(storeDays).reduce((n,s)=>n+s.reserved,0);report.uncovered=Object.values(storeDays).reduce((n,s)=>n+s.target-s.direct-s.reserved,0);return {inventory,report};}
- return {stores:storeDays,finish};
+ return {stores:storeDays,openingInventory:structuredClone(inventory),finish};
 }

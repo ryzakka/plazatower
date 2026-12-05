@@ -1,3 +1,5 @@
+# Diperbarui: baca README-LIVE-SALES.md terlebih dahulu.
+
 # Plaza Tower — Daily Stock & Faster Days + Quick Demolition
 
 **Pengganti penuh patch Supply Chain & Quick Demolition sebelumnya.** Ekstrak ZIP ini saja ke root proyek setelah Open Tower & Quick Price. Tidak perlu memasang ZIP Supply Chain lama dahulu. Jika Anda mempunyai edit lokal yang lebih baru, gabungkan perubahan terlebih dahulu. Cadangkan kode dan database. Tidak ada migrasi SQL atau reset progres.
