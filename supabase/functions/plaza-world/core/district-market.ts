@@ -1,4 +1,5 @@
-import {GROUPS,DAY,type Group,type MarketLine,type MarketParticipationMap,type Report} from './economy.ts';
+import {LEGACY_DAY} from './day-clock.ts';
+import {GROUPS,type Group,type MarketLine,type MarketParticipationMap,type Report} from './economy.ts';
 import type {Identity,World} from './world.ts';
 import {playerIdentity,type PlayerIdentity} from './player-identity.ts';
 export type MarketSeller={id:string;identity:Identity;playerProfile:PlayerIdentity;population:number;jobs:number;employed:number;groups:MarketParticipationMap};
@@ -6,7 +7,7 @@ export type DistrictMarket={at:number;market:Partial<Record<Group,MarketLine>>;s
 // Publish only the previous settled day's public metrics for active members of the caller's district.
 export function publicDistrictMarket(w:World,id:string):DistrictMarket|null{
  const viewer=w.members.find(p=>p.id===id&&p.status==='active');if(!viewer)return null;
- const district=w.districts[viewer.district];const at=district.nextAt-DAY;if(!GROUPS.every(k=>district.market[k]))return null;
+ const district=w.districts[viewer.district];const at=district.lastSettledAt??district.nextAt-(district.dayLengthMs??LEGACY_DAY);if(!GROUPS.every(k=>district.market[k]))return null;
  const members=w.members.filter(p=>p.district===viewer.district&&p.status==='active');const sellers:MarketSeller[]=[];
  for(const p of members){const r=p.economy.report;if(r?.at!==at||!r.participation)continue;sellers.push({id:p.id,identity:{...p.identity},playerProfile:playerIdentity(w.playerProfiles?.[p.id]),population:r.population,jobs:r.jobs,employed:r.employed,groups:r.participation});}
  // A member may have left since the settlement, or a saved report may predate this patch.
