@@ -10,7 +10,7 @@ import {newGame,checkStart,quote,planStructureBatch,commitStructureBatch,footpri
 import {roomAt,exactRoom,removeRoom,key,type Result} from './building';
 import {newManagement,upgrade,toggle,canToggle,prune,PRIORITIES,roomKey,setting,type Management,type Priority} from './management';
 import {LEGACY_DAY,nextDay} from './day-clock';
-import {newEconomy,settleDistrict,prepareLiveDistrict,advanceLiveSales,closeLiveDistrict,DAY,INSOLVENCY,updateDebt,exchange,exchangeQuote,setPrice,pruneEconomy,profile,GROUPS,type Economy,type MarketLine} from './economy';
+import {newEconomy,settleDistrict,prepareLiveDistrict,advanceLiveSales,redirectLiveCustomers,closeLiveDistrict,DAY,INSOLVENCY,updateDebt,exchange,exchangeQuote,setPrice,pruneEconomy,profile,GROUPS,type Economy,type MarketLine} from './economy';
 import {roomType,CATALOG} from './catalog';
 export const DISTRICTS=[{name:'Arunika',color:'#c79c56',emblem:'☀'},{name:'Embun',color:'#6fa6bd',emblem:'❋'},{name:'Nirmala',color:'#849b75',emblem:'◆'},{name:'Savana',color:'#b28d68',emblem:'✦'},{name:'Cakrawala',color:'#a291bf',emblem:'✧'}];
 export const COLORS=['#b57c78','#c79c56','#849b75','#6fa6bd','#a291bf','#89766b','#568f88','#536b8b'];
@@ -26,7 +26,7 @@ export type District={liveDayAt?:number;dayLengthMs?:number;lastSettledAt?:numbe
 export type Chat={id:string;sender:string;name:string;district:number|null;text:string;at:number};
 type TransferHistory={transferSeason:number;sent:number;seasonIncome:number;priorIncome:number};
 type ReceiptHistory={at:number;ids:string[]};
-export type World={liveSalesEnabled?:boolean;version:1;supplyEnabled?:boolean;mobilityPolicy?:MobilityPolicy;economicPolicy?:EconomicPolicy;competitiveHistory?:Observation[];notices?:Record<string,ServerNotice[]>;projectContributors?:Record<string,Contributor[]>;pendingChat?:Chat[];lastChatAt?:Record<string,number>;moderationVersion?:1;playerProfiles?:Record<string,PlayerIdentity>;transferHistory?:Record<string,TransferHistory>;receiptHistory?:Record<string,ReceiptHistory>;openDistricts?:number[];chatEnabled?:boolean;chatMode?:'review'|'direct';competition?:CompetitionState;members:Member[];districts:District[];chat:Chat[];reports:ModerationReport[];mutes:Record<string,string[]>;blocks?:Record<string,string[]>};
+export type World={customerExperienceEnabled?:boolean;liveSalesEnabled?:boolean;version:1;supplyEnabled?:boolean;mobilityPolicy?:MobilityPolicy;economicPolicy?:EconomicPolicy;competitiveHistory?:Observation[];notices?:Record<string,ServerNotice[]>;projectContributors?:Record<string,Contributor[]>;pendingChat?:Chat[];lastChatAt?:Record<string,number>;moderationVersion?:1;playerProfiles?:Record<string,PlayerIdentity>;transferHistory?:Record<string,TransferHistory>;receiptHistory?:Record<string,ReceiptHistory>;openDistricts?:number[];chatEnabled?:boolean;chatMode?:'review'|'direct';competition?:CompetitionState;members:Member[];districts:District[];chat:Chat[];reports:ModerationReport[];mutes:Record<string,string[]>;blocks?:Record<string,string[]>};
 export const createWorld=(now:number):World=>({version:1,members:[],districts:DISTRICTS.map(()=>({nextAt:Math.floor(now/DAY)*DAY+DAY,dayLengthMs:DAY,rate:100,market:{},projects:PROJECTS.map(p=>({id:p.id,funded:0,ends:null,complete:false}))})),chat:[],reports:[],mutes:{},blocks:{}});
 export const active=(w:World,d:number)=>w.members.filter(p=>p.district===d&&p.status==='active');
 // Server admission policy. Unset preserves the original five-district balance rule.
@@ -94,8 +94,8 @@ function advanceWorldSlice(w:World,now:number,limit:number,clockNow=now){
  delete dist.liveDayAt;Object.assign(dist,clock);for(const p of active(w,d)){p.economy.nextAt=clock.nextAt;p.economy.dayLengthMs=clock.dayLengthMs;}count++;}
  if(dist.nextAt<=now){pending=true;continue;}
  // Only prepare the current, unclosed day; historical catch-up remains the proven daily settlement.
- if(w.liveSalesEnabled&&count&&dist.dayLengthMs===DAY&&active(w,d).length&&!dist.liveDayAt){prepareLiveDistrict(inputs(active(w,d)),dist.nextAt-DAY,dist.nextAt,w.economicPolicy??DEFAULT_POLICY,w.supplyEnabled!==false);dist.liveDayAt=dist.nextAt;}
- for(const p of active(w,d)){const end=Math.min(now,p.lastSeen+DORMANT);if(p.economy.liveDay?.at===dist.nextAt)advanceLiveSales(p,Math.min(end,p.economy.negativeSince===null?Infinity:p.economy.negativeSince+INSOLVENCY));finalize(w,p,end);if(p.status==='active'&&now>=p.lastSeen+DORMANT){p.status='dormant';p.frozenAt=end;pushNotice(w,p.id,'Gedung memasuki status dorman.',end);}}finishProjects(w,d,now);refreshDistrictRate(w,d);}
+ if(w.liveSalesEnabled&&count&&dist.dayLengthMs===DAY&&active(w,d).length&&!dist.liveDayAt){prepareLiveDistrict(inputs(active(w,d)),dist.nextAt-DAY,dist.nextAt,w.economicPolicy??DEFAULT_POLICY,w.supplyEnabled!==false,w.customerExperienceEnabled!==false);dist.liveDayAt=dist.nextAt;}
+ for(const p of active(w,d)){const end=Math.min(now,p.lastSeen+DORMANT);if(p.economy.liveDay?.at===dist.nextAt)advanceLiveSales(p,Math.min(end,p.economy.negativeSince===null?Infinity:p.economy.negativeSince+INSOLVENCY));finalize(w,p,end);if(p.status==='active'&&now>=p.lastSeen+DORMANT){p.status='dormant';p.frozenAt=end;pushNotice(w,p.id,'Gedung memasuki status dorman.',end);}}redirectLiveCustomers(inputs(active(w,d)),now);finishProjects(w,d,now);refreshDistrictRate(w,d);}
  if(!pending){for(const p of w.members)if(p.status==='dormant'&&now>=p.lastSeen+EXPIRE)saveTransferHistory(w,p,now);w.members=w.members.filter(p=>p.status!=='dormant'||now<p.lastSeen+EXPIRE);}pruneAccountHistory(w,now);pruneSocial(w,now);return pending;}
 
 const validText=(v:unknown,min:number,max:number)=>typeof v==='string'&&v.trim().length>=min&&v.trim().length<=max&&!/[\p{Cc}\p{Cf}]/u.test(v);
