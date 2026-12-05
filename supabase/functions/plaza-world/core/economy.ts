@@ -1,3 +1,4 @@
+import {mobilityRecorder} from './district-mobility.ts';
 import {DEFAULT_POLICY,type EconomicPolicy} from './economic-policy.ts';
 import {facility,goodsFamily} from './facilities.ts';
 import {roomProfile,utilityLoad,housingMix} from './room-profile.ts';
@@ -38,16 +39,16 @@ function allocate<T>(items:T[],count:number,cap:(v:T)=>number,weight:(v:T)=>numb
 // Local test mode and online mode use the same economic engine.
 export function settleDay(g:Game,m:Management,e:Economy,at:number){settleDistrict([{game:g,management:m,economy:e}],at);return e.report!;}
 
-export interface DistrictMember {game:Game; management:Management; economy:Economy; economyLevel?:number; projectBonus?:number; satisfactionBonus?:number}
-export function settleDistrict(members:DistrictMember[],at:number,policy:Readonly<EconomicPolicy>=DEFAULT_POLICY){
+export interface DistrictMember {id?:string;game:Game; management:Management; economy:Economy; economyLevel?:number; projectBonus?:number; satisfactionBonus?:number}
+export function settleDistrict(members:DistrictMember[],at:number,policy:Readonly<EconomicPolicy>=DEFAULT_POLICY,recordMobility=false){
  const market=marketEmpty(), totalClasses=emptyClasses();const priorPopulation=sum(members.map(x=>x.economy.report?.population??0));const priorDistrictEmployment=priorPopulation?sum(members.map(x=>x.economy.report?.employed??0))/priorPopulation:0;
- const contexts=members.map(({game:g,management:m,economy:e,economyLevel=0,projectBonus=0,satisfactionBonus=0})=>{
+ const contexts=members.map(({id,game:g,management:m,economy:e,economyLevel=0,projectBonus=0,satisfactionBonus=0})=>{
  const b=g.building;prune(m,b);pruneEconomy(e,b);const ordered=b.rooms.slice().sort((a,c)=>a.f-c.f||a.x-c.x);const st=simulate(b,m,e.activity);const rooms:Record<string,RoomDay>={};const classes=emptyClasses();let housingCapacity=0;
  const prior=e.report?.satisfaction??65;
  // Housing occupancy evolves slowly, even after loss of access. Closed homes lose occupants; they do not generate rent.
  for(const r of ordered){const t=roomType(r.type)!;const k=roomKey(r);const s=st.rooms.get(k)!;const d=rooms[k]=newRoom();if(t.kind!=='housing')continue;const c=e.residents[k]??emptyClasses();const cap=Math.floor(profile(t).housing*s.capacityFactor);d.capacity=cap;const q=priceBounds(t,s.level);if(s.active){housingCapacity+=cap;const attraction=clamp((s.comfort+s.relax+s.synergy)/100*(q.base/price(e,m,r))*(.4+.6*prior/100),0,1.5);const target=Math.min(cap,Math.round(cap*clamp(attraction,.12,1)));if(sum(c)<target)addPeople(c,Math.min(target-sum(c),Math.max(1,Math.ceil(cap*policy.populationGrowth))),t,s.level);else if(sum(c)>target)removePeople(c,Math.min(sum(c)-target,Math.max(1,Math.ceil(cap*.06))));}else removePeople(c,Math.max(1,Math.ceil(cap*.15)));if(sum(c)>cap)removePeople(c,sum(c)-cap);if(sum(c)>0&&e.day%7===6){const priorEmployment=priorDistrictEmployment;const move=prior>=78&&priorEmployment>=.35?1:prior<45||priorEmployment<.1&&prior<60?-1:0;if(move===1){if(c[0]){c[0]--;c[1]++;}else if(c[1]){c[1]--;c[2]++;}}else if(move===-1){if(c[2]){c[2]--;c[1]++;}else if(c[1]){c[1]--;c[0]++;}}}e.residents[k]=c;d.occupants=sum(c);d.classes=[...c];for(let i=0;i<3;i++)classes[i]+=c[i];d.activity=clamp(d.occupants/Math.max(1,cap),0,1);if(s.active){d.revenue=d.occupants*price(e,m,r);d.expense=Math.round(t.width*6*s.operatingFactor);d.productivity=Math.round(d.activity*100);}}
  const population=sum(classes);for(let i=0;i<3;i++)totalClasses[i]+=classes[i];
- return {g,m,e,b,ordered,st,rooms,classes,population,housingCapacity,economyLevel,projectBonus,satisfactionBonus,participation:emptyParticipation()};});
+ return {id,g,m,e,b,ordered,st,rooms,classes,population,housingCapacity,economyLevel,projectBonus,satisfactionBonus,participation:emptyParticipation()};});
  for(const c of contexts)for(const s of c.st.rooms.values())s.qualityFactor*=1+c.projectBonus/100;
  const businesses=contexts.flatMap(c=>c.ordered.filter(r=>roomType(r.type)!.kind==='business'&&c.st.rooms.get(roomKey(r))!.active).map(r=>({c,r,t:roomType(r.type)!,s:c.st.rooms.get(roomKey(r))!,d:c.rooms[roomKey(r)],p:profile(roomType(r.type)!),cost:price(c.e,c.m,r)})));
  for(const a of businesses)a.d.jobs=Math.round(a.t.width*a.p.staff*a.s.capacityFactor);
@@ -57,6 +58,9 @@ export function settleDistrict(members:DistrictMember[],at:number,policy:Readonl
  // Aggregate rent by class; each resident's purchasing power appears only once.
  const rentByClass=[0,0,0];for(const c of contexts)for(const r of c.ordered){const d=c.rooms[roomKey(r)];if(d.occupants&&d.revenue)for(let i=0;i<3;i++)rentByClass[i]+=d.classes[i]*price(c.e,c.m,r);}
  const budgets=totalClasses.map((n,i)=>Math.max(0,Math.floor(n*baseBudget[i]*(1+employment*.55)-rentByClass[i])));
+ // Attribution is observational only. The collective budget and actual sales stay unchanged.
+ const mobility=recordMobility&&contexts.every(c=>!!c.id)?mobilityRecorder(contexts.map(c=>({id:c.id!,population:c.population,budgets:c.classes.map((n,i)=>Math.max(0,n*baseBudget[i]*(1+employment*.55)-c.ordered.reduce((rent,r)=>{const d=c.rooms[roomKey(r)];return rent+(d.occupants&&d.revenue?d.classes[i]*price(c.e,c.m,r):0);},0)))})),at):undefined;
+ if(mobility)for(const a of businesses)mobility.work(a.c.id!,a.r,a.d.staff);
  for(const {t,p,s,d,cost,c} of businesses){const labor=d.jobs===0?1:.35+.65*d.staff/d.jobs;const efficiency=clamp(labor*(s.comfort+s.relax+s.synergy)/100*s.qualityFactor,0,1.35);d.productivity=Math.round(efficiency*100);d.capacity=p.office?d.jobs:Math.floor(t.width*p.capacity*s.capacityFactor*efficiency*p.hours/16*policy.serviceCapacity);if(p.office){d.sold=d.staff;d.revenue=d.sold*cost;d.activity=d.jobs?d.staff/d.jobs:0;}else {market[p.group].capacity+=d.capacity;const line=c.participation[p.group];line.outlets++;line.capacity+=d.capacity;line.priceWeight+=d.capacity*cost/priceBounds(t,s.level).base;}}
  // Each class has one finite spending wallet. Reserve budget across groups within a tier,
  // then redistribute unused allowance. Primary groups are always serviced before secondary/tertiary.
@@ -85,7 +89,7 @@ export function settleDistrict(members:DistrictMember[],at:number,policy:Readonl
     // priorities by settlement day instead of giving every scarce sale to the first outlet.
     const offset=(Math.floor(at/DAY)+ci+GROUPS.indexOf(entry.group))%weighted.length;
     const ordered=weighted.map(({a,w},i)=>({a,quota:start*w/total,tie:(i-offset+weighted.length)%weighted.length}));
-    const buy=(a:typeof businesses[number],requested:number)=>{const n=Math.min(entry.remaining,a.d.capacity-a.d.sold,Math.floor((budget-spent)/a.cost),requested);if(n<=0)return;a.d.sold+=n;a.d.revenue+=n*a.cost;market[entry.group].sold+=n;market[entry.group].spent+=n*a.cost;const line=a.c.participation[entry.group];line.sold+=n;line.classSales[ci]+=n;spent+=n*a.cost;entry.remaining-=n;if(tier===0)primarySold[ci]+=n;};
+    const buy=(a:typeof businesses[number],requested:number)=>{const n=Math.min(entry.remaining,a.d.capacity-a.d.sold,Math.floor((budget-spent)/a.cost),requested);if(n<=0)return;mobility?.sale(a.c.id!,entry.group,a.r,n,a.cost,ci);a.d.sold+=n;a.d.revenue+=n*a.cost;market[entry.group].sold+=n;market[entry.group].spent+=n*a.cost;const line=a.c.participation[entry.group];line.sold+=n;line.classSales[ci]+=n;spent+=n*a.cost;entry.remaining-=n;if(tier===0)primarySold[ci]+=n;};
     ordered.sort((x,y)=>y.quota-x.quota||x.tie-y.tie);for(const x of ordered)buy(x.a,Math.floor(x.quota));
     ordered.sort((x,y)=>(y.quota%1)-(x.quota%1)||y.quota-x.quota||x.tie-y.tie);for(const x of ordered){if(!entry.remaining)break;buy(x.a,1);}
     if(entry.remaining===start)break;
@@ -109,7 +113,7 @@ export function settleDistrict(members:DistrictMember[],at:number,policy:Readonl
  const productivity=businesses.length?sum(businesses.map(a=>a.d.productivity))/businesses.length/100:0;
  const count=sum(contexts.map(c=>c.ordered.length));const stability=contexts.length?contexts.filter(c=>c.e.report!.net>=0).length/contexts.length:0;
  const strength=clamp(.35*productivity+.25*fulfilled+.20*Math.min(1,count/100)+.15*stability+.05*Math.min(1,population/500),0,1);
- const rate=Math.round(clamp(120-70*strength,50,120));for(const c of contexts){c.e.rate=rate;c.e.report!.rate=rate;}return {market,rate,population};
+ const rate=Math.round(clamp(120-70*strength,50,120));for(const c of contexts){c.e.rate=rate;c.e.report!.rate=rate;}return {market,rate,population,mobility:mobility?.finish()};
 }
 export function updateDebt(g:Game,e:Economy,now:number){if(e.bankrupt)return;if(g.local>=0)e.negativeSince=null;else if(e.negativeSince===null)e.negativeSince=now;if(e.negativeSince!==null&&now-e.negativeSince>=INSOLVENCY){e.bankrupt=true;g.jobs=[];}}
 export function advance(g:Game,m:Management,e:Economy,now:number){let finished=0,failed=0,days=0;now=Math.max(e.lastAt,Math.floor(now));const end=Math.min(now,e.lastAt+MAX_OFFLINE);while(!e.bankrupt){const debt=e.negativeSince===null?Infinity:e.negativeSince+INSOLVENCY;const job=Math.min(Infinity,...g.jobs.map(j=>j.ends));const at=Math.min(e.nextAt,job,debt);if(at>end)break;updateDebt(g,e,at);if(e.bankrupt)break;const r=settle(g,at);finished+=r.finished;failed+=r.failed;if(e.nextAt<=at){settleDay(g,m,e,at);e.nextAt+=DAY;days++;}}if(now>end){e.skippedMs+=now-end;e.nextAt+=now-end;if(e.negativeSince!==null&&!e.bankrupt)e.negativeSince+=now-end;for(const j of g.jobs){j.started+=now-end;j.ends+=now-end;}}e.lastAt=now;return {finished,failed,days};}
