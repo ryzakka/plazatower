@@ -1,0 +1,11 @@
+import {sampleJourney,type Journey} from './tower-motion';
+/** Cosmetic approach to an already valid entry route. Never adds a transport edge. */
+export function sampleEntryJourney(j:Journey,elapsed:number,street:boolean,side:1|-1){
+ const approach=street?1350:0,cycle=j.cycle+approach*2;
+ const e=((elapsed%cycle)+cycle)%cycle,origin=j.route[0];
+ if(approach&&origin&&(e<approach||e>=approach+j.cycle)){
+  const returning=e>=approach+j.cycle,p=returning?(e-approach-j.cycle)/approach:1-e/approach;
+  const base=sampleJourney(j,0);return {...base,x:origin.x+side*.42*p,f:origin.f,kind:'walk' as const,leg:undefined,standing:false,arrived:false,atOrigin:false,back:returning,streetOffset:25*p,direction:side*(returning?1:-1)};
+ }
+ const result=sampleJourney(j,e-approach);return {...result,streetOffset:0,direction:0};
+}

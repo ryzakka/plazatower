@@ -1,0 +1,11 @@
+aset,lebar_blok,tinggi_blok,penempatan,dimensi_sumber
+incinerator,2,1,lantai_dasar,547x238
+pusat_daur_ulang,2,1,lantai_dasar,544x238
+depo_sampah,2,1,lantai_dasar,547x239
+ruang_genset,2,1,lantai_dasar,544x239
+ruang_pompa,2,1,lantai_dasar,547x225
+loading_dock,2,1,lantai_dasar,544x225
+halte_kota,2,1,lantai_dasar,544x225
+terminal_kecil,2,1,lantai_dasar,546x225
+terminal_besar,2,1,lantai_dasar,568x252
+stasiun_kota,2,1,lantai_dasar,525x252

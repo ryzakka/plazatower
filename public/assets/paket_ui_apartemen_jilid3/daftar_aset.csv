@@ -1,0 +1,98 @@
+file,width,height,deskripsi,nine_slice
+panel/jendela_utama.png,320,224,Jendela utama,24
+panel/jendela_gelap.png,320,224,Jendela utama gelap,24
+panel/jendela_toko.png,256,192,Detail toko,24
+panel/jendela_konstruksi.png,320,192,Katalog pembangunan,24
+panel/jendela_upgrade.png,288,192,Peningkatan,24
+panel/jendela_informasi.png,224,160,Informasi ruangan,24
+panel/jendela_vertikal.png,192,288,Panel potret,24
+panel/jendela_samping.png,176,256,Panel samping,24
+panel/jendela_misi.png,256,192,Misi dan pencapaian,24
+panel/jendela_pengaturan.png,288,224,Pengaturan,24
+panel/panel_statistik.png,256,144,Statistik,24
+panel/panel_kayu.png,224,144,Panel papan kayu,24
+panel/panel_deskripsi.png,224,112,Deskripsi,24
+panel/panel_kecil.png,144,96,Panel ringkas,24
+popup/konfirmasi.png,224,160,Isi pop-up konfirmasi,24
+judul/konfirmasi.png,160,36,Judul kosong konfirmasi,15
+popup/informasi.png,224,160,Isi pop-up informasi,24
+judul/informasi.png,160,36,Judul kosong informasi,15
+popup/peringatan.png,224,160,Isi pop-up peringatan,24
+judul/peringatan.png,160,36,Judul kosong peringatan,15
+popup/berhasil.png,224,160,Isi pop-up berhasil,24
+judul/berhasil.png,160,36,Judul kosong berhasil,15
+popup/hadiah.png,224,160,Isi pop-up hadiah,24
+judul/hadiah.png,160,36,Judul kosong hadiah,15
+popup/kesalahan.png,224,160,Isi pop-up kesalahan,24
+judul/kesalahan.png,160,36,Judul kosong kesalahan,15
+judul/utama.png,192,40,Pita judul utama,16
+judul/sekunder.png,192,40,Pita judul sekunder,16
+judul/katalog.png,192,40,Pita judul katalog,16
+judul/premium.png,192,40,Pita judul premium,16
+judul/netral.png,192,40,Pita judul netral,16
+tab/horizontal_normal.png,104,34,Tab horizontal normal,13
+tab/vertikal_normal.png,112,42,Tab kategori samping normal,14
+tab/horizontal_aktif.png,104,34,Tab horizontal aktif,13
+tab/vertikal_aktif.png,112,42,Tab kategori samping aktif,14
+tab/horizontal_hover.png,104,34,Tab horizontal hover,13
+tab/vertikal_hover.png,112,42,Tab kategori samping hover,14
+tab/horizontal_nonaktif.png,104,34,Tab horizontal nonaktif,13
+tab/vertikal_nonaktif.png,112,42,Tab kategori samping nonaktif,14
+tab/horizontal_terang.png,104,34,Tab horizontal terang,13
+tab/vertikal_terang.png,112,42,Tab kategori samping terang,14
+slot/item_normal.png,72,72,Slot item normal,16
+slot/item_aktif.png,72,72,Slot item aktif,16
+slot/item_kosong.png,72,72,Slot item kosong,
+slot/item_terkunci.png,72,72,Slot item terkunci,
+slot/item_premium.png,72,72,Slot item premium,16
+slot/ruangan_1blok_normal.png,64,64,Slot pratinjau ruangan 1 blok normal,
+slot/ruangan_1blok_terpilih.png,64,64,Slot pratinjau ruangan 1 blok terpilih,
+slot/ruangan_1blok_terkunci.png,64,64,Slot pratinjau ruangan 1 blok terkunci,
+slot/ruangan_2blok_normal.png,128,64,Slot pratinjau ruangan 2 blok normal,
+slot/ruangan_2blok_terpilih.png,128,64,Slot pratinjau ruangan 2 blok terpilih,
+slot/ruangan_2blok_terkunci.png,128,64,Slot pratinjau ruangan 2 blok terkunci,
+slot/ruangan_3blok_normal.png,192,64,Slot pratinjau ruangan 3 blok normal,
+slot/ruangan_3blok_terpilih.png,192,64,Slot pratinjau ruangan 3 blok terpilih,
+slot/ruangan_3blok_terkunci.png,192,64,Slot pratinjau ruangan 3 blok terkunci,
+slot/ruangan_4blok_normal.png,256,64,Slot pratinjau ruangan 4 blok normal,
+slot/ruangan_4blok_terpilih.png,256,64,Slot pratinjau ruangan 4 blok terpilih,
+slot/ruangan_4blok_terkunci.png,256,64,Slot pratinjau ruangan 4 blok terkunci,
+kartu/item_normal.png,96,128,Kartu item_normal,16
+kartu/item_terpilih.png,96,128,Kartu item_terpilih,16
+kartu/item_terkunci.png,96,128,Kartu item_terkunci,16
+kartu/kategori.png,112,144,Kartu kategori,16
+kartu/toko.png,144,120,Kartu toko,16
+kartu/hadiah.png,88,104,Kartu hadiah,16
+kartu/profil.png,96,112,Kartu profil,16
+daftar/baris_normal.png,256,48,Baris daftar normal,16
+daftar/baris_selang_seling.png,256,48,Baris daftar selang_seling,16
+daftar/baris_terpilih.png,256,48,Baris daftar terpilih,16
+daftar/baris_gelap.png,256,48,Baris daftar gelap,16
+daftar/baris_nonaktif.png,256,48,Baris daftar nonaktif,16
+notifikasi/berhasil.png,224,42,Notifikasi kosong berhasil,16
+notifikasi/peringatan.png,224,42,Notifikasi kosong peringatan,16
+notifikasi/informasi.png,224,42,Notifikasi kosong informasi,16
+notifikasi/hadiah.png,224,42,Notifikasi kosong hadiah,16
+dialog/isi.png,288,104,Isi dialog tanpa ekor,24
+dialog/balon_kiri.png,304,112,Balon dialog dengan ekor kiri,
+dialog/balon_kanan.png,304,112,Balon dialog dengan ekor kanan,
+dialog/nama.png,144,34,Wadah nama pembicara,12
+kontrol/tutup.png,40,40,Kontrol tutup,
+kontrol/bantuan.png,40,40,Kontrol bantuan,
+kontrol/peringatan.png,40,40,Kontrol peringatan,
+kontrol/konfirmasi.png,40,40,Kontrol konfirmasi,
+kontrol/halaman_kiri.png,36,36,Panah halaman kiri,
+kontrol/halaman_kanan.png,36,36,Panah halaman kanan,
+kontrol/titik_aktif.png,16,16,Indikator halaman aktif,
+kontrol/titik_normal.png,16,16,Indikator halaman normal,
+kontrol/toggle_nonaktif.png,64,32,Toggle nonaktif,
+kontrol/checkbox_nonaktif.png,32,32,Checkbox nonaktif,
+kontrol/toggle_aktif.png,64,32,Toggle aktif,
+kontrol/checkbox_aktif.png,32,32,Checkbox aktif,
+ornamen/krem_lebar.png,147,101,Bingkai ilustrasi krem lebar,
+ornamen/krem_persegi.png,106,101,Bingkai ilustrasi krem persegi,
+ornamen/ungu_bermotif.png,138,101,Bingkai ilustrasi ungu,
+ornamen/kayu_bunga.png,123,111,Papan kayu dengan bunga,
+ornamen/papan_gantung.png,64,102,Papan vertikal,
+ornamen/panji_merah.png,52,115,Panji dekoratif merah,
+ornamen/panji_ungu.png,49,115,Panji dekoratif ungu,

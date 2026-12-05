@@ -1,0 +1,194 @@
+[
+  {
+    "nama": "koin_lokal",
+    "frame": 8,
+    "frame_width": 64,
+    "frame_height": 64,
+    "fps": 10,
+    "loop": true
+  },
+  {
+    "nama": "kilau_pendapatan",
+    "frame": 8,
+    "frame_width": 64,
+    "frame_height": 64,
+    "fps": 10,
+    "loop": false
+  },
+  {
+    "nama": "hati_kepuasan",
+    "frame": 8,
+    "frame_width": 64,
+    "frame_height": 64,
+    "fps": 10,
+    "loop": false
+  },
+  {
+    "nama": "debu_konstruksi",
+    "frame": 8,
+    "frame_width": 64,
+    "frame_height": 64,
+    "fps": 10,
+    "loop": false
+  },
+  {
+    "nama": "uap",
+    "frame": 8,
+    "frame_width": 64,
+    "frame_height": 64,
+    "fps": 10,
+    "loop": false
+  },
+  {
+    "nama": "percikan_air",
+    "frame": 8,
+    "frame_width": 64,
+    "frame_height": 64,
+    "fps": 10,
+    "loop": false
+  },
+  {
+    "nama": "daun_berputar",
+    "frame": 8,
+    "frame_width": 64,
+    "frame_height": 64,
+    "fps": 10,
+    "loop": false
+  },
+  {
+    "nama": "panah_upgrade",
+    "frame": 8,
+    "frame_width": 64,
+    "frame_height": 64,
+    "fps": 10,
+    "loop": false
+  },
+  {
+    "nama": "pilih_blok",
+    "frame": 5,
+    "frame_width": 64,
+    "frame_height": 64,
+    "fps": 12,
+    "loop": false
+  },
+  {
+    "nama": "pop_interaksi",
+    "frame": 5,
+    "frame_width": 64,
+    "frame_height": 64,
+    "fps": 12,
+    "loop": false
+  },
+  {
+    "nama": "kilau_hilang",
+    "frame": 5,
+    "frame_width": 64,
+    "frame_height": 64,
+    "fps": 12,
+    "loop": false
+  },
+  {
+    "nama": "notifikasi",
+    "frame": 5,
+    "frame_width": 64,
+    "frame_height": 64,
+    "fps": 10,
+    "loop": false
+  },
+  {
+    "nama": "sorot_blok",
+    "frame": 5,
+    "frame_width": 64,
+    "frame_height": 64,
+    "fps": 8,
+    "loop": false
+  },
+  {
+    "nama": "bintang_kilap",
+    "frame": 5,
+    "frame_width": 64,
+    "frame_height": 64,
+    "fps": 10,
+    "loop": false
+  },
+  {
+    "nama": "kelopak_bunga",
+    "frame": 5,
+    "frame_width": 64,
+    "frame_height": 64,
+    "fps": 8,
+    "loop": false
+  },
+  {
+    "nama": "salju",
+    "frame": 5,
+    "frame_width": 64,
+    "frame_height": 64,
+    "fps": 8,
+    "loop": true
+  },
+  {
+    "nama": "hujan",
+    "frame": 5,
+    "frame_width": 64,
+    "frame_height": 64,
+    "fps": 12,
+    "loop": true
+  },
+  {
+    "nama": "riak_air",
+    "frame": 5,
+    "frame_width": 64,
+    "frame_height": 64,
+    "fps": 8,
+    "loop": false
+  },
+  {
+    "nama": "asap",
+    "frame": 5,
+    "frame_width": 64,
+    "frame_height": 64,
+    "fps": 8,
+    "loop": false
+  },
+  {
+    "nama": "ambil_item",
+    "frame": 5,
+    "frame_width": 64,
+    "frame_height": 64,
+    "fps": 12,
+    "loop": false
+  },
+  {
+    "nama": "level_up",
+    "frame": 5,
+    "frame_width": 64,
+    "frame_height": 64,
+    "fps": 10,
+    "loop": false
+  },
+  {
+    "nama": "rating_bintang",
+    "frame": 6,
+    "frame_width": 64,
+    "frame_height": 64,
+    "fps": 10,
+    "loop": false
+  },
+  {
+    "nama": "panah_turun",
+    "frame": 5,
+    "frame_width": 64,
+    "frame_height": 64,
+    "fps": 10,
+    "loop": false
+  },
+  {
+    "nama": "indikator_pemulihan",
+    "frame": 5,
+    "frame_width": 64,
+    "frame_height": 64,
+    "fps": 10,
+    "loop": false
+  }
+]

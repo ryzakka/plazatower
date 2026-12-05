@@ -1,0 +1,38 @@
+/* Atmosphere is applied to the world, not the HUD. Single open surface. */
+#app .district-scene-inner {background-image:linear-gradient(var(--atm-sky-top,#71b5e7),var(--atm-sky-bottom,#d3e9de));position:relative;isolation:isolate}
+#app .district-scene-inner::before {content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:url('/assets/immersion/clouds.png') left 8%/768px 210px repeat-x;opacity:var(--atm-cloud-alpha,1);animation:premiumClouds 100s linear infinite}
+#app .district-scene-inner::after {content:'';position:absolute;left:var(--atm-orb-x,83%);top:var(--atm-orb-y,18%);width:34px;height:34px;transform:translate(-50%,-50%);border-radius:50%;background:var(--atm-orb-color,#fff0c4);box-shadow:0 0 0 8px #fff0c41c,0 0 0 16px #fff0c40c;pointer-events:none;z-index:-1}
+@keyframes premiumClouds{to{background-position:768px 8%}}
+#app .district-scene .district-land{background-color:transparent;background-blend-mode:normal;filter:none;isolation:isolate}
+#app .district-scene .district-land::before{content:'';position:absolute;inset:0;background:#142743;opacity:calc(var(--atm-night,0)*.25);pointer-events:none;z-index:1;mix-blend-mode:multiply}
+#app .district-scene .district-street{filter:brightness(var(--atm-land-light,1)) saturate(var(--atm-land-saturation,1));}
+#app .district-scene .street-prop::before{content:'';position:absolute;left:6px;bottom:76px;width:54px;height:54px;background:radial-gradient(ellipse,#ffdb8870,transparent 67%);opacity:var(--atm-lamp-alpha,0);pointer-events:none;z-index:3}
+#app .district-scene .plot-meta{z-index:2;position:relative}
+#app .district-scene .district-building{filter:brightness(calc(1 - var(--atm-night,0)*.08))}
+#app .district-scene .district-plaza{background:linear-gradient(transparent 58%,#a7ba8355 58%);border-left:1px dashed #c7c6a3;position:relative}
+#app .district-project .landmark-scene{width:174px;max-width:100%}#app .district-project{min-width:174px}
+#app .district-scene .district-plaza>strong{color:#fff5d5;text-shadow:0 1px 2px #35462e}
+#app .world-tools .world-plaza-link{margin-right:auto}
+#app .planet-map{overflow:hidden;background:none;isolation:isolate}
+#app .planet-map::after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 40%,transparent 35%,#15244920 80%);z-index:0}
+#app .planet-pin{z-index:2;transform:translate(-50%,-25%);max-width:112px;min-width:48px;width:23%}
+#app .planet-pin[aria-pressed=true] .pin-logo{filter:drop-shadow(0 0 3px #fff4c5) drop-shadow(0 0 7px #f7cd82)}
+#app .planet-water-shine{position:absolute;inset:0;pointer-events:none;opacity:.16;z-index:1;background:repeating-linear-gradient(120deg,transparent 0 130px,#c5f2ef40 132px,transparent 136px 200px);animation:premiumWater 18s linear infinite;mask-image:radial-gradient(ellipse at 50% 48%,black 45%,transparent 71%)}
+@keyframes premiumWater{to{background-position:400px 0}}
+#app .planet-profile .public-skyline{max-height:148px;object-fit:contain;background:#93bfd1}
+#app .district-scene .own-plot .plot-name{background:transparent}
+@media(max-width:700px) and (orientation:portrait){#app .planet-pin{width:30%;max-width:108px}#app .world-tools .world-plaza-link{margin-right:0}#app .district-project .landmark-scene{width:148px}#app .district-project{min-width:148px}}
+@media(prefers-reduced-motion:reduce){#app .district-scene-inner::before,#app .planet-water-shine{animation:none}}
+#app[data-ambient] .district-scene-inner{background-image:linear-gradient(var(--atm-sky-top,#71b5e7),var(--atm-sky-bottom,#d3e9de))}
+#app[data-ambient] .district-scene .district-land{filter:none;background-color:transparent;background-blend-mode:normal}
+#app[data-ambient] .district-scene .district-street{filter:brightness(var(--atm-land-light,1)) saturate(var(--atm-land-saturation,1))}
+/* Tint actual landscape pixels, not the entire rectangular land container. */
+#app[data-ambient] .district-scene .district-land{background:none}
+#app .district-scene .district-land{background:none}
+#app .district-scene .district-land::before{z-index:-1;background-image:var(--turf),var(--grove),var(--far);background-position:left bottom,left bottom 48px,left bottom 48px;background-size:256px 48px,512px 96px,768px 240px;background-repeat:repeat-x;opacity:1;mix-blend-mode:normal;filter:brightness(calc(1 - var(--atm-night,0)*.5)) saturate(var(--atm-land-saturation,1));image-rendering:pixelated}
+#app[data-scale=district].world-expanded #worldOverlay{background:linear-gradient(var(--atm-sky-top,#71b5e7),var(--atm-sky-bottom,#d3e9de))}
+#app[data-scale=district] .district-strip.district-scene{background:transparent}
+#app[data-scale=district] #worldContent .world-banner h2,#app[data-scale=district] .world-zoom{color:var(--atm-caption,#294753)!important}
+#app .district-scene-inner::after{left:calc(var(--sky-offset,0px) + var(--sky-width,100%) * var(--atm-orb-fraction,.83))}
+@media(max-width:700px),(orientation:portrait){#app .district-scene .district-land::before{background-size:192px 48px,384px 72px,576px 180px}}
+#app .district-scene .district-land::before{background-color:transparent}

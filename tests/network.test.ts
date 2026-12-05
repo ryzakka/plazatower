@@ -1,0 +1,17 @@
+import {readEnvelope,describeFailure,OnlineFailure} from '../src/network';
+let count=0;const check=(ok:boolean,why:string)=>{if(!ok)throw Error(why);count++;};
+const failure=(status:number,body:string)=>{try{readEnvelope(status,body);throw Error('expected rejection');}catch(e){if(!(e instanceof OnlineFailure))throw e;return e;}};
+check(readEnvelope(200,'{"ok":true}').ok===true,'success');
+check(readEnvelope(200,'{"ok":false,"reason":"ditolak"}').ok===false,'business failure');
+check(failure(404,'{"error":"Not found"}').message.includes('404'),'404');
+check(!failure(401,'{}').uncertain,'auth rejected');
+check(failure(500,'{}').uncertain,'server uncertain');
+check(failure(502,'<html>bad gateway</html>').message.includes('502'),'gateway HTML');
+check(failure(200,'{}').uncertain,'missing status');
+check(failure(200,'[]').uncertain,'invalid array');
+check(failure(200,'null').uncertain,'invalid null');
+check(describeFailure(new TypeError('fetch'),true).includes('belum pasti'),'mutation connection failure');
+check(!describeFailure(new TypeError('fetch'),false).includes('belum pasti'),'snapshot connection failure');
+check(describeFailure(new DOMException('','AbortError'),true).includes('20 detik'),'timeout');
+check(!describeFailure(failure(401,'{}'),true).includes('belum pasti'),'known rejection');
+console.log(`${count} network protocol checks passed`);

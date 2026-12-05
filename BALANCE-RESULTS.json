@@ -1,0 +1,91 @@
+{
+  "scenarios": [
+    {
+      "name": "mixed",
+      "days": 1008,
+      "ms": 202,
+      "members": [
+        {
+          "initialAfterConstruction": 42256,
+          "final": 450733,
+          "netLast": 406,
+          "population": 18,
+          "bankrupt": false
+        }
+      ]
+    },
+    {
+      "name": "housing only",
+      "days": 1008,
+      "ms": 91,
+      "members": [
+        {
+          "initialAfterConstruction": 43080,
+          "final": 257492,
+          "netLast": 213,
+          "population": 28,
+          "bankrupt": false
+        }
+      ]
+    },
+    {
+      "name": "retail only",
+      "days": 858,
+      "ms": 94,
+      "members": [
+        {
+          "initialAfterConstruction": 41360,
+          "final": -8404,
+          "netLast": -58,
+          "population": 0,
+          "bankrupt": true
+        }
+      ]
+    },
+    {
+      "name": "retail oversupply",
+      "days": 1008,
+      "ms": 102,
+      "members": [
+        {
+          "initialAfterConstruction": 41460,
+          "final": 167790,
+          "netLast": 126,
+          "population": 9,
+          "bankrupt": false
+        }
+      ]
+    },
+    {
+      "name": "shared housing and retail",
+      "days": 1008,
+      "ms": 180,
+      "members": [
+        {
+          "initialAfterConstruction": 43080,
+          "final": 409146,
+          "netLast": 364,
+          "population": 40,
+          "bankrupt": false
+        },
+        {
+          "initialAfterConstruction": 41360,
+          "final": 645846,
+          "netLast": 601,
+          "population": 0,
+          "bankrupt": false
+        }
+      ]
+    }
+  ],
+  "world": {
+    "players": 50,
+    "districts": 5,
+    "days": 144,
+    "ms": 521,
+    "population": 1350,
+    "bankrupt": 0,
+    "bytes": 458836,
+    "projectionBytes": 47276
+  }
+}

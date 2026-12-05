@@ -1,0 +1,5 @@
+import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+const root=fileURLToPath(new URL('../../',import.meta.url));
+const dest=root+'supabase/functions/plaza-world/core/';mkdirSync(dest,{recursive:true});
+for(const f of ['district-market','competitive-history','release-social','player-identity','facilities','room-profile','transport-comfort','building','catalog','construction','management','economy','world','competition','achievements']){const s=readFileSync(root+'src/'+f+'.ts','utf8').replace(/from '\.\/([\w-]+)'/g,"from './$1.ts'");writeFileSync(dest+f+'.ts',s);}

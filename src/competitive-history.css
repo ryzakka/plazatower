@@ -1,0 +1,27 @@
+#app[data-scale=globe] .competitive-history{border-top:1px solid #bd9e72;margin:10px 0 0;padding:10px 0 0;min-width:0;scroll-margin-top:44px}
+#app[data-scale=globe] .competitive-history h4{margin:4px 0 7px}
+#app[data-scale=globe] :is(.history-tabs,.history-ranges){display:flex;gap:0;min-width:0;border-bottom:1px solid #bea47b80}
+#app[data-scale=globe] :is(.history-tabs,.history-ranges) button{flex:1;min-width:0;min-height:34px;background:transparent!important;color:#624638!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:4px 1px!important;font-size:11px;white-space:normal}
+#app[data-scale=globe] :is(.history-tabs,.history-ranges) button[aria-pressed=true]{color:#4b3241!important;box-shadow:inset 0 -2px #9c7444!important;font-weight:800}
+#app[data-scale=globe] .history-ranges button{font-size:10px;min-height:30px}
+#app[data-scale=globe] .history-chart{display:block;width:100%;height:auto;max-width:520px;margin:4px auto 0;overflow:visible}
+#app[data-scale=globe] .history-note{margin:7px 0;font-size:11px;line-height:1.4;color:#715947;overflow-wrap:anywhere}
+#app[data-scale=globe] .history-legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 7px}
+#app[data-scale=globe] .history-legend button{display:flex;align-items:center;gap:4px;min-width:0;min-height:31px;font-size:10px;line-height:1.2;color:#644c3b!important;background:none!important;border:0!important;border-bottom:1px solid #bfa17655!important;box-shadow:none!important;border-radius:0!important;padding:4px 0!important;text-align:left}
+#app[data-scale=globe] .history-legend button[aria-pressed=true]{font-weight:800;border-bottom-color:#876039!important}
+#app[data-scale=globe] .history-legend button strong{margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+#app[data-scale=globe] .history-dot{width:8px;height:8px;flex:none;border-radius:50%}
+#app[data-scale=globe] .history-event{display:flex;align-items:center;gap:6px;padding:7px 0;border-bottom:1px solid #ba996747;min-width:0;font-size:12px}
+#app[data-scale=globe] .history-event>div:last-child{min-width:0;display:grid;gap:2px}
+#app[data-scale=globe] .history-event small{font-size:10px;color:#715947;line-height:1.35}
+#app[data-scale=globe] .history-event-icons{display:flex;align-items:center;flex:none}
+#app[data-scale=globe] .history-event-icons img{width:25px;height:25px;object-fit:contain}
+#app[data-scale=globe] .history-event-icons img+img{margin-left:-6px}
+#app[data-scale=globe] .history-movement{font-size:10px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#app[data-scale=globe] .history-movement.up{color:#c5efb1}#app[data-scale=globe] .history-movement.down{color:#ffb4a6}#app[data-scale=globe] .history-movement.flat{color:#e0d5c7}
+#app[data-scale=globe] .rival-ranking-strip .history-movement{margin-left:3px}
+#app[data-scale=globe] .rival-detail-nav button{font-size:11px}
+/* Keep the persistent scale switch in its own thin strip, outside the scrolling globe. */
+#app[data-scale=globe].world-expanded #worldOverlay{top:calc(var(--hud-height,46px) + 46px);padding-top:0;margin-top:0}
+#app[data-scale=globe] .world-nav{left:0;right:0;top:var(--hud-height,46px)!important;max-width:none;width:auto;height:46px;padding:0 6px;background:#233c5c;align-items:center;border-bottom:1px solid #c0a06c55;box-sizing:border-box}
+@media(min-width:701px) and (min-height:521px){#app[data-scale=globe] .rival-world .planet-map{max-width:min(100%,880px,calc((100dvh - 306px)*var(--globe-ratio,1.55)))}#app[data-scale=globe] .rival-details{max-height:calc(100dvh - 240px)}}

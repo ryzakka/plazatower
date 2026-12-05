@@ -1,0 +1,13 @@
+import {createWorld,command,projection,COLORS,EMBLEMS} from '../src/world';
+import {PORTRAITS,BACKGROUNDS,DEFAULT_PLAYER} from '../src/player-identity';
+const now=1700000000000,w=createWorld(now),id='player-a';
+const ok=(v:unknown,n:string)=>{if(!v)throw Error(n);console.log('PASS player profile '+n);};
+ok(PORTRAITS.length*BACKGROUNDS.length===100,'100 combinations');
+ok(projection(w,id,now).playerProfile.avatarId===DEFAULT_PLAYER.avatarId,'old save default');
+ok(!command(w,id,{action:'playerProfile',avatarId:'../../secret',avatarBackgroundId:'01'},now).ok,'invalid portrait rejected');
+ok(!command(w,id,{action:'playerProfile',avatarId:'koki-lk',avatarBackgroundId:'99'},now).ok,'invalid background rejected');
+ok(command(w,id,{action:'playerProfile',avatarId:'koki-pr',avatarBackgroundId:'10',to:'other'},now).ok,'before joining');
+ok(projection(w,'other',now).playerProfile.avatarId===DEFAULT_PLAYER.avatarId,'cannot modify another account');
+ok(command(w,id,{action:'join',district:0,slot:0,name:'Test Tower',color:COLORS[0],emblem:EMBLEMS[0]},now).ok,'join');
+const v=projection(w,id,now);ok(v.neighbors[0].playerProfile.avatarId==='koki-pr','neighbor avatar');ok(v.competition?.players[0].playerProfile?.avatarBackgroundId==='10','rank avatar');ok(v.competition?.towers[0].playerProfile.avatarId==='koki-pr','tower avatar');
+ok(command(w,id,{action:'resign'},now+1).ok,'resign');ok(projection(JSON.parse(JSON.stringify(w)),id,now+2).playerProfile.avatarBackgroundId==='10','profile persists independent of building');ok(!('playerProfiles' in projection(w,'other',now)),'no private account profile map exposed');

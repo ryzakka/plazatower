@@ -1,0 +1,32 @@
+// Read-only preflight. Compile the catalogue to obtain actual paths rather than
+// guessing from filenames; also scan literal UI references and dynamic textures.
+import {existsSync,readFileSync,readdirSync,mkdtempSync,rmSync,writeFileSync,statSync} from 'node:fs';
+import {join,resolve} from 'node:path';
+import {tmpdir} from 'node:os';
+import {createRequire} from 'node:module';
+import {execFileSync} from 'node:child_process';
+const root=process.cwd(), dir=mkdtempSync(join(tmpdir(),'plaza-asset-check-'));
+const references=new Set();const add=p=>references.add(p.replace(/^\/?assets\//,''));
+try{
+ const tsc=join(root,'node_modules/typescript/bin/tsc');
+ if(!existsSync(tsc))throw Error('TypeScript belum terpasang. Jalankan npm install terlebih dahulu.');
+ execFileSync(process.execPath,[tsc,'--target','ES2022','--module','commonjs','--skipLibCheck','--outDir',dir,'src/catalog.ts','src/transport-style.ts'],{stdio:'inherit'});
+ writeFileSync(join(dir,'package.json'),'{"type":"commonjs"}');const require=createRequire(import.meta.url);
+ const {CATALOG,STRUCTURE_ASSET}=require(join(dir,'catalog.js'));const {TRANSPORT_TEXTURES}=require(join(dir,'transport-style.js'));
+ for(const room of CATALOG)add(room.asset);add(STRUCTURE_ASSET);for(const p of Object.values(TRANSPORT_TEXTURES))add(p);
+ for(const f of ['index.html',...readdirSync('src').filter(n=>/\.(css|ts)$/.test(n)).map(n=>'src/'+n)]){
+  const content=readFileSync(f,'utf8');for(const m of content.matchAll(/(?:\/assets\/|\basset\(['"])([^'"`\s)]+\.(?:png|webp|jpe?g|svg|woff2?|mp3|ogg|wav))/gi))if(!m[1].includes('${'))add(m[1]);
+ }
+ const main=readFileSync('src/main.ts','utf8');
+ // Explicitly resolve loop-generated references in the Phaser preloader.
+ for(let i=0;i<6;i++)add('paket_transportasi_vertikal/standar/lift/biasa/frame/pintu_0'+i+'.png');
+ for(const [prefix,suffix,anchor] of [['paket_dasar_lantai_1_blok_22/128x128/','.png',"this.load.image('floor-'"],['paket_ui_apartemen_jilid5/penanda/','.png',"this.load.image('marker-'"],['paket_partikel_apartemen_vol1/spritesheet_64/','.png',"this.load.spritesheet('fx-'"],['paket_ui_apartemen_jilid2_HUD/ikon/','.png',"this.load.image('thought-'"]]){
+  const end=main.indexOf(anchor);const start=main.lastIndexOf('for(const n of [',end);if(start<0||end<0)throw Error('Tidak dapat membaca daftar aset '+prefix);for(const m of main.slice(start,end).matchAll(/'([^']+)'/g))add(prefix+m[1]+suffix);
+ }
+ for(const n of ['arunika','embun','nirmala','savana','cakrawala']){for(const k of ['icon','logo'])add(`immersion/${k}-${n}.webp`);for(const k of ['far','grove','grass','island'])add(`immersion/${k}-${n}.png`);}for(const k of ['soil','paving','road','clouds','lamp','car-0','car-1'])add(`immersion/${k}.png`);
+ for(const p of ['arsitek','dokter','koki','polisi','profesor'])for(const suffix of ['lk','pr']){add(`player/portrait/avatar-${p}-${suffix}.webp`);add(`player/display/portrait/avatar-${p}-${suffix}.webp`);}for(let i=1;i<=10;i++){add(`player/background/avatarbg-${String(i).padStart(2,'0')}.webp`);add(`player/display/background/avatarbg-${String(i).padStart(2,'0')}.webp`);}
+ const missing=[...references].filter(p=>{const file=resolve(root,'public/assets',p);return !existsSync(file)||!statSync(file).isFile()||statSync(file).size===0;}).sort();
+ console.log(`Katalog: ${CATALOG.length} · Referensi gambar/audio/font yang diperiksa: ${references.size} · Hilang/kosong: ${missing.length}`);
+ if(missing.length){for(const p of missing)console.error('HILANG '+p);process.exitCode=1;}else console.log('OK Semua referensi yang diperiksa tersedia.');
+ console.log('Catatan: pemeriksaan keberadaan berkas; bukan validasi rendering, dimensi, atau seluruh path dinamis. Tidak mengubah data.');
+}catch(e){console.error(e.message);process.exitCode=1;}finally{rmSync(dir,{recursive:true,force:true});}

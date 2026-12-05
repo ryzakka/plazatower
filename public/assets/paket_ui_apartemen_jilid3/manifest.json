@@ -1,0 +1,1003 @@
+{
+  "version": 3,
+  "style": "Cozy Urban Gold Pixel Art",
+  "assets": [
+    {
+      "path": "panel/jendela_utama.png",
+      "width": 320,
+      "height": 224,
+      "description": "Jendela utama",
+      "nine_slice": {
+        "left": 24,
+        "top": 24,
+        "right": 24,
+        "bottom": 24
+      }
+    },
+    {
+      "path": "panel/jendela_gelap.png",
+      "width": 320,
+      "height": 224,
+      "description": "Jendela utama gelap",
+      "nine_slice": {
+        "left": 24,
+        "top": 24,
+        "right": 24,
+        "bottom": 24
+      }
+    },
+    {
+      "path": "panel/jendela_toko.png",
+      "width": 256,
+      "height": 192,
+      "description": "Detail toko",
+      "nine_slice": {
+        "left": 24,
+        "top": 24,
+        "right": 24,
+        "bottom": 24
+      }
+    },
+    {
+      "path": "panel/jendela_konstruksi.png",
+      "width": 320,
+      "height": 192,
+      "description": "Katalog pembangunan",
+      "nine_slice": {
+        "left": 24,
+        "top": 24,
+        "right": 24,
+        "bottom": 24
+      }
+    },
+    {
+      "path": "panel/jendela_upgrade.png",
+      "width": 288,
+      "height": 192,
+      "description": "Peningkatan",
+      "nine_slice": {
+        "left": 24,
+        "top": 24,
+        "right": 24,
+        "bottom": 24
+      }
+    },
+    {
+      "path": "panel/jendela_informasi.png",
+      "width": 224,
+      "height": 160,
+      "description": "Informasi ruangan",
+      "nine_slice": {
+        "left": 24,
+        "top": 24,
+        "right": 24,
+        "bottom": 24
+      }
+    },
+    {
+      "path": "panel/jendela_vertikal.png",
+      "width": 192,
+      "height": 288,
+      "description": "Panel potret",
+      "nine_slice": {
+        "left": 24,
+        "top": 24,
+        "right": 24,
+        "bottom": 24
+      }
+    },
+    {
+      "path": "panel/jendela_samping.png",
+      "width": 176,
+      "height": 256,
+      "description": "Panel samping",
+      "nine_slice": {
+        "left": 24,
+        "top": 24,
+        "right": 24,
+        "bottom": 24
+      }
+    },
+    {
+      "path": "panel/jendela_misi.png",
+      "width": 256,
+      "height": 192,
+      "description": "Misi dan pencapaian",
+      "nine_slice": {
+        "left": 24,
+        "top": 24,
+        "right": 24,
+        "bottom": 24
+      }
+    },
+    {
+      "path": "panel/jendela_pengaturan.png",
+      "width": 288,
+      "height": 224,
+      "description": "Pengaturan",
+      "nine_slice": {
+        "left": 24,
+        "top": 24,
+        "right": 24,
+        "bottom": 24
+      }
+    },
+    {
+      "path": "panel/panel_statistik.png",
+      "width": 256,
+      "height": 144,
+      "description": "Statistik",
+      "nine_slice": {
+        "left": 24,
+        "top": 24,
+        "right": 24,
+        "bottom": 24
+      }
+    },
+    {
+      "path": "panel/panel_kayu.png",
+      "width": 224,
+      "height": 144,
+      "description": "Panel papan kayu",
+      "nine_slice": {
+        "left": 24,
+        "top": 24,
+        "right": 24,
+        "bottom": 24
+      }
+    },
+    {
+      "path": "panel/panel_deskripsi.png",
+      "width": 224,
+      "height": 112,
+      "description": "Deskripsi",
+      "nine_slice": {
+        "left": 24,
+        "top": 24,
+        "right": 24,
+        "bottom": 24
+      }
+    },
+    {
+      "path": "panel/panel_kecil.png",
+      "width": 144,
+      "height": 96,
+      "description": "Panel ringkas",
+      "nine_slice": {
+        "left": 24,
+        "top": 24,
+        "right": 24,
+        "bottom": 24
+      }
+    },
+    {
+      "path": "popup/konfirmasi.png",
+      "width": 224,
+      "height": 160,
+      "description": "Isi pop-up konfirmasi",
+      "nine_slice": {
+        "left": 24,
+        "top": 24,
+        "right": 24,
+        "bottom": 24
+      }
+    },
+    {
+      "path": "judul/konfirmasi.png",
+      "width": 160,
+      "height": 36,
+      "description": "Judul kosong konfirmasi",
+      "nine_slice": {
+        "left": 15,
+        "top": 15,
+        "right": 15,
+        "bottom": 15
+      }
+    },
+    {
+      "path": "popup/informasi.png",
+      "width": 224,
+      "height": 160,
+      "description": "Isi pop-up informasi",
+      "nine_slice": {
+        "left": 24,
+        "top": 24,
+        "right": 24,
+        "bottom": 24
+      }
+    },
+    {
+      "path": "judul/informasi.png",
+      "width": 160,
+      "height": 36,
+      "description": "Judul kosong informasi",
+      "nine_slice": {
+        "left": 15,
+        "top": 15,
+        "right": 15,
+        "bottom": 15
+      }
+    },
+    {
+      "path": "popup/peringatan.png",
+      "width": 224,
+      "height": 160,
+      "description": "Isi pop-up peringatan",
+      "nine_slice": {
+        "left": 24,
+        "top": 24,
+        "right": 24,
+        "bottom": 24
+      }
+    },
+    {
+      "path": "judul/peringatan.png",
+      "width": 160,
+      "height": 36,
+      "description": "Judul kosong peringatan",
+      "nine_slice": {
+        "left": 15,
+        "top": 15,
+        "right": 15,
+        "bottom": 15
+      }
+    },
+    {
+      "path": "popup/berhasil.png",
+      "width": 224,
+      "height": 160,
+      "description": "Isi pop-up berhasil",
+      "nine_slice": {
+        "left": 24,
+        "top": 24,
+        "right": 24,
+        "bottom": 24
+      }
+    },
+    {
+      "path": "judul/berhasil.png",
+      "width": 160,
+      "height": 36,
+      "description": "Judul kosong berhasil",
+      "nine_slice": {
+        "left": 15,
+        "top": 15,
+        "right": 15,
+        "bottom": 15
+      }
+    },
+    {
+      "path": "popup/hadiah.png",
+      "width": 224,
+      "height": 160,
+      "description": "Isi pop-up hadiah",
+      "nine_slice": {
+        "left": 24,
+        "top": 24,
+        "right": 24,
+        "bottom": 24
+      }
+    },
+    {
+      "path": "judul/hadiah.png",
+      "width": 160,
+      "height": 36,
+      "description": "Judul kosong hadiah",
+      "nine_slice": {
+        "left": 15,
+        "top": 15,
+        "right": 15,
+        "bottom": 15
+      }
+    },
+    {
+      "path": "popup/kesalahan.png",
+      "width": 224,
+      "height": 160,
+      "description": "Isi pop-up kesalahan",
+      "nine_slice": {
+        "left": 24,
+        "top": 24,
+        "right": 24,
+        "bottom": 24
+      }
+    },
+    {
+      "path": "judul/kesalahan.png",
+      "width": 160,
+      "height": 36,
+      "description": "Judul kosong kesalahan",
+      "nine_slice": {
+        "left": 15,
+        "top": 15,
+        "right": 15,
+        "bottom": 15
+      }
+    },
+    {
+      "path": "judul/utama.png",
+      "width": 192,
+      "height": 40,
+      "description": "Pita judul utama",
+      "nine_slice": {
+        "left": 16,
+        "top": 16,
+        "right": 16,
+        "bottom": 16
+      }
+    },
+    {
+      "path": "judul/sekunder.png",
+      "width": 192,
+      "height": 40,
+      "description": "Pita judul sekunder",
+      "nine_slice": {
+        "left": 16,
+        "top": 16,
+        "right": 16,
+        "bottom": 16
+      }
+    },
+    {
+      "path": "judul/katalog.png",
+      "width": 192,
+      "height": 40,
+      "description": "Pita judul katalog",
+      "nine_slice": {
+        "left": 16,
+        "top": 16,
+        "right": 16,
+        "bottom": 16
+      }
+    },
+    {
+      "path": "judul/premium.png",
+      "width": 192,
+      "height": 40,
+      "description": "Pita judul premium",
+      "nine_slice": {
+        "left": 16,
+        "top": 16,
+        "right": 16,
+        "bottom": 16
+      }
+    },
+    {
+      "path": "judul/netral.png",
+      "width": 192,
+      "height": 40,
+      "description": "Pita judul netral",
+      "nine_slice": {
+        "left": 16,
+        "top": 16,
+        "right": 16,
+        "bottom": 16
+      }
+    },
+    {
+      "path": "tab/horizontal_normal.png",
+      "width": 104,
+      "height": 34,
+      "description": "Tab horizontal normal",
+      "nine_slice": {
+        "left": 13,
+        "top": 13,
+        "right": 13,
+        "bottom": 13
+      }
+    },
+    {
+      "path": "tab/vertikal_normal.png",
+      "width": 112,
+      "height": 42,
+      "description": "Tab kategori samping normal",
+      "nine_slice": {
+        "left": 14,
+        "top": 14,
+        "right": 14,
+        "bottom": 14
+      }
+    },
+    {
+      "path": "tab/horizontal_aktif.png",
+      "width": 104,
+      "height": 34,
+      "description": "Tab horizontal aktif",
+      "nine_slice": {
+        "left": 13,
+        "top": 13,
+        "right": 13,
+        "bottom": 13
+      }
+    },
+    {
+      "path": "tab/vertikal_aktif.png",
+      "width": 112,
+      "height": 42,
+      "description": "Tab kategori samping aktif",
+      "nine_slice": {
+        "left": 14,
+        "top": 14,
+        "right": 14,
+        "bottom": 14
+      }
+    },
+    {
+      "path": "tab/horizontal_hover.png",
+      "width": 104,
+      "height": 34,
+      "description": "Tab horizontal hover",
+      "nine_slice": {
+        "left": 13,
+        "top": 13,
+        "right": 13,
+        "bottom": 13
+      }
+    },
+    {
+      "path": "tab/vertikal_hover.png",
+      "width": 112,
+      "height": 42,
+      "description": "Tab kategori samping hover",
+      "nine_slice": {
+        "left": 14,
+        "top": 14,
+        "right": 14,
+        "bottom": 14
+      }
+    },
+    {
+      "path": "tab/horizontal_nonaktif.png",
+      "width": 104,
+      "height": 34,
+      "description": "Tab horizontal nonaktif",
+      "nine_slice": {
+        "left": 13,
+        "top": 13,
+        "right": 13,
+        "bottom": 13
+      }
+    },
+    {
+      "path": "tab/vertikal_nonaktif.png",
+      "width": 112,
+      "height": 42,
+      "description": "Tab kategori samping nonaktif",
+      "nine_slice": {
+        "left": 14,
+        "top": 14,
+        "right": 14,
+        "bottom": 14
+      }
+    },
+    {
+      "path": "tab/horizontal_terang.png",
+      "width": 104,
+      "height": 34,
+      "description": "Tab horizontal terang",
+      "nine_slice": {
+        "left": 13,
+        "top": 13,
+        "right": 13,
+        "bottom": 13
+      }
+    },
+    {
+      "path": "tab/vertikal_terang.png",
+      "width": 112,
+      "height": 42,
+      "description": "Tab kategori samping terang",
+      "nine_slice": {
+        "left": 14,
+        "top": 14,
+        "right": 14,
+        "bottom": 14
+      }
+    },
+    {
+      "path": "slot/item_normal.png",
+      "width": 72,
+      "height": 72,
+      "description": "Slot item normal",
+      "nine_slice": {
+        "left": 16,
+        "top": 16,
+        "right": 16,
+        "bottom": 16
+      }
+    },
+    {
+      "path": "slot/item_aktif.png",
+      "width": 72,
+      "height": 72,
+      "description": "Slot item aktif",
+      "nine_slice": {
+        "left": 16,
+        "top": 16,
+        "right": 16,
+        "bottom": 16
+      }
+    },
+    {
+      "path": "slot/item_kosong.png",
+      "width": 72,
+      "height": 72,
+      "description": "Slot item kosong",
+      "nine_slice": null
+    },
+    {
+      "path": "slot/item_terkunci.png",
+      "width": 72,
+      "height": 72,
+      "description": "Slot item terkunci",
+      "nine_slice": null
+    },
+    {
+      "path": "slot/item_premium.png",
+      "width": 72,
+      "height": 72,
+      "description": "Slot item premium",
+      "nine_slice": {
+        "left": 16,
+        "top": 16,
+        "right": 16,
+        "bottom": 16
+      }
+    },
+    {
+      "path": "slot/ruangan_1blok_normal.png",
+      "width": 64,
+      "height": 64,
+      "description": "Slot pratinjau ruangan 1 blok normal",
+      "nine_slice": null
+    },
+    {
+      "path": "slot/ruangan_1blok_terpilih.png",
+      "width": 64,
+      "height": 64,
+      "description": "Slot pratinjau ruangan 1 blok terpilih",
+      "nine_slice": null
+    },
+    {
+      "path": "slot/ruangan_1blok_terkunci.png",
+      "width": 64,
+      "height": 64,
+      "description": "Slot pratinjau ruangan 1 blok terkunci",
+      "nine_slice": null
+    },
+    {
+      "path": "slot/ruangan_2blok_normal.png",
+      "width": 128,
+      "height": 64,
+      "description": "Slot pratinjau ruangan 2 blok normal",
+      "nine_slice": null
+    },
+    {
+      "path": "slot/ruangan_2blok_terpilih.png",
+      "width": 128,
+      "height": 64,
+      "description": "Slot pratinjau ruangan 2 blok terpilih",
+      "nine_slice": null
+    },
+    {
+      "path": "slot/ruangan_2blok_terkunci.png",
+      "width": 128,
+      "height": 64,
+      "description": "Slot pratinjau ruangan 2 blok terkunci",
+      "nine_slice": null
+    },
+    {
+      "path": "slot/ruangan_3blok_normal.png",
+      "width": 192,
+      "height": 64,
+      "description": "Slot pratinjau ruangan 3 blok normal",
+      "nine_slice": null
+    },
+    {
+      "path": "slot/ruangan_3blok_terpilih.png",
+      "width": 192,
+      "height": 64,
+      "description": "Slot pratinjau ruangan 3 blok terpilih",
+      "nine_slice": null
+    },
+    {
+      "path": "slot/ruangan_3blok_terkunci.png",
+      "width": 192,
+      "height": 64,
+      "description": "Slot pratinjau ruangan 3 blok terkunci",
+      "nine_slice": null
+    },
+    {
+      "path": "slot/ruangan_4blok_normal.png",
+      "width": 256,
+      "height": 64,
+      "description": "Slot pratinjau ruangan 4 blok normal",
+      "nine_slice": null
+    },
+    {
+      "path": "slot/ruangan_4blok_terpilih.png",
+      "width": 256,
+      "height": 64,
+      "description": "Slot pratinjau ruangan 4 blok terpilih",
+      "nine_slice": null
+    },
+    {
+      "path": "slot/ruangan_4blok_terkunci.png",
+      "width": 256,
+      "height": 64,
+      "description": "Slot pratinjau ruangan 4 blok terkunci",
+      "nine_slice": null
+    },
+    {
+      "path": "kartu/item_normal.png",
+      "width": 96,
+      "height": 128,
+      "description": "Kartu item_normal",
+      "nine_slice": {
+        "left": 16,
+        "top": 16,
+        "right": 16,
+        "bottom": 16
+      }
+    },
+    {
+      "path": "kartu/item_terpilih.png",
+      "width": 96,
+      "height": 128,
+      "description": "Kartu item_terpilih",
+      "nine_slice": {
+        "left": 16,
+        "top": 16,
+        "right": 16,
+        "bottom": 16
+      }
+    },
+    {
+      "path": "kartu/item_terkunci.png",
+      "width": 96,
+      "height": 128,
+      "description": "Kartu item_terkunci",
+      "nine_slice": {
+        "left": 16,
+        "top": 16,
+        "right": 16,
+        "bottom": 16
+      }
+    },
+    {
+      "path": "kartu/kategori.png",
+      "width": 112,
+      "height": 144,
+      "description": "Kartu kategori",
+      "nine_slice": {
+        "left": 16,
+        "top": 16,
+        "right": 16,
+        "bottom": 16
+      }
+    },
+    {
+      "path": "kartu/toko.png",
+      "width": 144,
+      "height": 120,
+      "description": "Kartu toko",
+      "nine_slice": {
+        "left": 16,
+        "top": 16,
+        "right": 16,
+        "bottom": 16
+      }
+    },
+    {
+      "path": "kartu/hadiah.png",
+      "width": 88,
+      "height": 104,
+      "description": "Kartu hadiah",
+      "nine_slice": {
+        "left": 16,
+        "top": 16,
+        "right": 16,
+        "bottom": 16
+      }
+    },
+    {
+      "path": "kartu/profil.png",
+      "width": 96,
+      "height": 112,
+      "description": "Kartu profil",
+      "nine_slice": {
+        "left": 16,
+        "top": 16,
+        "right": 16,
+        "bottom": 16
+      }
+    },
+    {
+      "path": "daftar/baris_normal.png",
+      "width": 256,
+      "height": 48,
+      "description": "Baris daftar normal",
+      "nine_slice": {
+        "left": 16,
+        "top": 16,
+        "right": 16,
+        "bottom": 16
+      }
+    },
+    {
+      "path": "daftar/baris_selang_seling.png",
+      "width": 256,
+      "height": 48,
+      "description": "Baris daftar selang_seling",
+      "nine_slice": {
+        "left": 16,
+        "top": 16,
+        "right": 16,
+        "bottom": 16
+      }
+    },
+    {
+      "path": "daftar/baris_terpilih.png",
+      "width": 256,
+      "height": 48,
+      "description": "Baris daftar terpilih",
+      "nine_slice": {
+        "left": 16,
+        "top": 16,
+        "right": 16,
+        "bottom": 16
+      }
+    },
+    {
+      "path": "daftar/baris_gelap.png",
+      "width": 256,
+      "height": 48,
+      "description": "Baris daftar gelap",
+      "nine_slice": {
+        "left": 16,
+        "top": 16,
+        "right": 16,
+        "bottom": 16
+      }
+    },
+    {
+      "path": "daftar/baris_nonaktif.png",
+      "width": 256,
+      "height": 48,
+      "description": "Baris daftar nonaktif",
+      "nine_slice": {
+        "left": 16,
+        "top": 16,
+        "right": 16,
+        "bottom": 16
+      }
+    },
+    {
+      "path": "notifikasi/berhasil.png",
+      "width": 224,
+      "height": 42,
+      "description": "Notifikasi kosong berhasil",
+      "nine_slice": {
+        "left": 16,
+        "top": 16,
+        "right": 16,
+        "bottom": 16
+      }
+    },
+    {
+      "path": "notifikasi/peringatan.png",
+      "width": 224,
+      "height": 42,
+      "description": "Notifikasi kosong peringatan",
+      "nine_slice": {
+        "left": 16,
+        "top": 16,
+        "right": 16,
+        "bottom": 16
+      }
+    },
+    {
+      "path": "notifikasi/informasi.png",
+      "width": 224,
+      "height": 42,
+      "description": "Notifikasi kosong informasi",
+      "nine_slice": {
+        "left": 16,
+        "top": 16,
+        "right": 16,
+        "bottom": 16
+      }
+    },
+    {
+      "path": "notifikasi/hadiah.png",
+      "width": 224,
+      "height": 42,
+      "description": "Notifikasi kosong hadiah",
+      "nine_slice": {
+        "left": 16,
+        "top": 16,
+        "right": 16,
+        "bottom": 16
+      }
+    },
+    {
+      "path": "dialog/isi.png",
+      "width": 288,
+      "height": 104,
+      "description": "Isi dialog tanpa ekor",
+      "nine_slice": {
+        "left": 24,
+        "top": 24,
+        "right": 24,
+        "bottom": 24
+      }
+    },
+    {
+      "path": "dialog/balon_kiri.png",
+      "width": 304,
+      "height": 112,
+      "description": "Balon dialog dengan ekor kiri",
+      "nine_slice": null
+    },
+    {
+      "path": "dialog/balon_kanan.png",
+      "width": 304,
+      "height": 112,
+      "description": "Balon dialog dengan ekor kanan",
+      "nine_slice": null
+    },
+    {
+      "path": "dialog/nama.png",
+      "width": 144,
+      "height": 34,
+      "description": "Wadah nama pembicara",
+      "nine_slice": {
+        "left": 12,
+        "top": 12,
+        "right": 12,
+        "bottom": 12
+      }
+    },
+    {
+      "path": "kontrol/tutup.png",
+      "width": 40,
+      "height": 40,
+      "description": "Kontrol tutup",
+      "nine_slice": null
+    },
+    {
+      "path": "kontrol/bantuan.png",
+      "width": 40,
+      "height": 40,
+      "description": "Kontrol bantuan",
+      "nine_slice": null
+    },
+    {
+      "path": "kontrol/peringatan.png",
+      "width": 40,
+      "height": 40,
+      "description": "Kontrol peringatan",
+      "nine_slice": null
+    },
+    {
+      "path": "kontrol/konfirmasi.png",
+      "width": 40,
+      "height": 40,
+      "description": "Kontrol konfirmasi",
+      "nine_slice": null
+    },
+    {
+      "path": "kontrol/halaman_kiri.png",
+      "width": 36,
+      "height": 36,
+      "description": "Panah halaman kiri",
+      "nine_slice": null
+    },
+    {
+      "path": "kontrol/halaman_kanan.png",
+      "width": 36,
+      "height": 36,
+      "description": "Panah halaman kanan",
+      "nine_slice": null
+    },
+    {
+      "path": "kontrol/titik_aktif.png",
+      "width": 16,
+      "height": 16,
+      "description": "Indikator halaman aktif",
+      "nine_slice": null
+    },
+    {
+      "path": "kontrol/titik_normal.png",
+      "width": 16,
+      "height": 16,
+      "description": "Indikator halaman normal",
+      "nine_slice": null
+    },
+    {
+      "path": "kontrol/toggle_nonaktif.png",
+      "width": 64,
+      "height": 32,
+      "description": "Toggle nonaktif",
+      "nine_slice": null
+    },
+    {
+      "path": "kontrol/checkbox_nonaktif.png",
+      "width": 32,
+      "height": 32,
+      "description": "Checkbox nonaktif",
+      "nine_slice": null
+    },
+    {
+      "path": "kontrol/toggle_aktif.png",
+      "width": 64,
+      "height": 32,
+      "description": "Toggle aktif",
+      "nine_slice": null
+    },
+    {
+      "path": "kontrol/checkbox_aktif.png",
+      "width": 32,
+      "height": 32,
+      "description": "Checkbox aktif",
+      "nine_slice": null
+    },
+    {
+      "path": "ornamen/krem_lebar.png",
+      "width": 147,
+      "height": 101,
+      "description": "Bingkai ilustrasi krem lebar",
+      "nine_slice": null,
+      "source": "potongan ilustrasi; tidak untuk nine-slice"
+    },
+    {
+      "path": "ornamen/krem_persegi.png",
+      "width": 106,
+      "height": 101,
+      "description": "Bingkai ilustrasi krem persegi",
+      "nine_slice": null,
+      "source": "potongan ilustrasi; tidak untuk nine-slice"
+    },
+    {
+      "path": "ornamen/ungu_bermotif.png",
+      "width": 138,
+      "height": 101,
+      "description": "Bingkai ilustrasi ungu",
+      "nine_slice": null,
+      "source": "potongan ilustrasi; tidak untuk nine-slice"
+    },
+    {
+      "path": "ornamen/kayu_bunga.png",
+      "width": 123,
+      "height": 111,
+      "description": "Papan kayu dengan bunga",
+      "nine_slice": null,
+      "source": "potongan ilustrasi; tidak untuk nine-slice"
+    },
+    {
+      "path": "ornamen/papan_gantung.png",
+      "width": 64,
+      "height": 102,
+      "description": "Papan vertikal",
+      "nine_slice": null,
+      "source": "potongan ilustrasi; tidak untuk nine-slice"
+    },
+    {
+      "path": "ornamen/panji_merah.png",
+      "width": 52,
+      "height": 115,
+      "description": "Panji dekoratif merah",
+      "nine_slice": null,
+      "source": "potongan ilustrasi; tidak untuk nine-slice"
+    },
+    {
+      "path": "ornamen/panji_ungu.png",
+      "width": 49,
+      "height": 115,
+      "description": "Panji dekoratif ungu",
+      "nine_slice": null,
+      "source": "potongan ilustrasi; tidak untuk nine-slice"
+    }
+  ],
+  "nine_slice_note": "Nilai inset dalam piksel sumber; tidak berlaku pada panel dengan ornamen tengah atau ikon. Gunakan ukuran tujuan minimal dua kali inset + 1."
+}

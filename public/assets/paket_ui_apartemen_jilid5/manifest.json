@@ -1,0 +1,1208 @@
+{
+  "block_px": 128,
+  "nine_slice_order": "left,top,right,bottom",
+  "assets": [
+    {
+      "file": "ikon/bangun.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ikon/pindah.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ikon/bongkar.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ikon/renovasi.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ikon/upgrade.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ikon/putar.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ikon/helm.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ikon/kerucut.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ikon/pagar_proyek.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ikon/cetak_biru.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ikon/gulungan_rencana.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ikon/peringatan.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ikon/bata.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ikon/kayu.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ikon/baja.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ikon/cat.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ikon/roda_gigi.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ikon/derek.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ikon/valid.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ikon/batal.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ikon/perhatian.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ikon/terkunci.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ikon/terbuka.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ikon/ulang.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ikon/dasar_lantai.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ikon/tambah_lantai.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ikon/pintu_masuk.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ikon/atap.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ikon/lift.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ikon/tangga.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ikon/daftar_tugas.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ikon/jam.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ikon/biaya.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ikon/pemeliharaan.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ikon/meteran.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ikon/perancah.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "tombol/bangun_normal.png",
+      "width": 96,
+      "height": 96,
+      "state": "normal"
+    },
+    {
+      "file": "tombol/bangun_aktif.png",
+      "width": 96,
+      "height": 96,
+      "state": "aktif"
+    },
+    {
+      "file": "tombol/bangun_nonaktif.png",
+      "width": 96,
+      "height": 96,
+      "state": "nonaktif"
+    },
+    {
+      "file": "tombol/pindah_normal.png",
+      "width": 96,
+      "height": 96,
+      "state": "normal"
+    },
+    {
+      "file": "tombol/pindah_aktif.png",
+      "width": 96,
+      "height": 96,
+      "state": "aktif"
+    },
+    {
+      "file": "tombol/pindah_nonaktif.png",
+      "width": 96,
+      "height": 96,
+      "state": "nonaktif"
+    },
+    {
+      "file": "tombol/bongkar_normal.png",
+      "width": 96,
+      "height": 96,
+      "state": "normal"
+    },
+    {
+      "file": "tombol/bongkar_aktif.png",
+      "width": 96,
+      "height": 96,
+      "state": "aktif"
+    },
+    {
+      "file": "tombol/bongkar_nonaktif.png",
+      "width": 96,
+      "height": 96,
+      "state": "nonaktif"
+    },
+    {
+      "file": "tombol/renovasi_normal.png",
+      "width": 96,
+      "height": 96,
+      "state": "normal"
+    },
+    {
+      "file": "tombol/renovasi_aktif.png",
+      "width": 96,
+      "height": 96,
+      "state": "aktif"
+    },
+    {
+      "file": "tombol/renovasi_nonaktif.png",
+      "width": 96,
+      "height": 96,
+      "state": "nonaktif"
+    },
+    {
+      "file": "tombol/upgrade_normal.png",
+      "width": 96,
+      "height": 96,
+      "state": "normal"
+    },
+    {
+      "file": "tombol/upgrade_aktif.png",
+      "width": 96,
+      "height": 96,
+      "state": "aktif"
+    },
+    {
+      "file": "tombol/upgrade_nonaktif.png",
+      "width": 96,
+      "height": 96,
+      "state": "nonaktif"
+    },
+    {
+      "file": "tombol/putar_normal.png",
+      "width": 96,
+      "height": 96,
+      "state": "normal"
+    },
+    {
+      "file": "tombol/putar_aktif.png",
+      "width": 96,
+      "height": 96,
+      "state": "aktif"
+    },
+    {
+      "file": "tombol/putar_nonaktif.png",
+      "width": 96,
+      "height": 96,
+      "state": "nonaktif"
+    },
+    {
+      "file": "tombol/batal_normal.png",
+      "width": 96,
+      "height": 96,
+      "state": "normal"
+    },
+    {
+      "file": "tombol/batal_aktif.png",
+      "width": 96,
+      "height": 96,
+      "state": "aktif"
+    },
+    {
+      "file": "tombol/batal_nonaktif.png",
+      "width": 96,
+      "height": 96,
+      "state": "nonaktif"
+    },
+    {
+      "file": "tombol/valid_normal.png",
+      "width": 96,
+      "height": 96,
+      "state": "normal"
+    },
+    {
+      "file": "tombol/valid_aktif.png",
+      "width": 96,
+      "height": 96,
+      "state": "aktif"
+    },
+    {
+      "file": "tombol/valid_nonaktif.png",
+      "width": 96,
+      "height": 96,
+      "state": "nonaktif"
+    },
+    {
+      "file": "tombol/tambah_lantai_normal.png",
+      "width": 96,
+      "height": 96,
+      "state": "normal"
+    },
+    {
+      "file": "tombol/tambah_lantai_aktif.png",
+      "width": 96,
+      "height": 96,
+      "state": "aktif"
+    },
+    {
+      "file": "tombol/tambah_lantai_nonaktif.png",
+      "width": 96,
+      "height": 96,
+      "state": "nonaktif"
+    },
+    {
+      "file": "tombol/pemeliharaan_normal.png",
+      "width": 96,
+      "height": 96,
+      "state": "normal"
+    },
+    {
+      "file": "tombol/pemeliharaan_aktif.png",
+      "width": 96,
+      "height": 96,
+      "state": "aktif"
+    },
+    {
+      "file": "tombol/pemeliharaan_nonaktif.png",
+      "width": 96,
+      "height": 96,
+      "state": "nonaktif"
+    },
+    {
+      "file": "overlay/1x1_kosong.png",
+      "width": 128,
+      "height": 128,
+      "blocks": [
+        1,
+        1
+      ],
+      "state": "kosong"
+    },
+    {
+      "file": "overlay/1x1_valid.png",
+      "width": 128,
+      "height": 128,
+      "blocks": [
+        1,
+        1
+      ],
+      "state": "valid"
+    },
+    {
+      "file": "overlay/1x1_tidak_valid.png",
+      "width": 128,
+      "height": 128,
+      "blocks": [
+        1,
+        1
+      ],
+      "state": "tidak_valid"
+    },
+    {
+      "file": "overlay/1x1_terkunci.png",
+      "width": 128,
+      "height": 128,
+      "blocks": [
+        1,
+        1
+      ],
+      "state": "terkunci"
+    },
+    {
+      "file": "overlay/1x1_dipilih.png",
+      "width": 128,
+      "height": 128,
+      "blocks": [
+        1,
+        1
+      ],
+      "state": "dipilih"
+    },
+    {
+      "file": "overlay/1x1_konstruksi.png",
+      "width": 128,
+      "height": 128,
+      "blocks": [
+        1,
+        1
+      ],
+      "state": "konstruksi"
+    },
+    {
+      "file": "overlay/1x1_pindah.png",
+      "width": 128,
+      "height": 128,
+      "blocks": [
+        1,
+        1
+      ],
+      "state": "pindah"
+    },
+    {
+      "file": "overlay/1x1_renovasi.png",
+      "width": 128,
+      "height": 128,
+      "blocks": [
+        1,
+        1
+      ],
+      "state": "renovasi"
+    },
+    {
+      "file": "overlay/1x1_upgrade.png",
+      "width": 128,
+      "height": 128,
+      "blocks": [
+        1,
+        1
+      ],
+      "state": "upgrade"
+    },
+    {
+      "file": "overlay/2x1_kosong.png",
+      "width": 256,
+      "height": 128,
+      "blocks": [
+        2,
+        1
+      ],
+      "state": "kosong"
+    },
+    {
+      "file": "overlay/2x1_valid.png",
+      "width": 256,
+      "height": 128,
+      "blocks": [
+        2,
+        1
+      ],
+      "state": "valid"
+    },
+    {
+      "file": "overlay/2x1_tidak_valid.png",
+      "width": 256,
+      "height": 128,
+      "blocks": [
+        2,
+        1
+      ],
+      "state": "tidak_valid"
+    },
+    {
+      "file": "overlay/2x1_terkunci.png",
+      "width": 256,
+      "height": 128,
+      "blocks": [
+        2,
+        1
+      ],
+      "state": "terkunci"
+    },
+    {
+      "file": "overlay/2x1_dipilih.png",
+      "width": 256,
+      "height": 128,
+      "blocks": [
+        2,
+        1
+      ],
+      "state": "dipilih"
+    },
+    {
+      "file": "overlay/2x1_konstruksi.png",
+      "width": 256,
+      "height": 128,
+      "blocks": [
+        2,
+        1
+      ],
+      "state": "konstruksi"
+    },
+    {
+      "file": "overlay/2x1_pindah.png",
+      "width": 256,
+      "height": 128,
+      "blocks": [
+        2,
+        1
+      ],
+      "state": "pindah"
+    },
+    {
+      "file": "overlay/2x1_renovasi.png",
+      "width": 256,
+      "height": 128,
+      "blocks": [
+        2,
+        1
+      ],
+      "state": "renovasi"
+    },
+    {
+      "file": "overlay/2x1_upgrade.png",
+      "width": 256,
+      "height": 128,
+      "blocks": [
+        2,
+        1
+      ],
+      "state": "upgrade"
+    },
+    {
+      "file": "overlay/3x1_kosong.png",
+      "width": 384,
+      "height": 128,
+      "blocks": [
+        3,
+        1
+      ],
+      "state": "kosong"
+    },
+    {
+      "file": "overlay/3x1_valid.png",
+      "width": 384,
+      "height": 128,
+      "blocks": [
+        3,
+        1
+      ],
+      "state": "valid"
+    },
+    {
+      "file": "overlay/3x1_tidak_valid.png",
+      "width": 384,
+      "height": 128,
+      "blocks": [
+        3,
+        1
+      ],
+      "state": "tidak_valid"
+    },
+    {
+      "file": "overlay/3x1_terkunci.png",
+      "width": 384,
+      "height": 128,
+      "blocks": [
+        3,
+        1
+      ],
+      "state": "terkunci"
+    },
+    {
+      "file": "overlay/3x1_dipilih.png",
+      "width": 384,
+      "height": 128,
+      "blocks": [
+        3,
+        1
+      ],
+      "state": "dipilih"
+    },
+    {
+      "file": "overlay/3x1_konstruksi.png",
+      "width": 384,
+      "height": 128,
+      "blocks": [
+        3,
+        1
+      ],
+      "state": "konstruksi"
+    },
+    {
+      "file": "overlay/3x1_pindah.png",
+      "width": 384,
+      "height": 128,
+      "blocks": [
+        3,
+        1
+      ],
+      "state": "pindah"
+    },
+    {
+      "file": "overlay/3x1_renovasi.png",
+      "width": 384,
+      "height": 128,
+      "blocks": [
+        3,
+        1
+      ],
+      "state": "renovasi"
+    },
+    {
+      "file": "overlay/3x1_upgrade.png",
+      "width": 384,
+      "height": 128,
+      "blocks": [
+        3,
+        1
+      ],
+      "state": "upgrade"
+    },
+    {
+      "file": "overlay/4x1_kosong.png",
+      "width": 512,
+      "height": 128,
+      "blocks": [
+        4,
+        1
+      ],
+      "state": "kosong"
+    },
+    {
+      "file": "overlay/4x1_valid.png",
+      "width": 512,
+      "height": 128,
+      "blocks": [
+        4,
+        1
+      ],
+      "state": "valid"
+    },
+    {
+      "file": "overlay/4x1_tidak_valid.png",
+      "width": 512,
+      "height": 128,
+      "blocks": [
+        4,
+        1
+      ],
+      "state": "tidak_valid"
+    },
+    {
+      "file": "overlay/4x1_terkunci.png",
+      "width": 512,
+      "height": 128,
+      "blocks": [
+        4,
+        1
+      ],
+      "state": "terkunci"
+    },
+    {
+      "file": "overlay/4x1_dipilih.png",
+      "width": 512,
+      "height": 128,
+      "blocks": [
+        4,
+        1
+      ],
+      "state": "dipilih"
+    },
+    {
+      "file": "overlay/4x1_konstruksi.png",
+      "width": 512,
+      "height": 128,
+      "blocks": [
+        4,
+        1
+      ],
+      "state": "konstruksi"
+    },
+    {
+      "file": "overlay/4x1_pindah.png",
+      "width": 512,
+      "height": 128,
+      "blocks": [
+        4,
+        1
+      ],
+      "state": "pindah"
+    },
+    {
+      "file": "overlay/4x1_renovasi.png",
+      "width": 512,
+      "height": 128,
+      "blocks": [
+        4,
+        1
+      ],
+      "state": "renovasi"
+    },
+    {
+      "file": "overlay/4x1_upgrade.png",
+      "width": 512,
+      "height": 128,
+      "blocks": [
+        4,
+        1
+      ],
+      "state": "upgrade"
+    },
+    {
+      "file": "overlay/2x2_kosong.png",
+      "width": 256,
+      "height": 256,
+      "blocks": [
+        2,
+        2
+      ],
+      "state": "kosong"
+    },
+    {
+      "file": "overlay/2x2_valid.png",
+      "width": 256,
+      "height": 256,
+      "blocks": [
+        2,
+        2
+      ],
+      "state": "valid"
+    },
+    {
+      "file": "overlay/2x2_tidak_valid.png",
+      "width": 256,
+      "height": 256,
+      "blocks": [
+        2,
+        2
+      ],
+      "state": "tidak_valid"
+    },
+    {
+      "file": "overlay/2x2_terkunci.png",
+      "width": 256,
+      "height": 256,
+      "blocks": [
+        2,
+        2
+      ],
+      "state": "terkunci"
+    },
+    {
+      "file": "overlay/2x2_dipilih.png",
+      "width": 256,
+      "height": 256,
+      "blocks": [
+        2,
+        2
+      ],
+      "state": "dipilih"
+    },
+    {
+      "file": "overlay/2x2_konstruksi.png",
+      "width": 256,
+      "height": 256,
+      "blocks": [
+        2,
+        2
+      ],
+      "state": "konstruksi"
+    },
+    {
+      "file": "overlay/2x2_pindah.png",
+      "width": 256,
+      "height": 256,
+      "blocks": [
+        2,
+        2
+      ],
+      "state": "pindah"
+    },
+    {
+      "file": "overlay/2x2_renovasi.png",
+      "width": 256,
+      "height": 256,
+      "blocks": [
+        2,
+        2
+      ],
+      "state": "renovasi"
+    },
+    {
+      "file": "overlay/2x2_upgrade.png",
+      "width": 256,
+      "height": 256,
+      "blocks": [
+        2,
+        2
+      ],
+      "state": "upgrade"
+    },
+    {
+      "file": "overlay/3x2_kosong.png",
+      "width": 384,
+      "height": 256,
+      "blocks": [
+        3,
+        2
+      ],
+      "state": "kosong"
+    },
+    {
+      "file": "overlay/3x2_valid.png",
+      "width": 384,
+      "height": 256,
+      "blocks": [
+        3,
+        2
+      ],
+      "state": "valid"
+    },
+    {
+      "file": "overlay/3x2_tidak_valid.png",
+      "width": 384,
+      "height": 256,
+      "blocks": [
+        3,
+        2
+      ],
+      "state": "tidak_valid"
+    },
+    {
+      "file": "overlay/3x2_terkunci.png",
+      "width": 384,
+      "height": 256,
+      "blocks": [
+        3,
+        2
+      ],
+      "state": "terkunci"
+    },
+    {
+      "file": "overlay/3x2_dipilih.png",
+      "width": 384,
+      "height": 256,
+      "blocks": [
+        3,
+        2
+      ],
+      "state": "dipilih"
+    },
+    {
+      "file": "overlay/3x2_konstruksi.png",
+      "width": 384,
+      "height": 256,
+      "blocks": [
+        3,
+        2
+      ],
+      "state": "konstruksi"
+    },
+    {
+      "file": "overlay/3x2_pindah.png",
+      "width": 384,
+      "height": 256,
+      "blocks": [
+        3,
+        2
+      ],
+      "state": "pindah"
+    },
+    {
+      "file": "overlay/3x2_renovasi.png",
+      "width": 384,
+      "height": 256,
+      "blocks": [
+        3,
+        2
+      ],
+      "state": "renovasi"
+    },
+    {
+      "file": "overlay/3x2_upgrade.png",
+      "width": 384,
+      "height": 256,
+      "blocks": [
+        3,
+        2
+      ],
+      "state": "upgrade"
+    },
+    {
+      "file": "lantai/normal.png",
+      "width": 112,
+      "height": 52,
+      "nine_slice": [
+        12,
+        12,
+        12,
+        12
+      ]
+    },
+    {
+      "file": "lantai/aktif.png",
+      "width": 112,
+      "height": 52,
+      "nine_slice": [
+        12,
+        12,
+        12,
+        12
+      ]
+    },
+    {
+      "file": "lantai/terkunci.png",
+      "width": 112,
+      "height": 52,
+      "nine_slice": [
+        12,
+        12,
+        12,
+        12
+      ]
+    },
+    {
+      "file": "lantai/dasar.png",
+      "width": 112,
+      "height": 52,
+      "nine_slice": [
+        12,
+        12,
+        12,
+        12
+      ]
+    },
+    {
+      "file": "lantai/atap.png",
+      "width": 112,
+      "height": 52,
+      "nine_slice": [
+        12,
+        12,
+        12,
+        12
+      ]
+    },
+    {
+      "file": "lantai/tambah.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "lantai/atas.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "lantai/bawah.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "progres/bingkai.png",
+      "width": 320,
+      "height": 32,
+      "nine_slice": [
+        14,
+        12,
+        14,
+        12
+      ]
+    },
+    {
+      "file": "progres/isi_hijau.png",
+      "width": 300,
+      "height": 20,
+      "nine_slice": [
+        8,
+        6,
+        8,
+        6
+      ]
+    },
+    {
+      "file": "progres/isi_biru.png",
+      "width": 300,
+      "height": 20,
+      "nine_slice": [
+        8,
+        6,
+        8,
+        6
+      ]
+    },
+    {
+      "file": "progres/isi_emas.png",
+      "width": 300,
+      "height": 20,
+      "nine_slice": [
+        8,
+        6,
+        8,
+        6
+      ]
+    },
+    {
+      "file": "progres/isi_ungu.png",
+      "width": 300,
+      "height": 20,
+      "nine_slice": [
+        8,
+        6,
+        8,
+        6
+      ]
+    },
+    {
+      "file": "progres/isi_merah.png",
+      "width": 300,
+      "height": 20,
+      "nine_slice": [
+        8,
+        6,
+        8,
+        6
+      ]
+    },
+    {
+      "file": "panel/toolbar.png",
+      "width": 768,
+      "height": 112,
+      "nine_slice": [
+        18,
+        18,
+        18,
+        18
+      ]
+    },
+    {
+      "file": "panel/katalog.png",
+      "width": 640,
+      "height": 384,
+      "nine_slice": [
+        18,
+        18,
+        18,
+        18
+      ]
+    },
+    {
+      "file": "panel/detail_ruangan.png",
+      "width": 360,
+      "height": 448,
+      "nine_slice": [
+        18,
+        18,
+        18,
+        18
+      ]
+    },
+    {
+      "file": "panel/ekspansi_lantai.png",
+      "width": 440,
+      "height": 312,
+      "nine_slice": [
+        18,
+        18,
+        18,
+        18
+      ]
+    },
+    {
+      "file": "panel/konfirmasi.png",
+      "width": 384,
+      "height": 256,
+      "nine_slice": [
+        18,
+        18,
+        18,
+        18
+      ]
+    },
+    {
+      "file": "panel/panel_samping.png",
+      "width": 180,
+      "height": 480,
+      "nine_slice": [
+        18,
+        18,
+        18,
+        18
+      ]
+    },
+    {
+      "file": "notifikasi/berhasil.png",
+      "width": 384,
+      "height": 54,
+      "nine_slice": [
+        56,
+        12,
+        14,
+        12
+      ]
+    },
+    {
+      "file": "notifikasi/gagal.png",
+      "width": 384,
+      "height": 54,
+      "nine_slice": [
+        56,
+        12,
+        14,
+        12
+      ]
+    },
+    {
+      "file": "notifikasi/informasi.png",
+      "width": 384,
+      "height": 54,
+      "nine_slice": [
+        56,
+        12,
+        14,
+        12
+      ]
+    },
+    {
+      "file": "notifikasi/pembangunan.png",
+      "width": 384,
+      "height": 54,
+      "nine_slice": [
+        56,
+        12,
+        14,
+        12
+      ]
+    },
+    {
+      "file": "notifikasi/renovasi.png",
+      "width": 384,
+      "height": 54,
+      "nine_slice": [
+        56,
+        12,
+        14,
+        12
+      ]
+    },
+    {
+      "file": "penanda/kosong.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "penanda/valid.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "penanda/tidak_valid.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "penanda/terkunci.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "penanda/dipilih.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "penanda/konstruksi.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "penanda/pindah.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "penanda/renovasi.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "penanda/upgrade.png",
+      "width": 64,
+      "height": 64
+    }
+  ]
+}

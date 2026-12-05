@@ -1,0 +1,60 @@
+nama_berkas,jumlah_blok,resolusi_standar,resolusi_2x,dimensi_crop_sumber,sumber
+ruang_tunggu.png,1,128x128,256x256,173x165,lembar fasilitas persegi
+ruang_relaksasi.png,1,128x128,256x256,172x165,lembar fasilitas persegi
+lounge.png,1,128x128,256x256,173x165,lembar fasilitas persegi
+ruang_baca.png,1,128x128,256x256,173x165,lembar fasilitas persegi
+ruang_kerja_bersama.png,1,128x128,256x256,172x165,lembar fasilitas persegi
+ruang_rapat.png,1,128x128,256x256,171x165,lembar fasilitas persegi
+pusat_informasi.png,1,128x128,256x256,171x165,lembar fasilitas persegi
+loker_penyimpanan.png,1,128x128,256x256,172x165,lembar fasilitas persegi
+klinik_mini.png,1,128x128,256x256,173x165,lembar fasilitas persegi
+apotek_mini.png,1,128x128,256x256,172x165,lembar fasilitas persegi
+ruang_ibu_dan_anak.png,1,128x128,256x256,173x165,lembar fasilitas persegi
+musala.png,1,128x128,256x256,173x165,lembar fasilitas persegi
+toilet.png,1,128x128,256x256,172x165,lembar fasilitas persegi
+kamar_mandi.png,1,128x128,256x256,171x165,lembar fasilitas persegi
+ruang_ganti.png,1,128x128,256x256,171x165,lembar fasilitas persegi
+ruang_laundry.png,1,128x128,256x256,172x165,lembar fasilitas persegi
+gym_mini.png,1,128x128,256x256,173x165,lembar fasilitas persegi
+yoga_dan_meditasi.png,1,128x128,256x256,172x165,lembar fasilitas persegi
+spa_dan_pijat.png,1,128x128,256x256,173x165,lembar fasilitas persegi
+sauna.png,1,128x128,256x256,173x165,lembar fasilitas persegi
+kolam_air_hangat.png,1,128x128,256x256,172x165,lembar fasilitas persegi
+karaoke_mini.png,1,128x128,256x256,171x165,lembar fasilitas persegi
+bioskop_mini.png,1,128x128,256x256,171x165,lembar fasilitas persegi
+ruang_gim.png,1,128x128,256x256,172x165,lembar fasilitas persegi
+ruang_musik.png,1,128x128,256x256,173x165,lembar fasilitas persegi
+ruang_seni.png,1,128x128,256x256,172x165,lembar fasilitas persegi
+ruang_hobi.png,1,128x128,256x256,173x165,lembar fasilitas persegi
+taman_indoor.png,1,128x128,256x256,173x165,lembar fasilitas persegi
+kebun_hidroponik.png,1,128x128,256x256,172x165,lembar fasilitas persegi
+ruang_serbaguna.png,1,128x128,256x256,171x165,lembar fasilitas persegi
+ruang_event.png,1,128x128,256x256,171x165,lembar fasilitas persegi
+observatorium.png,1,128x128,256x256,172x165,lembar fasilitas persegi
+sudut_kursi_santai.png,1,128x128,256x256,121x134,lembar awal yang disetujui
+sudut_sofa.png,1,128x128,256x256,121x134,lembar awal yang disetujui
+sudut_baca.png,1,128x128,256x256,120x134,lembar awal yang disetujui
+sudut_tanaman.png,1,128x128,256x256,119x134,lembar awal yang disetujui
+sudut_air_minum.png,1,128x128,256x256,119x134,lembar awal yang disetujui
+vending.png,1,128x128,256x256,120x134,lembar awal yang disetujui
+kursi_pijat.png,1,128x128,256x256,119x134,lembar awal yang disetujui
+air_mancur_ornamental.png,1,128x128,256x256,119x134,lembar awal yang disetujui
+ruang_tunggu_modern.png,2,256x128,512x256,617x300,lembar 2 blok
+lounge_sofa.png,2,256x128,512x256,616x300,lembar 2 blok
+lounge_perpustakaan.png,2,256x128,512x256,617x300,lembar 2 blok
+ruang_minuman.png,2,256x128,512x256,616x300,lembar 2 blok
+ruang_meditasi_zen.png,2,256x128,512x256,617x299,lembar 2 blok
+taman_air_terjun.png,2,256x128,512x256,616x299,lembar 2 blok
+relaksasi_kursi_pijat.png,2,256x128,512x256,617x300,lembar 2 blok
+lounge_vip.png,2,256x128,512x256,616x300,lembar 2 blok
+ruang_tunggu_klasik.png,3,384x128,768x256,326x119,lembar awal yang disetujui
+ruang_santai_sofa.png,3,384x128,768x256,326x119,lembar awal yang disetujui
+lounge_lengkung_bunga.png,3,384x128,768x256,326x119,lembar awal yang disetujui
+ruang_baca_santai.png,3,384x128,768x256,326x120,lembar awal yang disetujui
+ruang_teh_dan_kopi.png,3,384x128,768x256,326x120,lembar awal yang disetujui
+ruang_relaksasi_jepang.png,3,384x128,768x256,326x120,lembar awal yang disetujui
+ruang_tunggu_luas.png,4,512x128,1024x256,505x108,lembar awal yang disetujui
+ruang_baca_luas.png,4,512x128,1024x256,504x108,lembar awal yang disetujui
+lounge_keluarga.png,4,512x128,1024x256,505x109,lembar awal yang disetujui
+lounge_taman_kaca.png,4,512x128,1024x256,504x109,lembar awal yang disetujui
+lounge_eksekutif.png,4,512x128,1024x256,505x101,lembar awal yang disetujui

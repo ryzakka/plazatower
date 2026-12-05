@@ -1,0 +1,69 @@
+berkas,lebar,tinggi,catatan
+standar/lift/prioritas/komponen/bingkai_depan.png,128,128,Komponen lift 1 blok
+2x/lift/prioritas/komponen/bingkai_depan.png,256,256,Komponen lift 1 blok; upscale 2x
+standar/lift/prioritas/komponen/interior_di_balik_pintu.png,128,128,Komponen lift 1 blok
+2x/lift/prioritas/komponen/interior_di_balik_pintu.png,256,256,Komponen lift 1 blok; upscale 2x
+standar/lift/prioritas/komponen/kabin_terpisah.png,128,128,Komponen lift 1 blok
+2x/lift/prioritas/komponen/kabin_terpisah.png,256,256,Komponen lift 1 blok; upscale 2x
+standar/lift/prioritas/komponen/pintu_kiri.png,128,128,Lapisan pintu transparan; geser dan klip pada portal
+2x/lift/prioritas/komponen/pintu_kiri.png,256,256,Lapisan pintu transparan; geser dan klip pada portal; upscale 2x
+standar/lift/prioritas/komponen/pintu_kanan.png,128,128,Lapisan pintu transparan; geser dan klip pada portal
+2x/lift/prioritas/komponen/pintu_kanan.png,256,256,Lapisan pintu transparan; geser dan klip pada portal; upscale 2x
+standar/lift/prioritas/frame/pintu_00.png,128,128,Pintu terbuka 0 persen
+2x/lift/prioritas/frame/pintu_00.png,256,256,Pintu terbuka 0 persen; upscale 2x
+standar/lift/prioritas/frame/pintu_01.png,128,128,Pintu terbuka 20 persen
+2x/lift/prioritas/frame/pintu_01.png,256,256,Pintu terbuka 20 persen; upscale 2x
+standar/lift/prioritas/frame/pintu_02.png,128,128,Pintu terbuka 40 persen
+2x/lift/prioritas/frame/pintu_02.png,256,256,Pintu terbuka 40 persen; upscale 2x
+standar/lift/prioritas/frame/pintu_03.png,128,128,Pintu terbuka 60 persen
+2x/lift/prioritas/frame/pintu_03.png,256,256,Pintu terbuka 60 persen; upscale 2x
+standar/lift/prioritas/frame/pintu_04.png,128,128,Pintu terbuka 80 persen
+2x/lift/prioritas/frame/pintu_04.png,256,256,Pintu terbuka 80 persen; upscale 2x
+standar/lift/prioritas/frame/pintu_05.png,128,128,Pintu terbuka 100 persen
+2x/lift/prioritas/frame/pintu_05.png,256,256,Pintu terbuka 100 persen; upscale 2x
+standar/lift/prioritas/komponen/poros_1_blok.png,128,128,Modul poros; motif sama untuk dua kelas
+2x/lift/prioritas/komponen/poros_1_blok.png,256,256,Modul poros; motif sama untuk dua kelas; upscale 2x
+standar/lift/biasa/komponen/bingkai_depan.png,128,128,Komponen lift 1 blok
+2x/lift/biasa/komponen/bingkai_depan.png,256,256,Komponen lift 1 blok; upscale 2x
+standar/lift/biasa/komponen/interior_di_balik_pintu.png,128,128,Komponen lift 1 blok
+2x/lift/biasa/komponen/interior_di_balik_pintu.png,256,256,Komponen lift 1 blok; upscale 2x
+standar/lift/biasa/komponen/kabin_terpisah.png,128,128,Komponen lift 1 blok
+2x/lift/biasa/komponen/kabin_terpisah.png,256,256,Komponen lift 1 blok; upscale 2x
+standar/lift/biasa/komponen/pintu_kiri.png,128,128,Lapisan pintu transparan; geser dan klip pada portal
+2x/lift/biasa/komponen/pintu_kiri.png,256,256,Lapisan pintu transparan; geser dan klip pada portal; upscale 2x
+standar/lift/biasa/komponen/pintu_kanan.png,128,128,Lapisan pintu transparan; geser dan klip pada portal
+2x/lift/biasa/komponen/pintu_kanan.png,256,256,Lapisan pintu transparan; geser dan klip pada portal; upscale 2x
+standar/lift/biasa/frame/pintu_00.png,128,128,Pintu terbuka 0 persen
+2x/lift/biasa/frame/pintu_00.png,256,256,Pintu terbuka 0 persen; upscale 2x
+standar/lift/biasa/frame/pintu_01.png,128,128,Pintu terbuka 20 persen
+2x/lift/biasa/frame/pintu_01.png,256,256,Pintu terbuka 20 persen; upscale 2x
+standar/lift/biasa/frame/pintu_02.png,128,128,Pintu terbuka 40 persen
+2x/lift/biasa/frame/pintu_02.png,256,256,Pintu terbuka 40 persen; upscale 2x
+standar/lift/biasa/frame/pintu_03.png,128,128,Pintu terbuka 60 persen
+2x/lift/biasa/frame/pintu_03.png,256,256,Pintu terbuka 60 persen; upscale 2x
+standar/lift/biasa/frame/pintu_04.png,128,128,Pintu terbuka 80 persen
+2x/lift/biasa/frame/pintu_04.png,256,256,Pintu terbuka 80 persen; upscale 2x
+standar/lift/biasa/frame/pintu_05.png,128,128,Pintu terbuka 100 persen
+2x/lift/biasa/frame/pintu_05.png,256,256,Pintu terbuka 100 persen; upscale 2x
+standar/lift/biasa/komponen/poros_1_blok.png,128,128,Modul poros; motif sama untuk dua kelas
+2x/lift/biasa/komponen/poros_1_blok.png,256,256,Modul poros; motif sama untuk dua kelas; upscale 2x
+standar/tangga/batu_kanan.png,256,256,Tangga diagonal; kanvas transparan 2x2 blok; posisi akhir lintasan perlu kalibrasi di gim
+2x/tangga/batu_kanan.png,512,512,Tangga diagonal; kanvas transparan 2x2 blok; posisi akhir lintasan perlu kalibrasi di gim; upscale 2x
+standar/tangga/batu_kiri.png,256,256,Tangga diagonal; kanvas transparan 2x2 blok; posisi akhir lintasan perlu kalibrasi di gim
+2x/tangga/batu_kiri.png,512,512,Tangga diagonal; kanvas transparan 2x2 blok; posisi akhir lintasan perlu kalibrasi di gim; upscale 2x
+standar/tangga/klasik_kanan.png,256,256,Tangga diagonal; kanvas transparan 2x2 blok; posisi akhir lintasan perlu kalibrasi di gim
+2x/tangga/klasik_kanan.png,512,512,Tangga diagonal; kanvas transparan 2x2 blok; posisi akhir lintasan perlu kalibrasi di gim; upscale 2x
+standar/tangga/klasik_kiri.png,256,256,Tangga diagonal; kanvas transparan 2x2 blok; posisi akhir lintasan perlu kalibrasi di gim
+2x/tangga/klasik_kiri.png,512,512,Tangga diagonal; kanvas transparan 2x2 blok; posisi akhir lintasan perlu kalibrasi di gim; upscale 2x
+standar/tangga/prioritas_kanan.png,256,256,Tangga diagonal; kanvas transparan 2x2 blok; posisi akhir lintasan perlu kalibrasi di gim
+2x/tangga/prioritas_kanan.png,512,512,Tangga diagonal; kanvas transparan 2x2 blok; posisi akhir lintasan perlu kalibrasi di gim; upscale 2x
+standar/tangga/prioritas_kiri.png,256,256,Tangga diagonal; kanvas transparan 2x2 blok; posisi akhir lintasan perlu kalibrasi di gim
+2x/tangga/prioritas_kiri.png,512,512,Tangga diagonal; kanvas transparan 2x2 blok; posisi akhir lintasan perlu kalibrasi di gim; upscale 2x
+standar/eskalator/biasa_kanan.png,384,256,Bingkai/visual eskalator statis; 3x2 blok transparan; animasi langkah belum dibuat
+2x/eskalator/biasa_kanan.png,768,512,Bingkai/visual eskalator statis; 3x2 blok transparan; animasi langkah belum dibuat; upscale 2x
+standar/eskalator/biasa_kiri.png,384,256,Bingkai/visual eskalator statis; 3x2 blok transparan; animasi langkah belum dibuat
+2x/eskalator/biasa_kiri.png,768,512,Bingkai/visual eskalator statis; 3x2 blok transparan; animasi langkah belum dibuat; upscale 2x
+standar/eskalator/prioritas_kanan.png,384,256,Bingkai/visual eskalator statis; 3x2 blok transparan; animasi langkah belum dibuat
+2x/eskalator/prioritas_kanan.png,768,512,Bingkai/visual eskalator statis; 3x2 blok transparan; animasi langkah belum dibuat; upscale 2x
+standar/eskalator/prioritas_kiri.png,384,256,Bingkai/visual eskalator statis; 3x2 blok transparan; animasi langkah belum dibuat
+2x/eskalator/prioritas_kiri.png,768,512,Bingkai/visual eskalator statis; 3x2 blok transparan; animasi langkah belum dibuat; upscale 2x

@@ -1,0 +1,22 @@
+import {architectureDetails} from '../src/architecture-detail';
+import {buildingShell,SHELL_PADDING} from '../src/building-shell';
+import {sampleEntryJourney} from '../src/entry-motion';
+import {journey,sampleJourney} from '../src/tower-motion';
+import {landmarkDetails} from '../src/landmark-detail';
+const ok=(c:unknown,n:string)=>{if(!c)throw Error(n);console.log('PASS immersion plus '+n);};
+const one=[{x:0,f:0}],row=[{x:0,f:0},{x:1,f:0},{x:2,f:0}];
+ok(architectureDetails([]).length===0,'empty land has no detail');
+ok(JSON.stringify(architectureDetails([...one,...one]))===JSON.stringify(architectureDetails(one)),'deduplicates');
+ok(architectureDetails(row).some(r=>r.y< -128-40),'wide roof pediment');
+ok(!architectureDetails(one).some(r=>r.y< -128-40),'narrow roof has no pediment');
+ok(!architectureDetails([{x:0,f:-1}]).some(r=>r.y<0),'basement has no roof ornament');
+ok(buildingShell(row).every(r=>r.x>=-SHELL_PADDING.left&&r.x+r.w<=384+SHELL_PADDING.right&&r.y>=-128-SHELL_PADDING.top&&r.y+r.h<=SHELL_PADDING.bottom),'detail bounds fit canvas');
+const j=journey([{x:1,f:0},{x:2,f:0},{x:2,f:1}],(a,b)=>a.f===b.f?'walk':'lift',1000);
+const start=sampleEntryJourney(j,0,true,1);ok(start.streetOffset===25&&start.x>1,'street begins outside entrance');
+const entry=sampleEntryJourney(j,1350,true,1);ok(entry.x===1&&entry.streetOffset===0,'joins route at entrance');
+const back=sampleEntryJourney(j,1350+j.cycle+675,true,-1);ok(back.streetOffset===12.5&&back.x<1&&back.back,'exit moves toward sidewalk');
+ok(sampleEntryJourney(j,500,false,1).x===sampleJourney(j,500).x,'no street for home route');
+ok(sampleEntryJourney(j,500,false,1).streetOffset===0,'indoor vertical position unchanged');
+ok(sampleEntryJourney(j,j.cycle+2700,true,1).streetOffset===25,'loop continuous');
+const canvas={fillStyle:'',fillRect(){rectangles++;}} as unknown as CanvasRenderingContext2D;let rectangles=0;
+for(const id of ['park','monument','library']){rectangles=0;landmarkDetails(canvas,id,'empty',0);const empty=rectangles;rectangles=0;landmarkDetails(canvas,id,'complete',0);ok(rectangles>empty,'distinct completed detail '+id);}

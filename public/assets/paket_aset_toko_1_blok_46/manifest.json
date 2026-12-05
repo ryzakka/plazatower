@@ -1,0 +1,462 @@
+[
+  {
+    "id": "atm",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "ATM reference",
+    "files": {
+      "128": "128px/atm.png",
+      "256": "256px/atm.png"
+    }
+  },
+  {
+    "id": "kios_umum",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/kios_umum.png",
+      "256": "256px/kios_umum.png"
+    }
+  },
+  {
+    "id": "loket_informasi",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/loket_informasi.png",
+      "256": "256px/loket_informasi.png"
+    }
+  },
+  {
+    "id": "toilet",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/toilet.png",
+      "256": "256px/toilet.png"
+    }
+  },
+  {
+    "id": "ruang_keamanan",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/ruang_keamanan.png",
+      "256": "256px/ruang_keamanan.png"
+    }
+  },
+  {
+    "id": "ruang_kebersihan",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/ruang_kebersihan.png",
+      "256": "256px/ruang_kebersihan.png"
+    }
+  },
+  {
+    "id": "gudang",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/gudang.png",
+      "256": "256px/gudang.png"
+    }
+  },
+  {
+    "id": "jasa_reparasi",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/jasa_reparasi.png",
+      "256": "256px/jasa_reparasi.png"
+    }
+  },
+  {
+    "id": "kios_koran",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/kios_koran.png",
+      "256": "256px/kios_koran.png"
+    }
+  },
+  {
+    "id": "mesin_penjual_otomatis",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/mesin_penjual_otomatis.png",
+      "256": "256px/mesin_penjual_otomatis.png"
+    }
+  },
+  {
+    "id": "kios_jajanan",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/kios_jajanan.png",
+      "256": "256px/kios_jajanan.png"
+    }
+  },
+  {
+    "id": "kedai_minuman",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/kedai_minuman.png",
+      "256": "256px/kedai_minuman.png"
+    }
+  },
+  {
+    "id": "kedai_es_krim",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/kedai_es_krim.png",
+      "256": "256px/kedai_es_krim.png"
+    }
+  },
+  {
+    "id": "kios_donat",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/kios_donat.png",
+      "256": "256px/kios_donat.png"
+    }
+  },
+  {
+    "id": "kios_roti",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/kios_roti.png",
+      "256": "256px/kios_roti.png"
+    }
+  },
+  {
+    "id": "kios_kue",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/kios_kue.png",
+      "256": "256px/kios_kue.png"
+    }
+  },
+  {
+    "id": "kios_bunga",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/kios_bunga.png",
+      "256": "256px/kios_bunga.png"
+    }
+  },
+  {
+    "id": "kios_sayuran",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/kios_sayuran.png",
+      "256": "256px/kios_sayuran.png"
+    }
+  },
+  {
+    "id": "kios_buah",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/kios_buah.png",
+      "256": "256px/kios_buah.png"
+    }
+  },
+  {
+    "id": "kios_daging",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/kios_daging.png",
+      "256": "256px/kios_daging.png"
+    }
+  },
+  {
+    "id": "kios_kelontong",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/kios_kelontong.png",
+      "256": "256px/kios_kelontong.png"
+    }
+  },
+  {
+    "id": "kios_alat_tulis",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/kios_alat_tulis.png",
+      "256": "256px/kios_alat_tulis.png"
+    }
+  },
+  {
+    "id": "kios_aksesori",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/kios_aksesori.png",
+      "256": "256px/kios_aksesori.png"
+    }
+  },
+  {
+    "id": "kios_parfum",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/kios_parfum.png",
+      "256": "256px/kios_parfum.png"
+    }
+  },
+  {
+    "id": "kios_kosmetik",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/kios_kosmetik.png",
+      "256": "256px/kios_kosmetik.png"
+    }
+  },
+  {
+    "id": "kios_kacamata",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/kios_kacamata.png",
+      "256": "256px/kios_kacamata.png"
+    }
+  },
+  {
+    "id": "kios_jam_tangan",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/kios_jam_tangan.png",
+      "256": "256px/kios_jam_tangan.png"
+    }
+  },
+  {
+    "id": "kios_ponsel",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/kios_ponsel.png",
+      "256": "256px/kios_ponsel.png"
+    }
+  },
+  {
+    "id": "kios_komik",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/kios_komik.png",
+      "256": "256px/kios_komik.png"
+    }
+  },
+  {
+    "id": "kios_buku",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/kios_buku.png",
+      "256": "256px/kios_buku.png"
+    }
+  },
+  {
+    "id": "kios_mainan",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/kios_mainan.png",
+      "256": "256px/kios_mainan.png"
+    }
+  },
+  {
+    "id": "kios_gim",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/kios_gim.png",
+      "256": "256px/kios_gim.png"
+    }
+  },
+  {
+    "id": "barbershop_mini",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/barbershop_mini.png",
+      "256": "256px/barbershop_mini.png"
+    }
+  },
+  {
+    "id": "salon_mini",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/salon_mini.png",
+      "256": "256px/salon_mini.png"
+    }
+  },
+  {
+    "id": "laundry_mini",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/laundry_mini.png",
+      "256": "256px/laundry_mini.png"
+    }
+  },
+  {
+    "id": "apotek_mini",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/apotek_mini.png",
+      "256": "256px/apotek_mini.png"
+    }
+  },
+  {
+    "id": "klinik_mini",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/klinik_mini.png",
+      "256": "256px/klinik_mini.png"
+    }
+  },
+  {
+    "id": "klinik_gigi_mini",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/klinik_gigi_mini.png",
+      "256": "256px/klinik_gigi_mini.png"
+    }
+  },
+  {
+    "id": "klinik_hewan_mini",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/klinik_hewan_mini.png",
+      "256": "256px/klinik_hewan_mini.png"
+    }
+  },
+  {
+    "id": "loket_bank",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 5x8",
+    "files": {
+      "128": "128px/loket_bank.png",
+      "256": "256px/loket_bank.png"
+    }
+  },
+  {
+    "id": "kios_aksesori_ponsel",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 3x3",
+    "files": {
+      "128": "128px/kios_aksesori_ponsel.png",
+      "256": "256px/kios_aksesori_ponsel.png"
+    }
+  },
+  {
+    "id": "mesin_capit_boneka",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 3x3",
+    "files": {
+      "128": "128px/mesin_capit_boneka.png",
+      "256": "256px/mesin_capit_boneka.png"
+    }
+  },
+  {
+    "id": "ruang_kelistrikan",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 3x3",
+    "files": {
+      "128": "128px/ruang_kelistrikan.png",
+      "256": "256px/ruang_kelistrikan.png"
+    }
+  },
+  {
+    "id": "hunian_sederhana",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 3x3",
+    "files": {
+      "128": "128px/hunian_sederhana.png",
+      "256": "256px/hunian_sederhana.png"
+    }
+  },
+  {
+    "id": "kios_tiket",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 3x3",
+    "files": {
+      "128": "128px/kios_tiket.png",
+      "256": "256px/kios_tiket.png"
+    }
+  },
+  {
+    "id": "kios_kopi",
+    "width_blocks": 1,
+    "height_blocks": 1,
+    "source": "sheet 3x3",
+    "files": {
+      "128": "128px/kios_kopi.png",
+      "256": "256px/kios_kopi.png"
+    }
+  }
+]

@@ -1,0 +1,576 @@
+{
+  "title": "UI Apartemen Jilid 2 — HUD",
+  "assets": [
+    {
+      "file": "ikon/mata_uang_lokal.png",
+      "width": 128,
+      "height": 128,
+      "category": "ikon",
+      "description": "mata uang lokal"
+    },
+    {
+      "file": "ikon/mata_uang_global.png",
+      "width": 128,
+      "height": 128,
+      "category": "ikon",
+      "description": "mata uang global"
+    },
+    {
+      "file": "ikon/populasi.png",
+      "width": 128,
+      "height": 128,
+      "category": "ikon",
+      "description": "populasi"
+    },
+    {
+      "file": "ikon/kapasitas_hunian.png",
+      "width": 128,
+      "height": 128,
+      "category": "ikon",
+      "description": "kapasitas hunian"
+    },
+    {
+      "file": "ikon/listrik.png",
+      "width": 128,
+      "height": 128,
+      "category": "ikon",
+      "description": "listrik"
+    },
+    {
+      "file": "ikon/air.png",
+      "width": 128,
+      "height": 128,
+      "category": "ikon",
+      "description": "air"
+    },
+    {
+      "file": "ikon/sampah.png",
+      "width": 128,
+      "height": 128,
+      "category": "ikon",
+      "description": "sampah"
+    },
+    {
+      "file": "ikon/daur_ulang.png",
+      "width": 128,
+      "height": 128,
+      "category": "ikon",
+      "description": "daur ulang"
+    },
+    {
+      "file": "ikon/kepuasan.png",
+      "width": 128,
+      "height": 128,
+      "category": "ikon",
+      "description": "kepuasan"
+    },
+    {
+      "file": "ikon/pendapatan.png",
+      "width": 128,
+      "height": 128,
+      "category": "ikon",
+      "description": "pendapatan"
+    },
+    {
+      "file": "ikon/pengeluaran.png",
+      "width": 128,
+      "height": 128,
+      "category": "ikon",
+      "description": "pengeluaran"
+    },
+    {
+      "file": "ikon/nilai_tukar.png",
+      "width": 128,
+      "height": 128,
+      "category": "ikon",
+      "description": "nilai tukar"
+    },
+    {
+      "file": "ikon/distrik.png",
+      "width": 128,
+      "height": 128,
+      "category": "ikon",
+      "description": "distrik"
+    },
+    {
+      "file": "ikon/globe.png",
+      "width": 128,
+      "height": 128,
+      "category": "ikon",
+      "description": "globe"
+    },
+    {
+      "file": "ikon/jumlah_lantai.png",
+      "width": 128,
+      "height": 128,
+      "category": "ikon",
+      "description": "jumlah lantai"
+    },
+    {
+      "file": "ikon/ekspansi_lantai.png",
+      "width": 128,
+      "height": 128,
+      "category": "ikon",
+      "description": "ekspansi lantai"
+    },
+    {
+      "file": "ikon/lalu_lalang.png",
+      "width": 128,
+      "height": 128,
+      "category": "ikon",
+      "description": "lalu lalang"
+    },
+    {
+      "file": "ikon/pengunjung_toko.png",
+      "width": 128,
+      "height": 128,
+      "category": "ikon",
+      "description": "pengunjung toko"
+    },
+    {
+      "file": "ikon/jam.png",
+      "width": 128,
+      "height": 128,
+      "category": "ikon",
+      "description": "jam"
+    },
+    {
+      "file": "ikon/kalender.png",
+      "width": 128,
+      "height": 128,
+      "category": "ikon",
+      "description": "kalender"
+    },
+    {
+      "file": "ikon/konstruksi.png",
+      "width": 128,
+      "height": 128,
+      "category": "ikon",
+      "description": "konstruksi"
+    },
+    {
+      "file": "ikon/pemeliharaan.png",
+      "width": 128,
+      "height": 128,
+      "category": "ikon",
+      "description": "pemeliharaan"
+    },
+    {
+      "file": "ikon/peringatan.png",
+      "width": 128,
+      "height": 128,
+      "category": "ikon",
+      "description": "peringatan"
+    },
+    {
+      "file": "ikon/informasi.png",
+      "width": 128,
+      "height": 128,
+      "category": "ikon",
+      "description": "informasi"
+    },
+    {
+      "file": "ikon/bintang_isi.png",
+      "width": 128,
+      "height": 128,
+      "category": "ikon",
+      "description": "bintang isi"
+    },
+    {
+      "file": "ikon/bintang_kosong.png",
+      "width": 128,
+      "height": 128,
+      "category": "ikon",
+      "description": "bintang kosong"
+    },
+    {
+      "file": "ikon/hati.png",
+      "width": 128,
+      "height": 128,
+      "category": "ikon",
+      "description": "hati"
+    },
+    {
+      "file": "ikon/naik.png",
+      "width": 128,
+      "height": 128,
+      "category": "ikon",
+      "description": "naik"
+    },
+    {
+      "file": "ikon/turun.png",
+      "width": 128,
+      "height": 128,
+      "category": "ikon",
+      "description": "turun"
+    },
+    {
+      "file": "ikon/netral.png",
+      "width": 128,
+      "height": 128,
+      "category": "ikon",
+      "description": "netral"
+    },
+    {
+      "file": "ikon/terkunci.png",
+      "width": 128,
+      "height": 128,
+      "category": "ikon",
+      "description": "terkunci"
+    },
+    {
+      "file": "ikon/terbuka.png",
+      "width": 128,
+      "height": 128,
+      "category": "ikon",
+      "description": "terbuka"
+    },
+    {
+      "file": "ikon/berhasil.png",
+      "width": 128,
+      "height": 128,
+      "category": "ikon",
+      "description": "berhasil"
+    },
+    {
+      "file": "ikon/gagal.png",
+      "width": 128,
+      "height": 128,
+      "category": "ikon",
+      "description": "gagal"
+    },
+    {
+      "file": "ikon/mahkota.png",
+      "width": 128,
+      "height": 128,
+      "category": "ikon",
+      "description": "mahkota"
+    },
+    {
+      "file": "ikon/piala.png",
+      "width": 128,
+      "height": 128,
+      "category": "ikon",
+      "description": "piala"
+    },
+    {
+      "file": "hud/wadah_kosong/wadah_192.png",
+      "width": 192,
+      "height": 52,
+      "category": "hud/wadah_kosong",
+      "description": "Wadah kosong; teks dinamis",
+      "nine_slice_px": [
+        24,
+        16,
+        24,
+        16
+      ]
+    },
+    {
+      "file": "hud/wadah_kosong/wadah_256.png",
+      "width": 256,
+      "height": 52,
+      "category": "hud/wadah_kosong",
+      "description": "Wadah kosong; teks dinamis",
+      "nine_slice_px": [
+        24,
+        16,
+        24,
+        16
+      ]
+    },
+    {
+      "file": "hud/wadah_kosong/wadah_352.png",
+      "width": 352,
+      "height": 52,
+      "category": "hud/wadah_kosong",
+      "description": "Wadah kosong; teks dinamis",
+      "nine_slice_px": [
+        24,
+        16,
+        24,
+        16
+      ]
+    },
+    {
+      "file": "hud/indikator/mata_uang_lokal.png",
+      "width": 320,
+      "height": 76,
+      "category": "hud/indikator",
+      "description": "Wadah HUD + ikon, area angka kosong",
+      "text_rect_px": [
+        80,
+        15,
+        222,
+        46
+      ]
+    },
+    {
+      "file": "hud/indikator/mata_uang_global.png",
+      "width": 320,
+      "height": 76,
+      "category": "hud/indikator",
+      "description": "Wadah HUD + ikon, area angka kosong",
+      "text_rect_px": [
+        80,
+        15,
+        222,
+        46
+      ]
+    },
+    {
+      "file": "hud/indikator/populasi.png",
+      "width": 320,
+      "height": 76,
+      "category": "hud/indikator",
+      "description": "Wadah HUD + ikon, area angka kosong",
+      "text_rect_px": [
+        80,
+        15,
+        222,
+        46
+      ]
+    },
+    {
+      "file": "hud/indikator/kapasitas_hunian.png",
+      "width": 320,
+      "height": 76,
+      "category": "hud/indikator",
+      "description": "Wadah HUD + ikon, area angka kosong",
+      "text_rect_px": [
+        80,
+        15,
+        222,
+        46
+      ]
+    },
+    {
+      "file": "hud/indikator/listrik.png",
+      "width": 320,
+      "height": 76,
+      "category": "hud/indikator",
+      "description": "Wadah HUD + ikon, area angka kosong",
+      "text_rect_px": [
+        80,
+        15,
+        222,
+        46
+      ]
+    },
+    {
+      "file": "hud/indikator/air.png",
+      "width": 320,
+      "height": 76,
+      "category": "hud/indikator",
+      "description": "Wadah HUD + ikon, area angka kosong",
+      "text_rect_px": [
+        80,
+        15,
+        222,
+        46
+      ]
+    },
+    {
+      "file": "hud/indikator/sampah.png",
+      "width": 320,
+      "height": 76,
+      "category": "hud/indikator",
+      "description": "Wadah HUD + ikon, area angka kosong",
+      "text_rect_px": [
+        80,
+        15,
+        222,
+        46
+      ]
+    },
+    {
+      "file": "hud/indikator/daur_ulang.png",
+      "width": 320,
+      "height": 76,
+      "category": "hud/indikator",
+      "description": "Wadah HUD + ikon, area angka kosong",
+      "text_rect_px": [
+        80,
+        15,
+        222,
+        46
+      ]
+    },
+    {
+      "file": "hud/indikator/kepuasan.png",
+      "width": 320,
+      "height": 76,
+      "category": "hud/indikator",
+      "description": "Wadah HUD + ikon, area angka kosong",
+      "text_rect_px": [
+        80,
+        15,
+        222,
+        46
+      ]
+    },
+    {
+      "file": "hud/indikator/pendapatan.png",
+      "width": 320,
+      "height": 76,
+      "category": "hud/indikator",
+      "description": "Wadah HUD + ikon, area angka kosong",
+      "text_rect_px": [
+        80,
+        15,
+        222,
+        46
+      ]
+    },
+    {
+      "file": "hud/indikator/pengeluaran.png",
+      "width": 320,
+      "height": 76,
+      "category": "hud/indikator",
+      "description": "Wadah HUD + ikon, area angka kosong",
+      "text_rect_px": [
+        80,
+        15,
+        222,
+        46
+      ]
+    },
+    {
+      "file": "hud/indikator/nilai_tukar.png",
+      "width": 320,
+      "height": 76,
+      "category": "hud/indikator",
+      "description": "Wadah HUD + ikon, area angka kosong",
+      "text_rect_px": [
+        80,
+        15,
+        222,
+        46
+      ]
+    },
+    {
+      "file": "hud/indikator/jumlah_lantai.png",
+      "width": 320,
+      "height": 76,
+      "category": "hud/indikator",
+      "description": "Wadah HUD + ikon, area angka kosong",
+      "text_rect_px": [
+        80,
+        15,
+        222,
+        46
+      ]
+    },
+    {
+      "file": "hud/indikator/pengunjung_toko.png",
+      "width": 320,
+      "height": 76,
+      "category": "hud/indikator",
+      "description": "Wadah HUD + ikon, area angka kosong",
+      "text_rect_px": [
+        80,
+        15,
+        222,
+        46
+      ]
+    },
+    {
+      "file": "hud/lantai/normal.png",
+      "width": 152,
+      "height": 56,
+      "category": "hud/lantai",
+      "description": "Penanda lantai kosong untuk label dinamis"
+    },
+    {
+      "file": "hud/lantai/aktif.png",
+      "width": 152,
+      "height": 56,
+      "category": "hud/lantai",
+      "description": "Penanda lantai kosong untuk label dinamis"
+    },
+    {
+      "file": "hud/lantai/terkunci.png",
+      "width": 152,
+      "height": 56,
+      "category": "hud/lantai",
+      "description": "Penanda lantai kosong untuk label dinamis"
+    },
+    {
+      "file": "hud/lantai/nonaktif.png",
+      "width": 152,
+      "height": 56,
+      "category": "hud/lantai",
+      "description": "Penanda lantai kosong untuk label dinamis"
+    },
+    {
+      "file": "progres/track.png",
+      "width": 264,
+      "height": 28,
+      "category": "progres",
+      "description": "Track bar kosong",
+      "fill_rect_px": [
+        12,
+        10,
+        240,
+        8
+      ]
+    },
+    {
+      "file": "progres/isi_hijau.png",
+      "width": 240,
+      "height": 8,
+      "category": "progres",
+      "description": "Isi bar progres; clip horizontal sesuai persentase"
+    },
+    {
+      "file": "progres/isi_emas.png",
+      "width": 240,
+      "height": 8,
+      "category": "progres",
+      "description": "Isi bar progres; clip horizontal sesuai persentase"
+    },
+    {
+      "file": "progres/isi_biru.png",
+      "width": 240,
+      "height": 8,
+      "category": "progres",
+      "description": "Isi bar progres; clip horizontal sesuai persentase"
+    },
+    {
+      "file": "progres/isi_merah.png",
+      "width": 240,
+      "height": 8,
+      "category": "progres",
+      "description": "Isi bar progres; clip horizontal sesuai persentase"
+    },
+    {
+      "file": "progres/isi_ungu.png",
+      "width": 240,
+      "height": 8,
+      "category": "progres",
+      "description": "Isi bar progres; clip horizontal sesuai persentase"
+    },
+    {
+      "file": "hud/lencana/normal.png",
+      "width": 88,
+      "height": 44,
+      "category": "hud/lencana",
+      "description": "Lencana kosong untuk status atau level"
+    },
+    {
+      "file": "hud/lencana/aktif.png",
+      "width": 88,
+      "height": 44,
+      "category": "hud/lencana",
+      "description": "Lencana kosong untuk status atau level"
+    },
+    {
+      "file": "hud/lencana/nonaktif.png",
+      "width": 88,
+      "height": 44,
+      "category": "hud/lencana",
+      "description": "Lencana kosong untuk status atau level"
+    }
+  ],
+  "notes": "Ikon dipotong dari atlas generatif, wadah dan bar dibuat modular dengan geometri piksel. Tidak ada angka permanen. Ukuran ikon 128x128."
+}

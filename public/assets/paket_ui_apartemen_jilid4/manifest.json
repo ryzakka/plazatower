@@ -1,0 +1,993 @@
+{
+  "volume": 4,
+  "asset_count": 105,
+  "nine_slice_order": [
+    "left",
+    "top",
+    "right",
+    "bottom"
+  ],
+  "assets": [
+    {
+      "file": "ikon/beranda.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "ikon/apartemen.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "ikon/distrik.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "ikon/globe.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "ikon/pasar_global.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "ikon/bursa.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "ikon/piala.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "ikon/lencana_aliansi.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "ikon/pesan.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "ikon/teman.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "ikon/bendera_event.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "ikon/kompas.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "ikon/pin_merah.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "ikon/pin_emas.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "ikon/pin_ungu.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "ikon/peta.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "ikon/pusatkan.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "ikon/teropong.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "ikon/medali_emas.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "ikon/medali_perak.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "ikon/medali_perunggu.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "ikon/laurel.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "ikon/mahkota.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "ikon/podium.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "ikon/mata_uang_lokal.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "ikon/mata_uang_global.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "ikon/tukar_mata_uang.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "ikon/keranjang.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "ikon/paket.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "ikon/lelang.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "ikon/lambang_sakura.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "ikon/lambang_cemara.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "ikon/lambang_bulan.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "ikon/lambang_sayap.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "ikon/panji_apartemen.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "ikon/panji_sakura.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "navigasi/beranda_normal.png",
+      "width": 100,
+      "height": 92,
+      "state": "normal",
+      "text_area": [
+        8,
+        65,
+        84,
+        19
+      ]
+    },
+    {
+      "file": "navigasi/beranda_aktif.png",
+      "width": 100,
+      "height": 92,
+      "state": "aktif",
+      "text_area": [
+        8,
+        65,
+        84,
+        19
+      ]
+    },
+    {
+      "file": "navigasi/beranda_nonaktif.png",
+      "width": 100,
+      "height": 92,
+      "state": "nonaktif",
+      "text_area": [
+        8,
+        65,
+        84,
+        19
+      ]
+    },
+    {
+      "file": "navigasi/apartemen_normal.png",
+      "width": 100,
+      "height": 92,
+      "state": "normal",
+      "text_area": [
+        8,
+        65,
+        84,
+        19
+      ]
+    },
+    {
+      "file": "navigasi/apartemen_aktif.png",
+      "width": 100,
+      "height": 92,
+      "state": "aktif",
+      "text_area": [
+        8,
+        65,
+        84,
+        19
+      ]
+    },
+    {
+      "file": "navigasi/apartemen_nonaktif.png",
+      "width": 100,
+      "height": 92,
+      "state": "nonaktif",
+      "text_area": [
+        8,
+        65,
+        84,
+        19
+      ]
+    },
+    {
+      "file": "navigasi/distrik_normal.png",
+      "width": 100,
+      "height": 92,
+      "state": "normal",
+      "text_area": [
+        8,
+        65,
+        84,
+        19
+      ]
+    },
+    {
+      "file": "navigasi/distrik_aktif.png",
+      "width": 100,
+      "height": 92,
+      "state": "aktif",
+      "text_area": [
+        8,
+        65,
+        84,
+        19
+      ]
+    },
+    {
+      "file": "navigasi/distrik_nonaktif.png",
+      "width": 100,
+      "height": 92,
+      "state": "nonaktif",
+      "text_area": [
+        8,
+        65,
+        84,
+        19
+      ]
+    },
+    {
+      "file": "navigasi/globe_normal.png",
+      "width": 100,
+      "height": 92,
+      "state": "normal",
+      "text_area": [
+        8,
+        65,
+        84,
+        19
+      ]
+    },
+    {
+      "file": "navigasi/globe_aktif.png",
+      "width": 100,
+      "height": 92,
+      "state": "aktif",
+      "text_area": [
+        8,
+        65,
+        84,
+        19
+      ]
+    },
+    {
+      "file": "navigasi/globe_nonaktif.png",
+      "width": 100,
+      "height": 92,
+      "state": "nonaktif",
+      "text_area": [
+        8,
+        65,
+        84,
+        19
+      ]
+    },
+    {
+      "file": "navigasi/pasar_global_normal.png",
+      "width": 100,
+      "height": 92,
+      "state": "normal",
+      "text_area": [
+        8,
+        65,
+        84,
+        19
+      ]
+    },
+    {
+      "file": "navigasi/pasar_global_aktif.png",
+      "width": 100,
+      "height": 92,
+      "state": "aktif",
+      "text_area": [
+        8,
+        65,
+        84,
+        19
+      ]
+    },
+    {
+      "file": "navigasi/pasar_global_nonaktif.png",
+      "width": 100,
+      "height": 92,
+      "state": "nonaktif",
+      "text_area": [
+        8,
+        65,
+        84,
+        19
+      ]
+    },
+    {
+      "file": "navigasi/bursa_normal.png",
+      "width": 100,
+      "height": 92,
+      "state": "normal",
+      "text_area": [
+        8,
+        65,
+        84,
+        19
+      ]
+    },
+    {
+      "file": "navigasi/bursa_aktif.png",
+      "width": 100,
+      "height": 92,
+      "state": "aktif",
+      "text_area": [
+        8,
+        65,
+        84,
+        19
+      ]
+    },
+    {
+      "file": "navigasi/bursa_nonaktif.png",
+      "width": 100,
+      "height": 92,
+      "state": "nonaktif",
+      "text_area": [
+        8,
+        65,
+        84,
+        19
+      ]
+    },
+    {
+      "file": "navigasi/peringkat_normal.png",
+      "width": 100,
+      "height": 92,
+      "state": "normal",
+      "text_area": [
+        8,
+        65,
+        84,
+        19
+      ]
+    },
+    {
+      "file": "navigasi/peringkat_aktif.png",
+      "width": 100,
+      "height": 92,
+      "state": "aktif",
+      "text_area": [
+        8,
+        65,
+        84,
+        19
+      ]
+    },
+    {
+      "file": "navigasi/peringkat_nonaktif.png",
+      "width": 100,
+      "height": 92,
+      "state": "nonaktif",
+      "text_area": [
+        8,
+        65,
+        84,
+        19
+      ]
+    },
+    {
+      "file": "navigasi/aliansi_normal.png",
+      "width": 100,
+      "height": 92,
+      "state": "normal",
+      "text_area": [
+        8,
+        65,
+        84,
+        19
+      ]
+    },
+    {
+      "file": "navigasi/aliansi_aktif.png",
+      "width": 100,
+      "height": 92,
+      "state": "aktif",
+      "text_area": [
+        8,
+        65,
+        84,
+        19
+      ]
+    },
+    {
+      "file": "navigasi/aliansi_nonaktif.png",
+      "width": 100,
+      "height": 92,
+      "state": "nonaktif",
+      "text_area": [
+        8,
+        65,
+        84,
+        19
+      ]
+    },
+    {
+      "file": "navigasi/pesan_normal.png",
+      "width": 100,
+      "height": 92,
+      "state": "normal",
+      "text_area": [
+        8,
+        65,
+        84,
+        19
+      ]
+    },
+    {
+      "file": "navigasi/pesan_aktif.png",
+      "width": 100,
+      "height": 92,
+      "state": "aktif",
+      "text_area": [
+        8,
+        65,
+        84,
+        19
+      ]
+    },
+    {
+      "file": "navigasi/pesan_nonaktif.png",
+      "width": 100,
+      "height": 92,
+      "state": "nonaktif",
+      "text_area": [
+        8,
+        65,
+        84,
+        19
+      ]
+    },
+    {
+      "file": "navigasi/teman_normal.png",
+      "width": 100,
+      "height": 92,
+      "state": "normal",
+      "text_area": [
+        8,
+        65,
+        84,
+        19
+      ]
+    },
+    {
+      "file": "navigasi/teman_aktif.png",
+      "width": 100,
+      "height": 92,
+      "state": "aktif",
+      "text_area": [
+        8,
+        65,
+        84,
+        19
+      ]
+    },
+    {
+      "file": "navigasi/teman_nonaktif.png",
+      "width": 100,
+      "height": 92,
+      "state": "nonaktif",
+      "text_area": [
+        8,
+        65,
+        84,
+        19
+      ]
+    },
+    {
+      "file": "navigasi/event_normal.png",
+      "width": 100,
+      "height": 92,
+      "state": "normal",
+      "text_area": [
+        8,
+        65,
+        84,
+        19
+      ]
+    },
+    {
+      "file": "navigasi/event_aktif.png",
+      "width": 100,
+      "height": 92,
+      "state": "aktif",
+      "text_area": [
+        8,
+        65,
+        84,
+        19
+      ]
+    },
+    {
+      "file": "navigasi/event_nonaktif.png",
+      "width": 100,
+      "height": 92,
+      "state": "nonaktif",
+      "text_area": [
+        8,
+        65,
+        84,
+        19
+      ]
+    },
+    {
+      "file": "navigasi/tombol_kosong_normal.png",
+      "width": 100,
+      "height": 92,
+      "state": "normal"
+    },
+    {
+      "file": "navigasi/tombol_kosong_aktif.png",
+      "width": 100,
+      "height": 92,
+      "state": "aktif"
+    },
+    {
+      "file": "navigasi/tombol_kosong_nonaktif.png",
+      "width": 100,
+      "height": 92,
+      "state": "nonaktif"
+    },
+    {
+      "file": "kontrol_peta/zoom_masuk.png",
+      "width": 56,
+      "height": 56
+    },
+    {
+      "file": "kontrol_peta/zoom_keluar.png",
+      "width": 56,
+      "height": 56
+    },
+    {
+      "file": "kontrol_peta/pusatkan.png",
+      "width": 56,
+      "height": 56
+    },
+    {
+      "file": "kontrol_peta/peta.png",
+      "width": 56,
+      "height": 56
+    },
+    {
+      "file": "kontrol_peta/kompas.png",
+      "width": 56,
+      "height": 56
+    },
+    {
+      "file": "kontrol_peta/teropong.png",
+      "width": 56,
+      "height": 56
+    },
+    {
+      "file": "kontrol_peta/layar_penuh.png",
+      "width": 56,
+      "height": 56
+    },
+    {
+      "file": "kontrol_peta/kembali.png",
+      "width": 56,
+      "height": 56
+    },
+    {
+      "file": "pin_peta/apartemen_merah.png",
+      "width": 96,
+      "height": 112,
+      "anchor": [
+        48,
+        110
+      ]
+    },
+    {
+      "file": "pin_peta/distrik_merah.png",
+      "width": 96,
+      "height": 112,
+      "anchor": [
+        48,
+        110
+      ]
+    },
+    {
+      "file": "pin_peta/apartemen_emas.png",
+      "width": 96,
+      "height": 112,
+      "anchor": [
+        48,
+        110
+      ]
+    },
+    {
+      "file": "pin_peta/distrik_emas.png",
+      "width": 96,
+      "height": 112,
+      "anchor": [
+        48,
+        110
+      ]
+    },
+    {
+      "file": "pin_peta/apartemen_ungu.png",
+      "width": 96,
+      "height": 112,
+      "anchor": [
+        48,
+        110
+      ]
+    },
+    {
+      "file": "pin_peta/distrik_ungu.png",
+      "width": 96,
+      "height": 112,
+      "anchor": [
+        48,
+        110
+      ]
+    },
+    {
+      "file": "peringkat/baris_juara_1.png",
+      "width": 320,
+      "height": 56,
+      "text_area": [
+        58,
+        8,
+        250,
+        40
+      ],
+      "nine_slice": [
+        56,
+        10,
+        12,
+        10
+      ]
+    },
+    {
+      "file": "peringkat/baris_juara_2.png",
+      "width": 320,
+      "height": 56,
+      "text_area": [
+        58,
+        8,
+        250,
+        40
+      ],
+      "nine_slice": [
+        56,
+        10,
+        12,
+        10
+      ]
+    },
+    {
+      "file": "peringkat/baris_juara_3.png",
+      "width": 320,
+      "height": 56,
+      "text_area": [
+        58,
+        8,
+        250,
+        40
+      ],
+      "nine_slice": [
+        56,
+        10,
+        12,
+        10
+      ]
+    },
+    {
+      "file": "peringkat/baris_normal.png",
+      "width": 320,
+      "height": 56,
+      "text_area": [
+        58,
+        8,
+        250,
+        40
+      ],
+      "nine_slice": [
+        56,
+        10,
+        12,
+        10
+      ]
+    },
+    {
+      "file": "peringkat/baris_distrik_sendiri.png",
+      "width": 320,
+      "height": 56,
+      "text_area": [
+        58,
+        8,
+        250,
+        40
+      ],
+      "nine_slice": [
+        56,
+        10,
+        12,
+        10
+      ]
+    },
+    {
+      "file": "identitas/kartu_sakura.png",
+      "width": 208,
+      "height": 92,
+      "text_area": [
+        86,
+        10,
+        112,
+        72
+      ],
+      "nine_slice": [
+        85,
+        12,
+        12,
+        12
+      ]
+    },
+    {
+      "file": "identitas/kartu_cemara.png",
+      "width": 208,
+      "height": 92,
+      "text_area": [
+        86,
+        10,
+        112,
+        72
+      ],
+      "nine_slice": [
+        85,
+        12,
+        12,
+        12
+      ]
+    },
+    {
+      "file": "identitas/kartu_bulan.png",
+      "width": 208,
+      "height": 92,
+      "text_area": [
+        86,
+        10,
+        112,
+        72
+      ],
+      "nine_slice": [
+        85,
+        12,
+        12,
+        12
+      ]
+    },
+    {
+      "file": "identitas/kartu_sayap.png",
+      "width": 208,
+      "height": 92,
+      "text_area": [
+        86,
+        10,
+        112,
+        72
+      ],
+      "nine_slice": [
+        85,
+        12,
+        12,
+        12
+      ]
+    },
+    {
+      "file": "ekonomi/wadah_lokal.png",
+      "width": 180,
+      "height": 48,
+      "text_area": [
+        48,
+        6,
+        123,
+        36
+      ],
+      "nine_slice": [
+        48,
+        9,
+        12,
+        9
+      ]
+    },
+    {
+      "file": "ekonomi/wadah_global.png",
+      "width": 180,
+      "height": 48,
+      "text_area": [
+        48,
+        6,
+        123,
+        36
+      ],
+      "nine_slice": [
+        48,
+        9,
+        12,
+        9
+      ]
+    },
+    {
+      "file": "ekonomi/wadah_kurs.png",
+      "width": 180,
+      "height": 48,
+      "text_area": [
+        48,
+        6,
+        123,
+        36
+      ],
+      "nine_slice": [
+        48,
+        9,
+        12,
+        9
+      ]
+    },
+    {
+      "file": "ekonomi/wadah_saldo.png",
+      "width": 180,
+      "height": 48,
+      "text_area": [
+        48,
+        6,
+        123,
+        36
+      ],
+      "nine_slice": [
+        48,
+        9,
+        12,
+        9
+      ]
+    },
+    {
+      "file": "panel/profil_distrik.png",
+      "width": 336,
+      "height": 240,
+      "nine_slice": [
+        64,
+        52,
+        24,
+        24
+      ],
+      "source": "bingkai modular Jilid 3 + ikon baru"
+    },
+    {
+      "file": "panel/profil_apartemen.png",
+      "width": 320,
+      "height": 224,
+      "nine_slice": [
+        64,
+        52,
+        24,
+        24
+      ],
+      "source": "bingkai modular Jilid 3 + ikon baru"
+    },
+    {
+      "file": "panel/pasar_global.png",
+      "width": 384,
+      "height": 272,
+      "nine_slice": [
+        64,
+        52,
+        24,
+        24
+      ],
+      "source": "bingkai modular Jilid 3 + ikon baru"
+    },
+    {
+      "file": "panel/bursa.png",
+      "width": 304,
+      "height": 208,
+      "nine_slice": [
+        64,
+        52,
+        24,
+        24
+      ],
+      "source": "bingkai modular Jilid 3 + ikon baru"
+    },
+    {
+      "file": "panel/peringkat.png",
+      "width": 352,
+      "height": 272,
+      "nine_slice": [
+        64,
+        52,
+        24,
+        24
+      ],
+      "source": "bingkai modular Jilid 3 + ikon baru"
+    },
+    {
+      "file": "panel/kompetisi.png",
+      "width": 336,
+      "height": 224,
+      "nine_slice": [
+        64,
+        52,
+        24,
+        24
+      ],
+      "source": "bingkai modular Jilid 3 + ikon baru"
+    }
+  ]
+}

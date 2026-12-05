@@ -1,0 +1,1 @@
+10 aset utilitas lantai dasar. Semua 2 x 1 blok. PNG 256x128 dan 512x256. Dipotong dari lembar ilustrasi; proporsi sumber sedikit lebih lebar daripada 2:1 dan disesuaikan ke ukuran grid. Penempatan lantai dasar dicatat dalam CSV, bukan aturan yang diterapkan oleh PNG. Versi terminal/stasiun besar dapat dibuat terpisah kelak.

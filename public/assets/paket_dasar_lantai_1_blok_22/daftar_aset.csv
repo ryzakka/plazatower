@@ -1,0 +1,23 @@
+nama,rasio,resolusi,catatan
+kerangka_beton.png,1:1,128x128; 256x256,petak penuh
+kerangka_baja.png,1:1,128x128; 256x256,petak penuh
+kerangka_bata.png,1:1,128x128; 256x256,petak penuh
+kerangka_perancah.png,1:1,128x128; 256x256,petak penuh
+kosong_terang.png,1:1,128x128; 256x256,petak penuh
+kosong_netral.png,1:1,128x128; 256x256,petak penuh
+kosong_redup.png,1:1,128x128; 256x256,petak penuh
+kosong_gelap.png,1:1,128x128; 256x256,petak penuh
+kosong_ubin_krem.png,1:1,128x128; 256x256,petak penuh
+kosong_lantai_kayu.png,1:1,128x128; 256x256,petak penuh
+kosong_ubin_abu.png,1:1,128x128; 256x256,petak penuh
+kosong_jendela_kota.png,1:1,128x128; 256x256,petak penuh
+tertutup_rolling_door.png,1:1,128x128; 256x256,petak penuh
+konstruksi_papan.png,1:1,128x128; 256x256,petak penuh
+kerangka_ruang_terbuka.png,1:1,128x128; 256x256,petak penuh
+konstruksi_terpal.png,1:1,128x128; 256x256,petak penuh
+kerangka_beton_rongga_transparan.png,1:1,128x128; 256x256,rongga transparan dari masker warna gelap
+kerangka_baja_rongga_transparan.png,1:1,128x128; 256x256,rongga transparan dari masker warna gelap
+kerangka_bata_rongga_transparan.png,1:1,128x128; 256x256,rongga transparan dari masker warna gelap
+kerangka_perancah_rongga_transparan.png,1:1,128x128; 256x256,rongga transparan dari masker warna gelap
+kerangka_ruang_terbuka_rongga_transparan.png,1:1,128x128; 256x256,rongga transparan dari masker warna gelap
+platform_dasar_saja.png,1:1,128x128; 256x256,platform transparan di atas

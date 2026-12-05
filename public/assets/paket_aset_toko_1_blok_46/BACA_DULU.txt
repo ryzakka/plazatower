@@ -1,0 +1,6 @@
+PAKET ASET TOKO 1 BLOK
+46 desain unik, masing-masing dalam PNG 128x128 dan 256x256.
+Rasio lebar:tinggi 1:1. Semua gambar RGB penuh sampai tepi, tanpa margin transparan.
+128px: ukuran grid awal. 256px: alternatif resolusi tampilan, bukan detail asli tambahan.
+ATM menggunakan desain referensi yang disetujui. Aset lainnya dihasilkan dalam lembar aset, dipotong, dan dinormalisasi menjadi persegi. Pada lembar 5x8, hanya strip tepi arsitektur diperlebar agar bentuk objek tengah tidak terdistorsi. Ukuran visual dan gaya tetap dapat sedikit bervariasi antar hasil generasi.
+Kios/mini adalah varian konsep 1 blok; belum menentukan ukuran toko besar.

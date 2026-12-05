@@ -1,0 +1,67 @@
+file,width,height,category,description
+ikon/mata_uang_lokal.png,128,128,ikon,mata uang lokal
+ikon/mata_uang_global.png,128,128,ikon,mata uang global
+ikon/populasi.png,128,128,ikon,populasi
+ikon/kapasitas_hunian.png,128,128,ikon,kapasitas hunian
+ikon/listrik.png,128,128,ikon,listrik
+ikon/air.png,128,128,ikon,air
+ikon/sampah.png,128,128,ikon,sampah
+ikon/daur_ulang.png,128,128,ikon,daur ulang
+ikon/kepuasan.png,128,128,ikon,kepuasan
+ikon/pendapatan.png,128,128,ikon,pendapatan
+ikon/pengeluaran.png,128,128,ikon,pengeluaran
+ikon/nilai_tukar.png,128,128,ikon,nilai tukar
+ikon/distrik.png,128,128,ikon,distrik
+ikon/globe.png,128,128,ikon,globe
+ikon/jumlah_lantai.png,128,128,ikon,jumlah lantai
+ikon/ekspansi_lantai.png,128,128,ikon,ekspansi lantai
+ikon/lalu_lalang.png,128,128,ikon,lalu lalang
+ikon/pengunjung_toko.png,128,128,ikon,pengunjung toko
+ikon/jam.png,128,128,ikon,jam
+ikon/kalender.png,128,128,ikon,kalender
+ikon/konstruksi.png,128,128,ikon,konstruksi
+ikon/pemeliharaan.png,128,128,ikon,pemeliharaan
+ikon/peringatan.png,128,128,ikon,peringatan
+ikon/informasi.png,128,128,ikon,informasi
+ikon/bintang_isi.png,128,128,ikon,bintang isi
+ikon/bintang_kosong.png,128,128,ikon,bintang kosong
+ikon/hati.png,128,128,ikon,hati
+ikon/naik.png,128,128,ikon,naik
+ikon/turun.png,128,128,ikon,turun
+ikon/netral.png,128,128,ikon,netral
+ikon/terkunci.png,128,128,ikon,terkunci
+ikon/terbuka.png,128,128,ikon,terbuka
+ikon/berhasil.png,128,128,ikon,berhasil
+ikon/gagal.png,128,128,ikon,gagal
+ikon/mahkota.png,128,128,ikon,mahkota
+ikon/piala.png,128,128,ikon,piala
+hud/wadah_kosong/wadah_192.png,192,52,hud/wadah_kosong,Wadah kosong; teks dinamis
+hud/wadah_kosong/wadah_256.png,256,52,hud/wadah_kosong,Wadah kosong; teks dinamis
+hud/wadah_kosong/wadah_352.png,352,52,hud/wadah_kosong,Wadah kosong; teks dinamis
+hud/indikator/mata_uang_lokal.png,320,76,hud/indikator,"Wadah HUD + ikon, area angka kosong"
+hud/indikator/mata_uang_global.png,320,76,hud/indikator,"Wadah HUD + ikon, area angka kosong"
+hud/indikator/populasi.png,320,76,hud/indikator,"Wadah HUD + ikon, area angka kosong"
+hud/indikator/kapasitas_hunian.png,320,76,hud/indikator,"Wadah HUD + ikon, area angka kosong"
+hud/indikator/listrik.png,320,76,hud/indikator,"Wadah HUD + ikon, area angka kosong"
+hud/indikator/air.png,320,76,hud/indikator,"Wadah HUD + ikon, area angka kosong"
+hud/indikator/sampah.png,320,76,hud/indikator,"Wadah HUD + ikon, area angka kosong"
+hud/indikator/daur_ulang.png,320,76,hud/indikator,"Wadah HUD + ikon, area angka kosong"
+hud/indikator/kepuasan.png,320,76,hud/indikator,"Wadah HUD + ikon, area angka kosong"
+hud/indikator/pendapatan.png,320,76,hud/indikator,"Wadah HUD + ikon, area angka kosong"
+hud/indikator/pengeluaran.png,320,76,hud/indikator,"Wadah HUD + ikon, area angka kosong"
+hud/indikator/nilai_tukar.png,320,76,hud/indikator,"Wadah HUD + ikon, area angka kosong"
+hud/indikator/jumlah_lantai.png,320,76,hud/indikator,"Wadah HUD + ikon, area angka kosong"
+hud/indikator/pengunjung_toko.png,320,76,hud/indikator,"Wadah HUD + ikon, area angka kosong"
+hud/lantai/normal.png,152,56,hud/lantai,Penanda lantai kosong untuk label dinamis
+hud/lantai/aktif.png,152,56,hud/lantai,Penanda lantai kosong untuk label dinamis
+hud/lantai/terkunci.png,152,56,hud/lantai,Penanda lantai kosong untuk label dinamis
+hud/lantai/nonaktif.png,152,56,hud/lantai,Penanda lantai kosong untuk label dinamis
+progres/track.png,264,28,progres,Track bar kosong
+progres/isi_hijau.png,240,8,progres,Isi bar progres; clip horizontal sesuai persentase
+progres/isi_emas.png,240,8,progres,Isi bar progres; clip horizontal sesuai persentase
+progres/isi_biru.png,240,8,progres,Isi bar progres; clip horizontal sesuai persentase
+progres/isi_merah.png,240,8,progres,Isi bar progres; clip horizontal sesuai persentase
+progres/isi_ungu.png,240,8,progres,Isi bar progres; clip horizontal sesuai persentase
+hud/lencana/normal.png,88,44,hud/lencana,Lencana kosong untuk status atau level
+hud/lencana/aktif.png,88,44,hud/lencana,Lencana kosong untuk status atau level
+hud/lencana/nonaktif.png,88,44,hud/lencana,Lencana kosong untuk status atau level
