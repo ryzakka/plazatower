@@ -1,7 +1,7 @@
 import {recordCompetition} from './core/competitive-history.ts';
 import {moderate,moderationQueue,migrateModeration} from './core/release-social.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2.49.0';
-import {createWorld,advanceWorld,command,projection,hasRequest,rememberRequest,type World} from './core/world.ts';
+import {createWorld,advanceWorld,command,projection,parseOpenDistricts,hasRequest,rememberRequest,type World} from './core/world.ts';
 const url=Deno.env.get('SUPABASE_URL')!;
 const key=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const admin=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
@@ -21,7 +21,7 @@ Deno.serve(async req=>{
   for(let attempt=0;attempt<5;attempt++){
    const {data:row,error}=await admin.from('plaza_world_v1').select('revision,state').eq('id',1).maybeSingle();if(error)throw error;
    if(!row){const init=await admin.from('plaza_world_v1').upsert({id:1,state:createWorld(Date.now())},{onConflict:'id',ignoreDuplicates:true});if(init.error)throw init.error;continue;}
-   const world=row.state as World,now=Date.now(),before=JSON.stringify(world);world.chatEnabled=Deno.env.get('PLAZA_CHAT_ENABLED')==='true'&&!!moderatorSecret&&moderatorSecret.length>=32;world.chatMode=Deno.env.get('PLAZA_CHAT_MODE')==='direct'?'direct':'review';migrateModeration(world);const pending=advanceWorld(world,now);let result:{ok:true}|{ok:false;reason:string}={ok:true};
+   const world=row.state as World,now=Date.now(),before=JSON.stringify(world);world.openDistricts=parseOpenDistricts(Deno.env.get('PLAZA_OPEN_DISTRICTS'));world.chatEnabled=Deno.env.get('PLAZA_CHAT_ENABLED')==='true'&&!!moderatorSecret&&moderatorSecret.length>=32;world.chatMode=Deno.env.get('PLAZA_CHAT_MODE')==='direct'?'direct':'review';migrateModeration(world);const pending=advanceWorld(world,now);let result:{ok:true}|{ok:false;reason:string}={ok:true};
    if(moderatorCall){if(op.action!=='moderationQueue')result=moderate(world,op,now);}else if(!cronCall&&!pending){const member=world.members.find(x=>x.id===id);if(op.action!=='snapshot'&&hasRequest(world,id,requestId,now)){/* retry already committed */}else if(op.action!=='snapshot'&&member&&now-member.lastAction<500){result={ok:false,reason:'Tunggu sebentar sebelum tindakan berikutnya.'};}else{result=command(world,id,op,now);if(result.ok&&op.action!=='snapshot'){rememberRequest(world,id,requestId,now);const p=world.members.find(x=>x.id===id);if(p){p.lastAction=now;p.receipts=[...p.receipts,requestId].slice(-128);}}}}
    recordCompetition(world,now,pending);
    const output=()=>(moderatorCall?{...result,moderation:moderationQueue(world)}:cronCall?{ok:true,pending}:{ok:result.ok&&!pending,reason:pending?'Server sedang mengejar waktu ekonomi. Coba kembali.':result.ok?undefined:result.reason,pending,view:projection(world,id,now,typeof op.historyAfter==='number'&&Number.isSafeInteger(op.historyAfter)?op.historyAfter:undefined)});
