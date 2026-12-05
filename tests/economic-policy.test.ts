@@ -1,0 +1,23 @@
+import {DEFAULT_POLICY,readEconomicPolicy} from '../src/economic-policy';
+import {newGame,quote,planStructureBatch} from '../src/construction';
+import {addStructure,addRoom} from '../src/building';
+import {newManagement} from '../src/management';
+import {newEconomy,settleDistrict,DAY} from '../src/economy';
+import {createWorld,command,projection,constructionQuote,advanceWorld} from '../src/world';
+const ok=(v:unknown,l:string)=>{if(!v)throw Error(l);console.log('OK '+l)};
+const now=DAY*500,config=readEconomicPolicy(n=>({PLAZA_PURCHASING_POWER:'1.5',PLAZA_CONSTRUCTION_COST:'0.8',PLAZA_OPERATING_COST:'0.85',PLAZA_SERVICE_CAPACITY:'1.25',PLAZA_POPULATION_GROWTH:'0.25',PLAZA_TAX_RATE:'0.10'} as Record<string,string>)[n]);
+ok(config.purchasingPower===1.5&&config.constructionCost===.8&&config.populationGrowth===.25,'configured values');
+ok(JSON.stringify(readEconomicPolicy(()=>undefined))===JSON.stringify(DEFAULT_POLICY),'missing values preserve legacy');
+ok(JSON.stringify(readEconomicPolicy(()=>'-5'))===JSON.stringify(DEFAULT_POLICY),'invalid values preserve legacy');
+ok(readEconomicPolicy(n=>n==='PLAZA_TAX_RATE'?'0':undefined).taxRate===0,'zero tax accepted');
+const w=createWorld(now);w.economicPolicy=config;ok(command(w,'p',{action:'join',district:0,slot:0,name:'Test tower',color:'#b57c78',emblem:'☀'},now).ok,'join with policy');const p=w.members[0],t={kind:'structure' as const,x:0,f:0};const q=constructionQuote(w,p,t,2);ok(q.cost===Math.round(quote(t,2).cost*.8),'server discounted structure quote');ok(q.cost===quote(t,2,.8).cost,'frontend quote agrees');
+ok(!command(w,'p',{action:'start',target:t,workers:2,expectedLocal:quote(t,2).cost,expectedGlobal:0},now).ok,'stale construction quote rejected');ok(command(w,'p',{action:'start',target:t,workers:2,expectedLocal:q.cost,expectedGlobal:0},now).ok,'discounted construction accepted');const old=JSON.stringify(p.game.jobs);w.economicPolicy={...DEFAULT_POLICY};ok(JSON.stringify(p.game.jobs)===old,'existing job remains unchanged');advanceWorld(w,now+100000);ok(p.game.jobs.length===0&&p.game.building.cells.length===1,'existing job finishes after policy change');
+const plan=planStructureBatch(p.game,{x:1,f:0},{x:3,f:0},2,now+100000,10,0,true,0,.8);ok(plan.ok&&plan.local===3*quote(t,2,.8).cost,'batch discount');ok(projection(w,'p',now).economicPolicy.constructionCost===1,'public configuration projection');
+function layout(){const game=newGame(),management=newManagement(),economy=newEconomy(now);game.building.land=20;for(let i=0;i<20;i++)addStructure(game.building,i,0);for(const [type,x] of [['entry',0],['power',2],['water',4],['clean',6],['security',7],['home1',8],['home1',9],['drink',10],['grocery',11]] as const){if(!addRoom(game.building,type,x,0).ok)throw Error(type);}return {game,management,economy};}
+const a=layout(),b=layout();settleDistrict([a],now+DAY);settleDistrict([b],now+DAY,config);ok(b.economy.report!.population>=a.economy.report!.population,'faster arrival');let netA=0,netB=0;for(let i=2;i<=36;i++){settleDistrict([a],now+i*DAY);settleDistrict([b],now+i*DAY,config);netA+=a.economy.report!.net;netB+=b.economy.report!.net;const r=b.economy.report!;ok(r.expenses===Object.values(r.rooms).reduce((s,d)=>s+d.expense,0)+r.utility+r.relaxation&&r.net===r.income-r.expenses-r.tax,'ledger conservation '+i);}
+ok(netB>netA,`sample 35 days net ${netA} -> ${netB}`);console.log('SAMPLE',netA,netB);
+const many=createWorld(now);many.economicPolicy=config;
+for(let slot=0;slot<10;slot++)for(let d=0;d<5;d++){const id=`test-${d}-${slot}`;if(!command(many,id,{action:'join',district:d,slot,name:id,color:'#b57c78',emblem:'☀'},now).ok)throw Error('join');Object.assign(many.members.find(p=>p.id===id)!,layout());}
+for(let i=1;i<=144;i++)if(advanceWorld(many,now+i*DAY))throw Error('unexpected catch-up');
+ok(many.members.length===50&&many.members.every(p=>p.economy.report?.taxRate===config.taxRate&&Number.isSafeInteger(p.game.local)),'configured 50 player 144 day simulation');
+for(let d=0;d<5;d++){const m=many.members.filter(p=>p.district===d);const market=many.districts[d].market;for(const k of Object.keys(market))if(market[k].sold>market[k].capacity||market[k].sold>market[k].demand)throw Error('market conservation');ok(m.every(p=>p.economy.report!.net===p.economy.report!.income-p.economy.report!.expenses-p.economy.report!.tax),'district ledger '+d);}
