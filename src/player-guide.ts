@@ -1,0 +1,139 @@
+import type {RoomType} from './catalog';
+import {facility} from './facilities';
+import {roomProfile} from './room-profile';
+import {BURNER,DEPOT,ELECTRICAL,merchandise,RECYCLER} from './resources';
+
+export const GUIDE_TOPICS = {
+ start: {
+  title:'Urutan membangun gedung pertama',
+  steps:[
+   'Buka Bangun → Struktur. Bangun petak lantai yang dibutuhkan, lalu tunggu sampai selesai.',
+   'Di Bangun → Ruangan, letakkan lobi di L1. Sambungkan lantai lain dengan tangga atau lift agar penghuni dan petugas bisa lewat.',
+   'Bangun ruang kelistrikan, genset, dan pompa. Buka Kelola, lalu tempatkan operator pada genset dan pompa.',
+   'Bangun hunian untuk menarik penghuni. Tambahkan toko sesuai permintaan di Pasar, lalu cek hasil dan biaya setelah satu hari virtual.',
+  ],
+ },
+ build: {
+  title:'Cara kerja konstruksi',
+  steps:[
+   'Struktur adalah petak lantai permanen. Lantai atas membutuhkan penopang di bawah, sedangkan basement digali dari tingkat terdekat ke permukaan.',
+   'Ruangan menempati petak yang sudah selesai. Pilih ruangan, cek ukuran, lalu ketuk lokasi. Jika muncul batas lantai atau riset, penuhi syarat itu terlebih dahulu.',
+   'Di konfirmasi, periksa biaya, jumlah pekerja, dan perkiraan waktu. Biaya langsung dibayar dan pekerja terikat sampai proyek selesai atau dibatalkan.',
+   'Cek Proyek konstruksi di panel Bangun. Ruangan yang selesai dibangun baru bisa dipakai jika kebutuhan akses dan utilitasnya terpenuhi. Pembatalan tidak mengembalikan biaya.',
+  ],
+ },
+ utilities: {
+  title:'Kenapa ruangan belum beroperasi?',
+  steps:[
+   'Ketuk ruangan → Detail untuk membaca statusnya. Cek jalur dari lobi terlebih dulu. Lift dan eskalator membutuhkan listrik.',
+   'Ruang kelistrikan menyediakan slot petugas. Di Kelola → Listrik dan petugas, tempatkan operator pada genset. Di Perairan, tempatkan operator pada pompa. Pompa juga membutuhkan daya dari genset.',
+   'Kapasitas adalah pasokan yang tersedia. Permintaan adalah kebutuhan ruangan yang terjangkau. Jika listrik atau air kurang, lihat prioritas distribusi di Kelola dan kapasitas fasilitas aktif.',
+   'Peralatan kehilangan kondisi saat dipakai. Tempatkan teknisi untuk memulihkannya. Di Kebersihan dan Keamanan, tentukan lantai awal dan akhir. Pilih lantai yang sama untuk fokus di satu lantai.',
+  ],
+ },
+ stock: {
+  title:'Mengisi stok toko yang habis',
+  steps:[
+   'Stok awal toko hanya tersedia sekali. Setelah habis, toko hanya dapat menjual jika masih ada barang yang cocok di rak atau gudang aktif.',
+   'Bangun loading dock di L1 dan minimal satu gudang. Pastikan keduanya aktif, lalu pilih barang dan jumlah di Kelola → Stok dan logistik.',
+   'Truk membawa barang ke gudang. Jika gudang atau loading dock berhenti beroperasi, pesanan dapat menunggu bongkar. Toko mengambil barang yang cocok secara otomatis dan menampilkan pemberitahuan pengisian.',
+  ],
+ },
+ waste: {
+  title:'Mengumpulkan dan mengolah sampah',
+  steps:[
+   'Hunian dan transaksi menghasilkan sampah di lantainya. Tempatkan petugas kebersihan pada lantai itu dan sediakan depo aktif dengan ruang yang cukup.',
+   'Di Kelola → Sampah dan daur ulang, jadwalkan truk ketika depo berisi sampah. Insinerator dan pusat daur ulang mengolah sampah dari depo saat aktif.',
+   'Jual hasil daur ulang dari depo atau gunakan untuk memperbaiki peralatan yang kondisinya menurun.',
+  ],
+ },
+ economy: {
+  title:'Membaca pasar dan hasil usaha',
+  steps:[
+   'Hunian menarik penghuni secara bertahap. Penghuni menyewa, bekerja, dan membeli kebutuhan. Di dunia online, pasar dan pekerjaan dibagi dalam satu distrik.',
+   'Bandingkan permintaan dengan kapasitas di Pasar. Permintaan tinggi dengan penjualan rendah bisa terjadi karena akses, listrik, air, stok, tenaga kerja, atau persaingan.',
+   'Di Detail ruangan, cek status, kenyamanan, sewa atau harga, dan laporan transaksi. Relaksasi membantu ruangan di sekitarnya. Tema lantai memberi bonus pada kategori yang dominan.',
+   'Cek Profil & statistik setelah pergantian hari. Laba bersih adalah pendapatan setelah biaya dan pajak. Satu hari virtual biasanya berlangsung lima menit nyata.',
+   'Gunakan L untuk operasi dan konstruksi, serta G untuk proyek distrik dan pekerja internasional. Bursa mengenakan biaya konversi 7%. Saldo negatif menghambat pembangunan. Pulihkan dalam 24 jam nyata untuk menghindari kebangkrutan.',
+  ],
+ },
+ world: {
+  title:'Distrik, penelitian, dan progres',
+  steps:[
+   'Gedung untuk pengelolaan sendiri, Distrik untuk melihat tetangga dan pasar bersama, Globe untuk kompetisi antardistrik.',
+   'Di Pusat, buka Penelitian untuk meningkatkan teknologi atau membuka ruangan. Di Proyek distrik, pemain menyumbang untuk proyek bersama.',
+   'Simpanan online tersimpan di server. Simpanan uji lokal berada di browser. Di mode online, buka ikon notifikasi di bagian atas atau Pusat → Notifikasi untuk melihat peringatan gedungmu.',
+   'Gedung online menjadi dorman setelah tujuh hari tanpa aktivitas. Jika distrik masih memiliki slot, kamu dapat mengaktifkannya kembali dalam tiga hari setelah itu.',
+  ],
+ },
+ controls: {
+  title:'Kontrol dan navigasi',
+  steps:[
+   'Seret untuk menggeser kamera. Cubit untuk zoom di ponsel atau gunakan tombol + dan −. Tombol L1 kembali ke dasar.',
+   'Buka Lantai untuk langsung menuju tingkat tertentu. Dalam mode Lihat, ketuk ruangan dan buka Detail untuk memeriksa status dan fungsinya.',
+   'Ketika tangga menutupi ruangan, gunakan pengaturan layer untuk menyembunyikan tampilan tangga. Pilih layer transportasi untuk memeriksa atau membongkar segmennya.',
+  ],
+ },
+} as const;
+
+export type GuideTopic=keyof typeof GUIDE_TOPICS;
+
+const roomEffects:Readonly<Record<string,string>>={
+ entry:'Menghubungkan ruang dan lorong gedung ke pintu masuk. Bangun lobi di L1.',
+ power:'Memasok listrik ke gedung. Setelah selesai, tempatkan operator di Kelola → Listrik dan petugas.',
+ [ELECTRICAL]:'Menyediakan operator genset dan pompa serta teknisi fasilitas. Atur penempatan di Kelola.',
+ water:'Memasok air. Pompa memerlukan operator dan pasokan listrik dari genset.',
+ clean:'Melayani kebersihan dan mengumpulkan sampah pada lantai yang ditugaskan di Kelola.',
+ security:'Melayani keamanan pada lantai yang ditugaskan di Kelola.',
+ [DEPOT]:'Menampung sampah yang dikumpulkan petugas. Jadwalkan truk atau jual hasil daur ulang dari Kelola.',
+ [BURNER]:'Membakar sampah yang ditampung depo aktif.',
+ [RECYCLER]:'Mengolah sampah dari depo menjadi bahan yang bisa dijual atau digunakan untuk perbaikan.',
+ stairs:'Menyambungkan dua lantai. Ketuk petak pada lantai bawah untuk memasang tangga.',
+ escalator:'Menyambungkan dua lantai saat mendapat listrik. Ketuk petak di lantai bawah.',
+ lift:'Menyambungkan segmen lift yang sejajar pada kolom yang sama. Lift membutuhkan listrik.',
+ housing:'Menambah kapasitas penghuni dan menghasilkan sewa. Penghuni masuk bertahap ketika hunian punya akses, listrik, dan air.',
+ relaxation:'Menambah kenyamanan ruangan dalam jangkauannya. Ruangan yang lebih dekat mendapat pengaruh lebih besar.',
+};
+
+export function roomEffect(t:RoomType){
+ const support=facility(t);
+ if(support?.kind==='storage')return 'Menyimpan barang yang dibeli lewat loading dock. Gudang aktif mengisi rak toko yang membutuhkan barang yang cocok.';
+ if(support?.kind==='loading')return 'Menerima pesanan barang dari panel Kelola. Bangun di L1 dan siapkan ruang kosong di gudang aktif.';
+ if(support?.kind==='transit')return 'Menambah kenyamanan akses saat fasilitas aktif di L1.';
+ if(t.kind==='business'){
+  const items=merchandise(t.id)?.products;
+  if(items)return `Menjual barang sesuai permintaan dan stok. Contoh pasokan untuk usaha ini: ${items.map(item=>item.label.toLowerCase()).join(', ')}.`;
+  return roomProfile(t).office?'Menyediakan pekerjaan dan menghasilkan pendapatan saat posisi terisi.':'Melayani permintaan pelanggan. Pendapatan bergantung pada akses, utilitas, pekerja, serta layanan yang terjual.';
+ }
+ return roomEffects[t.id]??roomEffects[t.kind]??(t.kind==='utility'?'Fasilitas pendukung. Cek kebutuhan dan statusnya di Detail ruangan.':'');
+}
+
+export function openGuide(topic?:GuideTopic){
+ const dialog=document.getElementById('guideDialog') as HTMLDialogElement;
+ if(topic){
+  for(const section of dialog.querySelectorAll<HTMLDetailsElement>('[data-guide-topic]')){
+   section.open=section.dataset.guideTopic===topic;
+  }
+ }
+ if(!dialog.open)dialog.showModal();
+ if(topic)dialog.querySelector(`[data-guide-topic="${topic}"] summary`)?.scrollIntoView({block:'start'});
+}
+
+export function renderPlayerGuide(root:HTMLElement){
+ root.replaceChildren();
+ for(const [id,topic] of Object.entries(GUIDE_TOPICS)){
+  const section=document.createElement('details');
+  section.dataset.guideTopic=id;
+  section.open=id==='start';
+  const heading=document.createElement('summary');
+  heading.textContent=topic.title;
+  const list=document.createElement('ol');
+  for(const step of topic.steps){
+   const item=document.createElement('li');
+   item.textContent=step;
+   list.append(item);
+  }
+  section.append(heading,list);
+  root.append(section);
+ }
+}
