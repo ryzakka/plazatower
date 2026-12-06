@@ -54,6 +54,7 @@ import './tower-renaissance.css';
 import './home-screen.css';
 import './first-journey.css';
 import './open-tower-visit.css';
+import {buildingSign} from './building-sign';
 import './build-market-ux.css';
 import './land-grid.css';
 import {newManagement,decodeManagement,simulate,setting,canUpgrade,canToggle,upgrade,upgradeCost,toggle,prune,roomKey,source,providerCapacity,theme,BALANCE,UTILITIES,PRIORITIES,type Priority,type Management} from './management';
@@ -93,7 +94,7 @@ let visitor:PublicTower|undefined,visitorData:ReturnType<typeof visitorModel>|un
 function visualState(){if(visitorData)return {...visitorData,economy:{nextAt:economy.nextAt,dayLengthMs:economy.dayLengthMs,bankrupt:false,report:visitorData.report},focusRoom:visitorFocus};return {b,management,snapshot,game,economy,focusRoom};}
 function npcReport(){return visitor?visitorData?.report:economy.liveDay?.report??economy.report;}
 function displayBuilding(){return visitorData?.b??b;}
-function refreshVisitor(t:PublicTower){const sig=JSON.stringify(t);visitor=t;if(sig===visitorSignature)return false;visitorSignature=sig;visitorData=visitorModel(t);$('visitorName').textContent=t.identity.name;$('visitorMeta').textContent=`Mode kunjungan · ${t.population} jiwa · ${t.height} lantai` ;renderContext();return true;}
+function refreshVisitor(t:PublicTower){const sig=JSON.stringify(t);visitor=t;if(sig===visitorSignature)return false;visitorSignature=sig;visitorData=visitorModel(t);$('visitorBuilding').replaceChildren(buildingSign(t,true));renderContext();return true;}
 function leaveVisitor(){if(!visitor)return;visitor=undefined;visitorData=undefined;visitorFocus=undefined;visitorSignature='';$('app').classList.remove('visiting');$('visitorBar').hidden=true;for(const selector of ['.hud .stats','.hud .hud-menu','.hud #playerProfileOpen','.hud #noticeOpen','#quickNav','.panel','#layerTools']){const e=document.querySelector<HTMLElement>(selector);if(e)e.inert=false;}$<HTMLDialogElement>('visitorRoomDialog').close();focusRoom=undefined;choices=[];renderContext();world?.draw();world?.home();}
 function enterVisitor(t:PublicTower){const v=onlineView();const fresh=v?.competition?.towers.find(x=>x.id===t.id);if(v?.me?.status!=='active'||!fresh||fresh.id===v.me.id)return;for(const d of document.querySelectorAll<HTMLDialogElement>('dialog[open]'))d.close();setPanel(false);setMode('view');setInspection('none');closeViewTools();visitorFocus=undefined;visitorSignature='';refreshVisitor(fresh);$('app').classList.add('visiting');$('visitorBar').hidden=false;for(const selector of ['.hud .stats','.hud .hud-menu','.hud #playerProfileOpen','.hud #noticeOpen','#quickNav','.panel','#layerTools']){const e=document.querySelector<HTMLElement>(selector);if(e)e.inert=true;}changeScale('tower');world?.draw();world?.home();}
 $('visitorReturn').onclick=()=>changeScale('district');$('visitorHome').onclick=()=>{leaveVisitor();changeScale('tower');};

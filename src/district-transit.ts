@@ -6,6 +6,10 @@ import {DISTRICTS} from './world';
 import './district-transit.css';
 
 const asset=(file:string)=>`${import.meta.env.BASE_URL}assets/district-transit/${file}.webp`;
+const platformModules=[
+ 'peron-kiri','peron-tiket','peron-jam','peron-bangku','peron-jadwal',
+ 'peron-tunggu','peron-bunga','peron-bangku','peron-tiket','peron-kanan',
+];
 const cycleMs=42_000;
 const arrival=5_000;
 const departure=17_000;
@@ -55,7 +59,7 @@ export function districtPlatform(){
  platform.className='district-rail-platform';
  const title=document.createElement('h3');
  title.textContent='Stasiun Induk';
- platform.append(title,tiles('district-platform-tiles',['peron-kiri','peron-tiket','peron-jadwal','peron-bangku','peron-tunggu','peron-kanan']));
+ platform.append(title,tiles('district-platform-tiles',platformModules));
  return platform;
 }
 
@@ -199,7 +203,7 @@ export function mountDistrictTransit({scene,land,plaza,street,platform,destinati
   const center=(plot.left+plot.width/2-bounds.left)*sx;
   const railY=(station.bottom-landBounds.top)*sy+1;
   const streetY=(ground.top-bounds.top)*sy;
-  const scale=station.width*sx/875;
+  const scale=.46*zoom;
   size={width:scene.offsetWidth,center,railY,streetY,scale,railLeft:(landBounds.left-bounds.left)*sx};
   rails.style.top=`${Math.round(railY-6)}px`;
   const foundation=Math.max(1,Math.round(land.offsetHeight-railY-30));
@@ -212,10 +216,10 @@ export function mountDistrictTransit({scene,land,plaza,street,platform,destinati
   const startY=(station.bottom-bounds.top)*sy-7*zoom;
   const groundY=streetY-4*zoom;
   const plazaWidth=plot.width*sx;
-  const top={x:center+plazaWidth*.31,y:startY};
+  const top={x:center+plazaWidth*.28,y:startY};
   const middle={x:center+plazaWidth*.465,y:lerp(startY,groundY,.5)};
   const lower={x:center+plazaWidth*.42,y:middle.y};
-  const foot={x:center+plazaWidth*.23,y:groundY};
+  const foot={x:center+plazaWidth*.31,y:groundY};
   stairs={top,middle,lower,foot};
   paintStationStairs(stairCanvas,stairs,zoom);
   exits={};
