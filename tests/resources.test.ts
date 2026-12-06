@@ -1,0 +1,101 @@
+import {addRoom,addStructure,roomAt} from '../src/building';
+import {newGame} from '../src/construction';
+import {DAY,newEconomy,prepareLiveDistrict,advanceLiveSales,closeLiveDistrict,settleDay} from '../src/economy';
+import {decodeManagement,newManagement,roomKey,simulate,toggle} from '../src/management';
+import {
+ advanceResources,BURNER,conditionOf,DELIVERY_MS,DEPOT,ELECTRICAL,enableResources,
+ RECYCLED_PRICE,RECYCLER,reserveLeft,resourceCommand,resourceLayout,sellFromStock,settleResources,starterLeft,
+} from '../src/resources';
+import {command,createWorld} from '../src/world';
+
+function check(value:unknown,label:string){
+ if(!value)throw Error(label);
+ console.log('OK resources '+label);
+}
+
+const game=newGame(), b=game.building, m=newManagement(), economy=newEconomy(DAY);
+enableResources(m,b);
+b.land=20;
+for(let f=0;f<2;f++)for(let x=0;x<b.land;x++)addStructure(b,x,f);
+for(const [id,x,f] of [
+ ['entry',0,0],['power',2,0],['water',4,0],[ELECTRICAL,6,0],['clean',7,0],['security',8,0],
+ ['toko1_gudang',9,0],['util_loading_dock',10,0],['toko2_toko_buah',12,0],[DEPOT,14,0],
+ [BURNER,16,0],[RECYCLER,18,0],['stairs_kanan',0,0],['home1',0,1],
+] as const){
+ check(addRoom(b,id,x,f).ok,'place '+id);
+}
+const power=roomAt(b,2,0)!, water=roomAt(b,4,0)!, clean=roomAt(b,7,0)!, security=roomAt(b,8,0)!;
+const store=roomAt(b,12,0)!, home=roomAt(b,0,1)!, warehouse=roomAt(b,9,0)!, dock=roomAt(b,10,0)!;
+const depot=roomAt(b,14,0)!;
+const state=m.resources!;
+const now=DAY;
+const snapshot=()=>simulate(b,m,economy.activity);
+const edit=(op:Record<string,unknown>,at=now)=>resourceCommand(game,m,snapshot(),op,at);
+const assign=(r:typeof power,role:'operator'|'technician')=>edit({action:'assignCrew',key:roomKey(r),role,assigned:true});
+check(snapshot().capacity.power===0&&snapshot().capacity.water===0,'a completed plant needs an operator');
+check(assign(water,'operator').ok&&snapshot().capacity.water===0,'a staffed pump still needs electricity');
+check(assign(power,'operator').ok&&snapshot().capacity.power>0&&snapshot().capacity.water>0,'staffed genset also powers pump');
+check(assign(power,'technician').ok&&!assign(water,'technician').ok,'one active electrical room limits technicians to one');
+state.condition[roomKey(power)]=0;
+check(snapshot().capacity.power===0,'broken genset has no output');
+settleResources(b,m,snapshot(),{});
+check(conditionOf(state,power)===24&&snapshot().capacity.power>0,'assigned technician repairs an accessible broken genset');
+state.condition[roomKey(power)]=100;
+
+check(snapshot().rooms.get(roomKey(home))?.used.clean===0,'cleaners start on their own floor');
+check(edit({action:'assignPatrol',key:roomKey(clean),from:1,to:1}).ok,'post cleaners to one floor');
+check(edit({action:'assignPatrol',key:roomKey(security),from:0,to:1}).ok,'post guards over a range');
+check(snapshot().rooms.get(roomKey(home))!.used.clean>0&&snapshot().rooms.get(roomKey(home))!.used.security>0,'postings change simulated floor coverage');
+check(!edit({action:'assignPatrol',key:roomKey(security),from:1,to:0}).ok,'reject reversed posting');
+
+const storage=resourceLayout(b,m,snapshot()).storage;
+const starter=starterLeft(m,store);
+check(sellFromStock(m,storage,store,starter+10).sold===starter,'starter stock is finite');
+settleDay(game,m,economy,now+DAY);
+check(starterLeft(m,store)===0,'day rollover does not reset starter stock');
+
+const before=game.local;
+check(!edit({action:'orderStock',sku:'ponsel',quantity:5}).ok,'reject products from unbuilt store types');
+toggle(m,dock);
+check(!edit({action:'orderStock',sku:'apel',quantity:5}).ok,'dock must be active to order');
+toggle(m,dock);
+check(edit({action:'orderStock',sku:'apel',quantity:9}).ok&&game.local===before-36,'order validates and pays once');
+check(!advanceResources(game,m,snapshot(),now+DELIVERY_MS-1),'truck does not unload early');
+check(advanceResources(game,m,snapshot(),now+DELIVERY_MS),'truck delivers on schedule');
+check(!state.orders.length&&state.refills[roomKey(store)]>0&&reserveLeft(m,storage,store)===9,'delivery fills an empty shelf and conserves inventory');
+check(!advanceResources(game,m,snapshot(),now+2*DELIVERY_MS),'delivery cannot execute again');
+check(sellFromStock(m,storage,store,12).sold===9&&reserveLeft(m,storage,store)===0,'shared inventory and shelf cannot oversell');
+check(edit({action:'orderStock',sku:'pisang',quantity:10}).ok,'reserve another shipment');
+toggle(m,warehouse);
+check(!advanceResources(game,m,snapshot(),now+DELIVERY_MS)&&state.orders.length===1,'disabled warehouse leaves truck waiting');
+check(edit({action:'cancelStock',id:state.orders[0].id}).ok&&game.local===before-36,'cancel refunds undelivered units');
+toggle(m,warehouse);
+
+state.floorWaste[1]=25;
+settleResources(b,m,snapshot(),{});
+check(state.floorWaste[1]>0&&state.recycled>0&&state.waste===0,'assigned cleaners collect a limited load for recycling and incineration');
+const materials=state.recycled;
+state.condition[roomKey(depot)]=84;
+check(edit({action:'reuseRecycled',key:roomKey(depot)}).ok&&conditionOf(state,depot)===100&&state.recycled===materials-4,'recycled materials restore equipment');
+const saleBalance=game.local, outputs=state.recycled;
+check(edit({action:'sellRecycled'}).ok&&game.local===saleBalance+outputs*RECYCLED_PRICE&&state.recycled===0,'depot sells recycled output once');
+state.waste=20;
+check(edit({action:'haulWaste'}).ok&&!edit({action:'haulWaste'}).ok,'one scheduled waste truck at a time');
+check(advanceResources(game,m,snapshot(),now+DELIVERY_MS)&&state.lastHaul===20,'waste truck removes the scheduled load');
+
+const copied=decodeManagement(JSON.parse(JSON.stringify(m)));
+check(starterLeft(copied,store)===0&&copied.resources?.patrols[roomKey(clean)]?.from===1,'resource state survives save and reload');
+
+check(edit({action:'orderStock',sku:'pisang',quantity:5}).ok,'reserve delivery during live day');
+const member={game,management:m,economy};
+const liveStart=now+2*DAY;
+prepareLiveDistrict([member],liveStart,liveStart+DAY);
+check(economy.liveDay?.supply?.manual&&state.orders.length===1,'live forecast does not unload or consume stock');
+advanceLiveSales(member,liveStart+DAY);
+closeLiveDistrict([member],liveStart+DAY);
+check(!state.orders.length&&economy.report?.supply?.manual,'live settlement applies the same managed stock rules');
+
+const world=createWorld(now);
+world.centralResources=true;
+check(command(world,'owner',{action:'join',district:0,slot:0,name:'Gedung uji',color:'#b57c78',emblem:'☀'},now).ok,'online member starts with resource management');
+check(!command(world,'owner',{action:'orderStock',sku:'apel',quantity:1},now).ok,'server rejects orders without a completed store');
