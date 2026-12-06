@@ -13,6 +13,7 @@ export const RECYCLER='util_pusat_daur_ulang';
 export const WASTE_FACILITIES=[DEPOT,BURNER,RECYCLER];
 export const DELIVERY_MS=60_000;
 export const RECYCLED_PRICE=6;
+export const REPAIR_WARNING=80;
 export const resourceKey=(r:Room)=>`${r.f}:${r.x}:${r.type}`;
 export const isPlant=(r:Room)=>r.type==='power'||r.type==='water';
 export function canRepair(r:Room){
@@ -22,11 +23,13 @@ export function canRepair(r:Room){
 const level=(m:Management,r:Room)=>m.settings[resourceKey(r)]?.level??1;
 const total=(items:Record<string,number>)=>Object.values(items).reduce((n,v)=>n+v,0);
 
-type PlantCrew={operator:boolean;technician:boolean};
+type PlantCrew={operator:boolean};
+export type RepairJob={technicians:number;ends:number};
 type Patrol={from:number;to:number};
 type Truck={id:number;sku:string;quantity:number;cost:number;arrives:number};
 export interface Resources {
  crew:Record<string,PlantCrew>;
+ repairs?:Record<string,RepairJob>;
  patrols:Record<string,Patrol>;
  condition:Record<string,number>;
  starter:Record<string,number>;
@@ -97,7 +100,7 @@ export function enableResources(m:Management,b:Building,previous?:Inventory){
  const reachable=(r:Room)=>!m.settings[resourceKey(r)]?.off&&access.has(cellKey(r.x,r.f));
  const capacity=crewCapacity(b,m,reachable).operator;
  for(const r of b.rooms.filter(r=>isPlant(r)&&reachable(r)).sort((a,b)=>Number(b.type==='power')-Number(a.type==='power')).slice(0,capacity)){
-  state.crew[resourceKey(r)]={operator:true,technician:false};
+  state.crew[resourceKey(r)]={operator:true};
  }
  // Retain available legacy goods as compatible stock during conversion.
  for(const [key,stock] of Object.entries(previous??{})){
@@ -109,7 +112,7 @@ export function enableResources(m:Management,b:Building,previous?:Inventory){
 }
 export function pruneResources(state:Resources,b:Building){
  const keys=new Set(b.rooms.map(resourceKey));
- for(const dict of [state.crew,state.patrols,state.condition,state.starter,state.shelf,state.inventory,state.refills]){
+ for(const dict of [state.crew,state.repairs??{},state.patrols,state.condition,state.starter,state.shelf,state.inventory,state.refills]){
   for(const key of Object.keys(dict))if(!keys.has(key))delete dict[key];
  }
 }
@@ -185,15 +188,44 @@ export function crewCapacity(b:Building,m:Management,active:(r:Room)=>boolean){
  const staff=b.rooms.filter(r=>r.type===ELECTRICAL&&active(r)).reduce((n,r)=>n+level(m,r),0);
  return {operator:staff*2,technician:staff};
 }
-export function assignedCrew(b:Building,state:Resources,active:(r:Room)=>boolean,capacity:ReturnType<typeof crewCapacity>){
- const assigned={operator:new Set<string>(),technician:new Set<string>()};
+export function assignedOperators(b:Building,state:Resources,active:(r:Room)=>boolean,capacity:number){
+ const assigned=new Set<string>();
  for(const r of b.rooms){
   if(!active(r))continue;
   const key=resourceKey(r),crew=state.crew[key];
-  if(crew?.operator&&isPlant(r)&&assigned.operator.size<capacity.operator)assigned.operator.add(key);
-  if(crew?.technician&&canRepair(r)&&assigned.technician.size<capacity.technician)assigned.technician.add(key);
+  if(crew?.operator&&isPlant(r)&&assigned.size<capacity)assigned.add(key);
  }
  return assigned;
+}
+export function repairOf(state:Resources,r:Room){
+ return state.repairs?.[resourceKey(r)];
+}
+export function techniciansBusy(state:Resources){
+ return Object.values(state.repairs??{}).reduce((sum,repair)=>sum+repair.technicians,0);
+}
+export function repairQuote(b:Building,m:Management,s:ResourceSnapshot,r:Room){
+ const state=m.resources;
+ if(!state||!canRepair(r)||repairOf(state,r))return null;
+ const condition=conditionOf(state,r);
+ if(condition>REPAIR_WARNING)return null;
+ const grade=level(m,r);
+ const technicians=condition===0&&grade>1?2:1;
+ const seconds=condition===0?60:30;
+ const base=(100-condition)*roomType(r.type)!.width*grade*3;
+ const materials=resourceLayout(b,m,s).wasteCapacity?Math.min(state.recycled,Math.floor(base/(4*RECYCLED_PRICE))):0;
+ return {technicians,seconds,materials,cost:base-materials*RECYCLED_PRICE};
+}
+export function finishRepairs(b:Building,m:Management,now:number){
+ const state=m.resources;
+ if(!state?.repairs)return false;
+ const completed=Object.entries(state.repairs).filter(([,job])=>job.ends<=now);
+ if(!completed.length)return false;
+ const installed=new Set(b.rooms.map(resourceKey));
+ for(const [key] of completed){
+  if(installed.has(key))state.condition[key]=100;
+  delete state.repairs[key];
+ }
+ return true;
 }
 function shiftWaste(state:Resources,type:string,limit:number){
  const amount=Math.min(state.waste,limit);
@@ -205,16 +237,13 @@ export function settleResources(b:Building,m:Management,s:ResourceSnapshot,repor
  if(!state)return;
  const active=(r:Room)=>roomActive(s,r);
  const {wasteCapacity}=resourceLayout(b,m,s);
- const access=accessCells(b,r=>!m.settings[resourceKey(r)]?.off);
- const accessible=(r:Room)=>access.has(cellKey(r.x,r.f));
- const crews=assignedCrew(b,state,accessible,crewCapacity(b,m,active));
  const collection=new Map<number,number>();
  for(const r of b.rooms){
   const key=resourceKey(r), d=reports[key];
   if(d&&(d.occupants||d.sold))state.floorWaste[r.f]=(state.floorWaste[r.f]??0)+Math.ceil((d.occupants+d.sold)/3);
   if(canRepair(r)){
    const before=conditionOf(state,r);
-   const after=crews.technician.has(key)?Math.min(100,before+24):active(r)?Math.max(0,before-4):before;
+   const after=active(r)&&!repairOf(state,r)?Math.max(0,before-4):before;
    if(after!==before)state.condition[key]=after;
   }
   if(r.type==='clean'&&active(r)){
@@ -270,13 +299,25 @@ export function resourceCommand(g:Game,m:Management,s:ResourceSnapshot,op:Record
  const b=g.building;
  if(op.action==='assignCrew'){
   const room=b.rooms.find(r=>resourceKey(r)===op.key);
-  const role=op.role;
-  if(!room||(role!=='operator'&&role!=='technician')||typeof op.assigned!=='boolean'||(role==='operator'?!isPlant(room):!canRepair(room)))return invalid('Penempatan petugas tidak valid.');
-  const key=resourceKey(room), crew=state.crew[key]??{operator:false,technician:false};
-  const capacity=crewCapacity(b,m,r=>roomActive(s,r))[role];
-  const assigned=Object.values(state.crew).filter(c=>c[role]).length;
-  if(op.assigned&&!crew[role]&&assigned>=capacity)return invalid('Slot petugas habis. Tambah atau tingkatkan ruang kelistrikan aktif.');
-  state.crew[key]={...crew,[role]:op.assigned};
+  if(!room||op.role!=='operator'||typeof op.assigned!=='boolean'||!isPlant(room))return invalid('Penempatan operator tidak valid.');
+  const key=resourceKey(room), crew=state.crew[key];
+  const capacity=crewCapacity(b,m,r=>roomActive(s,r)).operator;
+  const assigned=Object.values(state.crew).filter(c=>c.operator).length;
+  if(op.assigned&&!crew?.operator&&assigned>=capacity)return invalid('Slot operator habis. Tambah atau tingkatkan ruang kelistrikan aktif.');
+  state.crew[key]={operator:op.assigned};
+ }else if(op.action==='repairUnit'){
+  const r=b.rooms.find(r=>resourceKey(r)===op.key);
+  const quote=r&&repairQuote(b,m,s,r);
+  if(!r||!quote)return invalid('Unit belum perlu diperbaiki atau sedang dikerjakan.');
+  if(op.expectedCost!==quote.cost||op.expectedTechnicians!==quote.technicians||op.expectedMaterials!==quote.materials)return invalid('Rincian berubah. Buka ulang konfirmasi perbaikan.');
+  const access=accessCells(b,r=>!m.settings[resourceKey(r)]?.off);
+  if(!access.has(cellKey(r.x,r.f)))return invalid('Teknisi belum bisa menjangkau unit ini dari lobi.');
+  const capacity=crewCapacity(b,m,r=>roomActive(s,r)).technician;
+  if(techniciansBusy(state)+quote.technicians>capacity)return invalid('Teknisi tersedia belum cukup. Cek ruang kelistrikan atau tunggu pekerjaan lain selesai.');
+  if(g.local<quote.cost)return invalid('Saldo tidak cukup untuk perbaikan.');
+  g.local-=quote.cost;
+  state.recycled-=quote.materials;
+  (state.repairs??={})[resourceKey(r)]={technicians:quote.technicians,ends:now+quote.seconds*1000};
  }else if(op.action==='assignPatrol'){
   const r=b.rooms.find(r=>resourceKey(r)===op.key), {from,to}=op;
   if(!r||!['clean','security'].includes(r.type)||typeof from!=='number'||typeof to!=='number'||![from,to].every(n=>Number.isInteger(n)&&n>=MIN_FLOOR&&n<=MAX_FLOOR&&b.cells.some(c=>c.f===n))||from>to)return invalid('Pilih rentang lantai gedung yang valid.');
@@ -301,12 +342,6 @@ export function resourceCommand(g:Game,m:Management,s:ResourceSnapshot,op:Record
   const {wasteCapacity}=resourceLayout(b,m,s);
   if(!wasteCapacity||!state.waste||state.haulAt!==undefined)return invalid('Truk membutuhkan depo aktif, muatan, dan jadwal kosong.');
   state.haulAt=now+DELIVERY_MS;
- }else if(op.action==='reuseRecycled'){
-  const r=b.rooms.find(r=>resourceKey(r)===op.key);
-  if(!r||!canRepair(r)||conditionOf(state,r)>=100||!state.recycled||!resourceLayout(b,m,s).wasteCapacity)return invalid('Pilih fasilitas yang perlu diperbaiki dan siapkan hasil daur ulang di depo aktif.');
-  const units=Math.min(state.recycled,Math.ceil((100-conditionOf(state,r))/5));
-  state.condition[resourceKey(r)]=Math.min(100,conditionOf(state,r)+units*5);
-  state.recycled-=units;
  }else if(op.action==='sellRecycled'){
   if(!resourceLayout(b,m,s).wasteCapacity||!state.recycled)return invalid('Penjualan membutuhkan depo aktif dan hasil daur ulang.');
   g.local+=state.recycled*RECYCLED_PRICE;
@@ -314,4 +349,4 @@ export function resourceCommand(g:Game,m:Management,s:ResourceSnapshot,op:Record
  }else return invalid('Perintah sumber daya tidak dikenal.');
  return {ok:true};
 }
-export const RESOURCE_ACTIONS=['assignCrew','assignPatrol','orderStock','cancelStock','haulWaste','sellRecycled','reuseRecycled'];
+export const RESOURCE_ACTIONS=['assignCrew','assignPatrol','orderStock','cancelStock','haulWaste','sellRecycled','repairUnit'];
