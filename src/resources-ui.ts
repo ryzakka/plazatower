@@ -1,3 +1,4 @@
+import {openGuide} from './player-guide';
 import {floorName,type Building,type Room} from './building';
 import {roomType} from './catalog';
 import {facility,facilityUnits} from './facilities';
@@ -70,6 +71,7 @@ function meter(body:HTMLElement,c:View,k:'power'|'water'|'clean'|'security'){
 }
 function appendPlants(body:HTMLElement,rooms:Room[],c:Controls,k:'power'|'water'){
  meter(body,c,k);
+ body.append(element('p',k==='power'?'Ruang kelistrikan menyediakan operator dan teknisi. Tempatkan satu operator pada setiap genset yang ingin dijalankan.':'Tempatkan operator pada setiap pompa yang ingin dijalankan dan pastikan ada daya dari genset.','manage-note'));
  body.append(line(k==='power'?'Genset terpasang':'Pompa terpasang',String(rooms.length)));
  for(const r of rooms){
   const card=roomCard(r,c);
@@ -83,6 +85,7 @@ function appendPlants(body:HTMLElement,rooms:Room[],c:Controls,k:'power'|'water'
 }
 function appendPatrol(body:HTMLElement,rooms:Room[],c:Controls,k:'clean'|'security'){
  meter(body,c,k);
+ body.append(element('p','Pilih lantai awal dan akhir jangkauan petugas. Untuk fokus di satu lantai, pilih lantai yang sama di kedua kolom.','manage-note'));
  const floors=[...new Set(c.building.cells.map(cell=>cell.f))].sort((a,b)=>a-b);
  for(const r of rooms){
   const card=roomCard(r,c), patrol=patrolOf(c.management.resources!,r);
@@ -112,6 +115,8 @@ function appendPatrol(body:HTMLElement,rooms:Room[],c:Controls,k:'clean'|'securi
 function appendStock(body:HTMLElement,rooms:Room[],c:Controls){
  const state=c.management.resources!, {storage,docks}=resourceLayout(c.building,c.management,c.snapshot);
  const products=stockedProducts(c.building);
+ body.append(element('p','Stok awal hanya tersedia sekali. Pesanan dari loading dock masuk ke gudang, lalu toko mengambil barang yang cocok secara otomatis saat rak kosong.','manage-note'),
+  button('Panduan stok',()=>openGuide('stock')));
  const stockLabel=(sku:string)=>products.find(p=>p.id===sku)?.label
   ??(sku.startsWith('legacy_')?`Pasokan lama · ${GOODS_LABEL[sku.slice(7) as Commodity]??sku}`:sku.replaceAll('_',' '));
  const warehouseRooms=rooms.filter(r=>facility(roomType(r.type)!)?.kind==='storage');
@@ -177,6 +182,8 @@ function appendStock(body:HTMLElement,rooms:Room[],c:Controls){
 }
 function appendWaste(body:HTMLElement,rooms:Room[],c:Controls){
  const state=c.management.resources!,{wasteCapacity}=resourceLayout(c.building,c.management,c.snapshot);
+ body.append(element('p','Petugas kebersihan membawa sampah dari lantai tugas ke depo. Atur penempatan mereka di bagian Kebersihan.','manage-note'),
+  button('Panduan sampah',()=>openGuide('waste')));
  const uncollected=Object.values(state.floorWaste).reduce((n,v)=>n+v,0);
  body.append(line('Sampah di lantai',`${fmt(uncollected)} unit`),line('Isi / kapasitas depo aktif',`${fmt(state.waste)} / ${fmt(wasteCapacity)} unit`));
  for(const r of rooms){
