@@ -26,7 +26,16 @@ const total=(items:Record<string,number>)=>Object.values(items).reduce((n,v)=>n+
 type PlantCrew={operator:boolean};
 export type RepairJob={technicians:number;ends:number};
 type Patrol={from:number;to:number};
-type Truck={id:number;sku:string;quantity:number;cost:number;arrives:number};
+type Cargo={sku:string;quantity:number;cost:number};
+export const TRUCK_SIZES=[
+ {name:'Kecil',capacity:20},
+ {name:'Sedang',capacity:60},
+ {name:'Besar',capacity:140},
+] as const;
+type Truck={id:number;arrives:number}&(Cargo|{size:number;cargo:Cargo[]});
+export const shipmentCargo=(truck:Truck):readonly Cargo[]=>'cargo' in truck?truck.cargo:[truck];
+export const shipmentQuantity=(truck:Truck)=>shipmentCargo(truck).reduce((n,line)=>n+line.quantity,0);
+export const shipmentCost=(truck:Truck)=>shipmentCargo(truck).reduce((n,line)=>n+line.quantity*line.cost,0);
 export interface Resources {
  crew:Record<string,PlantCrew>;
  repairs?:Record<string,RepairJob>;
@@ -143,6 +152,43 @@ export function availableGoods(state:Resources,storage:Storage,type:string){
 }
 export function reserveLeft(m:Management,storage:Storage,r:Room){
  return (m.resources!.shelf[resourceKey(r)]??0)+availableGoods(m.resources!,storage,r.type);
+}
+export function stockNeeds(b:Building,m:Management,s:ResourceSnapshot,storage:Storage){
+ const state=m.resources;
+ if(!state)return [];
+ const available:Record<string,number>={};
+ for(const w of storage)for(const [sku,quantity] of Object.entries(state.inventory[w.key]??{})){
+  available[sku]=(available[sku]??0)+quantity;
+ }
+ for(const truck of state.orders)for(const line of shipmentCargo(truck)){
+  available[line.sku]=(available[line.sku]??0)+line.quantity;
+ }
+ const needs=new Map<string,{product:Product;quantity:number;shops:number}>();
+ for(const r of b.rooms){
+  const goods=merchandise(r.type);
+  if(!goods||!roomActive(s,r))continue;
+  const shelf=state.shelf[resourceKey(r)]??0;
+  let missing=Math.max(0,Math.min(10,originalStock(r))-starterLeft(m,r)-shelf);
+  for(const sku of [...goods.products.map(p=>p.id),`legacy_${goods.commodity}`]){
+   const used=Math.min(missing,available[sku]??0);
+   if(used){available[sku]-=used;missing-=used;}
+   if(!missing)break;
+  }
+  if(missing){
+   const product=goods.products[0], need=needs.get(product.id)??{product,quantity:0,shops:0};
+   need.quantity+=missing;
+   need.shops++;
+   needs.set(product.id,need);
+  }
+ }
+ return [...needs.values()].sort((a,b)=>b.shops-a.shops||b.quantity-a.quantity||a.product.label.localeCompare(b.product.label,'id'));
+}
+
+export const truckLevel=(m:Management,docks:Room[])=>docks.reduce((max,r)=>Math.max(max,level(m,r)),0);
+export function orderSpace(state:Resources,storage:Storage){
+ const free=storage.reduce((sum,w)=>sum+Math.max(0,w.capacity-total(state.inventory[w.key]??{})),0);
+ const inTransit=state.orders.reduce((sum,truck)=>sum+shipmentQuantity(truck),0);
+ return Math.max(0,free-inTransit);
 }
 function withdraw(state:Resources,storage:Storage,r:Room,wanted:number){
  const goods=merchandise(r.type)!;
@@ -269,17 +315,20 @@ export function advanceResources(g:Game,m:Management,s:ResourceSnapshot,now:numb
  const {storage,docks,wasteCapacity}=resourceLayout(g.building,m,s);
  let changed=false;
  if(docks.length){
+  const supportedSize=truckLevel(m,docks);
   for(const order of state.orders){
-   if(order.arrives>now)continue;
-   for(const w of storage){
-    const stock=state.inventory[w.key]??={};
-    const n=Math.min(order.quantity,Math.max(0,w.capacity-total(stock)));
-    if(n){stock[order.sku]=(stock[order.sku]??0)+n;order.quantity-=n;changed=true;}
-    if(!order.quantity)break;
+   if(order.arrives>now||('size' in order&&order.size>supportedSize))continue;
+   for(const line of shipmentCargo(order)){
+    for(const w of storage){
+     if(!line.quantity)break;
+     const stock=state.inventory[w.key]??={};
+     const n=Math.min(line.quantity,Math.max(0,w.capacity-total(stock)));
+     if(n){stock[line.sku]=(stock[line.sku]??0)+n;line.quantity-=n;changed=true;}
+    }
    }
   }
   if(changed){
-   state.orders=state.orders.filter(o=>o.quantity>0);
+   state.orders=state.orders.filter(o=>shipmentQuantity(o)>0);
    for(const r of g.building.rooms)if(merchandise(r.type)&&roomActive(s,r))refillShelf(m,storage,r);
   }
  }
@@ -322,22 +371,39 @@ export function resourceCommand(g:Game,m:Management,s:ResourceSnapshot,op:Record
   const r=b.rooms.find(r=>resourceKey(r)===op.key), {from,to}=op;
   if(!r||!['clean','security'].includes(r.type)||typeof from!=='number'||typeof to!=='number'||![from,to].every(n=>Number.isInteger(n)&&n>=MIN_FLOOR&&n<=MAX_FLOOR&&b.cells.some(c=>c.f===n))||from>to)return invalid('Pilih rentang lantai gedung yang valid.');
   state.patrols[resourceKey(r)]={from,to};
- }else if(op.action==='orderStock'){
+ }else if(op.action==='orderStock'||op.action==='orderCargo'){
   const {storage,docks}=resourceLayout(b,m,s);
-  const item=stockedProducts(b).find(p=>p.id===op.sku), n=op.quantity;
-  if(!item||typeof n!=='number'||!Number.isSafeInteger(n)||n<1||n>100)return invalid('Pesanan barang tidak valid.');
-  const free=storage.reduce((sum,w)=>sum+Math.max(0,w.capacity-total(state.inventory[w.key]??{})),0);
-  const inTransit=state.orders.reduce((sum,o)=>sum+o.quantity,0);
-  if(!docks.length||n>free-inTransit||state.orders.length>=docks.length*4)return invalid('Periksa loading dock aktif, slot truk, dan ruang gudang.');
-  const cost=item.price*n;
+  const bySku=new Map(stockedProducts(b).map(item=>[item.id,item]));
+  const legacy=op.action==='orderStock';
+  const size=op.size;
+  const raw=legacy?[{sku:op.sku,quantity:op.quantity}]:op.cargo;
+  if(!Array.isArray(raw)||!raw.length||raw.length>TRUCK_SIZES[TRUCK_SIZES.length-1].capacity)return invalid('Tambahkan barang ke muatan.');
+  if(!legacy&&(typeof size!=='number'||!Number.isInteger(size)||size<1||size>truckLevel(m,docks)))return invalid('Ukuran truk membutuhkan loading dock aktif dengan level yang sesuai.');
+  const cargo:Cargo[]=[],seen=new Set<string>();
+  for(const line of raw){
+   const item=typeof line?.sku==='string'?bySku.get(line.sku):undefined;
+   const quantity=line?.quantity;
+   if(!item||seen.has(item.id)||typeof quantity!=='number'||!Number.isSafeInteger(quantity)||quantity<1||quantity>140)return invalid('Barang atau jumlah di muatan tidak valid.');
+   seen.add(item.id);
+   cargo.push({sku:item.id,quantity,cost:item.price});
+  }
+  const id=state.nextOrder,arrives=now+DELIVERY_MS;
+  const order:Truck=legacy?{id,arrives,...cargo[0]}:{id,arrives,size:Number(size),cargo};
+  const units=shipmentQuantity(order), max=legacy?100:TRUCK_SIZES[Number(size)-1].capacity;
+  if(units>max)return invalid('Muatan melebihi kapasitas truk.');
+  if(!docks.length||state.orders.length>=docks.length*4)return invalid('Loading dock aktif atau slot truk belum tersedia.');
+  if(units>orderSpace(state,storage))return invalid('Ruang gudang kurang setelah memperhitungkan pesanan yang sedang dikirim.');
+  const cost=shipmentCost(order);
+  if(!legacy&&op.expectedCost!==cost)return invalid('Harga berubah. Periksa kembali rincian muatan.');
   if(g.local<cost)return invalid('Saldo tidak cukup.');
   g.local-=cost;
-  state.orders.push({id:state.nextOrder++,sku:item.id,quantity:n,cost:item.price,arrives:now+DELIVERY_MS});
+  state.nextOrder++;
+  state.orders.push(order);
  }else if(op.action==='cancelStock'){
   const i=state.orders.findIndex(o=>o.id===op.id);
   if(i<0)return invalid('Truk sudah selesai membongkar muatan.');
   const [order]=state.orders.splice(i,1);
-  g.local+=order.cost*order.quantity;
+  g.local+=shipmentCost(order);
  }else if(op.action==='haulWaste'){
   const {wasteCapacity}=resourceLayout(b,m,s);
   if(!wasteCapacity||!state.waste||state.haulAt!==undefined)return invalid('Truk membutuhkan depo aktif, muatan, dan jadwal kosong.');
@@ -349,4 +415,4 @@ export function resourceCommand(g:Game,m:Management,s:ResourceSnapshot,op:Record
  }else return invalid('Perintah sumber daya tidak dikenal.');
  return {ok:true};
 }
-export const RESOURCE_ACTIONS=['assignCrew','assignPatrol','orderStock','cancelStock','haulWaste','sellRecycled','repairUnit'];
+export const RESOURCE_ACTIONS=['assignCrew','assignPatrol','orderStock','orderCargo','cancelStock','haulWaste','sellRecycled','repairUnit'];

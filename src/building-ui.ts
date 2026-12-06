@@ -1,7 +1,7 @@
 import type {RoomType} from './catalog';
 import {facility,facilityUnits} from './facilities';
 import {BALANCE,providerCapacity} from './management';
-import {BURNER,DEPOT,ELECTRICAL,RECYCLER} from './resources';
+import {BURNER,DEPOT,ELECTRICAL,RECYCLER,TRUCK_SIZES} from './resources';
 import {roomProfile} from './room-profile';
 import {warehouseCapacity} from './supply-chain';
 
@@ -45,7 +45,9 @@ const benefit=(icon:GameIcon,value:string,label:string):Benefit=>({icon,value,la
 export function buildingIdentity(t:RoomType,level=1,central=true):BuildingIdentity{
  const support=facility(t);
  if(support?.kind==='storage')return {category:'Logistik · Gudang',benefits:[benefit('stock',`+${warehouseCapacity(facilityUnits(support,level))} unit`,'Kapasitas gudang')]};
- if(support?.kind==='loading')return {category:'Logistik · Loading dock',benefits:[benefit('truck',central?'+4 slot':`+${facilityUnits(support,level)*5} unit`,central?'Pesanan truk':'Penerimaan harian')]};
+ if(support?.kind==='loading')return {category:'Logistik · Loading dock',benefits:central
+  ?[benefit('truck','+4 slot','Pesanan truk'),benefit('stock',`${TRUCK_SIZES[level-1].capacity} unit`,'Muatan truk terbesar')]
+  :[benefit('truck',`+${facilityUnits(support,level)*5} unit`,'Penerimaan harian')]};
  if(support?.kind==='transit')return {category:'Fasilitas pendukung · Akses',benefits:[benefit('access',`+${facilityUnits(support,level)} poin`,'Potensi akses')]};
  if(t.id==='power'||t.id==='water'){
   const k=t.id;

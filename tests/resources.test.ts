@@ -1,10 +1,11 @@
+import {facadeAlerts} from '../src/facade-alerts';
 import {addRoom,addStructure,roomAt} from '../src/building';
 import {newGame} from '../src/construction';
 import {DAY,newEconomy,prepareLiveDistrict,advanceLiveSales,closeLiveDistrict,settleDay} from '../src/economy';
-import {decodeManagement,newManagement,roomKey,simulate,toggle} from '../src/management';
+import {decodeManagement,newManagement,roomKey,simulate,toggle,upgrade} from '../src/management';
 import {
  advanceResources,BURNER,conditionOf,DELIVERY_MS,DEPOT,ELECTRICAL,enableResources,finishRepairs,repairQuote,techniciansBusy,
- RECYCLED_PRICE,RECYCLER,reserveLeft,resourceCommand,resourceLayout,sellFromStock,settleResources,starterLeft,
+ RECYCLED_PRICE,RECYCLER,reserveLeft,resourceCommand,resourceLayout,sellFromStock,settleResources,shipmentCargo,shipmentCost,shipmentQuantity,starterLeft,stockNeeds,
 } from '../src/resources';
 import {command,createWorld} from '../src/world';
 
@@ -111,6 +112,39 @@ check(economy.liveDay?.supply?.manual&&state.orders.length===1,'live forecast do
 advanceLiveSales(member,liveStart+DAY);
 closeLiveDistrict([member],liveStart+DAY);
 check(!state.orders.length&&economy.report?.supply?.manual,'live settlement applies the same managed stock rules');
+
+const basket=[{sku:'apel',quantity:7},{sku:'pisang',quantity:6}];
+const basketCost=46;
+const cargo=(size:number,items=basket,expectedCost=basketCost)=>edit({action:'orderCargo',size,cargo:items,expectedCost},liveStart+DAY);
+state.starter[roomKey(store)]=0;
+state.shelf[roomKey(store)]=0;
+state.inventory[roomKey(warehouse)]={};
+check(stockNeeds(b,m,snapshot(),storage).some(n=>n.product.id==='apel'&&n.quantity>0),'replenishment suggests currently empty active stores');
+check(!cargo(2).ok,'larger truck requires dock upgrade');
+check(!cargo(1,basket,0).ok,'mixed cargo rejects stale price');
+check(!cargo(1,[{sku:'apel',quantity:21}],84).ok,'truck enforces total capacity before charging');
+check(!cargo(1,[{sku:'apel',quantity:1},{sku:'apel',quantity:1}],8).ok,'duplicate cargo is rejected');
+check(!cargo(1,[{sku:'ponsel',quantity:1}],26).ok,'unknown cargo is rejected');
+const previousBalance=game.local;
+check(cargo(1).ok&&game.local===previousBalance-basketCost,'mixed cargo is charged as one order');
+const shipment=state.orders[0];
+check(state.orders.length===1&&shipmentCargo(shipment).length===2&&shipmentQuantity(shipment)===13,'two kinds of goods share one truck');
+check(stockNeeds(b,m,snapshot(),storage).length===0,'pending deliveries cover suggestions');
+check(advanceResources(game,m,snapshot(),shipment.arrives)&&state.orders.length===0,'mixed truck unloads both products');
+check(reserveLeft(m,storage,store)===13&&(state.inventory[roomKey(warehouse)].pisang??0)>0,'all mixed units reach the warehouse or shelf');
+check(upgrade(game,m,dock).ok&&cargo(2,[{sku:'apel',quantity:25}],100).ok,'upgraded loading dock unlocks a truck over 20 units');
+const large=state.orders[0];
+state.inventory[roomKey(warehouse)]={pisang:79};
+check(advanceResources(game,m,snapshot(),large.arrives)&&shipmentQuantity(large)===24&&shipmentCost(large)===96,'only units that fit are unloaded');
+const beforeRefund=game.local;
+check(edit({action:'cancelStock',id:large.id}).ok&&game.local===beforeRefund+96,'partial cancellation refunds only undelivered cargo');
+toggle(m,power);
+const blackout=snapshot().rooms.get(roomKey(store));
+check(facadeAlerts(blackout,true).some(a=>a.text==='Listrik mati')&&facadeAlerts(blackout,true).some(a=>a.text==='Stok habis'),'facade shows blackout and stockout');
+toggle(m,power);
+toggle(m,water);
+check(facadeAlerts(snapshot().rooms.get(roomKey(store)),false).some(a=>a.text==='Air mati'),'facade distinguishes water and power');
+toggle(m,water);
 
 const world=createWorld(now);
 world.centralResources=true;
