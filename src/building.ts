@@ -1,4 +1,5 @@
 import {roomType} from './catalog';
+import {LARGE_TERMINAL,transitWingRoom,transitWingSlot} from './facilities';
 export const MIN_FLOOR=-5, MAX_FLOOR=49, INITIAL_LAND=6, MAX_LAND=20;
 export interface Cell {x:number; f:number;}
 export interface Room extends Cell {type:string;}
@@ -28,8 +29,15 @@ export function checkStructure(b:Building,x:number,f:number):Result {
  return yes;
 }
 export function addStructure(b:Building,x:number,f:number):Result {const r=checkStructure(b,x,f);if(r.ok)b.cells.push({x,f});return r;}
-export function checkRoom(b:Building,type:string,x:number,f:number):Result {
+export function checkRoom(b:Building,type:string,x:number,f:number,legacyPlacement=false):Result {
  const t=roomType(type);if(!t)return no('Jenis ruangan tidak tersedia.');
+ const slot=transitWingSlot(type);
+ if(slot!==undefined&&(!legacyPlacement||x<0)){
+  if(!legacyPlacement&&type===LARGE_TERMINAL)return no('Tingkatkan Terminal Kecil level 3 menjadi Terminal Besar.');
+  if(!transitWingRoom({x,f,type}))return no('Pilih petak fasilitas di sayap kiri lantai 1.');
+  if(roomAt(b,x,f))return no('Petak fasilitas di sayap kiri sudah terisi.');
+  return yes;
+ }
  if(!inLand(b,x,f))return no('Ruangan melebihi batas lahan.');
  if(t.kind==='entry'&&f!==0)return no('Pintu masuk hanya di lantai 1.');
  if(f<0&&(t.kind==='business'||t.kind==='housing'||t.kind==='relaxation'))return no('Basement hanya untuk utilitas dan fasilitas pendukung.');
@@ -41,7 +49,7 @@ export function checkRoom(b:Building,type:string,x:number,f:number):Result {
  if(isFrontTransport(type)&&b.rooms.some(r=>isFrontTransport(r.type)&&transportConflict(r,{type,x,f})))return no('Jalur transportasi bertabrakan pada bentang lantai yang sama.');
  return yes;
 }
-export function addRoom(b:Building,type:string,x:number,f:number):Result {const r=checkRoom(b,type,x,f);if(r.ok)b.rooms.push({type,x,f});return r;}
+export function addRoom(b:Building,type:string,x:number,f:number,legacyPlacement=false):Result {const r=checkRoom(b,type,x,f,legacyPlacement);if(r.ok)b.rooms.push({type,x,f});return r;}
 export function removeRoom(b:Building,x:number,f:number,type?:string):Result {const r=type===undefined?roomAt(b,x,f):exactRoom(b,x,f,type);if(!r)return no('Tidak ada ruangan untuk dibongkar. Struktur permanen.');b.rooms.splice(b.rooms.indexOf(r),1);return yes;}
 export function expand(b:Building):Result {if(b.land>=MAX_LAND)return no('Lebar maksimum 20 blok.');b.land++;return yes;}
 // Incremental reachability for the monotonic power-allocation pass. Activating a
@@ -67,6 +75,6 @@ export function decodeBuilding(raw:string):Building {
  const b=emptyBuilding();b.land=v.land;
  const cells=v.cells.slice().sort((a:Cell,c:Cell)=>Math.abs(a.f)-Math.abs(c.f));
  for(const c of cells)if(!c||!addStructure(b,c.x,c.f).ok)throw new Error('Struktur tidak valid');
- for(const r of v.rooms)if(!r||!addRoom(b,r.type,r.x,r.f).ok)throw new Error('Ruangan tidak valid');
+ for(const r of v.rooms)if(!r||!addRoom(b,r.type,r.x,r.f,true).ok)throw new Error('Ruangan tidak valid');
  return b;
 }

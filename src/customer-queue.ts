@@ -2,7 +2,7 @@
 import {roomType} from './catalog';
 import type {Building,Room} from './building';
 export type CustomerClass=0|1|2;
-type Customer={since:number;cls:CustomerClass;retry:boolean};
+type Customer={since:number;cls:CustomerClass;retry:boolean;external?:true};
 type Serving=Customer&{done:number};
 export type QueueStats={arrived:number;served:number;waiting:number;serving:number;left:number;redirected:number;incoming:number;slots:number;inside:number;queueLimit:number;progress:number;overflow:number;peakOverflow:number;overflowSeconds:number;waitTotal:number;started:number;slow:boolean;staffShort:boolean;duration:number};
 export type CustomerQueue={cursor:number;seconds:number;slots:number;inside:number;corridor:number;patience:number;staffShort:boolean;remaining:[number,number,number];classesSold:[number,number,number];redirectable:[number,number,number];wait:Customer[];service:Serving[];arrived:number;served:number;left:number;redirected:number;incoming:number;peakOverflow:number;overflowSeconds:number;waitTotal:number;started:number};
@@ -11,17 +11,19 @@ export function queueCorridor(b:Building,r:Room){const width=roomType(r.type)?.w
 export function newQueue(family:string,width:number,level:number,staff:number,jobs:number,classes:[number,number,number],corridorBlocks:number):CustomerQueue{
  const auto=family==='automatic'||family==='vending';const slots=auto?Math.max(1,width*level):Math.min(width*level+1,staff);return {cursor:-1,seconds:Math.max(1,(durations[family]??4)-(level-1)),slots,inside:Math.max(2,width*2),corridor:Math.min(8,corridorBlocks*2),patience:family==='cinema'||family==='clinic'?20:12,staffShort:!auto&&staff<jobs,remaining:[...classes],classesSold:[0,0,0],redirectable:[0,0,0],wait:[],service:[],arrived:0,served:0,left:0,redirected:0,incoming:0,peakOverflow:0,overflowSeconds:0,waitTotal:0,started:0};
 }
-function abandon(q:CustomerQueue,c:Customer){q.left++;if(!c.retry)q.redirectable[c.cls]++;}
+function abandon(q:CustomerQueue,c:Customer){q.left++;if(!c.retry&&!c.external)q.redirectable[c.cls]++;}
 function nextClass(q:CustomerQueue):CustomerClass{let i:CustomerClass=0;for(const j of [1,2] as const)if(q.remaining[j]>q.remaining[i])i=j;if(q.remaining[i]>0)q.remaining[i]--;return i;}
 function add(q:CustomerQueue,c:Customer,eligible:boolean){q.arrived++;if(!eligible||q.slots===0||q.wait.length+q.service.length>=q.inside+q.corridor+q.slots){abandon(q,c);return;}q.wait.push(c);}
-export function advanceQueue(q:CustomerQueue,through:number,daySeconds:number,dueAt:(second:number)=>number,isOpen:(second:number)=>boolean,eligible:boolean,hasStock:()=>boolean,complete:(cls:CustomerClass)=>boolean){
+export function advanceQueue(q:CustomerQueue,through:number,daySeconds:number,dueAt:(second:number)=>number|{local:number;external:number},isOpen:(second:number)=>boolean,eligible:boolean,hasStock:()=>boolean,complete:(cls:CustomerClass,external?:true)=>boolean){
  const end=Math.min(daySeconds,Math.max(-1,Math.floor(through)));let changed=false;
  for(let s=q.cursor+1;s<=end;s++){
   const open=eligible&&s<daySeconds&&isOpen(s);
-  for(const c of q.service){if(!eligible||c.done>s&&!open){abandon(q,c);changed=true;}else if(c.done<=s){if(complete(c.cls)){q.served++;q.classesSold[c.cls]++;}else abandon(q,c);changed=true;}}
+  for(const c of q.service){if(!eligible||c.done>s&&!open){abandon(q,c);changed=true;}else if(c.done<=s){if(complete(c.cls,c.external)){q.served++;if(!c.external)q.classesSold[c.cls]++;}else abandon(q,c);changed=true;}}
   q.service=q.service.filter(c=>eligible&&c.done>s&&open);
   const prior=q.wait.length;q.wait=q.wait.filter(c=>{if(!open||s-c.since>=q.patience||!hasStock()){abandon(q,c);return false;}return true;});if(prior!==q.wait.length)changed=true;
-  const due=dueAt(s);for(let i=0;i<due;i++){add(q,{since:s,cls:nextClass(q),retry:false},open&&hasStock());changed=true;}
+  const due=dueAt(s),local=typeof due==='number'?due:due.local,external=typeof due==='number'?0:due.external;
+  for(let i=0;i<local;i++){add(q,{since:s,cls:nextClass(q),retry:false},open&&hasStock());changed=true;}
+  for(let i=0;i<external;i++){add(q,{since:s,cls:0,retry:false,external:true},open&&hasStock());changed=true;}
   while(open&&q.service.length<q.slots&&q.wait.length&&hasStock()){const c=q.wait.shift()!;q.waitTotal+=s-c.since;q.started=(q.started??0)+1;q.service.push({...c,done:s+q.seconds});changed=true;}
   const overflow=Math.max(0,q.wait.length-q.inside);if(overflow){q.peakOverflow=Math.max(q.peakOverflow,overflow);q.overflowSeconds++;changed=true;}
  }

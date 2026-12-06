@@ -1,5 +1,5 @@
 import {localWorkerFee} from './economic-policy.ts';
-import {facility} from './facilities.ts';
+import {facility,transitWingRoom} from './facilities.ts';
 import {roomProfile} from './room-profile.ts';
 import { type Building, type Result, type Cell, emptyBuilding, decodeBuilding, checkStructure, checkRoom, addStructure, addRoom, expand, key, MAX_LAND,MIN_FLOOR,MAX_FLOOR,isFrontTransport,transportConflict } from './building.ts';
 import {roomType} from './catalog.ts';
@@ -11,7 +11,7 @@ export interface Game {version:2;building:Building;local:number;nextId:number;jo
 export const newGame=(building=emptyBuilding()):Game=>({version:2,building,local:RULES.initialLocal,nextId:1,jobs:[]});
 const no=(reason:string):Result=>({ok:false,reason});
 const yes:Result={ok:true};
-export function footprint(t:Target):Cell[]{const type=t.kind==='room'?roomType(t.type):undefined;const out:Cell[]=[];if(!Number.isSafeInteger(t.x)||!Number.isSafeInteger(t.f)||t.x<0||t.x>=MAX_LAND||t.f<MIN_FLOOR||t.f>MAX_FLOOR||t.kind==='room'&&!type)return out;for(let f=t.f;f<t.f+(type?.height??1);f++)for(let x=t.x;x<t.x+(type?.width??1);x++)out.push({x,f});return out;}
+export function footprint(t:Target):Cell[]{const type=t.kind==='room'?roomType(t.type):undefined;const out:Cell[]=[];if(!Number.isSafeInteger(t.x)||!Number.isSafeInteger(t.f)||(t.x<0&&!(t.kind==='room'&&transitWingRoom(t)))||t.x>=MAX_LAND||t.f<MIN_FLOOR||t.f>MAX_FLOOR||t.kind==='room'&&!type)return out;for(let f=t.f;f<t.f+(type?.height??1);f++)for(let x=t.x;x<t.x+(type?.width??1);x++)out.push({x,f});return out;}
 export function targetsConflict(a:Target,b:Target):boolean{const af=a.kind==='room'&&isFrontTransport(a.type),bf=b.kind==='room'&&isFrontTransport(b.type);if(af&&bf&&a.kind==='room'&&b.kind==='room')return transportConflict(a,b);if(af!==bf&&a.kind==='room'&&b.kind==='room')return false;const keys=new Set(footprint(a).map(c=>key(c.x,c.f)));return footprint(b).some(c=>keys.has(key(c.x,c.f)));}
 export const usedWorkers=(g:Game)=>g.jobs.reduce((sum,j)=>sum+j.workers,0);
 export const availableWorkers=(g:Game)=>Math.max(0,RULES.localWorkers-usedWorkers(g));
@@ -22,14 +22,14 @@ function baseQuote(t:Target,workers:number){const q=legacyQuote(t,workers),type=
 export function quote(t:Target,workers:number,costFactor=1){const q=baseQuote(t,workers),material=Math.round(q.material*costFactor),labor=workers*localWorkerFee(costFactor);return {...q,material,labor,cost:material+labor};}
 export function checkStart(g:Game,t:Target,workers:number,legacyPlacement=false):Result{
  if(!legacyPlacement&&t.kind==='room'&&t.f!==0){const type=roomType(t.type);if(type&&facility(type)?.groundOnly)return no('Fasilitas ini hanya dapat dibangun di lantai 1.');}
- const b=g.building;const check=t.kind==='structure'?checkStructure(b,t.x,t.f):checkRoom(b,t.type,t.x,t.f);if(!check.ok)return check;
+ const b=g.building;const check=t.kind==='structure'?checkStructure(b,t.x,t.f):checkRoom(b,t.type,t.x,t.f,legacyPlacement);if(!check.ok)return check;
  if(g.jobs.some(j=>targetsConflict(j.target,t)))return no('Blok telah dicadangkan oleh proyek konstruksi.');
  if(!Number.isInteger(workers)||workers<1||workers>maxWorkers(t))return no(`Pilih 1–${maxWorkers(t)} pekerja untuk proyek ini.`);
  if(workers>availableWorkers(g))return no('Pekerja lokal tidak mencukupi.');if(g.local<quote(t,workers).cost)return no('Saldo lokal tidak mencukupi.');return yes;
 }
 export function start(g:Game,t:Target,workers:number,now:number):Result{const r=checkStart(g,t,workers);if(!r.ok)return r;const q=quote(t,workers);g.local-=q.cost;g.jobs.push({id:g.nextId++,target:{...t},workers,cost:q.cost,started:now,ends:now+q.seconds*1000});return yes;}
 export function cancel(g:Game,id:number):Result{const i=g.jobs.findIndex(j=>j.id===id);if(i<0)return no('Proyek tidak ditemukan.');g.jobs.splice(i,1);return yes;}
-export function settle(g:Game,now:number):{finished:number;failed:number}{let finished=0,failed=0;for(const j of g.jobs.slice().sort((a,b)=>a.ends-b.ends||a.id-b.id)){if(j.ends>now)continue;const t=j.target;const r=t.kind==='structure'?addStructure(g.building,t.x,t.f):addRoom(g.building,t.type,t.x,t.f);if(r.ok)finished++;else failed++;g.jobs.splice(g.jobs.indexOf(j),1);}return {finished,failed};}
+export function settle(g:Game,now:number):{finished:number;failed:number}{let finished=0,failed=0;for(const j of g.jobs.slice().sort((a,b)=>a.ends-b.ends||a.id-b.id)){if(j.ends>now)continue;const t=j.target;const r=t.kind==='structure'?addStructure(g.building,t.x,t.f):addRoom(g.building,t.type,t.x,t.f,true);if(r.ok)finished++;else failed++;g.jobs.splice(g.jobs.indexOf(j),1);}return {finished,failed};}
 export function landPrice(block:number){return block<=13?RULES.baseLand+(block-7)*1000:Math.round(8000*Math.pow(1.5,block-13));}
 export function landQuote(g:Game,count:number){if(!Number.isInteger(count)||count<1||g.building.land+count>MAX_LAND)return null;let total=0;for(let i=1;i<=count;i++)total+=landPrice(g.building.land+i);return total;}
 export function buyLand(g:Game,count:number):Result{const cost=landQuote(g,count);if(cost===null)return no('Jumlah blok perluasan tidak valid.');if(g.local<cost)return no('Saldo lokal tidak mencukupi.');for(let i=0;i<count;i++)expand(g.building);g.local-=cost;return yes;}

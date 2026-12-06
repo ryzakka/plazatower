@@ -14,7 +14,7 @@ ok(buildingShell(row).every(r=>r.x>=-SHELL_PADDING.left&&r.x+r.w<=384+SHELL_PADD
 const j=journey([{x:1,f:0},{x:2,f:0},{x:2,f:1}],(a,b)=>a.f===b.f?'walk':'lift',1000);
 const start=sampleEntryJourney(j,0,true,1);ok(start.streetOffset===25&&start.x>1,'street begins outside entrance');
 const entry=sampleEntryJourney(j,1350,true,1);ok(entry.x===1&&entry.streetOffset===0,'joins route at entrance');
-const back=sampleEntryJourney(j,1350+j.cycle+675,true,-1);ok(back.streetOffset===12.5&&back.x<1&&back.back,'exit moves toward sidewalk');
+const back=sampleEntryJourney(j,1350+j.cycle+675,true,-1);ok(back.streetOffset===25&&back.x<1&&back.back&&back.outside,'exit moves toward sidewalk');
 ok(sampleEntryJourney(j,500,false,1).x===sampleJourney(j,500).x,'no street for home route');
 ok(sampleEntryJourney(j,500,false,1).streetOffset===0,'indoor vertical position unchanged');
 ok(sampleEntryJourney(j,j.cycle+2700,true,1).streetOffset===25,'loop continuous');

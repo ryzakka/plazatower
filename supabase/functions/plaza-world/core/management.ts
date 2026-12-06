@@ -1,5 +1,5 @@
 import {ELECTRICAL,DEPOT,WASTE_FACILITIES,assignedOperators,crewCapacity,conditionOf,canRepair,isPlant,patrolOf,repairOf,pruneResources,resourceKey,type Resources} from './resources.ts';
-import {facility,facilityEffects,facilityUnits,goodsFamily,utilityScale} from './facilities.ts';
+import {BUS_TERMINAL,LARGE_TERMINAL,externalCapacity,facility,facilityEffects,facilityUnits,goodsFamily,transitWingRoom,transitWingSlot,utilityScale} from './facilities.ts';
 import {transportPenalties} from './transport-comfort.ts';
 import {utilityLoad,roomProfile} from './room-profile.ts';
 import {accessCells,accessNetwork,key,landings,isFrontTransport,type Building,type Room,type Result} from './building.ts';
@@ -27,12 +27,35 @@ export function source(t:RoomType,central=false):Utility|undefined {
 export const theme=(t:RoomType):string=>{if(t.kind==='housing')return 'Hunian';if(t.kind==='utility')return 'Utilitas';if(t.kind==='relaxation')return 'Relaksasi';if(t.kind!=='business')return '';const n=t.name.toLowerCase();if(/apotek|klinik|rumah sakit|dokter|kesehatan|medis|laboratorium/.test(n))return 'Kesehatan';if(/kantor|bank|atm|cowork|bisnis|asuransi|notaris/.test(n))return 'Bisnis';if(/restoran|makan|minuman|kopi|roti|kue|kafe|cafe|warung|kuliner|bakery|dapur|pizza|burger|sushi|teh|es krim|barbek|food|ramen/.test(n))return 'Kuliner';if(/bioskop|game|gim|karaoke|hiburan|olahraga|gym|fitness|biliar|arcade|bowling|bermain/.test(n))return 'Gembira';return 'Belanja dan jasa';};
 export function floorThemes(b:Building){const counts=new Map<number,Map<string,number>>();for(const r of b.rooms){const t=roomType(r.type)!;const name=theme(t);if(!name)continue;const c=counts.get(r.f)??new Map<string,number>();c.set(name,(c.get(name)??0)+t.width);counts.set(r.f,c);}const out=new Map<number,{theme:string;share:number;bonus:number}>();for(const [f,c] of counts){const ranked=[...c].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));const total=ranked.reduce((s,p)=>s+p[1],0);const share=ranked[0][1]/total;const tie=ranked.length>1&&ranked[0][1]===ranked[1][1];const bonus=tie?0:share>=1?15:share>=.75?10:share>=.5?5:0;out.set(f,{theme:bonus?ranked[0][0]:'Campuran',share,bonus});}return out;}
 export function upgradeCost(m:Management,r:Room){return setting(m,r).level*roomType(r.type)!.width*BALANCE.upgradePerBlock;}
-export function upgrade(g:Game,m:Management,r:Room):Result{const s=setting(m,r);if(!g.building.rooms.includes(r)||!canUpgrade(r)||s.level>=3)return {ok:false,reason:'Ruangan tidak dapat ditingkatkan.'};const cost=upgradeCost(m,r);if(g.local<cost)return {ok:false,reason:'Saldo tidak cukup.'};g.local-=cost;m.settings[roomKey(r)]={...s,level:(s.level+1) as Setting['level']};return {ok:true};}
+export const terminalExpansion=(m:Management,r:Room)=>r.type===BUS_TERMINAL&&setting(m,r).level===3;
+export const hasUpgrade=(m:Management,r:Room)=>canUpgrade(r)&&r.type!==LARGE_TERMINAL&&(setting(m,r).level<3||terminalExpansion(m,r));
+export function upgrade(g:Game,m:Management,r:Room):Result{
+ const s=setting(m,r);
+ if(!g.building.rooms.includes(r)||!hasUpgrade(m,r))return {ok:false,reason:'Ruangan tidak dapat ditingkatkan.'};
+ const cost=upgradeCost(m,r);
+ if(g.local<cost)return {ok:false,reason:'Saldo tidak cukup.'};
+ if(terminalExpansion(m,r)){
+  delete m.settings[roomKey(r)];
+  r.type=LARGE_TERMINAL;
+  m.settings[roomKey(r)]={...s,level:3};
+ }else m.settings[roomKey(r)]={...s,level:(s.level+1) as Setting['level']};
+ g.local-=cost;
+ return {ok:true};
+}
 export function toggle(m:Management,r:Room){if(canToggle(r)){const s=setting(m,r);m.settings[roomKey(r)]={...s,off:!s.off};}}
 export function prune(m:Management,b:Building){const valid=new Set(b.rooms.map(roomKey));for(const id of Object.keys(m.settings))if(!valid.has(id))delete m.settings[id];if(m.resources)pruneResources(m.resources,b);}
 const vec=():Vector=>({power:0,water:0,clean:0,security:0});
 const add=(a:Vector,b:Vector)=>{for(const k of UTILITIES)a[k]+=b[k];};
-const reachable=(r:Room,a:Set<string>)=>isFrontTransport(r.type)?landings(r).some(c=>a.has(key(c.x,c.f))):a.has(key(r.x,r.f));
+const reachable=(r:Room,a:Set<string>)=>transitWingRoom(r)?a.size>0:isFrontTransport(r.type)?landings(r).some(c=>a.has(key(c.x,c.f))):a.has(key(r.x,r.f));
+export function externalVisits(b:Building,s:{rooms:Map<string,{active:boolean;level:number}>}){
+ const byStop=new Map<number,number>();
+ for(const r of b.rooms){
+  const status=s.rooms.get(roomKey(r));
+  const slot=transitWingSlot(r.type);
+  if(slot!==undefined&&status?.active)byStop.set(slot,Math.max(byStop.get(slot)??0,externalCapacity(r.type,status.level)));
+ }
+ return [...byStop.values()].reduce((total,n)=>total+n,0);
+}
 export interface RoomStatus {condition?:number;repairing?:boolean;provider?:Utility;transportPenalty?:number;active:boolean;reason:string;need:Vector;used:Vector;comfort:number;relax:number;synergy:number;level:number;capacityFactor:number;qualityFactor:number;priceFactor:number;operatingFactor:number}
 export function providerCapacity(t:RoomType,k:Utility,level:number){return Math.round(t.width*BALANCE.capacityPerBlock[k]*BALANCE.capacityMultiplier[level-1]*utilityScale(t.id));}
 export function simulate(b:Building,m:Management,activity?:Record<string,number>){const potential=accessCells(b,r=>!setting(m,r).off);const capacity=vec(),requested=vec(),used=vec(),rooms=new Map<string,RoomStatus>();const ordered=b.rooms.slice().sort((a,c)=>a.f-c.f||a.x-c.x);const floors=floorThemes(b);

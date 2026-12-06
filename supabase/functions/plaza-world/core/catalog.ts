@@ -1774,7 +1774,7 @@ const additional: RoomType[] = [
  },
  {
   "id": "util_halte_kota",
-  "name": "Halte kota",
+  "name": "Halte Kota",
   "width": 2,
   "kind": "utility",
   "asset": "paket_utilitas_lantai_dasar_10/256x128/halte_kota.png"
@@ -1802,21 +1802,21 @@ const additional: RoomType[] = [
  },
  {
   "id": "util_stasiun_kota",
-  "name": "Stasiun kota",
+  "name": "Loket Tiket Stasiun",
   "width": 2,
   "kind": "utility",
   "asset": "paket_utilitas_lantai_dasar_10/256x128/stasiun_kota.png"
  },
  {
   "id": "util_terminal_besar",
-  "name": "Terminal besar",
+  "name": "Terminal Besar",
   "width": 2,
   "kind": "utility",
   "asset": "paket_utilitas_lantai_dasar_10/256x128/terminal_besar.png"
  },
  {
   "id": "util_terminal_kecil",
-  "name": "Terminal kecil",
+  "name": "Terminal Kecil",
   "width": 2,
   "kind": "utility",
   "asset": "paket_utilitas_lantai_dasar_10/256x128/terminal_kecil.png"

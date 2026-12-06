@@ -3,6 +3,7 @@ import type {Room} from './building';
 import {regionKey} from './immersion';
 import {civilianNpc,npcBackgroundPosition,NPC_ASSET} from './npc';
 import {DISTRICTS} from './world';
+import {CITY_STOP,isBusTerminal} from './facilities';
 import './district-transit.css';
 
 const asset=(file:string)=>`${import.meta.env.BASE_URL}assets/district-transit/${file}.webp`;
@@ -22,7 +23,7 @@ const walkEnds=24_000;
 const starts=new Map<number,number>();
 
 interface Point {x:number;y:number}
-interface Stop {x:number;door?:Point}
+interface Stop {x:number;door?:Point;vehicle?:'angkot'|'bus'|'tram'}
 interface TransitView {
  scene:HTMLElement;
  land:HTMLElement;
@@ -231,11 +232,13 @@ export function mountDistrictTransit({scene,land,plaza,street,platform,destinati
    if(!previous||Math.abs(point.x-center)<Math.abs(previous.x-center))exits[side]=point;
   }
   for(const route of routes){
-   route.stops=towers.flatMap(t=>t.rooms.flatMap(room=>{
-    if(!room.active||room.f!==0||room.type!=='util_halte_kota')return [];
+   route.stops=towers.flatMap(t=>t.rooms.flatMap<Stop>(room=>{
+    if(!room.active||room.f!==0||(room.type!==CITY_STOP&&!isBusTerminal(room.type)))return [];
     const point=roomPoint(t,room);
     if(!point||(point.x-center)*route.side<50)return [];
-    return [{x:point.x,door:door(t)??undefined}];
+    const stop={x:point.x,door:door(t)??undefined};
+    return room.type===CITY_STOP?[{...stop,vehicle:'angkot' as const},{...stop,vehicle:'tram' as const}]
+     :[{...stop,vehicle:'bus' as const}];
    }));
    if(route.stops.length)continue;
    const plot=land.querySelector<HTMLElement>(`[data-slot="${route.side===-1?1:8}"]`)!.getBoundingClientRect();
@@ -275,6 +278,14 @@ export function mountDistrictTransit({scene,land,plaza,street,platform,destinati
   const walkingFrame=Math.floor(time/145);
   routes.forEach(({side,angkot,sign,stops},index)=>{
    const stop=stops[trip%stops.length];
+   const vehicle=stop.vehicle??'angkot';
+   const width=vehicle==='angkot'?vanWidth:116*zoom;
+   const height=vehicle==='angkot'?vanHeight:70*zoom;
+   angkot.style.width=`${width}px`;
+   angkot.style.height=`${height}px`;
+   angkot.style.backgroundSize=`${width*5}px ${height*2}px`;
+   angkot.style.backgroundImage=`url("${asset(vehicle)}")`;
+   sign.hidden=vehicle==='bus';
    const halt=center+side*49*zoom;
    const park=stop.x;
    const back=progress(time,leavesStop,cycleMs);
@@ -286,8 +297,8 @@ export function mountDistrictTransit({scene,land,plaza,street,platform,destinati
    const tripPart=time<leavesStop?outbound:back;
    const pullingOut=Math.min(1,tripPart*8,(1-tripPart)*8);
    const wheel=streetY+(52+(side===1?8:28)*pullingOut)*zoom;
-   place(angkot,x-vanWidth/2,wheel-vanHeight*.97);
-   angkot.style.backgroundPosition=`${-roadFrame*vanWidth}px ${direction<0?-vanHeight:0}px`;
+   place(angkot,x-width/2,wheel-height*.9);
+   angkot.style.backgroundPosition=`${-roadFrame*width}px ${direction<0?-height:0}px`;
    place(sign,stop.x-sign.offsetWidth/2,sidewalk-sign.offsetHeight);
    people.slice(index*3,index*3+3).forEach(({sprite,character},i)=>{
     const elapsed=time-(index*3+i)*300;
