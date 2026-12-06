@@ -1,9 +1,9 @@
 #app .district-scene .district-plaza {
-  width: calc(clamp(260px, calc(100vw - 18px), 420px) * var(--district-scale));
+  width: calc(clamp(518px, 69vw, 690px) * var(--district-scale));
   min-width: 0;
   box-sizing: border-box;
   border-inline: 1px solid #859c70;
-  padding: 0 8px calc(48px * var(--district-scale));
+  padding: 0 14px calc(49px * var(--district-scale));
   background: linear-gradient(transparent 30%, #dce2b477 54%, #b1be89 92%);
 }
 .district-rail-platform {
@@ -30,9 +30,14 @@
   top: 29px;
   left: 0;
   width: 100%;
-  color: #263847;
+  color: #fff1d1;
   font-size: 10px;
   font-weight: 700;
+}
+.district-train-service {
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: #36445e;
 }
 .district-platform-tiles,
 .district-central-stop {
@@ -41,32 +46,92 @@
 }
 .district-platform-tiles img {
   display: block;
-  width: calc(100% / 6);
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  aspect-ratio: 1;
   height: auto;
   image-rendering: pixelated;
 }
-#app .district-scene .district-plaza > strong {
+#app .district-plaza .district-square {
   position: relative;
   z-index: 3;
-  margin: 8px 0 0;
-  color: #394c35;
-  text-shadow: 0 1px #eeefd5;
+  width: 72%;
+  box-sizing: border-box;
+  padding: 0 8px 8px;
+  margin: 12px 0 0 8px;
+  border-radius: 3px;
+  background: url('/assets/immersion/paving.png') left bottom / 112px 16px repeat-x;
+}
+.district-square-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 6px 0 7px;
+  text-align: left;
+}
+.district-square-heading h3 {
+  margin: 0;
+  padding: 3px 8px;
+  border: 1px solid #cbb890;
+  border-radius: 3px;
+  background: #f1e6cc;
+  color: #454c37;
+  font-size: 13px;
+}
+.district-square-champion {
+  padding: 2px 5px;
+  background: #efe0ac;
+  border-radius: 3px;
+  color: #5e4724;
+  font-size: 10px;
+  font-weight: 700;
 }
 #app .district-plaza .district-project-row {
-  position: relative;
-  z-index: 3;
   display: grid;
   grid-template-columns: repeat(3,minmax(0,1fr));
-  gap: 3px;
-  width: 73%;
-  margin-top: 7px;
+  align-items: stretch;
+  gap: clamp(5px, 1vw, 13px);
 }
 #app .district-plaza .district-project {
+  display: grid;
+  grid-template-rows: minmax(50px,auto) 1fr auto;
+  gap: 3px;
+  align-items: center;
   min-width: 0;
+  box-sizing: border-box;
+  padding: 0 3px 5px;
+  border: 1px solid #9b9c72;
+  border-radius: 4px;
+  background: #f1ead2;
+  color: #374534;
+  line-height: 1.2;
 }
 #app .district-plaza .landmark-scene {
   width: 100%;
-  max-width: 104px;
+  max-width: 155px;
+  height: auto;
+  image-rendering: pixelated;
+}
+#app .district-plaza .district-project strong {
+  color: #374534;
+  overflow-wrap: anywhere;
+}
+#app .district-plaza .district-project-status {
+  color: #5e5743;
+  padding: 2px 4px;
+  border-radius: 3px;
+  background: #e8dec4;
+  text-align: center;
+}
+#app .district-plaza [data-state='complete'] .district-project-status {
+  background: #dce7cb;
+  color: #38513a;
+}
+#app .district-plaza [data-state='building'] .district-project-status {
+  background: #f1daab;
+  color: #63491e;
 }
 #app .district-scene .district-plot {
   z-index: 2;
@@ -136,4 +201,14 @@
   inset-inline: 0;
   background: url('/assets/district-transit/pilar.webp') left top repeat-x;
   image-rendering: pixelated;
+}
+
+@media(max-width:560px) {
+  #app .district-plaza .district-square {
+    --square-width: min(65%, calc(100vw - 30px));
+    --square-offset: clamp(9px, calc((100vw - 270px) * .16), 22px);
+    width: var(--square-width);
+    margin-inline-start: calc((100% - var(--square-width)) / 2 - var(--square-offset));
+    padding-inline: 3px;
+  }
 }

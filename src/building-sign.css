@@ -1,0 +1,50 @@
+.building-sign {
+ display: grid;
+ grid-template-columns: auto minmax(0,1fr) auto;
+ align-items: center;
+ gap: 8px;
+ min-width: 0;
+ box-sizing: border-box;
+ text-align: left;
+}
+.building-sign .player-avatar {
+ width: var(--sign-avatar-size,42px);
+ height: var(--sign-avatar-size,42px);
+ border: 1px solid var(--building-sign-color,#aa936c);
+ border-radius: 5px;
+}
+.building-sign-copy {
+ display: grid;
+ min-width: 0;
+ gap: 2px;
+}
+.building-sign-name {
+ display: -webkit-box;
+ -webkit-box-orient: vertical;
+ -webkit-line-clamp: 2;
+ overflow: hidden;
+ overflow-wrap: anywhere;
+ color: #fff4dc;
+ font-size: var(--sign-name-size,13px);
+ line-height: 1.15;
+}
+.building-sign-stats {
+ display: block;
+ color: #ded8c0;
+ font-size: 10px;
+ font-weight: 500;
+ line-height: 1.2;
+}
+.building-sign-emblem {
+ align-self: center;
+ justify-self: center;
+ color: #f3cd85;
+ line-height: 1;
+ font-size: 14px;
+}
+.building-sign-scope {
+ color: #e6bd79;
+ font-size: 10px;
+ font-weight: 700;
+ line-height: 1;
+}
