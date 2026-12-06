@@ -3,7 +3,7 @@ import {newGame} from '../src/construction';
 import {DAY,newEconomy,prepareLiveDistrict,advanceLiveSales,closeLiveDistrict,settleDay} from '../src/economy';
 import {decodeManagement,newManagement,roomKey,simulate,toggle} from '../src/management';
 import {
- advanceResources,BURNER,conditionOf,DELIVERY_MS,DEPOT,ELECTRICAL,enableResources,
+ advanceResources,BURNER,conditionOf,DELIVERY_MS,DEPOT,ELECTRICAL,enableResources,finishRepairs,repairQuote,techniciansBusy,
  RECYCLED_PRICE,RECYCLER,reserveLeft,resourceCommand,resourceLayout,sellFromStock,settleResources,starterLeft,
 } from '../src/resources';
 import {command,createWorld} from '../src/world';
@@ -35,12 +35,26 @@ const assign=(r:typeof power,role:'operator'|'technician')=>edit({action:'assign
 check(snapshot().capacity.power===0&&snapshot().capacity.water===0,'a completed plant needs an operator');
 check(assign(water,'operator').ok&&snapshot().capacity.water===0,'a staffed pump still needs electricity');
 check(assign(power,'operator').ok&&snapshot().capacity.power>0&&snapshot().capacity.water>0,'staffed genset also powers pump');
-check(assign(power,'technician').ok&&!assign(water,'technician').ok,'one active electrical room limits technicians to one');
+const repair=(r:typeof power,at=now)=>{
+ const quote=repairQuote(b,m,snapshot(),r)!;
+ return edit({action:'repairUnit',key:roomKey(r),expectedCost:quote.cost,expectedTechnicians:quote.technicians,expectedMaterials:quote.materials},at);
+};
+check(!assign(power,'technician').ok,'technicians cannot be assigned to units');
+check(repairQuote(b,m,snapshot(),power)===null,'healthy unit cannot be repaired');
 state.condition[roomKey(power)]=0;
+state.condition[roomKey(water)]=76;
 check(snapshot().capacity.power===0,'broken genset has no output');
 settleResources(b,m,snapshot(),{});
-check(conditionOf(state,power)===24&&snapshot().capacity.power>0,'assigned technician repairs an accessible broken genset');
-state.condition[roomKey(power)]=100;
+check(conditionOf(state,power)===0,'damaged units do not recover automatically');
+const startingBalance=game.local,quote=repairQuote(b,m,snapshot(),power)!;
+check(!edit({action:'repairUnit',key:roomKey(power),expectedCost:0,expectedTechnicians:quote.technicians,expectedMaterials:quote.materials}).ok,'server rejects stale repair quote');
+check(repair(power).ok&&startingBalance-game.local===quote.cost&&techniciansBusy(state)===1,'repair pays and reserves a technician');
+check(snapshot().rooms.get(roomKey(power))?.repairing,'unit remains offline while being repaired');
+check(!repair(water).ok,'simultaneous repair cannot reuse a busy technician');
+check(!finishRepairs(b,m,now+quote.seconds*1000-1),'repair cannot finish early');
+check(finishRepairs(b,m,now+quote.seconds*1000)&&conditionOf(state,power)===100&&techniciansBusy(state)===0&&snapshot().capacity.power>0,'completed repair restores output and releases technician');
+check(!finishRepairs(b,m,now+quote.seconds*1000),'completion is idempotent');
+state.condition[roomKey(water)]=100;
 
 check(snapshot().rooms.get(roomKey(home))?.used.clean===0,'cleaners start on their own floor');
 check(edit({action:'assignPatrol',key:roomKey(clean),from:1,to:1}).ok,'post cleaners to one floor');
@@ -75,8 +89,11 @@ state.floorWaste[1]=25;
 settleResources(b,m,snapshot(),{});
 check(state.floorWaste[1]>0&&state.recycled>0&&state.waste===0,'assigned cleaners collect a limited load for recycling and incineration');
 const materials=state.recycled;
-state.condition[roomKey(depot)]=84;
-check(edit({action:'reuseRecycled',key:roomKey(depot)}).ok&&conditionOf(state,depot)===100&&state.recycled===materials-4,'recycled materials restore equipment');
+state.condition[roomKey(depot)]=80;
+const depotRepair=repairQuote(b,m,snapshot(),depot)!;
+check(depotRepair.materials>0&&repair(depot).ok&&state.recycled===materials-depotRepair.materials,'recycled materials reduce the price of a scheduled repair');
+finishRepairs(b,m,now+depotRepair.seconds*1000);
+check(conditionOf(state,depot)===100,'repaired depot returns to operation');
 const saleBalance=game.local, outputs=state.recycled;
 check(edit({action:'sellRecycled'}).ok&&game.local===saleBalance+outputs*RECYCLED_PRICE&&state.recycled===0,'depot sells recycled output once');
 state.waste=20;

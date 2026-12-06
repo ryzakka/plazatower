@@ -216,3 +216,11 @@
 .resource-staff-slots .staff-assigned { background: #f5d7a6; }
 .resource-staff-slots .staff-available { background: #f3eadc; border-style: dashed; }
 .resource-staff-slots .staff-available img { opacity: .52; }
+
+.unit-operations { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
+#contextStrip .unit-operations { display: contents; }
+#contextStrip .unit-operations[hidden] { display: none; }
+.unit-operations .game-icon, .resource-repair .game-icon { width: 19px; height: 19px; margin-inline-end: .25rem; }
+.unit-operations .resource-state { margin: 0; }
+.resource-repair-warning { accent-color: #a04e29 !important; }
+#repairDialog .economy-tiles { grid-template-columns: repeat(auto-fit,minmax(min(100%, 116px),1fr)); }

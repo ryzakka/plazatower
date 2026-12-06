@@ -28,7 +28,7 @@ export const GUIDE_TOPICS = {
    'Ketuk ruangan → Detail untuk membaca statusnya. Cek jalur dari lobi terlebih dulu. Lift dan eskalator membutuhkan listrik.',
    'Ruang kelistrikan menyediakan slot petugas. Di Kelola → Listrik dan petugas, tempatkan operator pada genset. Di Perairan, tempatkan operator pada pompa. Pompa juga membutuhkan daya dari genset.',
    'Kapasitas adalah pasokan yang tersedia. Permintaan adalah kebutuhan ruangan yang terjangkau. Jika listrik atau air kurang, lihat prioritas distribusi di Kelola dan kapasitas fasilitas aktif.',
-   'Peralatan kehilangan kondisi saat dipakai. Tempatkan teknisi untuk memulihkannya. Di Kebersihan dan Keamanan, tentukan lantai awal dan akhir. Pilih lantai yang sama untuk fokus di satu lantai.',
+   'Peralatan kehilangan kondisi saat dipakai. Ketuk unit yang mulai terdegradasi, pilih Perbaiki, lalu cek jumlah teknisi dan biayanya. Di Kebersihan dan Keamanan, tentukan lantai awal dan akhir. Pilih lantai yang sama untuk fokus di satu lantai.',
   ],
  },
  stock: {
@@ -44,7 +44,7 @@ export const GUIDE_TOPICS = {
   steps:[
    'Hunian dan transaksi menghasilkan sampah di lantainya. Tempatkan petugas kebersihan pada lantai itu dan sediakan depo aktif dengan ruang yang cukup.',
    'Di Kelola → Sampah dan daur ulang, jadwalkan truk ketika depo berisi sampah. Insinerator dan pusat daur ulang mengolah sampah dari depo saat aktif.',
-   'Jual hasil daur ulang dari depo atau gunakan untuk memperbaiki peralatan yang kondisinya menurun.',
+   'Jual hasil daur ulang dari depo. Stok di depo aktif juga bisa mengurangi biaya perbaikan fasilitas.',
   ],
  },
  economy: {
@@ -81,7 +81,7 @@ export type GuideTopic=keyof typeof GUIDE_TOPICS;
 const roomEffects:Readonly<Record<string,string>>={
  entry:'Menghubungkan ruang dan lorong gedung ke pintu masuk. Bangun lobi di L1.',
  power:'Memasok listrik ke gedung. Setelah selesai, tempatkan operator di Kelola → Listrik dan petugas.',
- [ELECTRICAL]:'Menyediakan operator genset dan pompa serta teknisi fasilitas. Atur penempatan di Kelola.',
+ [ELECTRICAL]:'Menyediakan operator untuk genset dan pompa. Teknisi dipakai saat Anda memulai perbaikan unit.',
  water:'Memasok air. Pompa memerlukan operator dan pasokan listrik dari genset.',
  clean:'Melayani kebersihan dan mengumpulkan sampah pada lantai yang ditugaskan di Kelola.',
  security:'Melayani keamanan pada lantai yang ditugaskan di Kelola.',

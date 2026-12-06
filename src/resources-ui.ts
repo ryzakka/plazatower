@@ -5,7 +5,7 @@ import {roomType} from './catalog';
 import {facility,facilityUnits} from './facilities';
 import {providerCapacity,setting,upgradeCost,type Management,type simulate} from './management';
 import {
- assignedCrew,availableGoods,BURNER,canRepair,conditionOf,crewCapacity,DEPOT,ELECTRICAL,merchandise,patrolOf,RECYCLED_PRICE,RECYCLER,
+ assignedOperators,availableGoods,BURNER,canRepair,conditionOf,crewCapacity,DEPOT,ELECTRICAL,merchandise,patrolOf,RECYCLED_PRICE,RECYCLER,REPAIR_WARNING,repairOf,repairQuote,techniciansBusy,
  resourceKey,resourceLayout,roomActive,starterLeft,stockedProducts,WASTE_FACILITIES,
 } from './resources';
 import {GOODS_LABEL,warehouseCapacity,type Commodity} from './supply-chain';
@@ -18,6 +18,7 @@ type Controls=View&{
  toggleRoom:(r:Room)=>void;
  editLayout:(root:HTMLElement)=>void;
  legacyStock:(root:HTMLElement)=>void;
+ openRepair:(r:Room)=>void;
 };
 const fmt=(n:number)=>n.toLocaleString('id-ID');
 const location=(r:Room)=>`${floorName(r.f)} · Blok ${r.x+1}`;
@@ -71,13 +72,19 @@ function roomCard(r:Room,c:Controls){
  const text=element('div');
  text.append(element('h4',type.name),element('small',`${location(r)} · Level ${config.level}`),
   element('span',status?.reason??'Tidak aktif',`resource-state ${status?.active?'is-active':'is-inactive'}`));
+ const maintenance=maintenanceStatus(c.management,r);
+ if(maintenance&&!status?.repairing)text.append(maintenance);
+ if(maintenance&&status?.repairing)text.lastElementChild?.replaceWith(maintenance);
  head.append(gameImage(type.asset,'resource-room-sprite'),text);
  card.append(head);
- if(r.type!==ELECTRICAL){
+ if(canRepair(r)){
   const conditionBar=element('progress');
   conditionBar.max=100;conditionBar.value=condition;
   conditionBar.setAttribute('aria-label',`Kondisi ${type.name}`);
+  if(condition<=REPAIR_WARNING)conditionBar.classList.add('resource-repair-warning');
   card.append(line('Kondisi',`${condition}%`),conditionBar);
+  const repair=repairAction(r,c);
+  if(repair)card.append(repair);
  }
  card.append(buildingEffects(type,config.level));
  // Routine room controls open on demand, leaving assignments at the top of the card.
@@ -97,14 +104,34 @@ function addCardControls(card:HTMLElement,...nodes:HTMLElement[]){
  const settings=card.querySelector('.resource-card-controls');
  for(const node of nodes)card.insertBefore(node,settings);
 }
-function assignment(r:Room,role:'operator'|'technician',c:Controls){
- const key=resourceKey(r), assigned=c.management.resources!.crew[key]?.[role]??false;
- const label=role==='operator'?'operator':'teknisi';
- const control=button(assigned?`Lepas ${label}`:`Tempatkan ${label}`,()=>c.dispatch({action:'assignCrew',key,role,assigned:!assigned}));
+export function operatorAction(r:Room,c:Pick<Controls,'management'|'dispatch'>){
+ const key=resourceKey(r), assigned=c.management.resources!.crew[key]?.operator??false;
+ const control=button(assigned?'Lepas operator':'Tempatkan operator',()=>c.dispatch({action:'assignCrew',key,role:'operator',assigned:!assigned}));
  control.classList.toggle('resource-assigned',assigned);
- control.dataset.focusKey=`${key}:${role}`;
+ control.dataset.focusKey=`${key}:operator`;
  control.setAttribute('aria-label',`${control.textContent} · ${roomLabel(r)}`);
- control.prepend(gameIcon(role));
+ control.prepend(gameIcon('operator'));
+ return control;
+}
+export function maintenanceStatus(m:Management,r:Room){
+ const state=m.resources;
+ if(!state||!canRepair(r))return;
+ const job=repairOf(state,r), condition=conditionOf(state,r);
+ if(job){
+  const status=element('span',undefined,'resource-state is-inactive');
+  status.dataset.repairEnds=String(job.ends);
+  status.textContent=`Diperbaiki · ${Math.max(0,Math.ceil((job.ends-Date.now())/1000))} dtk`;
+  return status;
+ }
+ if(condition<=REPAIR_WARNING)return element('span',condition===0?'Rusak':`Degradasi · ${condition}%`,'resource-state is-inactive');
+}
+export function repairAction(r:Room,c:View&Pick<Controls,'openRepair'>,compact=false){
+ const quote=repairQuote(c.building,c.management,c.snapshot,r);
+ if(!quote)return;
+ const control=button(compact?'Perbaiki':`Perbaiki · ${quote.technicians} teknisi · L ${fmt(quote.cost)}`,()=>c.openRepair(r));
+ control.classList.add('resource-repair');
+ control.dataset.focusKey=`${resourceKey(r)}:repair`;
+ control.prepend(gameIcon('technician'));
  return control;
 }
 function supplyMetric(c:View,k:'power'|'water'|'clean'|'security',label:string){
@@ -125,7 +152,7 @@ function appendPlants(body:HTMLElement,rooms:Room[],c:Controls,k:'power'|'water'
   const card=roomCard(r,c);
   const max=providerCapacity(roomType(r.type)!,k,setting(c.management,r).level);
   const actions=element('div',undefined,'resource-actions');
-  actions.append(assignment(r,'operator',c),assignment(r,'technician',c));
+  actions.append(operatorAction(r,c));
   addCardControls(card,line(k==='power'?'Daya tersedia':'Air tersedia',`${roomActive(c.snapshot,r)?Math.ceil(max*conditionOf(c.management.resources!,r)/100):0} / ${max}`),actions);
   cards.append(card);
  }
@@ -173,6 +200,7 @@ const stockPages=[
 ] as const;
 type StockPage=typeof stockPages[number]['id'];
 let stockPage:StockPage='orders';
+export function selectStockPage(page:StockPage){stockPage=page;}
 
 function appendStock(body:HTMLElement,rooms:Room[],c:Controls,refresh:()=>void){
  const state=c.management.resources!,{storage,docks}=resourceLayout(c.building,c.management,c.snapshot);
@@ -318,18 +346,7 @@ function appendWaste(body:HTMLElement,rooms:Room[],c:Controls){
  if(rooms.some(r=>r.type===RECYCLER)||state.recycled){
   body.append(line('Hasil daur ulang',`${fmt(state.recycled)} unit`));
   actions.append(button(`Jual hasil · L ${fmt(state.recycled*RECYCLED_PRICE)}`,()=>c.dispatch({action:'sellRecycled'}),!wasteCapacity||!state.recycled));
-  const damaged=c.building.rooms.filter(r=>canRepair(r)&&conditionOf(state,r)<100);
-  if(damaged.length&&state.recycled&&wasteCapacity){
-   const label=element('label','Fasilitas yang diperbaiki');
-   const select=element('select');
-   for(const r of damaged){
-    const option=element('option',roomLabel(r));
-    option.value=resourceKey(r);
-    select.append(option);
-   }
-   label.append(select);
-   actions.append(label,button('Pakai hasil untuk perbaikan',()=>c.dispatch({action:'reuseRecycled',key:select.value})));
-  }
+  if(state.recycled)body.append(element('p','Hasil daur ulang dari depo aktif otomatis membantu mengurangi biaya saat kamu memperbaiki unit.','manage-note'));
  }
  body.append(actions,cards,guide);
 }
@@ -354,15 +371,14 @@ function crewMetrics(c:Controls){
  const capacity=crewCapacity(c.building,c.management,r=>roomActive(c.snapshot,r));
  const access=accessCells(c.building,r=>!setting(c.management,r).off);
  const reachable=(r:Room)=>access.has(cellKey(r.x,r.f));
- const deployed=assignedCrew(c.building,state,r=>reachable(r)&&!setting(c.management,r).off,capacity);
- const maintenance=assignedCrew(c.building,state,reachable,capacity).technician;
- const running={operator:[...deployed.operator].filter(key=>c.snapshot.rooms.get(key)?.active).length,technician:maintenance.size};
+ const deployed=assignedOperators(c.building,state,r=>reachable(r)&&!setting(c.management,r).off,capacity.operator);
+ const running={operator:[...deployed].filter(key=>c.snapshot.rooms.get(key)?.active).length,technician:techniciansBusy(state)};
  const metrics=element('div',undefined,'resource-metrics');
  for(const role of ['operator','technician'] as const){
-  const assigned=Object.values(state.crew).filter(crew=>crew[role]).length;
+  const assigned=role==='operator'?Object.values(state.crew).filter(crew=>crew.operator).length:running.technician;
   const free=Math.max(0,capacity[role]-assigned);
   const card=metric(role,role==='operator'?'Operator':'Teknisi',`${free} tersedia`,
-   `${assigned} ditugaskan · ${running[role]} aktif · ${capacity[role]} slot`,assigned,capacity[role]);
+   role==='operator'?`${assigned} ditugaskan · ${running.operator} aktif · ${capacity.operator} slot`:`${running.technician} memperbaiki · ${capacity.technician} slot`,assigned,capacity[role]);
   if(capacity[role]){
    const slots=element('div',undefined,'resource-staff-slots');
    slots.setAttribute('aria-hidden','true');
@@ -402,14 +418,16 @@ export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon)
    const cards=element('div',undefined,'resource-grid');
    for(const r of electric)cards.append(roomCard(r,c));
    if(cards.childElementCount)body.append(title('Ruang kelistrikan','operator'),cards);
-   const service=rooms.filter(r=>canRepair(r)&&!['power','water',ELECTRICAL].includes(r.type));
-   if(electric.length&&service.length){
+   const service=rooms.filter(r=>canRepair(r)&&!['power','water'].includes(r.type)&&(conditionOf(state,r)<=REPAIR_WARNING||repairOf(state,r)));
+   if(service.length){
     const details=element('details',undefined,'resource-card-controls');
     details.dataset.disclosure='maintenance';
-    details.append(element('summary','Penempatan teknisi fasilitas'));
+    details.append(element('summary',`Fasilitas perlu perawatan · ${service.length}`));
     for(const r of service){
      const row=element('div',undefined,'resource-maintenance-row');
-     row.append(line(roomLabel(r),`${conditionOf(state,r)}%`),assignment(r,'technician',c));
+     row.append(line(roomLabel(r),`${conditionOf(state,r)}%`));
+     const repair=repairAction(r,c)??maintenanceStatus(c.management,r);
+     if(repair)row.append(repair);
      details.append(row);
     }
     body.append(details);
