@@ -276,6 +276,7 @@
   #economyDialog #economyBody { scrollbar-gutter: auto; }
 }
 #app .build-toolbar #toggleCatalog { flex: none; }
+#app .build-toolbar #buildWing { min-height: 38px; }
 @media(max-width: 600px) {
   .build-toolbar { flex-wrap: wrap; }
   .build-toolbar p { flex: 1 1 100%; }

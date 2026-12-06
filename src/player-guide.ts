@@ -1,5 +1,5 @@
 import type {RoomType} from './catalog';
-import {facility} from './facilities';
+import {transitDescription,facility} from './facilities';
 import {roomProfile} from './room-profile';
 import {BURNER,DEPOT,ELECTRICAL,merchandise,RECYCLER} from './resources';
 
@@ -18,6 +18,8 @@ export const GUIDE_TOPICS = {
   steps:[
    'Struktur adalah petak lantai permanen. Lantai atas membutuhkan penopang di bawah, sedangkan basement digali dari tingkat terdekat ke permukaan.',
    'Ruangan menempati petak yang sudah selesai. Pilih ruangan, cek ukuran, lalu ketuk lokasi. Jika muncul batas lantai atau riset, penuhi syarat itu terlebih dahulu.',
+   'Pilih Halte Kota atau Terminal Kecil di katalog Utilitas, lalu ketuk Bangun di sayap kiri. Setelah level 3, Terminal Kecil bisa diperluas dari Detail. Loket Tiket Stasiun dibangun di L1 dan terhubung ke Stasiun Induk.',
+   'Di Gedung sendiri, buka menu ⋯ di samping jam dan pilih Kaca L1 untuk menampilkan atau menyembunyikan kaca depan lobi.',
    'Di konfirmasi, periksa biaya, jumlah pekerja, dan perkiraan waktu. Biaya langsung dibayar dan pekerja terikat sampai proyek selesai atau dibatalkan.',
    'Tarik pegangan di bagian atas panel Bangun untuk memberi lebih banyak ruang pada daftar ruangan. Cek pekerjaan yang sedang berjalan di tab Proyek.',
   ],
@@ -100,7 +102,8 @@ export function roomEffect(t:RoomType){
  const support=facility(t);
  if(support?.kind==='storage')return 'Menyimpan barang yang dibeli lewat loading dock. Gudang aktif mengisi rak toko yang membutuhkan barang yang cocok.';
  if(support?.kind==='loading')return 'Menerima pesanan barang dari panel Kelola. Bangun di L1 dan siapkan ruang kosong di gudang aktif.';
- if(support?.kind==='transit')return 'Menambah kenyamanan akses saat fasilitas aktif di L1.';
+ const transit=transitDescription(t.id);
+ if(transit)return transit;
  if(t.kind==='business'){
   const items=merchandise(t.id)?.products;
   if(items)return `Menjual barang sesuai permintaan dan stok. Contoh pasokan untuk usaha ini: ${items.map(item=>item.label.toLowerCase()).join(', ')}.`;
