@@ -1,5 +1,5 @@
 import {ELECTRICAL,DEPOT,WASTE_FACILITIES,assignedOperators,crewCapacity,conditionOf,canRepair,isPlant,patrolOf,repairOf,pruneResources,resourceKey,type Resources} from './resources';
-import {BUS_TERMINAL,LARGE_TERMINAL,externalCapacity,facility,facilityEffects,facilityUnits,goodsFamily,transitWingRoom,transitWingSlot,utilityScale} from './facilities';
+import {BUS_TERMINAL,LARGE_TERMINAL,externalCapacity,externalRate,facility,facilityEffects,facilityUnits,goodsFamily,transitWingRoom,transitWingSlot,utilityScale} from './facilities';
 import {transportPenalties} from './transport-comfort';
 import {utilityLoad,roomProfile} from './room-profile';
 import {accessCells,accessNetwork,key,landings,isFrontTransport,type Building,type Room,type Result} from './building';
@@ -47,12 +47,16 @@ export function prune(m:Management,b:Building){const valid=new Set(b.rooms.map(r
 const vec=():Vector=>({power:0,water:0,clean:0,security:0});
 const add=(a:Vector,b:Vector)=>{for(const k of UTILITIES)a[k]+=b[k];};
 const reachable=(r:Room,a:Set<string>)=>transitWingRoom(r)?a.size>0:isFrontTransport(r.type)?landings(r).some(c=>a.has(key(c.x,c.f))):a.has(key(r.x,r.f));
-export function externalVisits(b:Building,s:{rooms:Map<string,{active:boolean;level:number}>}){
+export function externalVisits(b:Building,s:{rooms:Map<string,{active:boolean;level:number}>},serviceCapacity:number){
  const byStop=new Map<number,number>();
  for(const r of b.rooms){
   const status=s.rooms.get(roomKey(r));
   const slot=transitWingSlot(r.type);
-  if(slot!==undefined&&status?.active)byStop.set(slot,Math.max(byStop.get(slot)??0,externalCapacity(r.type,status.level)));
+  if(slot!==undefined&&status?.active){
+   const limit=externalCapacity(r.type,status.level);
+   const visitors=Math.min(limit,Math.ceil(serviceCapacity*externalRate(r.type,status.level)/100));
+   byStop.set(slot,Math.max(byStop.get(slot)??0,visitors));
+  }
  }
  return [...byStop.values()].reduce((total,n)=>total+n,0);
 }

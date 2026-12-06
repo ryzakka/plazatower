@@ -1,5 +1,5 @@
 import {localWorkerFee} from './economic-policy.ts';
-import {facility,transitWingRoom} from './facilities.ts';
+import {facility,transitPlot,transitWingRoom} from './facilities.ts';
 import {roomProfile} from './room-profile.ts';
 import { type Building, type Result, type Cell, emptyBuilding, decodeBuilding, checkStructure, checkRoom, addStructure, addRoom, expand, key, MAX_LAND,MIN_FLOOR,MAX_FLOOR,isFrontTransport,transportConflict } from './building.ts';
 import {roomType} from './catalog.ts';
@@ -21,6 +21,7 @@ export function legacyQuote(t:Target,workers:number){const area=footprint(t).len
 function baseQuote(t:Target,workers:number){const q=legacyQuote(t,workers),type=t.kind==='room'?roomType(t.type):undefined;if(!type)return q;const p=roomProfile(type),support=facility(type);let factor=1,workFactor=1;if(type.kind==='business'){factor=Math.max(.75,Math.min(1.65,.82+p.power*.045+p.water*.035+p.staff*.045+p.segment*.08));workFactor=Math.max(.8,Math.min(1.55,.82+p.staff*.09+p.power*.045+p.segment*.04));}else if(support){factor=.8+support.power*.08+support.units*.015;workFactor=.85+support.power*.07;}const material=Math.round(q.material*factor);return {...q,material,cost:material+q.labor,seconds:Math.max(RULES.minimumSeconds,Math.ceil(q.seconds*workFactor))};}
 export function quote(t:Target,workers:number,costFactor=1){const q=baseQuote(t,workers),material=Math.round(q.material*costFactor),labor=workers*localWorkerFee(costFactor);return {...q,material,labor,cost:material+labor};}
 export function checkStart(g:Game,t:Target,workers:number,legacyPlacement=false):Result{
+ if(!legacyPlacement&&t.kind==='room'&&transitWingRoom(t))return no('Ketuk fasilitas di sayap kiri untuk membukanya.');
  if(!legacyPlacement&&t.kind==='room'&&t.f!==0){const type=roomType(t.type);if(type&&facility(type)?.groundOnly)return no('Fasilitas ini hanya dapat dibangun di lantai 1.');}
  const b=g.building;const check=t.kind==='structure'?checkStructure(b,t.x,t.f):checkRoom(b,t.type,t.x,t.f,legacyPlacement);if(!check.ok)return check;
  if(g.jobs.some(j=>targetsConflict(j.target,t)))return no('Blok telah dicadangkan oleh proyek konstruksi.');
@@ -28,6 +29,24 @@ export function checkStart(g:Game,t:Target,workers:number,legacyPlacement=false)
  if(workers>availableWorkers(g))return no('Pekerja lokal tidak mencukupi.');if(g.local<quote(t,workers).cost)return no('Saldo lokal tidak mencukupi.');return yes;
 }
 export function start(g:Game,t:Target,workers:number,now:number):Result{const r=checkStart(g,t,workers);if(!r.ok)return r;const q=quote(t,workers);g.local-=q.cost;g.jobs.push({id:g.nextId++,target:{...t},workers,cost:q.cost,started:now,ends:now+q.seconds*1000});return yes;}
+export function checkTransitUnlock(g:Game,type:unknown):Result{
+ const plot=transitPlot(type);
+ if(!plot)return no('Fasilitas sayap kiri tidak tersedia.');
+ const room=checkRoom(g.building,plot.type,plot.x,plot.f);
+ if(!room.ok)return room;
+ if(g.jobs.some(j=>targetsConflict(j.target,{kind:'room',...plot})))return no('Pembangunan fasilitas ini masih berjalan.');
+ if(g.local<plot.cost)return no('Saldo lokal belum cukup untuk membuka fasilitas.');
+ return yes;
+}
+export function unlockTransit(g:Game,type:unknown,expectedCost:unknown):Result{
+ const check=checkTransitUnlock(g,type);
+ if(!check.ok)return check;
+ const plot=transitPlot(type)!;
+ if(expectedCost!==plot.cost)return no('Harga berubah. Buka kembali konfirmasi fasilitas.');
+ const result=addRoom(g.building,plot.type,plot.x,plot.f);
+ if(result.ok)g.local-=plot.cost;
+ return result;
+}
 export function cancel(g:Game,id:number):Result{const i=g.jobs.findIndex(j=>j.id===id);if(i<0)return no('Proyek tidak ditemukan.');g.jobs.splice(i,1);return yes;}
 export function settle(g:Game,now:number):{finished:number;failed:number}{let finished=0,failed=0;for(const j of g.jobs.slice().sort((a,b)=>a.ends-b.ends||a.id-b.id)){if(j.ends>now)continue;const t=j.target;const r=t.kind==='structure'?addStructure(g.building,t.x,t.f):addRoom(g.building,t.type,t.x,t.f,true);if(r.ok)finished++;else failed++;g.jobs.splice(g.jobs.indexOf(j),1);}return {finished,failed};}
 export function landPrice(block:number){return block<=13?RULES.baseLand+(block-7)*1000:Math.round(8000*Math.pow(1.5,block-13));}

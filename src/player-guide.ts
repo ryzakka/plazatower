@@ -18,8 +18,8 @@ export const GUIDE_TOPICS = {
   steps:[
    'Struktur adalah petak lantai permanen. Lantai atas membutuhkan penopang di bawah, sedangkan basement digali dari tingkat terdekat ke permukaan.',
    'Ruangan menempati petak yang sudah selesai. Pilih ruangan, cek ukuran, lalu ketuk lokasi. Jika muncul batas lantai atau riset, penuhi syarat itu terlebih dahulu.',
-   'Pilih Halte Kota atau Terminal Kecil di katalog Utilitas, lalu ketuk Bangun di sayap kiri. Setelah level 3, Terminal Kecil bisa diperluas dari Detail. Loket Tiket Stasiun dibangun di L1 dan terhubung ke Stasiun Induk.',
-   'Di Gedung sendiri, buka menu ⋯ di samping jam dan pilih Kaca L1 untuk menampilkan atau menyembunyikan kaca depan lobi.',
+   'Ketuk Halte Kota atau Terminal Kecil yang terkunci di sayap kiri untuk melihat harga dan membukanya. Setelah level 3, Terminal Kecil bisa diperluas dari Detail. Loket Tiket Stasiun dibangun di L1 dan terhubung ke Stasiun Induk.',
+   'Di Gedung sendiri, buka menu ⋯ di samping jam dan pilih tampilan kaca untuk berganti antara trotoar berkaca dan potongan gedung yang menampilkan rubanah.',
    'Di konfirmasi, periksa biaya, jumlah pekerja, dan perkiraan waktu. Biaya langsung dibayar dan pekerja terikat sampai proyek selesai atau dibatalkan.',
    'Tarik pegangan di bagian atas panel Bangun untuk memberi lebih banyak ruang pada daftar ruangan. Cek pekerjaan yang sedang berjalan di tab Proyek.',
   ],
