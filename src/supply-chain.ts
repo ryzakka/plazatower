@@ -16,7 +16,7 @@ export type WarehouseInput={key:string;capacity:number};
 export type StoreInput={key:string;commodity:Commodity;direct:number;capacity?:number};
 export type WarehouseDay={capacity:number;opening:number;received:number;issued:number;returned:number;stock:Stock};
 export type StoreSupply={commodity:Commodity;direct:number;target:number;reserved:number;used:number;sold:number;remaining:number;outOfStock:boolean;serviceLimitReached:boolean;availableReserve?:number};
-export type SupplyReport={warehouses:Record<string,WarehouseDay>;stores:Record<string,StoreSupply>;capacity:number;stock:number;received:number;issued:number;returned:number;loadingBonus:number;loadingUsed:number;direct:number;reserved:number;uncovered:number};
+export type SupplyReport={manual?:true;warehouses:Record<string,WarehouseDay>;stores:Record<string,StoreSupply>;capacity:number;stock:number;received:number;issued:number;returned:number;loadingBonus:number;loadingUsed:number;direct:number;reserved:number;uncovered:number};
 // Daily opening stock is separate from the number of customers a shop can serve.
 export const dailyStock=(capacity:number)=>Math.ceil(Math.max(0,capacity)*.8);
 export const warehouseCapacity=(units:number)=>Math.max(0,Math.floor(units*20));

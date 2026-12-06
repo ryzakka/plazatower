@@ -1,6 +1,6 @@
 import {type Building,type Room,key,isFrontTransport,landings} from './building';
 import {roomType} from './catalog';
-import {BALANCE,roomKey,source,type RoomStatus,type Utility, type simulate} from './management';
+import {BALANCE,roomKey,type RoomStatus,type Utility, type simulate} from './management';
 import {profile,type Economy} from './economy';
 export const INSPECTIONS=['none','attention','power','water','clean','security','access','productivity','profit','occupancy','relax','synergy'] as const;
 export type Inspection=typeof INSPECTIONS[number];
@@ -22,7 +22,7 @@ export function roomMark(mode:Inspection,r:Room,snapshot:ReturnType<typeof simul
  if(mode==='occupancy'){if(!operating)return;if(!d||d.capacity<=0)return mark('neutral','?','Belum ada laporan kapasitas');const n=t.kind==='housing'?d.occupants:d.sold,p=Math.round(n/d.capacity*100);return mark(p>=75?'good':p>=35?'warn':'bad',`${p}%`,`${n}/${d.capacity} · ${t.kind==='housing'?'penghuni':profile(t).office?'pekerja / tempat kerja':'transaksi / kapasitas harian'} · laporan hari terakhir`);}
  if(mode==='productivity'){if(!operating)return;if(!s.active)return mark('neutral','—',s.reason);if(!d)return mark('neutral','?','Belum ada laporan harian');const p=d.productivity;return mark(p>=80?'good':p>=50?'warn':'bad',`${p}%`,'Produktivitas laporan hari terakhir');}
  if(mode==='attention'){if(!s.active)return mark('bad','!',s.reason);if(operating&&s.comfort<75)return mark('warn','!',`Kenyamanan ${s.comfort}%`);if(operating&&d&&d.productivity<50)return mark('warn','!',`Produktivitas ${d.productivity}% pada laporan terakhir`);return;}
- const k=mode as Utility;if(source(t)===k)return mark(s.active?'provider':'neutral',s.active?'SUMBER':'—',s.reason);
+ const k=mode as Utility;if(s.provider===k)return mark(s.active?'provider':'neutral',s.active?'SUMBER':'—',s.reason);
  if(!s.active&&s.need[k]===0)return mark('neutral','—',s.reason+' · kebutuhan belum dihitung');
  if(s.need[k]===0)return mark('neutral','—','Tidak membutuhkan utilitas ini');
  const ratio=s.used[k]/s.need[k];return mark(ratio>=1?'good':ratio>0?'warn':'bad',`${s.used[k]}/${s.need[k]}`,!s.active?'Alokasi tidak diberikan · '+s.reason:'Pemakaian / kebutuhan');
