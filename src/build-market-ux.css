@@ -169,6 +169,10 @@
   display: inline-flex;
   align-items: center;
 }
+#app #catalog > button[data-room] .building-benefit .game-icon {
+  width: 17px;
+  height: 17px;
+}
 #app #catalog [data-room] .building-benefit small { display: none; }
 #app .panel #projectsPane, #app .panel #landPane { margin-top: 0; }
 #app .panel #jobs {
