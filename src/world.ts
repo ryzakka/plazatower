@@ -7,7 +7,7 @@ import {pushNotice,noticesFor,markNotices,pruneSocial,addContribution,contributo
 import {playerIdentity,validPlayerIdentity,type PlayerIdentity} from './player-identity';
 import {observeAchievements,claimAchievement,type AchievementState} from './achievements';
 import {ensureCompetition,publicCompetition,SEASON_MS,type CompetitionState} from './competition';
-import {newGame,checkStart,quote,planStructureBatch,commitStructureBatch,footprint,targetsConflict,maxWorkers,usedWorkers,settle,cancel,buyLand,type Target,type Game} from './construction';
+import {newGame,checkStart,quote,planStructureBatch,commitStructureBatch,footprint,targetsConflict,maxWorkers,usedWorkers,settle,cancel,buyLand,landQuote,type Target,type Game} from './construction';
 import {roomAt,exactRoom,removeRoom,key,type Result} from './building';
 import {newManagement,upgrade,toggle,canToggle,prune,PRIORITIES,roomKey,setting,simulate,type Management,type Priority} from './management';
 import {LEGACY_DAY,nextDay} from './day-clock';
@@ -130,7 +130,12 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number):
  else if(a==='startBatch'){const first=op.first as {x:number;f:number}|undefined,last=op.last as {x:number;f:number}|undefined;if(!first||!last||!integer(op.workers))return no('Rentang tidak valid.');const plan=planStructureBatch(g,first,last,Number(op.workers),now,workers(w,p.district).available,e.global,true,p.research.technology??0,w.economicPolicy?.constructionCost??1);if(!plan.ok)return plan;if(op.expectedLocal!==plan.local||op.expectedGlobal!==plan.global)return no('Harga atau pekerja berubah. Pilih ulang rentang.');commitStructureBatch(g,plan);e.global-=plan.global;Object.assign(p.international,plan.foreign);result=yes;}
  else if(a==='start'){const t=op.target as Target,n=Number(op.workers);if(g.local<0||!t||!['room','structure'].includes(t.kind)||!integer(t.x)||!integer(t.f)||!integer(op.workers)||n<1||n>maxWorkers(t)||n>16)return no('Target atau pekerja tidak valid.');if(t.kind==='room'&&!unlocked(p,t.type))return no('Ruangan belum dibuka melalui penelitian.');const q=constructionQuote(w,p,t,n);if(op.expectedLocal!==q.cost||op.expectedGlobal!==q.global)return no('Harga/pekerja berubah. Buka kembali konfirmasi.');if(g.local<q.cost||e.global<q.global)return no('Saldo tidak mencukupi.');const probe={...g,local:Number.MAX_SAFE_INTEGER,jobs:[]};const check=checkStart(probe,t,Math.min(n,10));if(!check.ok)return check;if(g.jobs.some(j=>targetsConflict(j.target,t)))return no('Blok telah dicadangkan.');g.local-=q.cost;e.global-=q.global;const job={id:g.nextId++,target:{...t},workers:n,cost:q.cost,started:now,ends:now+q.seconds*1000};g.jobs.push(job);if(q.foreign)p.international[String(job.id)]=q.foreign;result=yes;}
  else if(a==='cancel'&&integer(op.id)){result=cancel(g,Number(op.id));release(p);}
- else if(a==='land'&&integer(op.count)&&g.local>=0)result=buyLand(g,Number(op.count));
+ else if(a==='land'&&integer(op.count)&&g.local>=0){
+  const count=Number(op.count),cost=landQuote(g,count);
+  if((op.expectedLand!==undefined||op.expectedLocal!==undefined)&&
+   (cost===null||op.expectedLand!==g.building.land||op.expectedLocal!==cost))return no('Batas atau harga lahan berubah. Pilih ulang bloknya.');
+  result=buyLand(g,count);
+ }
  else if(a==='remove'&&r){result=removeRoom(g.building,r.x,r.f,r.type);prune(m,g.building);pruneEconomy(e,g.building);}
  else if(a==='upgrade'&&r&&g.local>=0)result=upgrade(g,m,r);
  else if(a==='toggle'&&r&&canToggle(r)){toggle(m,r);result=yes;}

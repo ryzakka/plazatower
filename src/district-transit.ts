@@ -6,13 +6,15 @@ import {DISTRICTS} from './world';
 import './district-transit.css';
 
 const asset=(file:string)=>`${import.meta.env.BASE_URL}assets/district-transit/${file}.webp`;
-const cycleMs=36_000;
+const cycleMs=42_000;
 const arrival=5_000;
-const departure=14_000;
-const boarding=11_000;
-const stopsAt=20_500;
-const leavesStop=24_000;
-const npcSize=28;
+const departure=17_000;
+const boarding=15_000;
+const stopsAt=26_000;
+const leavesStop=30_000;
+const flightStart=7_200;
+const flightEnd=11_800;
+const walkEnds=24_000;
 const starts=new Map<number,number>();
 
 interface Point {x:number;y:number}
@@ -24,6 +26,7 @@ interface TransitView {
  street:HTMLElement;
  platform:HTMLElement;
  destination:number;
+ zoom:number;
  towers:PublicTower[];
  roomPoint:(tower:PublicTower,room:Room)=>Point|null;
  door:(tower:PublicTower)=>Point|null;
@@ -68,7 +71,66 @@ function place(item:HTMLElement,x:number,y:number){
  item.style.transform=`translate(${Math.round(x)}px,${Math.round(y)}px)`;
 }
 
-export function mountDistrictTransit({scene,land,plaza,street,platform,destination,towers,roomPoint,door}:TransitView){
+interface StationStairs {top:Point;middle:Point;lower:Point;foot:Point}
+const stairSteps=(from:Point,to:Point,zoom:number)=>Math.max(1,Math.ceil((to.y-from.y)/(7*zoom)));
+function stationStairPoint({top,middle,lower,foot}:StationStairs,t:number,zoom:number){
+ if(t>=.46&&t<.54)return {x:lerp(middle.x,lower.x,progress(t,.46,.54)),y:middle.y};
+ const reverse=t>=.54;
+ const from=reverse?lower:top,to=reverse?foot:middle;
+ const flight=reverse?progress(t,.54,1):progress(t,0,.46);
+ const count=stairSteps(from,to,zoom);
+ return {x:lerp(from.x,to.x,flight),y:lerp(from.y,to.y,Math.floor(flight*count)/count)};
+}
+
+function paintStationStairs(canvas:HTMLCanvasElement,{top,middle,lower,foot}:StationStairs,zoom:number){
+ const x=Math.floor(foot.x-14*zoom),y=Math.floor(top.y-20*zoom);
+ canvas.width=Math.ceil(middle.x+20*zoom-x);
+ canvas.height=Math.ceil(foot.y+12*zoom-y);
+ place(canvas,x,y);
+ const ctx=canvas.getContext('2d')!;
+ ctx.translate(-x,-y);
+ const edge=Math.max(1,Math.round(2*zoom));
+ const depth=7*zoom,rail=14*zoom;
+ ctx.lineJoin='round';
+ ctx.fillStyle='#70634f';
+ ctx.fillRect(lower.x-3*zoom,middle.y,6*zoom,foot.y-middle.y);
+ const flight=(from:Point,to:Point)=>{
+  const count=stairSteps(from,to,zoom);
+  ctx.beginPath();
+  ctx.moveTo(from.x,from.y);
+  for(let step=1;step<=count;step++){
+   const x=lerp(from.x,to.x,step/count);
+   ctx.lineTo(x,lerp(from.y,to.y,(step-1)/count));
+   ctx.lineTo(x,lerp(from.y,to.y,step/count));
+  }
+  ctx.lineTo(to.x,to.y+depth);
+  ctx.lineTo(from.x,from.y+depth);
+  ctx.closePath();
+  ctx.fillStyle='#c3ae87';
+  ctx.fill();
+  ctx.lineWidth=edge;
+  ctx.strokeStyle='#625743';
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(from.x,from.y-rail);
+  ctx.lineTo(to.x,to.y-rail);
+  for(let i=0;i<=3;i++){
+   const t=i/3,px=lerp(from.x,to.x,t),py=lerp(from.y,to.y,t);
+   ctx.moveTo(px,py-rail);
+   ctx.lineTo(px,py);
+  }
+  ctx.strokeStyle='#4b5358';
+  ctx.stroke();
+ };
+ ctx.fillStyle='#bda984';
+ ctx.fillRect(lower.x-3*zoom,middle.y,middle.x-lower.x+6*zoom,depth);
+ ctx.fillRect(top.x-10*zoom,top.y,12*zoom,depth);
+ ctx.fillRect(foot.x-10*zoom,foot.y,16*zoom,depth);
+ flight(lower,foot);
+ flight(top,middle);
+}
+
+export function mountDistrictTransit({scene,land,plaza,street,platform,destination,zoom,towers,roomPoint,door}:TransitView){
  const trainLayer=document.createElement('div');
  trainLayer.className='district-rail-layer';
  land.append(trainLayer);
@@ -79,6 +141,12 @@ export function mountDistrictTransit({scene,land,plaza,street,platform,destinati
  const layer=document.createElement('div');
  layer.className='district-transfer-layer';
  scene.append(layer);
+ const stairCanvas=document.createElement('canvas');
+ stairCanvas.className='district-station-stairs';
+ stairCanvas.setAttribute('aria-hidden','true');
+ layer.append(stairCanvas);
+ const npcSize=Math.round(32*zoom);
+ const vanWidth=84*zoom,vanHeight=46.2*zoom;
  const shelter=tiles('district-central-stop',['halte-kiri','halte-peta','halte-kanan']);
  const crosswalk=decoration(layer,'district-crosswalk');
  const labels=document.createElement('div');
@@ -102,6 +170,16 @@ export function mountDistrictTransit({scene,land,plaza,street,platform,destinati
   stops:[] as Stop[],
  }));
  let exits:Partial<Record<-1|1,Point>>={};
+ let stairs:StationStairs;
+ for(const {sprite} of people){
+  sprite.style.width=sprite.style.height=`${npcSize}px`;
+  sprite.style.backgroundSize=`${20*npcSize}px ${20*npcSize}px`;
+ }
+ for(const {angkot} of routes){
+  angkot.style.width=`${vanWidth}px`;
+  angkot.style.height=`${vanHeight}px`;
+  angkot.style.backgroundSize=`${vanWidth*5}px ${vanHeight*2}px`;
+ }
 
  const origins=DISTRICTS.map((_,i)=>i).filter(i=>i!==destination);
  const first=starts.get(destination)??performance.now();
@@ -121,15 +199,25 @@ export function mountDistrictTransit({scene,land,plaza,street,platform,destinati
   const center=(plot.left+plot.width/2-bounds.left)*sx;
   const railY=(station.bottom-landBounds.top)*sy+1;
   const streetY=(ground.top-bounds.top)*sy;
-  const scale=Math.min(.46,station.width*sx/840);
+  const scale=station.width*sx/875;
   size={width:scene.offsetWidth,center,railY,streetY,scale,railLeft:(landBounds.left-bounds.left)*sx};
   rails.style.top=`${Math.round(railY-6)}px`;
   const foundation=Math.max(1,Math.round(land.offsetHeight-railY-30));
   supports.style.top=`${Math.round(railY+7)}px`;
   supports.style.height=`${foundation}px`;
   supports.style.backgroundSize=`${Math.round(foundation*1.14)}px 100%`;
-  place(shelter,center-shelter.offsetWidth/2,streetY+11-shelter.offsetHeight);
-  place(crosswalk,center+shelter.offsetWidth/2+9,streetY);
+  const sidewalk=streetY+13*zoom;
+  place(shelter,center-shelter.offsetWidth/2,sidewalk-shelter.offsetHeight);
+  place(crosswalk,center+shelter.offsetWidth/2+12*zoom,streetY);
+  const startY=(station.bottom-bounds.top)*sy-7*zoom;
+  const groundY=streetY-4*zoom;
+  const plazaWidth=plot.width*sx;
+  const top={x:center+plazaWidth*.31,y:startY};
+  const middle={x:center+plazaWidth*.465,y:lerp(startY,groundY,.5)};
+  const lower={x:center+plazaWidth*.42,y:middle.y};
+  const foot={x:center+plazaWidth*.23,y:groundY};
+  stairs={top,middle,lower,foot};
+  paintStationStairs(stairCanvas,stairs,zoom);
   exits={};
   for(const t of towers){
    const point=door(t);
@@ -156,8 +244,9 @@ export function mountDistrictTransit({scene,land,plaza,street,platform,destinati
   const direction=from<destination?1:-1;
   const runIn=progress(time,0,arrival);
   const runOut=progress(time,departure,departure+5_500);
-  const start=direction===1?-260:width+260;
-  const end=direction===1?width+260:-260;
+  const margin=400*scale+32;
+  const start=direction===1?-margin:width+margin;
+  const end=direction===1?width+margin:-margin;
   const x=time<arrival?lerp(start,center,1-(1-runIn)**2):lerp(center,end,runOut**2);
   const moving=time<arrival||time>departure;
   const step=moving?1+Math.floor(time/125)%4:0;
@@ -176,52 +265,62 @@ export function mountDistrictTransit({scene,land,plaza,street,platform,destinati
  }
 
  function drawTransfers(time:number,trip:number,still:boolean){
-  const {center,streetY,railY}=size;
-  const railScreenY=railY+land.offsetTop;
-  const sidewalk=streetY+12;
+  const {center,streetY}=size;
+  const sidewalk=streetY+13*zoom;
+  const curb=streetY+27*zoom;
   const walkingFrame=Math.floor(time/145);
-  routes.forEach((route,index)=>{
-   const {side,angkot,sign,stops}=route;
+  routes.forEach(({side,angkot,sign,stops},index)=>{
    const stop=stops[trip%stops.length];
-   const halt=center+side*35;
-   const lane=streetY+(side===1?49:68);
-   const park=stop.x+side*8;
-   const leaving=progress(time,leavesStop,cycleMs);
+   const halt=center+side*49*zoom;
+   const park=stop.x;
+   const back=progress(time,leavesStop,cycleMs);
    const outbound=progress(time,boarding,stopsAt);
-   const x=time<leavesStop?lerp(halt,park,outbound):lerp(park,halt,leaving);
-   const riding=time>boarding&&time<stopsAt||time>leavesStop;
-   const direction=leaving>0?-side:side;
-   const roadFrame=riding&&!still?1+Math.floor(time/135)%4:0;
-   place(angkot,x-32,lane-30);
-   angkot.style.backgroundPosition=`${-roadFrame*64}px ${direction<0?-35.2:0}px`;
-   place(sign,stop.x-5,sidewalk-26);
+   const x=time<leavesStop?lerp(halt,park,outbound):lerp(park,halt,back);
+   const moving=time>boarding&&time<stopsAt||time>leavesStop;
+   const direction=back>0?-side:side;
+   const roadFrame=moving&&!still?1+Math.floor(time/135)%4:0;
+   const tripPart=time<leavesStop?outbound:back;
+   const pullingOut=Math.min(1,tripPart*8,(1-tripPart)*8);
+   const wheel=streetY+(52+(side===1?8:28)*pullingOut)*zoom;
+   place(angkot,x-vanWidth/2,wheel-vanHeight*.97);
+   angkot.style.backgroundPosition=`${-roadFrame*vanWidth}px ${direction<0?-vanHeight:0}px`;
+   place(sign,stop.x-sign.offsetWidth/2,sidewalk-sign.offsetHeight);
    people.slice(index*3,index*3+3).forEach(({sprite,character},i)=>{
-    const elapsed=time-i*280;
-    const unload=progress(elapsed,arrival,8_000);
-    const board=progress(elapsed,8_000,boarding);
+    const elapsed=time-(index*3+i)*300;
     const transfer=i===0;
-    const alight=progress(elapsed,stopsAt,leavesStop+900);
     const exit=transfer?stop.door:exits[side];
-    const destinationX=exit?.x??(transfer?stop.x+side*42:center+side*(95+i*36));
-    const destinationY=exit?Math.min(sidewalk,exit.y+5):sidewalk;
-    let px=lerp(center+side*(22+i*9),halt+side*(i*11),unload);
-    let py=lerp(railScreenY-3,sidewalk-i*3,unload);
-    let pose:'front'|'back'|'left'|'right'=unload<1?'front':side===1?'right':'left';
-    sprite.hidden=elapsed<arrival||elapsed>=(transfer?leavesStop+900:19_000)||(transfer&&elapsed>=boarding&&elapsed<stopsAt);
-    if(transfer&&elapsed>=stopsAt){
-     px=lerp(park,destinationX,alight);
-     py=lerp(streetY+27,destinationY,alight);
-     pose=destinationX<park?'left':'right';
-    }else if(!transfer&&elapsed>=8_000){
-     const walk=progress(elapsed,8_000,19_000);
-     px=lerp(halt+side*i*11,destinationX,walk);
-     py=lerp(sidewalk-i*3,destinationY,walk**3);
-    }else if(transfer){
-     px=lerp(px,halt,board);
-     py=lerp(py,streetY+27,board);
-     if(board===1||still)pose='front';
+    const endX=exit?.x??(transfer?stop.x+side*42*zoom:center+side*(135+i*36)*zoom);
+    const footAt=flightEnd+900;
+    const startX=center+side*(24+i*27)*zoom;
+    const stairsAt=progress(elapsed,flightStart,flightEnd);
+    let x=lerp(startX,stairs.top.x,progress(elapsed,arrival,flightStart));
+    let y=stairs.top.y;
+    let pose:'front'|'left'|'right'=startX>stairs.top.x?'left':'right';
+    sprite.hidden=elapsed<arrival||elapsed>=(transfer?leavesStop+3200:walkEnds)||(transfer&&time>=boarding&&time<stopsAt);
+    if(elapsed>=flightStart&&elapsed<flightEnd){
+     const step=stationStairPoint(stairs,stairsAt,zoom);
+     x=step.x;
+     y=step.y;
+     pose=stairsAt<.51?'right':'left';
+    }else if(elapsed>=flightEnd){
+     if(transfer&&time>=stopsAt){
+      const walk=progress(elapsed,stopsAt+850,leavesStop+3200);
+      x=lerp(park,endX,walk);
+      y=lerp(curb,sidewalk,progress(elapsed,stopsAt,stopsAt+850));
+      if(exit)y=lerp(y,exit.y,progress(elapsed,leavesStop+1100,leavesStop+3200));
+      pose=endX<park?'left':'right';
+     }else{
+      const waitX=halt+side*5*zoom;
+      const target=transfer?waitX:endX;
+      const walk=progress(elapsed,footAt,transfer?13_700:walkEnds);
+      x=lerp(stairs.foot.x,target,walk);
+      y=lerp(stairs.foot.y,sidewalk,progress(elapsed,flightEnd,footAt));
+      if(transfer)y=lerp(y,curb,progress(time,14_350,boarding));
+      else if(exit)y=lerp(y,exit.y,progress(elapsed,21_000,walkEnds));
+      pose=transfer&&elapsed>=13_700?'front':target<stairs.foot.x?'left':'right';
+     }
     }
-    place(sprite,px-npcSize/2,py-npcSize);
+    place(sprite,x-npcSize/2,y-npcSize);
     sprite.style.backgroundPosition=npcBackgroundPosition(character,still?'front':pose,npcSize,walkingFrame);
    });
   });
@@ -234,7 +333,7 @@ export function mountDistrictTransit({scene,land,plaza,street,platform,destinati
    const still=motion.matches;
    const elapsed=Math.max(0,now-first);
    const trip=still?0:Math.floor(elapsed/cycleMs);
-   const time=still?9_500:elapsed%cycleMs;
+   const time=still?13_900:elapsed%cycleMs;
    if(trip!==lastTrip){
     lastTrip=trip;
     from=origins[trip%origins.length];
