@@ -12,7 +12,7 @@ import {buildingSign} from './building-sign';
 import {globeComposition,globeOcean,miniatureLayout} from './immersion-globe';
 import {immersionPath,regionKey} from './immersion';
 import {districtImage} from './immersion-ui';
-import {paintBuildingShell,SHELL_PADDING,SHELL_UNIT,roofBanner} from './building-shell';
+import {streetFacilityInset,paintBuildingShell,SHELL_PADDING,SHELL_UNIT,roofBanner} from './building-shell';
 import {DISTRICTS,PROJECTS,type Projection} from './world';
 import {WORLD_REGIONS,cosmeticStage,projectArtState,drawStreetProp,drawLandmark,drawSkyline,drawWorldMap} from './world-art';
 import {METRICS,type Metric,type RankRow,type PublicTower} from './competition';
@@ -52,7 +52,7 @@ function visualTower(t:ProfileTower,detail=false){
  const grid=document.createElement('canvas');grid.className='district-building';grid.width=t.land*block+padL+padR;grid.height=ground+basement*block+padB;grid.style.width=`${grid.width}px`;grid.style.height=`${grid.height}px`;grid.dataset.shellOffset=String(padL);grid.setAttribute('aria-label',`Tampak gedung ${t.identity.name}`);const ctx=grid.getContext('2d');if(!ctx)return grid;ctx.imageSmoothingEnabled=false;
  const cells=t.cells.filter(c=>detail||c.f>=0);if(detail&&basement){ctx.fillStyle='#81796a';ctx.fillRect(0,ground,grid.width,basement*block+padB);}
  paintBuildingShell(ctx,cells,block,padL,ground);
- const tiles:{x:number;f:number;w:number;h:number;path:string;dim:boolean}[]=[];for(const c of cells)tiles.push({...c,w:1,h:1,path:STRUCTURE_ASSET,dim:false});for(const r of [...t.rooms].sort((a,b)=>Number(roomType(a.type)?.height===2)-Number(roomType(b.type)?.height===2)||a.f-b.f)){const type=roomType(r.type);if(type&&(detail||r.f>=0)){const inset=transitWingRoom(r) ? .09 : 0;tiles.push({...r,x:r.x+inset,w:type.width-inset*2,h:(type.height??1)-inset,path:type.asset,dim:!r.active});}}
+ const tiles:{x:number;f:number;w:number;h:number;path:string;dim:boolean}[]=[];for(const c of cells)tiles.push({...c,w:1,h:1,path:STRUCTURE_ASSET,dim:false});for(const r of [...t.rooms].sort((a,b)=>Number(roomType(a.type)?.height===2)-Number(roomType(b.type)?.height===2)||a.f-b.f)){const type=roomType(r.type);if(type&&(detail||r.f>=0)){const inset=streetFacilityInset(r);tiles.push({...r,x:r.x+inset.x/SHELL_UNIT,w:type.width-2*inset.x/SHELL_UNIT,h:(type.height??1)-inset.y/SHELL_UNIT,path:type.asset,dim:!r.active});}}
  void Promise.all(tiles.map(t=>imageFor(t.path))).then(images=>{if(!grid.isConnected)return;for(let i=0;i<tiles.length;i++){const tile=tiles[i],image=images[i];if(!image)continue;ctx.filter=tile.dim?'brightness(55%)':'none';ctx.drawImage(image,padL+tile.x*block,ground-(tile.f+tile.h)*block,tile.w*block,tile.h*block);}ctx.filter='none';const flag=roofBanner(cells);if(flag)void imageFor(immersionPath('icon',selectedDistrict)).then(im=>{if(im&&grid.isConnected){const size=20*scale;ctx.drawImage(im,padL+(flag.x+16)*scale-size/2,ground+(flag.y+10)*scale-size/2,size,size);}});});return grid;}
 
 function inspect(t:ProfileTower){onVisit(t);}
