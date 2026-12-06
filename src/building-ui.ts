@@ -1,5 +1,5 @@
 import type {RoomType} from './catalog';
-import {externalCapacity,TICKET_OFFICE,facility,facilityUnits} from './facilities';
+import {externalCapacity,externalRate,TICKET_OFFICE,facility,facilityUnits} from './facilities';
 import {BALANCE,providerCapacity} from './management';
 import {BURNER,DEPOT,ELECTRICAL,RECYCLER} from './resources';
 import {roomProfile} from './room-profile';
@@ -47,7 +47,7 @@ export function buildingIdentity(t:RoomType,level=1,central=true):BuildingIdenti
  if(support?.kind==='storage')return {category:'Logistik · Gudang',benefits:[benefit('stock',`+${warehouseCapacity(facilityUnits(support,level))} unit`,'Kapasitas gudang')]};
  if(support?.kind==='loading')return {category:'Logistik · Loading dock',benefits:[benefit('truck',central?'+4 slot':`+${facilityUnits(support,level)*5} unit`,central?'Pesanan truk':'Penerimaan harian')]};
  if(support?.kind==='transit')return {category:`Transportasi · ${support.label}`,benefits:[benefit('access',
-  t.id===TICKET_OFFICE?'Stasiun Induk':`${externalCapacity(t.id,level)} pembeli/hari`,t.id===TICKET_OFFICE?'Akses kereta distrik':'Kapasitas kunjungan luar')]};
+  t.id===TICKET_OFFICE?'Stasiun Induk':`+${externalRate(t.id,level)}% pembeli`,t.id===TICKET_OFFICE?'Akses kereta distrik':`Maks. ${externalCapacity(t.id,level)} per hari`)]};
  if(t.id==='power'||t.id==='water'){
   const k=t.id;
   return {category:k==='power'?'Utilitas · Listrik':'Utilitas · Perairan',

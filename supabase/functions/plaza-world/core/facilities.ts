@@ -1,6 +1,7 @@
 import type {RoomType} from './catalog.ts';
 export const CITY_STOP='util_halte_kota', BUS_TERMINAL='util_terminal_kecil', LARGE_TERMINAL='util_terminal_besar', TICKET_OFFICE='util_stasiun_kota';
 export const LEFT_TRANSIT_EDGE=-4;
+export const TRANSIT_PLOTS=[{type:BUS_TERMINAL,x:LEFT_TRANSIT_EDGE,f:0,cost:25_000},{type:CITY_STOP,x:-2,f:0,cost:15_000}] as const;
 export const isBusTerminal=(type:string)=>type===BUS_TERMINAL||type===LARGE_TERMINAL;
 export function transitWingSlot(type:string){
  if(type===CITY_STOP)return -2;
@@ -8,6 +9,7 @@ export function transitWingSlot(type:string){
 }
 export const transitWingRoom=(r:{type:string;x:number;f:number})=>r.f===0&&r.x<0&&r.x===transitWingSlot(r.type);
 export const transitWingSlotAt=(x:number,f:number)=>f===0&&x>=LEFT_TRANSIT_EDGE&&x<0?Math.floor(x/2)*2:undefined;
+export const transitPlot=(type:unknown)=>TRANSIT_PLOTS.find(plot=>plot.type===type);
 export function transitDescription(type:string){
  if(type===CITY_STOP)return 'Halte angkot dan tram di trotoar kiri. Membuka kunjungan pembeli dari luar gedung.';
  if(type===BUS_TERMINAL)return 'Terminal bus di sayap kiri. Tingkatkan hingga level 3 untuk membuka Terminal Besar.';
@@ -18,6 +20,12 @@ export function externalCapacity(type:string,level:number){
  if(type===CITY_STOP)return 4+(level-1)*2;
  if(type===BUS_TERMINAL)return 6+(level-1)*3;
  if(type===LARGE_TERMINAL)return 18;
+ return 0;
+}
+export function externalRate(type:string,level:number){
+ if(type===CITY_STOP)return 15+(level-1)*5;
+ if(type===BUS_TERMINAL)return 25+(level-1)*10;
+ if(type===LARGE_TERMINAL)return 60;
  return 0;
 }
 export type FacilityProfile={kind:'storage'|'loading'|'transit';label:string;units:number;daily:number;power:number;water:number;groundOnly?:boolean};

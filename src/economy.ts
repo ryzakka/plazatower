@@ -67,6 +67,7 @@ export function settleDistrict(members:DistrictMember[],at:number,policy:Readonl
  const mobility=recordMobility&&contexts.every(c=>!!c.id)?mobilityRecorder(contexts.map(c=>({id:c.id!,population:c.population,budgets:c.classes.map((n,i)=>Math.max(0,n*baseBudget[i]*(1+employment*.55)-c.ordered.reduce((rent,r)=>{const d=c.rooms[roomKey(r)];return rent+(d.occupants&&d.revenue?d.classes[i]*price(c.e,c.m,r):0);},0)))})),at):undefined;
  if(mobility)for(const a of businesses)mobility.work(a.c.id!,a.r,a.d.staff);
  for(const {t,p,s,d,cost,c} of businesses){const labor=d.jobs===0?1:.35+.65*d.staff/d.jobs;const efficiency=clamp(labor*(s.comfort+s.relax+s.synergy)/100*s.qualityFactor,0,1.35);d.productivity=Math.round(efficiency*100);d.capacity=p.office?d.jobs:Math.floor(t.width*p.capacity*s.capacityFactor*efficiency*p.hours/16*policy.serviceCapacity);if(p.office){d.sold=d.staff;d.revenue=d.sold*cost;d.activity=d.jobs?d.staff/d.jobs:0;}}
+ const serviceByTower=new Map(contexts.map(c=>[c,businesses.filter(a=>a.c===c&&!a.p.office).reduce((n,a)=>n+a.d.capacity,0)]));
  // Daily opening inventory limits sales. Compatible warehouse stock refills the store only as needed.
  const supplyPlans=new Map<typeof contexts[number],ReturnType<typeof planSupply>>();
  if(supplyEnabled)for(const c of contexts){if(c.m.resources)continue;const own=businesses.filter(a=>a.c===c&&!a.p.office&&!!stockCommodity(a.t.id,a.p.key,a.p.group));const warehouses=c.ordered.flatMap(r=>{const f=facility(roomType(r.type)!);const s=c.st.rooms.get(roomKey(r))!;return f?.kind==='storage'&&s.active?[{key:roomKey(r),capacity:warehouseCapacity(facilityUnits(f,s.level))}]:[];});const plan=planSupply(c.e.inventory,warehouses,own.map(a=>({key:roomKey(a.r),commodity:stockCommodity(a.t.id,a.p.key,a.p.group)!,direct:dailyStock(a.d.capacity),capacity:a.d.capacity})), c.st.facilities.loading,Math.floor(at/DAY));supplyPlans.set(c,plan);for(const a of own){const s=plan.stores[roomKey(a.r)];a.d.capacity=s.direct+s.reserved;}}
@@ -132,7 +133,7 @@ export function settleDistrict(members:DistrictMember[],at:number,policy:Readonl
  // Each outside arrival makes at most one purchase at the destination tower.
  // These visits use their own purchasing limit and share the regular stock and capacity.
  for(const c of contexts){
-  const arrivals=externalVisits(c.b,c.st);
+  const arrivals=externalVisits(c.b,c.st,serviceByTower.get(c)??0);
   if(!arrivals)continue;
   const maximum=Math.floor(baseBudget[0]);
   const shops=businesses.filter(a=>a.c===c&&!a.p.office&&a.cost<=maximum&&a.d.sold<a.d.capacity);
@@ -202,7 +203,7 @@ export function advanceLiveSales(p:DistrictMember,now:number,allow=true){
 function advanceLiveSalesThrough(p:DistrictMember,now:number,allow:boolean,deliver:boolean){const e=p.economy,day=e.liveDay;if(!day||e.bankrupt)return false;
  const repaired=allow&&deliver&&finishRepairs(p.game.building,p.management,now);
  const simulation=simulate(p.game.building,p.management,e.activity);
- const externalOpen=externalVisits(p.game.building,simulation)>0;
+ const externalOpen=externalVisits(p.game.building,simulation,1)>0;
  const resources=p.management.resources;
  const {storage}=resources?resourceLayout(p.game.building,p.management,simulation):{storage:[]};
  const managed=!!(day.supply?.manual&&resources);

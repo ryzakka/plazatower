@@ -23,7 +23,7 @@ import {CameraGesture,type ScreenPoint} from './camera-gesture';
 import {INSPECTIONS,INSPECTION_LABELS,roomMark,relaxationCells,type Inspection,type Tone} from './inspection';
 import {initInterface,recordNotice,refreshNoticeScope} from './interface-ui';
 import {TRANSPORT_STYLES,TRANSPORT_TEXTURES,decodeTransportStyle,transportTexture,type TransportStyle} from './transport-style';
-import {BUS_TERMINAL,LARGE_TERMINAL,TICKET_OFFICE,LEFT_TRANSIT_EDGE,externalCapacity,facility,facilityUnits,goodsFamily,transitWingRoom,transitWingSlot,transitWingSlotAt} from './facilities';
+import {BUS_TERMINAL,LARGE_TERMINAL,TICKET_OFFICE,LEFT_TRANSIT_EDGE,TRANSIT_PLOTS,externalCapacity,externalRate,facility,facilityUnits,goodsFamily,transitWingRoom,transitPlot,transitWingSlot,transitWingSlotAt} from './facilities';
 import {GOODS,GOODS_LABEL,stockCommodity,stockTotal,warehouseCapacity,loadingBonus} from './supply-chain';
 import {housingMix} from './room-profile';
 import {roomAdvice} from './akbar-ui';
@@ -40,7 +40,7 @@ import {initExperience,playCue} from './experience';
 import Phaser from 'phaser';
 import {LEGACY_DAY} from './day-clock';
 import {newEconomy,decodeEconomy,advance,exchange,exchangeQuote,price,priceBounds,setPrice,pruneEconomy,liveStore,liveQueue,LABELS,profile,INSOLVENCY,type Direction} from './economy';
-import {type Target,structureRange,planStructureBatch,commitStructureBatch,newGame,decodeGame,settle,quote as modelQuote,checkStart,start,cancel,buyLand,landQuote,availableWorkers,maxWorkers,footprint,RULES,targetsConflict} from './construction';
+import {type Target,structureRange,planStructureBatch,commitStructureBatch,newGame,decodeGame,settle,quote as modelQuote,checkStart,checkTransitUnlock,unlockTransit,start,cancel,buyLand,landQuote,availableWorkers,maxWorkers,footprint,RULES,targetsConflict} from './construction';
 import './style.css';
 import './feature-skins.css';
 import './world-art.css';
@@ -58,6 +58,7 @@ import './first-journey.css';
 import './open-tower-visit.css';
 import {buildingSign} from './building-sign';
 import './build-market-ux.css';
+import './tower-starter.css';
 import './land-grid.css';
 import {newManagement,decodeManagement,simulate,setting,canUpgrade,hasUpgrade,terminalExpansion,canToggle,upgrade,upgradeCost,toggle,prune,roomKey,source,providerCapacity,theme,BALANCE,UTILITIES,PRIORITIES,type Priority,type Management} from './management';
 import type {Room} from './building';
@@ -89,28 +90,81 @@ if(visitor&&(!onlineMode()||onlineView()?.me?.status!=='active')){leaveVisitor()
 let statusTimer:ReturnType<typeof setTimeout>|undefined;
 function message(text:string,error=false){const status=$('status');status.textContent=text;status.hidden=!text;status.classList.toggle('error',error);clearTimeout(statusTimer);if(text)statusTimer=setTimeout(()=>{status.hidden=true;},error?5000:3200);recordNotice(text,error);if(error)playCue('error');}
 function save(){if(onlineMode())return true;try{if(blocked)return false;observeAchievements({game,management,economy},achievements);localStorage.setItem(STORE,JSON.stringify({version:4,game,management,economy,achievements}));saveWarning='';return true;}catch{message('Simpanan lokal gagal. Progres hanya berada dalam sesi ini.',true);return false;}}
-function stats(){updateEconomyHud();updateLandShortcut();const ov=onlineView();$('cashStat').textContent=`L ${fmt(game.local)}`;$('workersStat').textContent=ov?`Pekerja ${ov.workers.available}/${ov.workers.capacity}`:`Pekerja ${availableWorkers(game)}/${RULES.localWorkers}`;refreshJobs();$('landCost').textContent=landQuote(game,Number($<HTMLInputElement>('landCount').value))===null?'—':`L ${fmt(landQuote(game,Number($<HTMLInputElement>('landCount').value))!)}`;$('landStat').textContent=`${b.land} / ${MAX_LAND} blok`;$('floorStat').textContent=`${new Set(b.cells.filter(c=>c.f>=0).map(c=>c.f)).size} lantai`;$('roomStat').textContent=`${b.rooms.filter(r=>!isFrontTransport(r.type)).length} ruang`;$<HTMLButtonElement>('expand').disabled=blocked||economy.bankrupt||game.local<0||b.land>=MAX_LAND;}
+function stats(){renderStarterChecklist();updateEconomyHud();updateLandShortcut();const ov=onlineView();$('cashStat').textContent=`L ${fmt(game.local)}`;$('workersStat').textContent=ov?`Pekerja ${ov.workers.available}/${ov.workers.capacity}`:`Pekerja ${availableWorkers(game)}/${RULES.localWorkers}`;refreshJobs();$('landCost').textContent=landQuote(game,Number($<HTMLInputElement>('landCount').value))===null?'—':`L ${fmt(landQuote(game,Number($<HTMLInputElement>('landCount').value))!)}`;$('landStat').textContent=`${b.land} / ${MAX_LAND} blok`;$('floorStat').textContent=`${new Set(b.cells.filter(c=>c.f>=0).map(c=>c.f)).size} lantai`;$('roomStat').textContent=`${b.rooms.filter(r=>!isFrontTransport(r.type)).length} ruang`;$<HTMLButtonElement>('expand').disabled=blocked||economy.bankrupt||game.local<0||b.land>=MAX_LAND;}
 type Mode='view'|'structure'|'room'|'remove';let mode:Mode='view';let selected='entry';let transportVisible=true,transportSelect=false;let focusRoom:Room|undefined;let choices:Room[]=[];let quickRemovalPending=false;
 let world:Tower|undefined;
 let glassOn=true;
 try{glassOn=localStorage.getItem('plaza-facade-glass')!=='off';}catch{}
 const glassToggle=$<HTMLButtonElement>('facadeGlass');
-glassToggle.setAttribute('aria-pressed',String(glassOn));
-glassToggle.onclick=()=>{
- if(visitor)return;
- glassOn=!glassOn;
- glassToggle.setAttribute('aria-pressed',String(glassOn));
- try{localStorage.setItem('plaza-facade-glass',glassOn?'on':'off');}catch{}
- world?.draw();
-};
+function setGlassView(show:boolean){
+ glassOn=show;
+ $('app').dataset.facade=show?'street':'cutaway';
+ glassToggle.setAttribute('aria-pressed',String(show));
+ glassToggle.textContent=show?'Kaca aktif · Rubanah tersembunyi':'Kaca mati · Rubanah tampil';
+ try{localStorage.setItem('plaza-facade-glass',show?'on':'off');}catch{}
+ if(show&&focusRoom&&focusRoom.f<0){focusRoom=undefined;choices=[];renderContext();}
+ world?.refreshFacade();
+}
+setGlassView(glassOn);
+glassToggle.onclick=()=>{if(!visitor)setGlassView(!glassOn);};
+const floorVisible=(f:number)=>!glassOn||!!visitor||f>=0;
 const roomLocation=(r:Room)=>transitWingRoom(r)?'Sayap kiri · L1':`${floorName(r.f)} · Blok ${r.x+1}`;
 
+const starterRooms=[
+ {type:'entry',label:'Bangun lobi'},
+ {type:ELECTRICAL,label:'Bangun ruang kelistrikan'},
+ {type:'power',label:'Bangun genset'},
+ {type:'water',label:'Bangun pompa'},
+] as const;
+let starterSignature='';
+function showStarterPlacement(type?:string){
+ if(visitor||blocked||economy.bankrupt)return;
+ closeViewTools();
+ setPanel(true);
+ if(type){
+  selected=type;
+  setMode('room');
+  showBuildCatalog(false);
+ }else setMode('structure');
+ world?.jumpFloor(0);
+}
+function renderStarterChecklist(){
+ const panel=$<HTMLDetailsElement>('starterChecklist');
+ panel.hidden=blocked||economy.bankrupt||!!visitor||(onlineMode()&&onlineView()?.me?.status!=='active');
+ if(panel.hidden)return;
+ const rows=[
+  {type:undefined,label:'Bangun struktur L1',built:b.cells.filter(c=>c.f===0).length>=2},
+  ...starterRooms.map(row=>({...row,built:b.rooms.some(r=>r.type===row.type)})),
+ ];
+ const count=rows.filter(row=>row.built).length;
+ const needsCrew=!!management.resources&&b.rooms.some(r=>isPlant(r)&&snapshot.rooms.get(roomKey(r))?.reason==='Butuh operator');
+ const signature=JSON.stringify([rows.map(r=>r.built),needsCrew,onlineView()?.me?.id]);
+ if(signature===starterSignature)return;
+ starterSignature=signature;
+ if(count===rows.length&&!needsCrew)panel.open=false;
+ $('starterProgress').textContent=`${count}/${rows.length}`;
+ const list=$('starterSteps');
+ list.replaceChildren();
+ for(const step of rows){
+  const li=document.createElement('li');
+  li.dataset.done=String(step.built);
+  const label=step.built?document.createElement('span'):document.createElement('button');
+  const marker=document.createElement('span');
+  marker.className='starter-mark';marker.textContent=step.built?'✓':'○';
+  marker.setAttribute('aria-label',step.built?'Selesai':'Belum dibangun');
+  label.append(marker,step.label);
+  if(label instanceof HTMLButtonElement){label.type='button';label.onclick=()=>showStarterPlacement(step.type);}
+  li.append(label);list.append(li);
+ }
+ $('starterCrew').hidden=!needsCrew;
+}
+$('starterCrew').onclick=()=>openManagement('power');
 let visitor:PublicTower|undefined,visitorData:ReturnType<typeof visitorModel>|undefined,visitorFocus:Room|undefined,visitorSignature='';
 function visualState(){if(visitorData)return {...visitorData,economy:{nextAt:economy.nextAt,dayLengthMs:economy.dayLengthMs,bankrupt:false,report:visitorData.report},focusRoom:visitorFocus};return {b,management,snapshot,game,economy,focusRoom};}
 function npcReport(){return visitor?visitorData?.report:economy.liveDay?.report??economy.report;}
 function displayBuilding(){return visitorData?.b??b;}
-function refreshVisitor(t:PublicTower){const sig=JSON.stringify(t);visitor=t;if(sig===visitorSignature)return false;visitorSignature=sig;visitorData=visitorModel(t);$('visitorBuilding').replaceChildren(buildingSign(t,true));renderContext();return true;}
-function leaveVisitor(){if(!visitor)return;glassToggle.hidden=false;visitor=undefined;visitorData=undefined;visitorFocus=undefined;visitorSignature='';$('app').classList.remove('visiting');$('visitorBar').hidden=true;for(const selector of ['.hud .stats','.hud .hud-menu','.hud #playerProfileOpen','.hud #noticeOpen','#quickNav','.panel','#layerTools']){const e=document.querySelector<HTMLElement>(selector);if(e)e.inert=false;}$<HTMLDialogElement>('visitorRoomDialog').close();focusRoom=undefined;choices=[];renderContext();world?.draw();world?.home();}
+function refreshVisitor(t:PublicTower){const sig=JSON.stringify(t);visitor=t;if(sig===visitorSignature)return false;visitorSignature=sig;visitorData=visitorModel(t);$('visitorBuilding').replaceChildren(buildingSign(t,true));renderStarterChecklist();renderContext();return true;}
+function leaveVisitor(){if(!visitor)return;glassToggle.hidden=false;visitor=undefined;visitorData=undefined;visitorFocus=undefined;visitorSignature='';$('app').classList.remove('visiting');$('visitorBar').hidden=true;renderStarterChecklist();for(const selector of ['.hud .stats','.hud .hud-menu','.hud #playerProfileOpen','.hud #noticeOpen','#quickNav','.panel','#layerTools']){const e=document.querySelector<HTMLElement>(selector);if(e)e.inert=false;}$<HTMLDialogElement>('visitorRoomDialog').close();focusRoom=undefined;choices=[];renderContext();world?.draw();world?.home();}
 function enterVisitor(t:PublicTower){const v=onlineView();const fresh=v?.competition?.towers.find(x=>x.id===t.id);if(v?.me?.status!=='active'||!fresh||fresh.id===v.me.id)return;for(const d of document.querySelectorAll<HTMLDialogElement>('dialog[open]'))d.close();setPanel(false);setMode('view');setInspection('none');closeViewTools();visitorFocus=undefined;visitorSignature='';refreshVisitor(fresh);glassToggle.hidden=true;$('app').classList.add('visiting');$('visitorBar').hidden=false;for(const selector of ['.hud .stats','.hud .hud-menu','.hud #playerProfileOpen','.hud #noticeOpen','#quickNav','.panel','#layerTools']){const e=document.querySelector<HTMLElement>(selector);if(e)e.inert=true;}changeScale('tower');world?.draw();world?.home();}
 $('visitorReturn').onclick=()=>changeScale('district');$('visitorHome').onclick=()=>{leaveVisitor();changeScale('tower');};
 
@@ -166,18 +220,17 @@ $('contextChoice').onchange=()=>{focusRoom=choices[Number($<HTMLSelectElement>('
 $('transportToggle').onclick=()=>{transportVisible=!transportVisible;if(!transportVisible){transportSelect=false;$('layerSelect').textContent='Pilih: Ruangan';$('layerSelect').setAttribute('aria-pressed','false');}focusRoom=undefined;choices=[];renderContext();$('transportToggle').setAttribute('aria-pressed',String(transportVisible));$('transportToggle').textContent=transportVisible?'Tangga: tampil':'Tangga: sembunyi';world?.draw();};
 $('layerSelect').onclick=()=>{transportSelect=!transportSelect;if(transportSelect&&!transportVisible)$('transportToggle').click();$('layerSelect').textContent=transportSelect?'Pilih: Transport':'Pilih: Ruangan';$('layerSelect').setAttribute('aria-pressed',String(transportSelect));focusRoom=undefined;choices=[];renderContext();world?.draw();};
 let catalogResearchSignature='';
-function renderCatalog(){const search=$<HTMLInputElement>('search').value.trim().toLowerCase();const cat=$<HTMLSelectElement>('category').value;const width=$<HTMLSelectElement>('widthFilter').value;const member=onlineView()?.me;catalogResearchSignature=JSON.stringify([member?.research??null,currentPolicy().constructionCost,!!management.resources]);const onlyUnlocked=$<HTMLInputElement>('onlyUnlocked').checked;const items=CATALOG.filter(t=>t.id!==LARGE_TERMINAL&&(!onlyUnlocked||!member||unlocked(member,t.id))&&(!search||t.name.toLowerCase().includes(search))&&(cat==='all'||cat===t.kind||(cat==='transport'&&(['lift','stairs','escalator'].includes(t.kind)||facility(t)?.kind==='transit')))&&(width==='all'||Number(width)===t.width));$('catalog').replaceChildren();$('catalogCount').textContent=`${items.length} ruangan`;for(const t of items){const button=document.createElement('button');button.type='button';button.dataset.room=t.id;button.title=roomEffect(t);button.dataset.width=String(t.width);const locked=!!member&&!unlocked(member,t.id);button.classList.toggle('research-locked',locked);button.setAttribute('aria-pressed',String(t.id===selected));const img=document.createElement('img');img.src=asset(t.asset);img.className='catalog-sprite';img.alt='';img.loading='lazy';const name=document.createElement('span');name.textContent=t.name;const size=document.createElement('small');size.textContent=`${t.width} blok${t.height===2?' × 2 lantai':''} · L ${fmt(quote({kind:'room',type:t.id,x:0,f:0},1).cost)}+`;button.append(img,name,size);button.append(buildingEffects(t,1,!!management.resources));if(facility(t)?.groundOnly){const floor=document.createElement('small');floor.textContent=transitWingSlot(t.id)!==undefined?'Sayap kiri · L1':'Khusus lantai 1';button.append(floor);}if(locked){const lock=document.createElement('small');lock.className='lock-label';lock.textContent='Butuh penelitian';button.append(lock);}button.onclick=()=>{if(locked){message('Ruangan belum diteliti. Buka Balai penelitian.',true);openService('research');return;}selected=t.id;document.querySelectorAll<HTMLButtonElement>('[data-room]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.room===selected)));setMode('room');showBuildCatalog(false);const slot=transitWingSlot(selected);if(slot!==undefined){world?.jumpRoom({x:slot,f:0,type:selected});$('buildWing').focus({preventScroll:true});}else $('toggleCatalog').focus({preventScroll:true});};$('catalog').append(button);}if(!items.length){$('catalog').textContent='Tidak ada ruangan yang cocok.';}}
+function renderCatalog(){const search=$<HTMLInputElement>('search').value.trim().toLowerCase();const cat=$<HTMLSelectElement>('category').value;const width=$<HTMLSelectElement>('widthFilter').value;const member=onlineView()?.me;catalogResearchSignature=JSON.stringify([member?.research??null,currentPolicy().constructionCost,!!management.resources]);const onlyUnlocked=$<HTMLInputElement>('onlyUnlocked').checked;const items=CATALOG.filter(t=>t.id!==LARGE_TERMINAL&&(!onlyUnlocked||!member||unlocked(member,t.id))&&(!search||t.name.toLowerCase().includes(search))&&(cat==='all'||cat===t.kind||(cat==='transport'&&(['lift','stairs','escalator'].includes(t.kind)||facility(t)?.kind==='transit')))&&(width==='all'||Number(width)===t.width));$('catalog').replaceChildren();$('catalogCount').textContent=`${items.length} ruangan`;for(const t of items){const button=document.createElement('button');button.type='button';button.dataset.room=t.id;button.title=roomEffect(t);button.dataset.width=String(t.width);const locked=!!member&&!unlocked(member,t.id);button.classList.toggle('research-locked',locked);button.setAttribute('aria-pressed',String(t.id===selected));const img=document.createElement('img');img.src=asset(t.asset);img.className='catalog-sprite';img.alt='';img.loading='lazy';const name=document.createElement('span');name.textContent=t.name;const size=document.createElement('small');size.textContent=`${t.width} blok${t.height===2?' × 2 lantai':''} · L ${fmt(transitPlot(t.id)?.cost??quote({kind:'room',type:t.id,x:0,f:0},1).cost)}${transitPlot(t.id)?'':'+'}`;button.append(img,name,size);button.append(buildingEffects(t,1,!!management.resources));if(facility(t)?.groundOnly){const floor=document.createElement('small');floor.textContent=transitWingSlot(t.id)!==undefined?'Sayap kiri · L1':'Khusus lantai 1';button.append(floor);}if(locked){const lock=document.createElement('small');lock.className='lock-label';lock.textContent='Butuh penelitian';button.append(lock);}button.onclick=()=>{if(locked){message('Ruangan belum diteliti. Buka Balai penelitian.',true);openService('research');return;}selected=t.id;document.querySelectorAll<HTMLButtonElement>('[data-room]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.room===selected)));setMode('room');showBuildCatalog(false);const slot=transitWingSlot(selected);if(slot!==undefined){world?.jumpRoom({x:slot,f:0,type:selected});$('buildWing').focus({preventScroll:true});}else $('toggleCatalog').focus({preventScroll:true});};$('catalog').append(button);}if(!items.length){$('catalog').textContent='Tidak ada ruangan yang cocok.';}}
 for(const [id,event] of [['onlyUnlocked','change'],['search','input'],['category','change'],['widthFilter','change']]){
  $(id).addEventListener(event,()=>{$('tools').scrollTop=0;renderCatalog();});
 }
 renderCatalog();
 $('buildWing').onclick=()=>{
- const x=transitWingSlot(selected);
- if(x===undefined||visitor||mode!=='room')return;
- tick();
- const t:Target={kind:'room',type:selected,f:0,x},n=workersFor(t),check=placementCheck(t,n);
- if(check.ok)showOrder(t,n,quote(t,n));
- else message(check.reason,true);
+ const slot=transitWingSlot(selected);
+ if(slot===undefined||visitor||mode!=='room')return;
+ const existing=roomAt(b,slot,0);
+ if(existing){world?.jumpRoom(existing);showRoom(existing);}
+ else showTransitUnlock(selected);
 };
 $('toggleCatalog').onclick=()=>{
  const open=$('catalogWrap').hidden;
@@ -223,7 +276,7 @@ class Tower extends Phaser.Scene {
   row('grass',`im-grass-${district}`,-8,256,16,.12);row('paving','im-paving',5,256,17,.13);
   const soil:{x:number;y:number}[]=[];for(let y=Math.max(22,22+Math.floor((a.y-22)/256)*256);y<Math.min(z.y,1558);y+=256)for(const x of repeatPositions(a.x,z.x,256))soil.push({x,y});
   this.landscapeRows('soil','im-soil',soil,256,256,.1,tint);
-  const occupied=b.cells.filter(c=>c.f===0);const left=occupied.length?Math.min(...occupied.map(c=>c.x))*CELL:0,right=occupied.length?(Math.max(...occupied.map(c=>c.x))+1)*CELL:b.land*CELL;const lamps=[left-86,right+38].filter(x=>x+48>a.x&&x<z.x&&z.y> -110&&a.y<18).map(x=>({x,y:-110}));this.landscapeRows('street-lamps','im-lamp',lamps,48,128,.18,tint);
+  const occupied=b.cells.filter(c=>c.f===0);const left=occupied.length?Math.min(...occupied.map(c=>c.x))*CELL:0,right=occupied.length?(Math.max(...occupied.map(c=>c.x))+1)*CELL:b.land*CELL;const lamps=[visitor?left-86:LEFT_TRANSIT_EDGE*CELL-82,right+38].filter(x=>x+48>a.x&&x<z.x&&z.y> -110&&a.y<18).map(x=>({x,y:-110}));this.landscapeRows('street-lamps','im-lamp',lamps,48,128,.18,tint);
   const img=$<HTMLImageElement>('districtHud');const path=immersionPath('icon',district);if(img.dataset.path!==path){img.src=asset(path);img.dataset.path=path;}img.hidden=!onlineView()?.me;img.title=onlineView()?.districts[district]?.name??'Distrik';
  }
  private lastScale='';
@@ -258,7 +311,7 @@ class Tower extends Phaser.Scene {
 
   // A single line per boundary keeps the world visible behind the grid, even
   // at maximum land and at the lowest zoom.
-  const left=0,right=b.land*CELL,top=yFor(MAX_FLOOR),bottom=yFor(MIN_FLOOR)+CELL;
+  const left=0,right=b.land*CELL,top=yFor(MAX_FLOOR),bottom=glassOn?0:yFor(MIN_FLOOR)+CELL;
   for(const [stroke,color,alpha] of [[5,0x395653,.73],[2,0xf5f2d6,.88]]){
    g.lineStyle(stroke,color,alpha);
    g.beginPath();
@@ -266,7 +319,7 @@ class Tower extends Phaser.Scene {
     g.moveTo(x*CELL,top);
     g.lineTo(x*CELL,bottom);
    }
-   for(let f=MIN_FLOOR-1;f<=MAX_FLOOR;f++){
+   for(let f=(glassOn?-1:MIN_FLOOR-1);f<=MAX_FLOOR;f++){
     g.moveTo(left,yFor(f));
     g.lineTo(right,yFor(f));
    }
@@ -309,6 +362,7 @@ class Tower extends Phaser.Scene {
  private buildVisuals:{id:number;image:Phaser.GameObjects.Image[];text:Phaser.GameObjects.Text;worker?:Phaser.GameObjects.Image;character:number;x:number;y:number}[]=[];
  private staffVisuals:{image:Phaser.GameObjects.Image;room:Room;character:number;x:number;y:number}[]=[];
  private repairVisuals:{image:Phaser.GameObjects.Image;ends:number}[]=[];
+ private lockedTransitLabels:Phaser.GameObjects.Text[]=[];
  private roomImages:{room:Room;image:Phaser.GameObjects.Image}[]=[];
  private lastHour=-1;
  private lightingStamp=-1;
@@ -348,7 +402,7 @@ class Tower extends Phaser.Scene {
   const canvas=this.game.canvas as HTMLCanvasElement;
   const point=(e:PointerEvent|WheelEvent):ScreenPoint=>{const r=canvas.getBoundingClientRect(),c=this.cameras.main;return {x:(e.clientX-r.left)*c.width/Math.max(1,r.width),y:(e.clientY-r.top)*c.height/Math.max(1,r.height)};};
   let rangePointer:number|undefined,rangeFirst:Cell|undefined;const clear=()=>{rangePointer=undefined;rangeFirst=undefined;this.gestures.reset();this.clearPreview();};const leave=()=>{if(!this.gestures.active)this.clearPreview();};
-  const down=(e:PointerEvent)=>{if(e.button!==0||viewScale()!=='tower')return;e.preventDefault();this.clearPreview();const cell=this.location(point(e));if(this.gestures.active){rangePointer=undefined;rangeFirst=undefined;}else if(!visitor&&mode==='structure'&&$<HTMLInputElement>('rangeBuild').checked&&!expansionCell(cell)){rangePointer=e.pointerId;rangeFirst=cell;this.previewRange(rangeFirst,rangeFirst);}this.gestures.start(e.pointerId,point(e));try{canvas.setPointerCapture(e.pointerId);}catch{}};
+  const down=(e:PointerEvent)=>{if(e.button!==0||viewScale()!=='tower')return;e.preventDefault();this.clearPreview();const cell=this.location(point(e));if(this.gestures.active){rangePointer=undefined;rangeFirst=undefined;}else if(!visitor&&mode==='structure'&&$<HTMLInputElement>('rangeBuild').checked&&floorVisible(cell.f)&&transitWingSlotAt(cell.x,cell.f)===undefined&&!expansionCell(cell)){rangePointer=e.pointerId;rangeFirst=cell;this.previewRange(rangeFirst,rangeFirst);}this.gestures.start(e.pointerId,point(e));try{canvas.setPointerCapture(e.pointerId);}catch{}};
   const move=(e:PointerEvent)=>{const p=point(e),action=this.gestures.move(e.pointerId,p);if(rangePointer===e.pointerId&&rangeFirst&&mode==='structure'){this.previewRange(rangeFirst,this.location(p));return;}if(action?.kind==='pan'||action?.kind==='pinch'){const c=this.cameras.main;c.setScroll(c.scrollX-action.dx/c.zoom,c.scrollY-action.dy/c.zoom);this.clampCamera();if(action.kind==='pinch')this.zoomBy(action.factor,action.anchor.x,action.anchor.y,false);this.clearPreview();}else if(!this.gestures.active&&e.pointerType==='mouse')this.hover(p);};
   const up=(e:PointerEvent)=>{const action=this.gestures.end(e.pointerId,point(e));if(rangePointer===e.pointerId&&rangeFirst){const first=rangeFirst,last=this.location(point(e));rangePointer=undefined;rangeFirst=undefined;this.clearPreview();if(!visitor&&mode==='structure'&&viewScale()==='tower'&&!document.querySelector('dialog[open]'))showRangeOrder(first,last);return;}if(action?.kind==='tap'&&viewScale()==='tower'&&!document.querySelector('dialog[open]'))this.tap(action.point,e.timeStamp);this.clearPreview();};
   const cancel=(e:PointerEvent)=>{rangePointer=undefined;rangeFirst=undefined;this.gestures.end(e.pointerId,point(e),true);this.clearPreview();};
@@ -356,60 +410,69 @@ class Tower extends Phaser.Scene {
   const context=(e:Event)=>e.preventDefault();
   canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',move);canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',cancel);canvas.addEventListener('lostpointercapture',cancel);canvas.addEventListener('pointerleave',leave);canvas.addEventListener('wheel',wheel,{passive:false});canvas.addEventListener('contextmenu',context);window.addEventListener('blur',clear);
   this.events.once('shutdown',()=>{canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',move);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',cancel);canvas.removeEventListener('pointerleave',leave);canvas.removeEventListener('lostpointercapture',cancel);canvas.removeEventListener('wheel',wheel);canvas.removeEventListener('contextmenu',context);window.removeEventListener('blur',clear);});
-  this.scale.on('resize',()=>this.clampCamera());
+  this.scale.on('resize',()=>{this.clampCamera();this.draw();});
  }
  resumeView(){this.lastLandTap=undefined;this.drawLandGrid();this.clampCamera();this.lastSky=0;this.landscapeStamp='';this.lightingStamp=-1;}
- home(){const b=displayBuilding();const c=this.cameras.main;const narrow=c.width<700||c.height>c.width;const usable=narrow?c.width-12:Math.max(250,c.width-60);const left=Math.min(0,...b.rooms.filter(transitWingRoom).map(r=>r.x));const zoom=Phaser.Math.Clamp(usable/((b.land-left)*CELL+100),left<0?.18:.25,.8);c.setZoom(zoom);const shift=left*CELL/2;const rise=narrow?25/zoom:20/zoom;c.centerOn(b.land*CELL/2+shift,-CELL/2+rise);this.clampCamera();}
+ home(){const b=displayBuilding();const c=this.cameras.main;const narrow=c.width<700||c.height>c.width;const usable=narrow?c.width-12:Math.max(250,c.width-60);const left=visitor?Math.min(0,...b.rooms.filter(transitWingRoom).map(r=>r.x)):LEFT_TRANSIT_EDGE;const zoom=Phaser.Math.Clamp(usable/((b.land-left)*CELL+100),left<0?.18:.25,.8);c.setZoom(zoom);const shift=left*CELL/2;const rise=narrow?25/zoom:20/zoom;c.centerOn(b.land*CELL/2+shift,-CELL/2+rise);this.clampCamera();}
  clampCamera(){const c=this.cameras.main;const centerX=c.scrollX+c.width/2,centerY=c.scrollY+c.height/2;const x=Phaser.Math.Clamp(centerX,CELL*(LEFT_TRANSIT_EDGE-2),MAX_LAND*CELL+CELL*2);const y=Phaser.Math.Clamp(centerY,yFor(MAX_FLOOR)-CELL*2,yFor(MIN_FLOOR)+CELL*3);c.centerOn(x,y);}
  zoomBy(factor:number,x?:number,y?:number,allowScale=true){const c=this.cameras.main;const px=x??c.width/2,py=y??c.height/2;const before={x:c.scrollX+c.width/2+(px-c.width/2)/c.zoom,y:c.scrollY+c.height/2+(py-c.height/2)/c.zoom};if(allowScale&&factor<1&&c.zoom<=.21){changeScale('district');return;}const z=Phaser.Math.Clamp(c.zoom*factor,.2,1.6); // Camera transforms use center origin; preserve anchor analytically.
   const targetX=before.x-(px-c.width/2)/z,targetY=before.y-(py-c.height/2)/z;c.setZoom(z);c.centerOn(targetX,targetY);this.clampCamera();}
- jumpRoom(r:Room){const t=roomType(r.type)!;this.cameras.main.centerOn((r.x+t.width/2)*CELL,yFor(r.f+(t.height??1)-1)+(t.height??1)*CELL/2);this.clampCamera();this.clearPreview();}
- jumpFloor(f:number){const b=displayBuilding();const c=this.cameras.main;c.centerOn(b.land*CELL/2,yFor(f)+CELL/2);this.clampCamera();this.clearPreview();}
- moveFloor(delta:number){const c=this.cameras.main;c.scrollY-=delta*CELL;this.clampCamera();}
+ refreshFacade(){const c=this.cameras.main;
+  if(glassOn&&c.scrollY+c.height/2>0)c.centerOn(c.scrollX+c.width/2,-CELL/2);
+  this.landscapeStamp='';this.lastSky=0;this.draw();
+ }
+ jumpRoom(r:Room){if(!floorVisible(r.f))setGlassView(false);const t=roomType(r.type)!;this.cameras.main.centerOn((r.x+t.width/2)*CELL,yFor(r.f+(t.height??1)-1)+(t.height??1)*CELL/2);this.clampCamera();this.clearPreview();}
+ jumpFloor(f:number){if(!floorVisible(f))setGlassView(false);const b=displayBuilding();const c=this.cameras.main;c.centerOn(b.land*CELL/2,yFor(f)+CELL/2);this.clampCamera();this.clearPreview();}
+ moveFloor(delta:number){const c=this.cameras.main;if(delta<0&&!visitor&&glassOn&&c.scrollY+c.height/2+CELL>=0)setGlassView(false);c.scrollY-=delta*CELL;this.clampCamera();}
  private location(p:ScreenPoint){const c=this.cameras.main;const v={x:c.scrollX+c.width/2+(p.x-c.width/2)/c.zoom,y:c.scrollY+c.height/2+(p.y-c.height/2)/c.zoom};return {x:Math.floor(v.x/CELL),f:fAt(v.y)};}
  clearPreview(){this.highlight?.clear();this.hoverImage?.setVisible(false);this.ghost?.setVisible(false);if($('placementHint'))$('placementHint').hidden=true;}
- private hover(p:ScreenPoint){this.clearPreview();if(visitor||mode==='view'||mode==='remove')return;const {x,f}=this.location(p);if(!inLand(b,x,f)&&!(mode==='room'&&transitWingSlotAt(x,f)!==undefined&&transitWingSlotAt(x,f)===transitWingSlot(selected)))return;const t=target(x,f),type=t.kind==='room'?roomType(t.type):undefined,w=type?.width??1,h=type?.height??1,workers=workersFor(t),q=quote(t,workers),check=placementCheck(t,workers),color=check.ok?0x3cbf91:0xea7764;const texture=type?transportTexture(type,transportStyle):'structure';const tex=this.failed.has(texture)?type?.id??'structure':texture;if(!this.failed.has(tex))this.ghost.setTexture(tex).setPosition(x*CELL,yFor(f+h-1)).setDisplaySize(w*CELL,h*CELL).setTint(check.ok?0xffffff:0xffaaaa).setVisible(true);this.brackets(this.highlight,x*CELL,yFor(f+h-1),w*CELL,h*CELL,color,true);const marker=check.ok?'marker-valid':'marker-tidak_valid';if(!this.failed.has(marker))this.hoverImage.setTexture(marker).setPosition(x*CELL,yFor(f+h-1)).setDisplaySize(w*CELL,h*CELL).setVisible(true);const ov=onlineView(),local=ov?Math.min(workers,ov.workers.available):workers;$('placementHint').textContent=`${nameFor(t)} · ${floorName(f)} / ${x+1} · ${check.ok?`L ${fmt(q.material+local*localWorkerFee(currentPolicy().constructionCost))}${workers>local?' + G '+fmt((workers-local)*3):''}`:check.reason}`;$('placementHint').classList.toggle('invalid',!check.ok);$('placementHint').hidden=false;}
- private previewRange(a:Cell,z:Cell){this.clearPreview();const cells=structureRange(a,z,b.land),p=rangePlan(a,z);for(const c of cells)this.brackets(this.highlight,c.x*CELL,yFor(c.f),CELL,CELL,p.ok?0x3cbf91:0xea7764,true);$('placementHint').textContent=p.ok?`${cells.length} blok · L ${fmt(p.local)}${p.global?' + G '+fmt(p.global):''}`:p.reason;$('placementHint').classList.toggle('invalid',!p.ok);$('placementHint').hidden=false;}
+ private hover(p:ScreenPoint){this.clearPreview();if(visitor||mode==='view'||mode==='remove')return;const {x,f}=this.location(p);if(!floorVisible(f)||!inLand(b,x,f)||mode==='room'&&transitWingSlot(selected)!==undefined)return;const t=target(x,f),type=t.kind==='room'?roomType(t.type):undefined,w=type?.width??1,h=type?.height??1,workers=workersFor(t),q=quote(t,workers),check=placementCheck(t,workers),color=check.ok?0x3cbf91:0xea7764;const texture=type?transportTexture(type,transportStyle):'structure';const tex=this.failed.has(texture)?type?.id??'structure':texture;if(!this.failed.has(tex))this.ghost.setTexture(tex).setPosition(x*CELL,yFor(f+h-1)).setDisplaySize(w*CELL,h*CELL).setTint(check.ok?0xffffff:0xffaaaa).setVisible(true);this.brackets(this.highlight,x*CELL,yFor(f+h-1),w*CELL,h*CELL,color,true);const marker=check.ok?'marker-valid':'marker-tidak_valid';if(!this.failed.has(marker))this.hoverImage.setTexture(marker).setPosition(x*CELL,yFor(f+h-1)).setDisplaySize(w*CELL,h*CELL).setVisible(true);const ov=onlineView(),local=ov?Math.min(workers,ov.workers.available):workers;$('placementHint').textContent=`${nameFor(t)} · ${floorName(f)} / ${x+1} · ${check.ok?`L ${fmt(q.material+local*localWorkerFee(currentPolicy().constructionCost))}${workers>local?' + G '+fmt((workers-local)*3):''}`:check.reason}`;$('placementHint').classList.toggle('invalid',!check.ok);$('placementHint').hidden=false;}
+ private previewRange(a:Cell,z:Cell){this.clearPreview();if(!floorVisible(z.f))return;const cells=structureRange(a,z,b.land),p=rangePlan(a,z);for(const c of cells)this.brackets(this.highlight,c.x*CELL,yFor(c.f),CELL,CELL,p.ok?0x3cbf91:0xea7764,true);$('placementHint').textContent=p.ok?`${cells.length} blok · L ${fmt(p.local)}${p.global?' + G '+fmt(p.global):''}`:p.reason;$('placementHint').classList.toggle('invalid',!p.ok);$('placementHint').hidden=false;}
  drawInspection(){if(!this.inspectLayer)return;this.inspectLayer.removeAll(true);if(visitor||inspection==='none'||viewScale()!=='tower')return;const g=this.add.graphics();this.inspectLayer.add(g);const label=(x:number,y:number,text:string,color:number,align=.5)=>{const obj=this.add.text(x,y,text,{fontFamily:'system-ui',fontSize:'16px',fontStyle:'bold',color:'#ffffff',backgroundColor:'#'+color.toString(16).padStart(6,'0'),stroke:'#273d38',strokeThickness:2,padding:{x:4,y:2}}).setOrigin(align,.5);this.inspectLayer.add(obj);};
  if(inspection==='relax'&&focusRoom&&roomType(focusRoom.type)?.kind==='relaxation'){const st=snapshot.rooms.get(roomKey(focusRoom));if(st?.active&&!economy.bankrupt){for(const c of relaxationCells(b,focusRoom,st.level)){g.fillStyle(0x66c9aa,c.strength*.28).fillRect(c.x*CELL+2,yFor(c.f)+2,CELL-4,CELL-4);g.lineStyle(2,0x63c9ab,c.strength).strokeRect(c.x*CELL+2,yFor(c.f)+2,CELL-4,CELL-4);}}}
- for(const r of b.rooms){const front=isFrontTransport(r.type);if(front&&!transportVisible)continue;const mark=roomMark(inspection,r,snapshot,economy);if(!mark)continue;const t=roomType(r.type)!,x=r.x*CELL,y=yFor(r.f+(t.height??1)-1),w=t.width*CELL,h=(t.height??1)*CELL,c=inspectionColors[mark.tone];if(!front){g.fillStyle(c,.22).fillRect(x+2,y+2,w-4,h-4);g.lineStyle(3,c,.92).strokeRect(x+2,y+2,w-4,h-4);}label(front?x+w-22:x+w/2,front?y+h-24:y+24,mark.label,c);if(inspection==='attention'&&!this.failed.has('thought-peringatan'))this.inspectLayer.add(this.add.image(x+w-17,y+48,'thought-peringatan').setDisplaySize(30,30));}
- if(inspection==='synergy')for(const [f,v] of snapshot.floors){label(-14,yFor(f)+CELL/2,`${floorName(f)} · ${v.theme} ${Math.round(v.share*100)}% · +${v.bonus}%`,v.bonus?inspectionColors.good:inspectionColors.neutral,1);}
+ for(const r of b.rooms){if(!floorVisible(r.f))continue;const front=isFrontTransport(r.type);if(front&&!transportVisible)continue;const mark=roomMark(inspection,r,snapshot,economy);if(!mark)continue;const t=roomType(r.type)!,x=r.x*CELL,y=yFor(r.f+(t.height??1)-1),w=t.width*CELL,h=(t.height??1)*CELL,c=inspectionColors[mark.tone];if(!front){g.fillStyle(c,.22).fillRect(x+2,y+2,w-4,h-4);g.lineStyle(3,c,.92).strokeRect(x+2,y+2,w-4,h-4);}label(front?x+w-22:x+w/2,front?y+h-24:y+24,mark.label,c);if(inspection==='attention'&&!this.failed.has('thought-peringatan'))this.inspectLayer.add(this.add.image(x+w-17,y+48,'thought-peringatan').setDisplaySize(30,30));}
+ if(inspection==='synergy')for(const [f,v] of snapshot.floors){if(!floorVisible(f))continue;label(-14,yFor(f)+CELL/2,`${floorName(f)} · ${v.theme} ${Math.round(v.share*100)}% · +${v.bonus}%`,v.bonus?inspectionColors.good:inspectionColors.neutral,1);}
  }
  private overlayGraphics(){const g=this.add.graphics();this.overlay.add(g);return g;}
  private brackets(g:Phaser.GameObjects.Graphics,x:number,y:number,w:number,h:number,color:number,fill=false){if(fill)g.fillStyle(color,.13).fillRect(x,y,w,h);const k=15;g.lineStyle(4,color,1);for(const [px,py,dx,dy] of [[x+3,y+3,1,1],[x+w-3,y+3,-1,1],[x+3,y+h-3,1,-1],[x+w-3,y+h-3,-1,-1]]){g.lineBetween(px,py,px+dx*k,py);g.lineBetween(px,py,px,py+dy*k);}}
- private tap(p:ScreenPoint,at:number){if(visitor){const {x,f}=this.location(p);const building=displayBuilding();visitorFocus=roomAt(building,x,f)??transportAt(building,x,f)[0];renderContext();this.draw();return;}if(onlineMode()&&onlineView()?.me?.status!=='active'){message('Gedung online belum aktif.',true);return;}tick();const {x,f}=this.location(p);if(expansionCell({x,f})){this.tapExpansion(x,at);return;}if(this.lastLandTap){this.lastLandTap=undefined;this.drawLandGrid();}const slot=transitWingSlotAt(x,f);const wing=slot!==undefined&&(!!roomAt(b,x,f)||(mode==='room'&&slot===transitWingSlot(selected)));if(!inLand(b,x,f)&&!wing){if(mode==='view'){focusRoom=undefined;choices=[];renderContext();this.draw();return;}message('Pilih blok di dalam lahan.',true);return;}if(mode==='view'||mode==='remove'){chooseAt(x,f);return;}if(blocked||economy.bankrupt){message(economy.bankrupt?'Gedung bangkrut. Reset uji untuk memulai kembali.':saveWarning,true);return;}const t=target(wing?slot!:x,f),workers=workersFor(t),q=quote(t,workers),check=placementCheck(t,workers);if(!check.ok){message(check.reason,true);return;}showOrder(t,workers,q);}
+ private tap(p:ScreenPoint,at:number){if(visitor){const {x,f}=this.location(p);const building=displayBuilding();visitorFocus=roomAt(building,x,f)??transportAt(building,x,f)[0];renderContext();this.draw();return;}if(onlineMode()&&onlineView()?.me?.status!=='active'){message('Gedung online belum aktif.',true);return;}tick();const {x,f}=this.location(p);if(expansionCell({x,f})){this.tapExpansion(x,at);return;}if(this.lastLandTap){this.lastLandTap=undefined;this.drawLandGrid();}if(!floorVisible(f))return;const slot=transitWingSlotAt(x,f);
+ if(slot!==undefined){const existing=roomAt(b,x,f);if(existing){chooseAt(x,f);return;}const plot=TRANSIT_PLOTS.find(p=>p.x===slot);if(plot)showTransitUnlock(plot.type);return;}
+if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;choices=[];renderContext();this.draw();return;}message('Pilih blok di dalam lahan.',true);return;}if(mode==='view'||mode==='remove'){chooseAt(x,f);return;}if(mode==='room'&&transitPlot(selected)){showTransitUnlock(selected);return;}if(blocked||economy.bankrupt){message(economy.bankrupt?'Gedung bangkrut. Reset uji untuk memulai kembali.':saveWarning,true);return;}const t=target(x,f),workers=workersFor(t),q=quote(t,workers),check=placementCheck(t,workers);if(!check.ok){message(check.reason,true);return;}showOrder(t,workers,q);}
  finish(result:Result,text:string){if(!result.ok){message(result.reason,true);return;}refreshManagement();this.draw();stats();if(save())message(text);}
- draw(){if(!this.layer)return;const {b,management,snapshot,game,economy,focusRoom}=visualState();this.clearPreview();this.roomImages=[];this.buildVisuals=[];this.repairVisuals=[];this.liftImages.clear();this.overlay.removeAll(true);this.effects=[];const s=this.scenery;s.clear();s.fillStyle(0x8da868,1).fillRect(-10000,GROUND,20000,22);s.fillStyle(0x86786a,1).fillRect(-10000,22,20000,1500);s.fillStyle(0xc3ce96,1).fillRect(-10000,0,20000,7);s.fillStyle(0xbab19b,1).fillRect(-10000,8,20000,13);s.lineStyle(2,0x8e8a75,1).lineBetween(-10000,21,10000,21);for(let x=-2560;x<MAX_LAND*CELL+2560;x+=32){s.lineStyle(1,0x968e7c,.65).lineBetween(x,8,x,21);}s.fillStyle(0x687d55,1).fillRect(-10000,0,20000,3);s.lineStyle(3,0x677c62,1).lineBetween(0,0,b.land*CELL,0);s.fillStyle(0x534c4e,1).fillRect(-10000,22,20000,1500);for(let row=0;row<12;row++){const y=25+row*128;s.fillStyle(row%2===0?0x665a54:0x615651,1).fillRect(-10000,y,20000,127);s.fillStyle(0x79685b,.38).fillRect(-10000,y+2,20000,2);for(let x=-1024;x<MAX_LAND*CELL+1024;x+=160){const jitter=(Math.abs(Math.floor(x/160)*37+row*53)%47);s.fillStyle(0x9b8069,.22).fillRect(x+jitter,y+14+jitter%24,8+jitter%10,3);s.fillStyle(0x463f43,.25).fillRect(x+29,y+40,18,3);}}s.fillStyle(0x9a856e,1).fillRect(-10000,18,20000,6);s.fillStyle(0xd8c7a6,1).fillRect(-10000,5,20000,3);s.fillStyle(0x5e7354,1).fillRect(-10000,0,20000,2);this.drawLandGrid();this.layer.removeAll(true);this.front.removeAll(true);this.transportMotion=this.add.graphics();this.escalators=[];this.front.setVisible(transportVisible);this.selectedOutline.clear();
-  const showingWing=!visitor&&mode==='room'&&transitWingSlot(selected)!==undefined;
+ draw(){if(!this.layer)return;const {b,management,snapshot,game,economy,focusRoom}=visualState();this.clearPreview();this.lockedTransitLabels=[];this.roomImages=[];this.buildVisuals=[];this.repairVisuals=[];this.liftImages.clear();this.overlay.removeAll(true);this.effects=[];const s=this.scenery;s.clear();s.fillStyle(0x8da868,1).fillRect(-10000,GROUND,20000,22);s.fillStyle(0x86786a,1).fillRect(-10000,22,20000,1500);s.fillStyle(0xc3ce96,1).fillRect(-10000,0,20000,7);s.fillStyle(0xbab19b,1).fillRect(-10000,8,20000,13);s.lineStyle(2,0x8e8a75,1).lineBetween(-10000,21,10000,21);for(let x=-2560;x<MAX_LAND*CELL+2560;x+=32){s.lineStyle(1,0x968e7c,.65).lineBetween(x,8,x,21);}s.fillStyle(0x687d55,1).fillRect(-10000,0,20000,3);s.lineStyle(3,0x677c62,1).lineBetween(0,0,b.land*CELL,0);s.fillStyle(0x534c4e,1).fillRect(-10000,22,20000,1500);for(let row=0;row<12;row++){const y=25+row*128;s.fillStyle(row%2===0?0x665a54:0x615651,1).fillRect(-10000,y,20000,127);s.fillStyle(0x79685b,.38).fillRect(-10000,y+2,20000,2);for(let x=-1024;x<MAX_LAND*CELL+1024;x+=160){const jitter=(Math.abs(Math.floor(x/160)*37+row*53)%47);s.fillStyle(0x9b8069,.22).fillRect(x+jitter,y+14+jitter%24,8+jitter%10,3);s.fillStyle(0x463f43,.25).fillRect(x+29,y+40,18,3);}}s.fillStyle(0x9a856e,1).fillRect(-10000,18,20000,6);s.fillStyle(0xd8c7a6,1).fillRect(-10000,5,20000,3);s.fillStyle(0x5e7354,1).fillRect(-10000,0,20000,2);this.drawLandGrid();this.layer.removeAll(true);this.front.removeAll(true);this.transportMotion=this.add.graphics();this.escalators=[];this.front.setVisible(transportVisible);this.selectedOutline.clear();
   const active=(r:Room)=>!economy.bankrupt&&snapshot.rooms.get(roomKey(r))?.active===true;
   const report=npcReport();
-  this.frontage.draw(b,active,!visitor,glassOn,showingWing,!!report&&(report.population>0||Object.values(report.rooms).some(r=>r.staff>0)));
-  if(showingWing){
-   const slot=transitWingSlot(selected)!;
-   if(!roomAt(b,slot,0)){
-    this.brackets(this.overlayGraphics(),slot*CELL,yFor(0),CELL*2,CELL,0xc9a965,true);
-    const label=this.add.text((slot+1)*CELL,-84,'Sayap kiri · '+roomType(selected)!.name,{fontFamily:'system-ui',fontSize:'17px',color:'#f4e7bc',backgroundColor:'#53404b',padding:{x:7,y:5}}).setOrigin(.5);
-    this.overlay.add(label);
-   }
+  this.frontage.draw(b,active,!visitor,glassOn,!!report&&(report.population>0||Object.values(report.rooms).some(r=>r.staff>0)));
+  if(!visitor)for(const plot of TRANSIT_PLOTS){
+   if(roomAt(b,plot.x,plot.f)||game.jobs.some(j=>j.target.x===plot.x&&j.target.f===plot.f))continue;
+   this.layer.add(this.add.image(plot.x*CELL+12,-CELL+12,plot.type).setOrigin(0)
+    .setDisplaySize(CELL*2-24,CELL-12).setTint(0xa29f94).setAlpha(.58));
+   const narrow=this.cameras.main.width<700;
+   const label=this.add.text((plot.x+1)*CELL,-CELL+9,narrow?`Terkunci\nL ${fmt(plot.cost)}`:`Terkunci · L ${fmt(plot.cost)}`,{
+    align:'center',fontFamily:'system-ui',fontStyle:'bold',fontSize:'20px',color:'#ffe4a3',backgroundColor:'#483641',padding:{x:8,y:5}
+   }).setOrigin(.5);
+   this.overlay.add(label);
+   this.lockedTransitLabels.push(label);
   }
-  this.shell.clear();for(const r of buildingShell(b.cells))this.shell.fillStyle(r.color,1).fillRect(r.x,r.y,r.w,r.h);this.roofIcon?.destroy();this.roofIcon=undefined;const flag=roofBanner(b.cells),flagKey='im-icon-'+(onlineView()?.me?.district??0);if(flag&&!this.failed.has(flagKey))this.roofIcon=this.add.image(flag.x+16,flag.y+10,flagKey).setDisplaySize(20,20).setDepth(1.6);
-  for(const c of b.cells){const variant=c.f<0?'floor-kosong_ubin_abu':c.f>0&&c.x%5===4?'floor-kosong_jendela_kota':'structure';const img=this.add.image(c.x*CELL,yFor(c.f),this.failed.has(variant)?'structure':variant).setOrigin(0).setDisplaySize(CELL,CELL);this.layer.add(img);}
-  for(const r of [...b.rooms].sort((a,c)=>a.f-c.f)){const t=roomType(r.type)!;const texture=transportTexture(t,transportStyle);const wingInset=transitWingRoom(r)?12:0;
+  const visibleCells=b.cells.filter(c=>floorVisible(c.f)),visibleRooms=b.rooms.filter(r=>floorVisible(r.f));
+  this.shell.clear();for(const r of buildingShell(visibleCells))this.shell.fillStyle(r.color,1).fillRect(r.x,r.y,r.w,r.h);this.roofIcon?.destroy();this.roofIcon=undefined;const flag=roofBanner(b.cells),flagKey='im-icon-'+(onlineView()?.me?.district??0);if(flag&&!this.failed.has(flagKey))this.roofIcon=this.add.image(flag.x+16,flag.y+10,flagKey).setDisplaySize(20,20).setDepth(1.6);
+  for(const c of visibleCells){const variant=c.f<0?'floor-kosong_ubin_abu':c.f>0&&c.x%5===4?'floor-kosong_jendela_kota':'structure';const img=this.add.image(c.x*CELL,yFor(c.f),this.failed.has(variant)?'structure':variant).setOrigin(0).setDisplaySize(CELL,CELL);this.layer.add(img);}
+  for(const r of [...visibleRooms].sort((a,c)=>a.f-c.f)){const t=roomType(r.type)!;const texture=transportTexture(t,transportStyle);const wingInset=transitWingRoom(r)?12:0;
    const img=this.add.image(r.x*CELL+wingInset,yFor(r.f+(t.height??1)-1)+wingInset,this.failed.has(texture)?r.type:texture)
     .setOrigin(0).setDisplaySize(t.width*CELL-wingInset*2,(t.height??1)*CELL-wingInset);const st=snapshot.rooms.get(roomKey(r));if(economy.bankrupt||!st?.active)img.setTint(0x777f89);(isFrontTransport(r.type)?this.front:this.layer).add(img);this.roomImages.push({room:r,image:img});if(t.kind==='lift'&&st?.active&&!economy.bankrupt)this.liftImages.set(key(r.x,r.f),img);if(t.kind==='escalator'&&st?.active&&!economy.bankrupt)this.escalators.push(r);if(canUpgrade(r)&&st){const stars=this.add.text(r.x*CELL+5,yFor(r.f)+4,`★`.repeat(st.level),{fontFamily:"system-ui",fontSize:"15px",color:"#ffdc80",stroke:"#35291e",strokeThickness:3});this.layer.add(stars);}}
   // Stockout badge: authoritative previous settlement, not a live estimate.
-  for(const r of b.rooms.filter(room=>room.type===TICKET_OFFICE)){
+  for(const r of visibleRooms.filter(room=>room.type===TICKET_OFFICE)){
    const label=this.add.text((r.x+1)*CELL,yFor(r.f)+20,'LOKET TIKET STASIUN',{fontFamily:'monospace',fontStyle:'bold',fontSize:'13px',backgroundColor:'#25384e',color:'#fff3cf',padding:{x:7,y:3}}).setOrigin(.5);
    this.overlay.add(label);
   }
-  for(const r of b.rooms){const k=roomKey(r),t=roomType(r.type)!;const empty=visitor?visitor.rooms.find(x=>roomKey(x)===k)?.stockout:ownStockout(k);if(!empty||economy.bankrupt||!snapshot.rooms.get(k)?.active)continue;const x=(r.x+t.width)*CELL-8,y=yFor(r.f)+6;const badge=this.add.text(x,y,(visitor?visitor.rooms.find(x=>roomKey(x)===k)?.stockLive:!!ownLiveDay())?'! STOK HABIS':'! STOK HABIS\nH-1',{align:'center',fontFamily:'system-ui',fontSize:'11px',fontStyle:'bold',color:'#fff3dd',backgroundColor:'#a83d35',padding:{x:5,y:3}}).setOrigin(1,0);this.overlay.add(badge);}
+  for(const r of visibleRooms){const k=roomKey(r),t=roomType(r.type)!;const empty=visitor?visitor.rooms.find(x=>roomKey(x)===k)?.stockout:ownStockout(k);if(!empty||economy.bankrupt||!snapshot.rooms.get(k)?.active)continue;const x=(r.x+t.width)*CELL-8,y=yFor(r.f)+6;const badge=this.add.text(x,y,(visitor?visitor.rooms.find(x=>roomKey(x)===k)?.stockLive:!!ownLiveDay())?'! STOK HABIS':'! STOK HABIS\nH-1',{align:'center',fontFamily:'system-ui',fontSize:'11px',fontStyle:'bold',color:'#fff3dd',backgroundColor:'#a83d35',padding:{x:5,y:3}}).setOrigin(1,0);this.overlay.add(badge);}
   this.front.add(this.transportMotion);
-  for(const j of game.jobs){const transport=j.target.kind==='room'&&isFrontTransport(j.target.type);const progress=Math.max(0,Math.min(1,(Date.now()-j.started)/Math.max(1,j.ends-j.started)));const stage=j.target.kind==='structure'?'floor-kerangka_perancah':progress<.5?'floor-konstruksi_papan':'floor-konstruksi_terpal';const images:Phaser.GameObjects.Image[]=[];if(!transport&&!this.failed.has(stage)){for(const c of footprint(j.target)){const img=this.add.image(c.x*CELL,yFor(c.f),stage).setOrigin(0).setDisplaySize(CELL,CELL);this.layer.add(img);images.push(img);}}this.addEffect((j.target.x+.5)*CELL,yFor(j.target.f)+CELL*.7,'debu_konstruksi',8);const g=this.add.graphics();for(const c of footprint(j.target)){g.fillStyle(0xcca04d,.55).fillRect(c.x*CELL+3,yFor(c.f)+3,CELL-6,CELL-6);g.lineStyle(4,0xe8c274,1).strokeRect(c.x*CELL+3,yFor(c.f)+3,CELL-6,CELL-6);}(transport?this.front:this.layer).add(g);const txt=this.add.text(j.target.x*CELL+CELL/2,yFor(j.target.f)+CELL/2,'DIBANGUN',{fontSize:'16px',fontFamily:'system-ui',color:'#ffffff',backgroundColor:'#765c35',padding:{x:4,y:4}}).setOrigin(.5);(transport?this.front:this.layer).add(txt);const x=j.target.x*CELL+CELL*.25,y=yFor(j.target.f)+CELL-8;const character=dutyNpc('technician',npcSeed(j.target));const worker=!transport&&!this.failed.has(NPC_TEXTURE)?this.npcImage(x,y,character,44):undefined;if(worker)this.overlay.add(worker);this.buildVisuals.push({id:j.id,image:images,text:txt,worker,character,x,y});}
-  if(mode==='structure'||mode==='room'){for(let f=MIN_FLOOR;f<=MAX_FLOOR;f++){const txt=this.add.text(-12,yFor(f)+CELL/2,floorName(f),{fontFamily:'system-ui',fontSize:'22px',color:f<0?'#f5e5c1':'#405f65',stroke:f<0?'#665e53':'#c7e2e5',strokeThickness:3}).setOrigin(1,.5);this.layer.add(txt);}for(let x=0;x<b.land;x++){const txt=this.add.text(x*CELL+CELL/2,4,String(x+1),{fontFamily:'system-ui',fontSize:'18px',color:'#f8e5b2',stroke:'#52684c',strokeThickness:3}).setOrigin(.5,0);this.layer.add(txt);}}
- if(focusRoom){const r=exactRoom(b,focusRoom.x,focusRoom.f,focusRoom.type);if(r){const t=roomType(r.type)!;this.brackets(this.selectedOutline,r.x*CELL,yFor(r.f+(t.height??1)-1),t.width*CELL,(t.height??1)*CELL,0x42c69b);if(!this.failed.has('marker-dipilih'))this.overlay.add(this.add.image(r.x*CELL,yFor(r.f+(t.height??1)-1),'marker-dipilih').setOrigin(0).setDisplaySize(t.width*CELL,(t.height??1)*CELL));}}
- for(const r of b.rooms){const st=snapshot.rooms.get(roomKey(r)),d=economy.report?.rooms[roomKey(r)],t=roomType(r.type)!;if(!st?.active||economy.bankrupt)continue;const x=(r.x+t.width*.5)*CELL,y=yFor(r.f)+CELL*.32;if(source(t)==='water')this.addEffect(x,y,'percikan_air',8,r);else if(t.kind==='relaxation')this.addEffect(x,y,'bintang_kilap',5,r);else if(t.kind==='business'&&d?.sold&&profile(t).group==='food')this.addEffect(x,y,'uap',8,r);}
+  for(const j of game.jobs.filter(job=>floorVisible(job.target.f))){const transport=j.target.kind==='room'&&isFrontTransport(j.target.type);const progress=Math.max(0,Math.min(1,(Date.now()-j.started)/Math.max(1,j.ends-j.started)));const stage=j.target.kind==='structure'?'floor-kerangka_perancah':progress<.5?'floor-konstruksi_papan':'floor-konstruksi_terpal';const images:Phaser.GameObjects.Image[]=[];if(!transport&&!this.failed.has(stage)){for(const c of footprint(j.target)){const img=this.add.image(c.x*CELL,yFor(c.f),stage).setOrigin(0).setDisplaySize(CELL,CELL);this.layer.add(img);images.push(img);}}this.addEffect((j.target.x+.5)*CELL,yFor(j.target.f)+CELL*.7,'debu_konstruksi',8);const g=this.add.graphics();for(const c of footprint(j.target)){g.fillStyle(0xcca04d,.55).fillRect(c.x*CELL+3,yFor(c.f)+3,CELL-6,CELL-6);g.lineStyle(4,0xe8c274,1).strokeRect(c.x*CELL+3,yFor(c.f)+3,CELL-6,CELL-6);}(transport?this.front:this.layer).add(g);const txt=this.add.text(j.target.x*CELL+CELL/2,yFor(j.target.f)+CELL/2,'DIBANGUN',{fontSize:'16px',fontFamily:'system-ui',color:'#ffffff',backgroundColor:'#765c35',padding:{x:4,y:4}}).setOrigin(.5);(transport?this.front:this.layer).add(txt);const x=j.target.x*CELL+CELL*.25,y=yFor(j.target.f)+CELL-8;const character=dutyNpc('technician',npcSeed(j.target));const worker=!transport&&!this.failed.has(NPC_TEXTURE)?this.npcImage(x,y,character,44):undefined;if(worker)this.overlay.add(worker);this.buildVisuals.push({id:j.id,image:images,text:txt,worker,character,x,y});}
+  if(mode==='structure'||mode==='room'){for(let f=glassOn&&!visitor?0:MIN_FLOOR;f<=MAX_FLOOR;f++){const txt=this.add.text(-12,yFor(f)+CELL/2,floorName(f),{fontFamily:'system-ui',fontSize:'22px',color:f<0?'#f5e5c1':'#405f65',stroke:f<0?'#665e53':'#c7e2e5',strokeThickness:3}).setOrigin(1,.5);this.layer.add(txt);}for(let x=0;x<b.land;x++){const txt=this.add.text(x*CELL+CELL/2,4,String(x+1),{fontFamily:'system-ui',fontSize:'18px',color:'#f8e5b2',stroke:'#52684c',strokeThickness:3}).setOrigin(.5,0);this.layer.add(txt);}}
+ if(focusRoom&&floorVisible(focusRoom.f)){const r=exactRoom(b,focusRoom.x,focusRoom.f,focusRoom.type);if(r){const t=roomType(r.type)!;this.brackets(this.selectedOutline,r.x*CELL,yFor(r.f+(t.height??1)-1),t.width*CELL,(t.height??1)*CELL,0x42c69b);if(!this.failed.has('marker-dipilih'))this.overlay.add(this.add.image(r.x*CELL,yFor(r.f+(t.height??1)-1),'marker-dipilih').setOrigin(0).setDisplaySize(t.width*CELL,(t.height??1)*CELL));}}
+ for(const r of visibleRooms){const st=snapshot.rooms.get(roomKey(r)),d=economy.report?.rooms[roomKey(r)],t=roomType(r.type)!;if(!st?.active||economy.bankrupt)continue;const x=(r.x+t.width*.5)*CELL,y=yFor(r.f)+CELL*.32;if(source(t)==='water')this.addEffect(x,y,'percikan_air',8,r);else if(t.kind==='relaxation')this.addEffect(x,y,'bintang_kilap',5,r);else if(t.kind==='business'&&d?.sold&&profile(t).group==='food')this.addEffect(x,y,'uap',8,r);}
  if(!visitor&&!economy.bankrupt&&management.resources){
-  for(const r of b.rooms){
+  for(const r of visibleRooms){
    if(!canRepair(r))continue;
    const repairing=repairOf(management.resources,r),condition=conditionOf(management.resources,r);
    if(condition>REPAIR_WARNING&&!repairing)continue;
@@ -421,7 +484,7 @@ class Tower extends Phaser.Scene {
   }
  }
  const scope=visitor?'visitor:'+visitor.id:onlineMode()?(onlineView()?.me?.id??'online-pending'):'local';if(scope!==this.eventScope){this.eventScope=scope;this.previousLevels=undefined;this.previousRefills=undefined;this.previousReportDay=undefined;this.previousQueueSales={};this.queueSaleDay=undefined;this.burstLayer.removeAll(true);this.bursts=[];}
- const levels=Object.fromEntries(b.rooms.map(r=>[roomKey(r),setting(management,r).level]));const day=economy.report?.day??-1;const ev=roomVisualEvents(this.previousLevels,levels,this.previousReportDay,day);if(!visitor&&!economy.bankrupt){let incomeEffects=0;for(const r of b.rooms){const k=roomKey(r),t=roomType(r.type)!,x=(r.x+t.width*.5)*CELL,y=yFor(r.f)+CELL*.32;const refilled=(management.resources?.refills[k]??0)-(this.previousRefills?.[k]??0);if(this.previousRefills&&refilled>0)this.addBurst(x,y,'pop_interaksi',5,'Isi ulang stok');else if(ev.upgrades.includes(k))this.addBurst(x,y,'level_up',5,'★ '+levels[k]);else if(ev.newRooms.includes(k))this.addBurst(x,y,'pop_interaksi',5,'Selesai');else if(ev.settlement&&!ownLiveDay()&&incomeEffects<6&&(economy.report?.rooms[k]?.revenue??0)>0){this.addBurst(x,y,'koin_lokal',8,'+'+fmt(economy.report?.rooms[k]?.revenue??0)+' L bruto',incomeEffects*280);incomeEffects++;}}}this.previousLevels=levels;this.previousRefills={...management.resources?.refills};this.previousReportDay=day;
+ const levels=Object.fromEntries(b.rooms.map(r=>[roomKey(r),setting(management,r).level]));const day=economy.report?.day??-1;const ev=roomVisualEvents(this.previousLevels,levels,this.previousReportDay,day);if(!visitor&&!economy.bankrupt){let incomeEffects=0;for(const r of visibleRooms){const k=roomKey(r),t=roomType(r.type)!,x=(r.x+t.width*.5)*CELL,y=yFor(r.f)+CELL*.32;const refilled=(management.resources?.refills[k]??0)-(this.previousRefills?.[k]??0);if(this.previousRefills&&refilled>0)this.addBurst(x,y,'pop_interaksi',5,'Isi ulang stok');else if(ev.upgrades.includes(k))this.addBurst(x,y,'level_up',5,'★ '+levels[k]);else if(ev.newRooms.includes(k))this.addBurst(x,y,'pop_interaksi',5,'Selesai');else if(ev.settlement&&!ownLiveDay()&&incomeEffects<6&&(economy.report?.rooms[k]?.revenue??0)>0){this.addBurst(x,y,'koin_lokal',8,'+'+fmt(economy.report?.rooms[k]?.revenue??0)+' L bruto',incomeEffects*280);incomeEffects++;}}}this.previousLevels=levels;this.previousRefills={...management.resources?.refills};this.previousReportDay=day;
  this.drawDutyWorkers();this.drawQueues();this.planWalkers();this.lastHour=-1;this.lightingStamp=-1;this.drawInspection();
  }
  private npcImage(x:number,y:number,character:number,size:number){
@@ -434,6 +497,7 @@ class Tower extends Phaser.Scene {
   const resources=management.resources, now=Date.now();
   let trucks=resources?.orders.filter(order=>order.arrives>now).length??0;
   for(const room of b.rooms){
+   if(!floorVisible(room.f))continue;
    const type=roomType(room.type)!;
    const x=(room.x+type.width*.32)*CELL,y=yFor(room.f)+CELL-9;
    const seed=npcSeed(room);
@@ -459,7 +523,7 @@ class Tower extends Phaser.Scene {
   }
  }
  private drawQueues(){if(!this.queueLayer)return;this.queueLayer.removeAll(true);const state=visualState(),building=state.b;const hasSprites=!this.failed.has(NPC_TEXTURE);const qday=visitor?undefined:economy.liveDay?.at;let count=0,bursts=0;const occupied=new Set<string>();const nextSales:Record<string,number>={};
- for(const r of building.rooms){const k=roomKey(r),q=displayQueue(r);if(!q)continue;nextSales[k]=q.served;if(!state.snapshot.rooms.get(k)?.active||state.economy.bankrupt)continue;const t=roomType(r.type)!,start=r.x*CELL,wide=t.width*CELL,y=yFor(r.f)+CELL-9;const sprite=(x:number,index:number)=>{if(count>=96||!hasSprites)return;count++;const character=civilianNpc(npcSeed(r)+index);const obj=this.npcImage(x,y,character,40).setFrame(npcFrame(character,'back'));this.queueLayer.add(obj);};
+ for(const r of building.rooms){if(!floorVisible(r.f))continue;const k=roomKey(r),q=displayQueue(r);if(!q)continue;nextSales[k]=q.served;if(!state.snapshot.rooms.get(k)?.active||state.economy.bankrupt)continue;const t=roomType(r.type)!,start=r.x*CELL,wide=t.width*CELL,y=yFor(r.f)+CELL-9;const sprite=(x:number,index:number)=>{if(count>=96||!hasSprites)return;count++;const character=civilianNpc(npcSeed(r)+index);const obj=this.npcImage(x,y,character,40).setFrame(npcFrame(character,'back'));this.queueLayer.add(obj);};
  // Active customers use the shop's own foreground. Queue overflow is restricted to built empty corridors.
  const serving=Math.min(q.serving,Math.max(1,t.width*2));for(let i=0;i<serving;i++)sprite(start+wide*(.62+.30*(i+.5)/serving),i);
  const inside=Math.min(q.waiting,q.inside,t.width*2);for(let i=0;i<inside;i++)sprite(start+wide*.07+wide*.49*(i+.5)/Math.max(1,inside),i+serving);
@@ -497,9 +561,10 @@ class Tower extends Phaser.Scene {
  }
  update(){if(!this.people)return;const {b,snapshot,game,economy}=visualState();const now=Date.now(),h=hourAt(economy.nextAt,now,economy.dayLengthMs??LEGACY_DAY);const hr=Math.floor(h);const minutes=Math.floor((h-hr)*60);const clockText=`${phase(h)} ${String(hr).padStart(2,'0')}:${String(minutes).padStart(2,'0')}`;if(clockText!==this.clockText){this.clockText=clockText;$('clockPhase').textContent=clockText;}$('app').dataset.ambient=phase(h);const scale=viewScale();if(this.lastScale!==scale){this.lastScale=scale;this.drawInspection();}if(scale!=='tower')return;
  this.frontage.update(now,this.motion);
+ for(const label of this.lockedTransitLabels)label.setScale(Math.max(1,.48/this.cameras.main.zoom));
  if(this.landMarker.visible)this.landMarker.setScale(Math.max(1,.58/this.cameras.main.zoom));
  for(const fx of this.effects){const cycle=(now+fx.phase)%4800;fx.image.setVisible(cycle<fx.frames*110&&(!fx.room||openAt(fx.room,h))).setFrame(Math.min(fx.frames-1,Math.floor(cycle/110)));}
- this.bursts=this.bursts.filter(fx=>{const elapsed=now-fx.start;if(elapsed<0)return true;fx.image.setVisible(true);fx.text?.setVisible(true);if(elapsed>=1400){fx.image.destroy();fx.text?.destroy();return false;}fx.image.setFrame(Math.min(fx.frames-1,Math.floor(elapsed/130))).setY(fx.y-elapsed*.025).setAlpha(Math.min(1,(1400-elapsed)/350));fx.text?.setY(fx.y-18-elapsed*.035).setAlpha(Math.min(1,(1400-elapsed)/350));return true;});
+ this.bursts=this.bursts.filter(fx=>{const elapsed=now-fx.start;if(elapsed<0)return true;fx.image.setVisible(floorVisible(fAt(fx.y)));fx.text?.setVisible(floorVisible(fAt(fx.y)));if(elapsed>=1400){fx.image.destroy();fx.text?.destroy();return false;}fx.image.setFrame(Math.min(fx.frames-1,Math.floor(elapsed/130))).setY(fx.y-elapsed*.025).setAlpha(Math.min(1,(1400-elapsed)/350));fx.text?.setY(fx.y-18-elapsed*.035).setAlpha(Math.min(1,(1400-elapsed)/350));return true;});
  if(now-this.lastSky>250){this.lastSky=now;this.paintSky(h,now);this.paintLandscape(h);}
  const lighting=Math.floor(h*12);if(lighting!==this.lightingStamp){this.lightingStamp=lighting;const ambient=atmosphere(h);this.cameras.main.setBackgroundColor(hex(ambient.skyTop));this.glow.clear();for(const {room,image} of this.roomImages){const active=snapshot.rooms.get(roomKey(room))?.active&&!economy.bankrupt;const t=roomType(room.type)!;if(!active)image.setTint(0x777f89);else if(!openAt(room,h))image.setTint(0x8b94a7);else {image.setTint(colorMix(0xffffff,ambient.tint,.16));if(ambient.light>.05&&!isFrontTransport(room.type)&&t.kind!=='lift'){const cx=(room.x+t.width*.5)*CELL,cy=yFor(room.f)+CELL*.23;this.glow.fillStyle(0xffce79,.11*ambient.light).fillEllipse(cx,cy,t.width*CELL*.9,50);}}}const occupied=b.cells.filter(c=>c.f===0);const left=occupied.length?Math.min(...occupied.map(c=>c.x))*CELL:0,right=occupied.length?(Math.max(...occupied.map(c=>c.x))+1)*CELL:b.land*CELL;for(const x of [left-62,right+62]){this.glow.fillStyle(0xffd78b,.06*ambient.light).fillEllipse(x,-74,78,90);this.glow.fillStyle(0xffe3a4,.12*ambient.light).fillEllipse(x,-74,36,42);}}if(hr!==this.lastHour){this.lastHour=hr;this.planWalkers();}
  const g=this.transportMotion;g.clear();if(this.motion&&transportVisible){for(const r of this.escalators){const t=roomType(r.type)!,left=t.direction===-1;for(let i=0;i<8;i++){const p=(i/8+now/2100)%1;const xx=(left?1-(.23+.49*p):.23+.49*p)*t.width*CELL+r.x*CELL;const yy=yFor(r.f+1)+(0.82-.42*p)*CELL*2;g.lineStyle(2,0xd5f4f2,.55).lineBetween(xx-3,yy,xx+3,yy);}}}
@@ -511,18 +576,57 @@ class Tower extends Phaser.Scene {
  }}
  for(const v of this.repairVisuals)v.image.setVisible(now<v.ends);
  const report=npcReport();
- for(const v of this.staffVisuals){const d=report?.rooms[roomKey(v.room)],active=!!snapshot.rooms.get(roomKey(v.room))?.active&&!economy.bankrupt&&openAt(v.room,h)&&!!d?.staff;v.image.setVisible(active).setPosition(v.x+(this.motion?Math.sin(now/850+v.x)*8:0),v.y).setFrame(npcFrame(v.character,'front'));}
- const doors=new Map<string,number>(),bubblePositions:{x:number;y:number}[]=[];for(const w of this.walkers){const {journey:j,sprite,character,bubble,icon}=w;const p=sampleEntryJourney(j,this.motion?now+w.offset:j.travel,w.street&&this.motion,w.side);const x=(p.x+.5)*CELL,y=yFor(p.f)+CELL-9+p.streetOffset;const dx=p.direction|| (p.leg?(p.leg.b.x-p.leg.a.x)*(p.back?-1:1):0);const lift=p.kind==='lift'&&!!p.leg;const d=lift?doorMotion(p.p):undefined;const stationary=p.standing||p.kind==='escalator'||lift;const pose=p.door?(p.back?'front':'back'):stationary?(lift&&!p.back?'back':'front'):(dx<0?'left':'right');const group=p.outside?this.outsideWalkers:this.people;if(sprite.parentContainer!==group)group.add(sprite);const queued=!w.worker&&p.arrived&&displayQueue(w.target);sprite.setPosition(x,y).setFrame(npcFrame(character,pose,Math.floor((now+w.offset)/(p.kind==='stairs'?210:140)))).setVisible(!d?.hidden&&!queued);
- const type=roomType(w.target.type)!;const pr=profile(type);const word=w.worker?'Kerja':type.kind==='housing'?'Pulang':type.kind==='relaxation'?'Bersantai':pr.group==='food'?'Makan':pr.office?'Kerja':pr.group==='health'?'Sehat':pr.group==='leisure'?'Rekreasi':'Belanja';const thought=type.kind==='housing'?'populasi':type.kind==='relaxation'?'kepuasan':pr.office?'pemeliharaan':pr.group==='health'?'hati':pr.group==='leisure'?'kepuasan':'pengunjung_toko';const show=this.motion&&p.arrived&&!queued&&(w.offset/1907)%3===0&&bubblePositions.length<4&&!bubblePositions.some(q=>Math.abs(q.x-x)<130&&Math.abs(q.y-y)<65);if(show)bubblePositions.push({x,y});const hasIcon=!this.failed.has('thought-'+thought);bubble.setText(word).setPosition(x,y-53).setVisible(show);icon.setTexture(hasIcon?'thought-'+thought:'thought-informasi').setPosition(x-bubble.width/2+13,y-64).setVisible(show&&hasIcon);
+ for(const v of this.staffVisuals){const d=report?.rooms[roomKey(v.room)],active=!!snapshot.rooms.get(roomKey(v.room))?.active&&!economy.bankrupt&&openAt(v.room,h)&&!!d?.staff;v.image.setVisible(active&&floorVisible(v.room.f)).setPosition(v.x+(this.motion?Math.sin(now/850+v.x)*8:0),v.y).setFrame(npcFrame(v.character,'front'));}
+ const doors=new Map<string,number>(),bubblePositions:{x:number;y:number}[]=[];for(const w of this.walkers){const {journey:j,sprite,character,bubble,icon}=w;const sidewalkEnd=w.street&&this.motion?(w.side<0?(visitor?-1.8:LEFT_TRANSIT_EDGE-1.8):b.land+1.8):undefined;const p=sampleEntryJourney(j,this.motion?now+w.offset:j.travel,sidewalkEnd);const x=(p.x+.5)*CELL,y=yFor(p.f)+CELL-9+p.streetOffset;const dx=p.direction|| (p.leg?(p.leg.b.x-p.leg.a.x)*(p.back?-1:1):0);const lift=p.kind==='lift'&&!!p.leg;const d=lift?doorMotion(p.p):undefined;const stationary=p.standing||p.kind==='escalator'||lift;const pose=p.door?(p.back?'front':'back'):stationary?(lift&&!p.back?'back':'front'):(dx<0?'left':'right');const group=p.outside?this.outsideWalkers:this.people;if(sprite.parentContainer!==group)group.add(sprite);const queued=!w.worker&&p.arrived&&displayQueue(w.target);sprite.setPosition(x,y).setFrame(npcFrame(character,pose,Math.floor((now+w.offset)/(p.kind==='stairs'?210:140)))).setAlpha(p.alpha).setVisible(floorVisible(p.f)&&!d?.hidden&&!queued);
+ const type=roomType(w.target.type)!;const pr=profile(type);const word=w.worker?'Kerja':type.kind==='housing'?'Pulang':type.kind==='relaxation'?'Bersantai':pr.group==='food'?'Makan':pr.office?'Kerja':pr.group==='health'?'Sehat':pr.group==='leisure'?'Rekreasi':'Belanja';const thought=type.kind==='housing'?'populasi':type.kind==='relaxation'?'kepuasan':pr.office?'pemeliharaan':pr.group==='health'?'hati':pr.group==='leisure'?'kepuasan':'pengunjung_toko';const show=this.motion&&floorVisible(p.f)&&p.arrived&&!queued&&(w.offset/1907)%3===0&&bubblePositions.length<4&&!bubblePositions.some(q=>Math.abs(q.x-x)<130&&Math.abs(q.y-y)<65);if(show)bubblePositions.push({x,y});const hasIcon=!this.failed.has('thought-'+thought);bubble.setText(word).setPosition(x,y-53).setVisible(show);icon.setTexture(hasIcon?'thought-'+thought:'thought-informasi').setPosition(x-bubble.width/2+13,y-64).setVisible(show&&hasIcon);
  if(lift&&d&&p.leg){for(const [cell,value] of [[p.leg.a,d.source],[p.leg.b,d.destination]] as const){const k=key(cell.x,cell.f);doors.set(k,Math.max(doors.get(k)??0,value));}}}
  for(const [k,img] of this.liftImages){const frame=doors.get(k)??0;const requested=transportTexture(roomType('lift')!,transportStyle,frame);const texture=this.failed.has(requested)?(frame&&!this.failed.has('lift05-'+frame)?'lift05-'+frame:'lift'):requested;if(img.texture.key!==texture)img.setTexture(texture);}
  }
 
 }
 let pending:{target:Target;workers:number;expectedLocal?:number;expectedGlobal?:number}|undefined;
+const transitDialog=$<HTMLDialogElement>('transitUnlock');
+const transitConfirm=$<HTMLButtonElement>('transitUnlockConfirm');
+let pendingTransit:ReturnType<typeof transitPlot>;
+function showTransitUnlock(type:string){
+ const plot=transitPlot(type);
+ if(!plot||visitor||blocked||economy.bankrupt)return;
+ tick();
+ if(economy.bankrupt)return;
+ pendingTransit=plot;
+ const room=roomType(type)!;
+ $('transitUnlockTitle').textContent='Buka '+room.name;
+ $<HTMLImageElement>('transitUnlockArt').src=asset(room.asset);
+ $('transitUnlockBenefit').textContent=`+${externalRate(type,1)}% dari kapasitas layanan toko sebagai kuota pembeli eksternal, maksimal ${externalCapacity(type,1)} orang per hari virtual saat fasilitas beroperasi.`;
+ $('transitUnlockPrice').textContent='L '+fmt(plot.cost);
+ $('transitUnlockBalance').textContent='L '+fmt(game.local);
+ const check=checkTransitUnlock(game,type);
+ $('transitUnlockStatus').textContent=check.ok?'Fasilitas terbuka langsung setelah dibayar. Sambungkan ke lobi dan penuhi kebutuhan utilitas agar beroperasi.':check.reason;
+ transitConfirm.disabled=!check.ok;
+ if(!transitDialog.open)transitDialog.showModal();
+}
+$('transitUnlockClose').onclick=$('transitUnlockCancel').onclick=()=>transitDialog.close();
+transitDialog.addEventListener('close',()=>{pendingTransit=undefined;});
+transitConfirm.onclick=async()=>{
+ const plot=pendingTransit;
+ if(!plot||transitConfirm.disabled||visitor||blocked)return;
+ transitConfirm.disabled=true;
+ tick();
+ if(economy.bankrupt){transitDialog.close();return;}
+ if(onlineMode()){
+  if(await remote({action:'unlockTransit',type:plot.type,expectedCost:plot.cost}))transitDialog.close();
+  else if(transitDialog.open)showTransitUnlock(plot.type);
+  return;
+ }
+ const result=unlockTransit(game,plot.type,plot.cost);
+ if(result.ok){
+  transitDialog.close();
+  changed(`${roomType(plot.type)!.name} telah dibuka.`);
+ }else $('transitUnlockStatus').textContent=result.reason;
+};
 function rangePlan(a:Cell,z:Cell){const ov=onlineMode()?onlineView():undefined,n=workersFor({kind:'structure',...a});return blocked||economy.bankrupt||(onlineMode()&&ov?.me?.status!=='active')?{ok:false as const,reason:'Gedung tidak dapat membangun.'}:planStructureBatch(game,a,z,n,Date.now(),ov?ov.workers.available:availableWorkers(game),economy.global,onlineMode(),ov?.me?.research.technology??0,currentPolicy().constructionCost);}
 let rangePending:{first:Cell;last:Cell;workers:number;expectedLocal:number;expectedGlobal:number}|undefined;
-function showRangeOrder(first:Cell,last:Cell){tick();const p=rangePlan(first,last);if(!p.ok){message(p.reason,true);return;}rangePending={first,last,workers:workersFor({kind:'structure',...first}),expectedLocal:p.local,expectedGlobal:p.global};$('rangeSummary').textContent=`${floorName(first.f)} · blok ${Math.min(first.x,last.x)+1}–${Math.max(first.x,last.x)+1} · ${p.jobs.length} proyek`; $('rangeCost').textContent=`Total L ${fmt(p.local)} + G ${fmt(p.global)} · ${p.jobs.reduce((n,j)=>n+j.workers,0)} pekerja · estimasi terlama ${Math.max(...p.jobs.map(j=>Math.round((j.ends-j.started)/1000)))} detik`; $<HTMLDialogElement>('rangeOrder').showModal();}
+function showRangeOrder(first:Cell,last:Cell){if(!floorVisible(last.f))return;tick();const p=rangePlan(first,last);if(!p.ok){message(p.reason,true);return;}rangePending={first,last,workers:workersFor({kind:'structure',...first}),expectedLocal:p.local,expectedGlobal:p.global};$('rangeSummary').textContent=`${floorName(first.f)} · blok ${Math.min(first.x,last.x)+1}–${Math.max(first.x,last.x)+1} · ${p.jobs.length} proyek`; $('rangeCost').textContent=`Total L ${fmt(p.local)} + G ${fmt(p.global)} · ${p.jobs.reduce((n,j)=>n+j.workers,0)} pekerja · estimasi terlama ${Math.max(...p.jobs.map(j=>Math.round((j.ends-j.started)/1000)))} detik`; $<HTMLDialogElement>('rangeOrder').showModal();}
 $('rangeCancel').onclick=()=>$<HTMLDialogElement>('rangeOrder').close();$<HTMLDialogElement>('rangeOrder').addEventListener('close',()=>{rangePending=undefined;});$('rangeConfirm').onclick=()=>{const o=rangePending;rangePending=undefined;$<HTMLDialogElement>('rangeOrder').close();if(!o)return;tick();if(blocked||economy.bankrupt)return;if(onlineMode()){void remote({action:'startBatch',...o});return;}const p=planStructureBatch(game,o.first,o.last,o.workers,Date.now(),availableWorkers(game),economy.global);if(!p.ok){message(p.reason,true);return;}if(p.local!==o.expectedLocal||p.global!==o.expectedGlobal){message('Biaya berubah. Pilih ulang rentang.',true);return;}commitStructureBatch(game,p);world?.finish({ok:true},`${p.jobs.length} proyek konstruksi dimulai.`);};
 function showOrder(t:Target,workers:number,q:ReturnType<typeof quote>){const ov=onlineView();const local=ov?Math.min(workers,ov.workers.available):workers,foreign=workers-local;const expectedLocal=q.material+local*localWorkerFee(currentPolicy().constructionCost),expectedGlobal=foreign*3;pending={target:t,workers,expectedLocal,expectedGlobal};const type=t.kind==='room'?roomType(t.type):undefined;$<HTMLImageElement>('orderPreview').src=asset(type?.asset??STRUCTURE_ASSET);$('orderFootprint').textContent=`${type?.width??1} blok × ${type?.height??1} lantai · ${type&&transitWingRoom({type:type.id,x:t.x,f:t.f})?'Petak sayap kiri':type&&isFrontTransport(type.id)?'Layer transportasi depan':'Layer struktur / ruangan'}`;$('orderBenefits').replaceChildren(...(type?[buildingEffects(type,1,!!management.resources)]:[]));$('orderEffect').textContent=type?roomEffect(type):'Menambah satu petak lantai. Setelah selesai, petak ini dapat menjadi jalur akses atau tempat ruangan.';$('orderTitle').textContent=`${nameFor(t)} · ${t.kind==='room'?roomLocation(t):`${floorName(t.f)} / blok ${t.x+1}`}`;const duration=ov?Math.max(5,Math.ceil(q.seconds*workers/(local+foreign*1.5||1)*(1-.05*(ov.me?.research.technology??0)))):q.seconds;
  $('orderDetail').replaceChildren(
@@ -704,7 +808,7 @@ function renderRoom(r:Room){const root=$('roomBody');root.replaceChildren();cons
  },!st.active||economy.bankrupt));
  const outsideSales=economy.report?.rooms[roomKey(r)]?.externalSales;
  if(outsideSales)root.append(row('Pembelian eksternal · hari terakhir',fmt(outsideSales)));
- if(externalCapacity(r.type,s.level))root.append(row('Kapasitas pembeli eksternal',`${st.active?externalCapacity(r.type,s.level):0} per hari`));
+ if(externalCapacity(r.type,s.level))root.append(row('Kuota pembeli eksternal',st.active?`+${externalRate(r.type,s.level)}% · maks. ${externalCapacity(r.type,s.level)}/hari`:'0 · fasilitas belum aktif'));
  if(r.x>=0&&transitWingSlot(r.type)!==undefined)root.append(el('p','Lokasi lama · Petak sayap kiri tersedia untuk konstruksi baru.','manage-note'));
 
  renderRoomSupply(root,r);renderCustomerStats(root,liveQueue(economy,roomKey(r))??economy.report?.rooms[roomKey(r)]?.customerQueue,!!liveQueue(economy,roomKey(r)));if(canUpgrade(r)){root.append(row('Kualitas','★'.repeat(s.level)+'☆'.repeat(3-s.level)));}const support=facility(t);if(support){root.append(row('Fungsi',support.label));if(!(management.resources&&support.kind==='loading'))root.append(row(support.kind==='transit'?'Poin akses potensial':support.kind==='storage'?'Kapasitas stok':'Bonus penerimaan / hari',String(support.kind==='storage'?warehouseCapacity(facilityUnits(support,s.level)):support.kind==='loading'?loadingBonus(facilityUnits(support,s.level)):facilityUnits(support,s.level))));root.append(row('Biaya tetap / hari',`L ${fmt(support.daily)}`));if(support.groundOnly)root.append(el('p','Fasilitas beroperasi di lantai 1.','manage-note'));}const k=st.provider;if(k){root.append(row(`Kapasitas ${utilityLabels[k]}`,String(providerCapacity(t,k,s.level))));}else if(t.kind==='business'||t.kind==='housing'){root.append(row('Kenyamanan operasional',`${st.comfort}%`),row('Pengurangan karena transportasi',`−${st.transportPenalty??0} poin`),row('Bonus relaksasi',`+${st.relax.toFixed(1)}%`),row('Bonus tema lantai',`+${st.synergy}%`),row('Faktor kapasitas',`${Math.round(st.capacityFactor*100)}%`),row('Faktor kualitas',`${Math.round(st.qualityFactor*100)}%`),row('Faktor batas harga',`${Math.round(st.priceFactor*100)}%`),row('Faktor biaya usaha',`${Math.round(st.operatingFactor*100)}%`));}else if(t.kind==='relaxation'){root.append(row('Radius pengaruh',`${BALANCE.radius[s.level-1]} blok`),row('Bonus dasar',`${t.width*BALANCE.relaxPerBlock}%`));}for(const u of UTILITIES)if(st.need[u])root.append(row(utilityLabels[u],`${st.used[u]} / ${st.need[u]} unit`));const controls=el('div',undefined,'actions');if(canToggle(r))controls.append(action(s.off?'Aktifkan':'Nonaktifkan',()=>{tick();if(economy.bankrupt||!b.rooms.includes(r))return;if(onlineMode()){void remote({action:'toggle',x:r.x,f:r.f,type:r.type});return;}toggle(management,r);changed('Status ruangan diperbarui.');}));if(canUpgrade(r))controls.append(action(
