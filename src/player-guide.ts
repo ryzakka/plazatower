@@ -35,7 +35,7 @@ export const GUIDE_TOPICS = {
   title:'Mengisi stok toko yang habis',
   steps:[
    'Stok awal toko hanya tersedia sekali. Setelah habis, toko hanya dapat menjual jika masih ada barang yang cocok di rak atau gudang aktif.',
-   'Bangun loading dock di L1 dan minimal satu gudang. Pastikan keduanya aktif, lalu pilih barang dan jumlah di Kelola → Stok dan logistik.',
+   'Bangun loading dock di L1 dan minimal satu gudang. Pastikan keduanya aktif, lalu pilih ukuran truk dan tambahkan beberapa jenis barang di Kelola → Stok. Tingkatkan loading dock untuk membuka ukuran truk yang lebih besar.',
    'Truk membawa barang ke gudang. Jika gudang atau loading dock berhenti beroperasi, pesanan dapat menunggu bongkar. Toko mengambil barang yang cocok secara otomatis dan menampilkan pemberitahuan pengisian.',
   ],
  },

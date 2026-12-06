@@ -5,8 +5,8 @@ import {roomType} from './catalog';
 import {facility,facilityUnits} from './facilities';
 import {providerCapacity,setting,upgradeCost,type Management,type simulate} from './management';
 import {
- assignedOperators,availableGoods,BURNER,canRepair,conditionOf,crewCapacity,DEPOT,ELECTRICAL,merchandise,patrolOf,RECYCLED_PRICE,RECYCLER,REPAIR_WARNING,repairOf,repairQuote,techniciansBusy,
- resourceKey,resourceLayout,roomActive,starterLeft,stockedProducts,WASTE_FACILITIES,
+ assignedOperators,availableGoods,BURNER,canRepair,conditionOf,crewCapacity,DEPOT,ELECTRICAL,merchandise,orderSpace,patrolOf,RECYCLED_PRICE,RECYCLER,REPAIR_WARNING,repairOf,repairQuote,techniciansBusy,
+ resourceKey,resourceLayout,roomActive,shipmentCargo,shipmentQuantity,starterLeft,stockedProducts,stockNeeds,TRUCK_SIZES,truckLevel,WASTE_FACILITIES,
 } from './resources';
 import {GOODS_LABEL,warehouseCapacity,type Commodity} from './supply-chain';
 
@@ -200,7 +200,10 @@ const stockPages=[
 ] as const;
 type StockPage=typeof stockPages[number]['id'];
 let stockPage:StockPage='orders';
-export function selectStockPage(page:StockPage){stockPage=page;}
+let selectedTruck=1;
+const cargoDraft=new Map<string,number>();
+let suggestedProduct:string|undefined;
+export function selectStockPage(page:StockPage,product?:string){stockPage=page;suggestedProduct=product;}
 
 function appendStock(body:HTMLElement,rooms:Room[],c:Controls,refresh:()=>void){
  const state=c.management.resources!,{storage,docks}=resourceLayout(c.building,c.management,c.snapshot);
@@ -211,7 +214,7 @@ function appendStock(body:HTMLElement,rooms:Room[],c:Controls,refresh:()=>void){
  const stores=rooms.filter(r=>merchandise(r.type));
  const stored=storage.reduce((sum,w)=>sum+Object.values(state.inventory[w.key]??{}).reduce((n,v)=>n+v,0),0);
  const capacity=storage.reduce((sum,w)=>sum+w.capacity,0);
- const incoming=state.orders.reduce((sum,o)=>sum+o.quantity,0);
+ const incoming=state.orders.reduce((sum,o)=>sum+shipmentQuantity(o),0);
  const truckSlots=docks.length*4;
  const metrics=element('div',undefined,'resource-metrics');
  metrics.append(metric('stock','Gudang aktif',`${fmt(stored)} / ${fmt(capacity)}`,'Unit tersimpan dari kapasitas',stored,capacity),
@@ -227,7 +230,12 @@ function appendStock(body:HTMLElement,rooms:Room[],c:Controls,refresh:()=>void){
  body.append(metrics,pages);
  if(stockPage==='warehouses'){
   const cards=element('div',undefined,'resource-grid');
-  for(const r of rooms.filter(r=>r.type==='util_loading_dock'))cards.append(roomCard(r,c));
+  for(const r of rooms.filter(r=>r.type==='util_loading_dock')){
+   const card=roomCard(r,c);
+   const truck=TRUCK_SIZES[setting(c.management,r).level-1];
+   addCardControls(card,line('Truk terbesar',`${truck.name} · ${truck.capacity} unit`));
+   cards.append(card);
+  }
   for(const r of warehouseRooms){
    const card=roomCard(r,c),stock=state.inventory[resourceKey(r)]??{};
    const limit=warehouseCapacity(facilityUnits(facility(roomType(r.type)!)!,setting(c.management,r).level));
@@ -262,8 +270,46 @@ function appendStock(body:HTMLElement,rooms:Room[],c:Controls,refresh:()=>void){
  }
  if(products.length){
   const orderPanel=element('section',undefined,'resource-room');
-  orderPanel.append(title('Pesan persediaan','truck'));
-  const form=element('form',undefined,'resource-form');
+  orderPanel.append(title('Siapkan muatan truk','truck'));
+  const maxTruck=truckLevel(c.management,docks),free=orderSpace(state,storage);
+  const bySku=new Map(products.map(item=>[item.id,item]));
+  for(const sku of cargoDraft.keys())if(!bySku.has(sku))cargoDraft.delete(sku);
+  selectedTruck=Math.min(selectedTruck,Math.max(1,maxTruck));
+
+  const sizing=element('label','Ukuran truk','resource-truck-size');
+  const size=element('select');
+  size.setAttribute('aria-label','Ukuran truk');
+  for(const [i,truck] of TRUCK_SIZES.entries()){
+   const option=element('option',`${truck.name} · ${truck.capacity} unit${i+1>Math.max(1,maxTruck)?` · Dock lv. ${i+1}`:''}`);
+   option.value=String(i+1);option.disabled=i+1>Math.max(1,maxTruck);
+   size.append(option);
+  }
+  size.value=String(selectedTruck);
+  sizing.append(size);
+  orderPanel.append(sizing);
+  if(maxTruck<TRUCK_SIZES.length)orderPanel.append(button('Lihat upgrade loading dock',()=>{stockPage='warehouses';refresh();}));
+
+  const needs=stockNeeds(c.building,c.management,c.snapshot,storage);
+  if(needs.length){
+   const suggestions=element('div',undefined,'resource-needed');
+   suggestions.append(element('h4','Stok dibutuhkan sekarang'));
+   const labels=element('div',undefined,'resource-needed-list');
+   for(const {product,quantity,shops} of needs)labels.append(element('span',`${product.label} · ${fmt(quantity)} unit · ${shops} toko`));
+   suggestions.append(labels,button('Isi sesuai kebutuhan',()=>{
+    let remaining=Math.min(maximum(),free)-units();
+    let budget=c.balance-cost();
+    for(const {product,quantity} of needs){
+     const old=cargoDraft.get(product.id)??0;
+     const allowed=Math.min(quantity-old,remaining,Math.floor(budget/product.price));
+     if(allowed>0){cargoDraft.set(product.id,old+allowed);remaining-=allowed;budget-=allowed*product.price;}
+    }
+    drawCargo();
+   }));
+   orderPanel.append(suggestions);
+  }
+
+  const form=element('form',undefined,'resource-order-form');
+  const formFields=element('div',undefined,'resource-form');
   const productLabel=element('label','Barang');
   const select=element('select');
   select.setAttribute('aria-label','Barang');
@@ -272,36 +318,84 @@ function appendStock(body:HTMLElement,rooms:Room[],c:Controls,refresh:()=>void){
    option.value=item.id;
    select.append(option);
   }
+  if(suggestedProduct&&bySku.has(suggestedProduct))select.value=suggestedProduct;
+  select.onchange=()=>{suggestedProduct=select.value;};
   productLabel.append(select);
-  const quantityLabel=element('label','Jumlah unit');
+  const quantityLabel=element('label','Jumlah ditambahkan');
   const quantity=element('input');
-  quantity.setAttribute('aria-label','Jumlah unit');
-  quantity.type='number';quantity.min='1';quantity.step='1';quantity.required=true;
-  const free=Math.max(0,capacity-stored-incoming);
-  quantity.max=String(Math.max(1,Math.min(100,free)));
-  quantity.value=String(Math.min(10,Number(quantity.max)));
+  quantity.setAttribute('aria-label','Jumlah ditambahkan');
+  quantity.type='number';quantity.min='1';quantity.max='140';quantity.step='1';quantity.value='1';
   quantityLabel.append(quantity);
-  const submit=element('button','Pesan truk');
+  const add=button('Tambah ke muatan',()=>{
+   const n=Number(quantity.value);
+   if(!Number.isSafeInteger(n)||n<1||n>140)return;
+   cargoDraft.set(select.value,Math.min(140,(cargoDraft.get(select.value)??0)+n));
+   drawCargo();
+  });
+  formFields.append(productLabel,quantityLabel,add);
+  const list=element('div',undefined,'resource-cargo-list');
+  const summary=element('div',undefined,'resource-cargo-summary');
   const quote=element('output');
-  const update=()=>{
-   const cost=(products.find(p=>p.id===select.value)?.price??0)*Number(quantity.value);
-   quote.textContent=`Total L ${fmt(cost)}`;
-   submit.disabled=!docks.length||!free||state.orders.length>=truckSlots||cost>c.balance||!quantity.validity.valid||!quantity.value;
-  };
-  select.onchange=quantity.oninput=update;
-  update();
-  form.append(productLabel,quantityLabel,quote,submit);
-  form.onsubmit=async e=>{
-   e.preventDefault();
+  const status=element('small');
+  status.setAttribute('role','status');
+  const submit=element('button','Pesan truk');
+  let sending=false;
+  const maximum=()=>TRUCK_SIZES[selectedTruck-1].capacity;
+  const units=()=>[...cargoDraft.values()].reduce((sum,n)=>sum+n,0);
+  const cost=()=>[...cargoDraft].reduce((sum,[sku,n])=>sum+n*bySku.get(sku)!.price,0);
+  function updateQuote(){
+   const load=units(), charge=cost();
+   quote.textContent=`${fmt(load)} / ${maximum()} unit · L ${fmt(charge)}`;
+   const reason=!docks.length||!storage.length?'Aktifkan loading dock di L1 dan minimal satu gudang.'
+    :state.orders.length>=truckSlots?'Semua slot truk sedang terpakai.'
+    :load>maximum()?'Muatan melebihi kapasitas truk.'
+    :load>free?'Ruang gudang kurang untuk menerima muatan ini.'
+    :charge>c.balance?'Saldo belum cukup.'
+    :`${fmt(free)} unit ruang gudang tersedia setelah reservasi pesanan.`;
+   status.textContent=reason;
+   submit.disabled=sending||!load||!docks.length||load>free||load>maximum()||state.orders.length>=truckSlots||charge>c.balance;
+  }
+  function drawCargo(){
+   list.replaceChildren();
+   for(const [sku,n] of cargoDraft){
+    const item=bySku.get(sku)!;
+    const row=element('div',undefined,'resource-cargo-row');
+    const label=element('label',item.label);
+    const input=element('input');
+    input.type='number';input.min='1';input.max='140';input.step='1';input.value=String(n);
+    input.setAttribute('aria-label',`Jumlah ${item.label} di muatan`);
+    input.onchange=()=>{
+     const amount=Number(input.value);
+     if(Number.isSafeInteger(amount)&&amount>=1&&amount<=140)cargoDraft.set(sku,amount);
+     else input.value=String(cargoDraft.get(sku));
+     updateQuote();
+    };
+    label.append(input);
+    const remove=button('Hapus',()=>{cargoDraft.delete(sku);drawCargo();});
+    remove.setAttribute('aria-label',`Hapus ${item.label} dari muatan`);
+    row.append(label,remove);list.append(row);
+   }
+   if(!cargoDraft.size)list.append(element('p','Tambahkan barang atau isi muatan sesuai kebutuhan toko.','manage-note'));
+   updateQuote();
+  }
+  size.onchange=()=>{selectedTruck=Number(size.value);updateQuote();};
+  form.onsubmit=async event=>{
+   event.preventDefault();
    if(submit.disabled)return;
-   submit.disabled=true;
-   try{await c.dispatch({action:'orderStock',sku:select.value,quantity:Number(quantity.value)});}
-   finally{update();}
+   const cargo=[...cargoDraft].map(([sku,quantity])=>({sku,quantity})),expectedCost=cost();
+   sending=true;
+   updateQuote();
+   cargoDraft.clear();
+   try{
+    if(!await c.dispatch({action:'orderCargo',size:selectedTruck,cargo,expectedCost})){
+     for(const line of cargo)cargoDraft.set(line.sku,line.quantity);
+    }
+   }finally{sending=false;drawCargo();}
   };
+  summary.append(quote,status,submit);
+  form.append(formFields,list,summary);
   orderPanel.append(form);
-  if(!storage.length||!docks.length)orderPanel.append(element('p','Aktifkan loading dock di L1 dan minimal satu gudang.','manage-note'));
-  else if(!free)orderPanel.append(element('p','Sediakan ruang gudang atau batalkan pesanan yang belum tiba.','manage-note'));
-  else if(state.orders.length>=truckSlots)orderPanel.append(element('p','Semua slot truk terpakai. Tunggu pesanan tiba atau tambah loading dock.','manage-note'));
+  drawCargo();
   body.append(orderPanel);
  }else body.append(element('p','Bangun toko agar persediaan yang bisa dipesan muncul.','resource-empty'));
  if(state.orders.length){
@@ -309,8 +403,10 @@ function appendStock(body:HTMLElement,rooms:Room[],c:Controls,refresh:()=>void){
   for(const order of state.orders){
    const card=element('div',undefined,'resource-room');
    const time=Math.max(0,Math.ceil((order.arrives-Date.now())/1000));
-   card.append(line(stockLabel(order.sku),`${order.quantity} unit`),
-    element('p',time?`Tiba dalam ${time} detik`:'Menunggu bongkar','resource-state is-inactive'),
+   const truck='size' in order?TRUCK_SIZES[order.size-1]:undefined;
+   card.append(element('h4',truck?`Truk ${truck.name.toLowerCase()} · ${shipmentQuantity(order)} unit`:`Truk · ${shipmentQuantity(order)} unit`));
+   for(const lineItem of shipmentCargo(order))if(lineItem.quantity)card.append(line(stockLabel(lineItem.sku),`${lineItem.quantity} unit`));
+   card.append(element('p',time?`Tiba dalam ${time} detik`:'Menunggu bongkar','resource-state is-inactive'),
     button('Batalkan pesanan',()=>c.dispatch({action:'cancelStock',id:order.id})));
    cards.append(card);
   }
