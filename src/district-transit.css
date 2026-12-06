@@ -1,9 +1,9 @@
 #app .district-scene .district-plaza {
-  width: clamp(300px, calc(100vw - 28px), 420px);
+  width: calc(clamp(260px, calc(100vw - 18px), 420px) * var(--district-scale));
   min-width: 0;
   box-sizing: border-box;
   border-inline: 1px solid #859c70;
-  padding: 0 8px 45px;
+  padding: 0 8px calc(48px * var(--district-scale));
   background: linear-gradient(transparent 30%, #dce2b477 54%, #b1be89 92%);
 }
 .district-rail-platform {
@@ -58,6 +58,8 @@
   display: grid;
   grid-template-columns: repeat(3,minmax(0,1fr));
   gap: 3px;
+  width: 73%;
+  margin-top: 7px;
 }
 #app .district-plaza .district-project {
   min-width: 0;
@@ -86,6 +88,7 @@
   image-rendering: pixelated;
 }
 .district-train-unit,
+.district-station-stairs,
 .district-central-stop,
 .district-crosswalk,
 .district-stop-sign,
@@ -97,44 +100,35 @@
   background-repeat: no-repeat;
   image-rendering: pixelated;
 }
-.district-central-stop { width: 108px; }
+.district-central-stop { width: calc(156px * var(--district-scale)); }
 .district-central-stop img {
-  width: 36px;
-  height: 36px;
+  width: calc(52px * var(--district-scale));
+  height: calc(52px * var(--district-scale));
 }
 .district-stop-sign {
-  width: 10px;
-  height: 26px;
+  width: calc(12px * var(--district-scale));
+  height: calc(32px * var(--district-scale));
   background: url('/assets/district-transit/rambu-halte.webp') center / contain no-repeat;
 }
 .district-crosswalk {
-  width: 48px;
-  height: 76px;
+  width: calc(51px * var(--district-scale));
+  height: calc(99px * var(--district-scale));
   background-image: url('/assets/district-transit/zebra.webp');
   background-size: 100% 100%;
 }
 #app[data-scale='district'] .district-scene .district-street {
-  height: 76px;
+  height: calc(99px * var(--district-scale));
   border: 0;
   box-shadow: none;
-  background: #525764 url('/assets/district-transit/jalan.webp') left top / 64px 76px repeat-x;
+  background: #525764 url('/assets/district-transit/jalan.webp') left top / calc(74px * var(--district-scale)) 100% repeat-x;
   image-rendering: pixelated;
 }
 .district-angkot {
   z-index: 1;
-  width: 64px;
-  height: 35.2px;
   background-image: url('/assets/district-transit/angkot.webp');
-  background-size: 320px 70.4px;
 }
 .district-transfer-person {
   z-index: 1;
-  width: 28px;
-  height: 28px;
-  background-size: 560px 560px;
-}
-@media(max-width:420px) {
-  #app .district-scene .district-plaza { min-width: 0; width: calc(100vw - 18px); }
 }
 
 .district-rail-supports {
@@ -142,12 +136,4 @@
   inset-inline: 0;
   background: url('/assets/district-transit/pilar.webp') left top repeat-x;
   image-rendering: pixelated;
-}
-#app[data-scale='district'] .district-strip.district-scene {
-  height: max(240px, calc(100dvh - var(--open-top) - var(--open-bottom) - 159px));
-}
-@media(max-width:700px) {
-  #app[data-scale='district'] .district-strip.district-scene {
-    height: max(230px, calc(100dvh - var(--open-top) - var(--open-bottom) - 219px));
-  }
 }
