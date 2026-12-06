@@ -3,7 +3,8 @@ import {buildingEffects,managementTab,type GameIcon} from './building-ui';
 import {openGuide,roomEffect} from './player-guide';
 import './player-guide.css';
 import {canRepair,conditionOf,crewCapacity,isPlant,REPAIR_WARNING,repairOf,repairQuote,techniciansBusy,enableResources,reserveLeft,merchandise,resourceLayout,starterLeft,resourceCommand,ELECTRICAL} from './resources';
-import {maintenanceStatus,operatorAction,repairAction,renderResources,renderManagedStock,selectStockPage} from './resources-ui';
+import {automaticRepairAction,maintenanceStatus,operatorAction,repairAction,renderResources,renderManagedStock,selectStockPage} from './resources-ui';
+import {initBuildResize} from './build-panel';
 import './resources.css';
 import {queueCorridor,type QueueStats} from './customer-queue';
 import {visitorModel,visitRoom} from './visitor-model';
@@ -122,6 +123,7 @@ function showBuildCatalog(open:boolean){
  $('catalogWrap').hidden=!open;
  $('toggleCatalog').setAttribute('aria-expanded',String(open));
  $('toggleCatalog').textContent=open?'Tutup daftar':'Ganti ruangan';
+ if(!open)$('tools').scrollTop=0;
 }
 function setMode(m:Mode){if(visitor)return;if(m!=='view'){setInspection('none');selectBuildPage('build');}mode=m;focusRoom=undefined;choices=[];renderContext();document.querySelectorAll<HTMLButtonElement>('button[data-mode]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.mode===mode)));$('toggleCatalog').hidden=mode!=='room';showBuildCatalog(mode==='room');$('workerWrap').hidden=mode!=='room'&&mode!=='structure';$('rangeWrap').hidden=mode!=='structure';$('app').dataset.mode=m;
  const selectedRoom=roomType(selected);
@@ -148,9 +150,9 @@ $('contextChoice').onchange=()=>{focusRoom=choices[Number($<HTMLSelectElement>('
 $('transportToggle').onclick=()=>{transportVisible=!transportVisible;if(!transportVisible){transportSelect=false;$('layerSelect').textContent='Pilih: Ruangan';$('layerSelect').setAttribute('aria-pressed','false');}focusRoom=undefined;choices=[];renderContext();$('transportToggle').setAttribute('aria-pressed',String(transportVisible));$('transportToggle').textContent=transportVisible?'Tangga: tampil':'Tangga: sembunyi';world?.draw();};
 $('layerSelect').onclick=()=>{transportSelect=!transportSelect;if(transportSelect&&!transportVisible)$('transportToggle').click();$('layerSelect').textContent=transportSelect?'Pilih: Transport':'Pilih: Ruangan';$('layerSelect').setAttribute('aria-pressed',String(transportSelect));focusRoom=undefined;choices=[];renderContext();world?.draw();};
 let catalogResearchSignature='';
-function renderCatalog(){const scroll=$('catalog').scrollTop;const search=$<HTMLInputElement>('search').value.trim().toLowerCase();const cat=$<HTMLSelectElement>('category').value;const width=$<HTMLSelectElement>('widthFilter').value;const member=onlineView()?.me;catalogResearchSignature=JSON.stringify([member?.research??null,currentPolicy().constructionCost,!!management.resources]);const onlyUnlocked=$<HTMLInputElement>('onlyUnlocked').checked;const items=CATALOG.filter(t=>(!onlyUnlocked||!member||unlocked(member,t.id))&&(!search||t.name.toLowerCase().includes(search))&&(cat==='all'||cat===t.kind||(cat==='transport'&&['lift','stairs','escalator'].includes(t.kind)))&&(width==='all'||Number(width)===t.width));$('catalog').replaceChildren();$('catalogCount').textContent=`${items.length} ruangan`;for(const t of items){const button=document.createElement('button');button.type='button';button.dataset.room=t.id;button.title=roomEffect(t);button.dataset.width=String(t.width);const locked=!!member&&!unlocked(member,t.id);button.classList.toggle('research-locked',locked);button.setAttribute('aria-pressed',String(t.id===selected));const img=document.createElement('img');img.src=asset(t.asset);img.className='catalog-sprite';img.alt='';img.loading='lazy';const name=document.createElement('span');name.textContent=t.name;const size=document.createElement('small');size.textContent=`${t.width} blok${t.height===2?' × 2 lantai':''} · L ${fmt(quote({kind:'room',type:t.id,x:0,f:0},1).cost)}+`;button.append(img,name,size);button.append(buildingEffects(t,1,!!management.resources));if(facility(t)?.groundOnly){const floor=document.createElement('small');floor.textContent='Khusus lantai 1';button.append(floor);}if(locked){const lock=document.createElement('small');lock.className='lock-label';lock.textContent='Butuh penelitian';button.append(lock);}button.onclick=()=>{if(locked){message('Ruangan belum diteliti. Buka Balai penelitian.',true);openService('research');return;}selected=t.id;document.querySelectorAll<HTMLButtonElement>('[data-room]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.room===selected)));setMode('room');showBuildCatalog(false);$('toggleCatalog').focus({preventScroll:true});};$('catalog').append(button);}if(!items.length){$('catalog').textContent='Tidak ada ruangan yang cocok.';}$('catalog').scrollTop=scroll;}
+function renderCatalog(){const search=$<HTMLInputElement>('search').value.trim().toLowerCase();const cat=$<HTMLSelectElement>('category').value;const width=$<HTMLSelectElement>('widthFilter').value;const member=onlineView()?.me;catalogResearchSignature=JSON.stringify([member?.research??null,currentPolicy().constructionCost,!!management.resources]);const onlyUnlocked=$<HTMLInputElement>('onlyUnlocked').checked;const items=CATALOG.filter(t=>(!onlyUnlocked||!member||unlocked(member,t.id))&&(!search||t.name.toLowerCase().includes(search))&&(cat==='all'||cat===t.kind||(cat==='transport'&&['lift','stairs','escalator'].includes(t.kind)))&&(width==='all'||Number(width)===t.width));$('catalog').replaceChildren();$('catalogCount').textContent=`${items.length} ruangan`;for(const t of items){const button=document.createElement('button');button.type='button';button.dataset.room=t.id;button.title=roomEffect(t);button.dataset.width=String(t.width);const locked=!!member&&!unlocked(member,t.id);button.classList.toggle('research-locked',locked);button.setAttribute('aria-pressed',String(t.id===selected));const img=document.createElement('img');img.src=asset(t.asset);img.className='catalog-sprite';img.alt='';img.loading='lazy';const name=document.createElement('span');name.textContent=t.name;const size=document.createElement('small');size.textContent=`${t.width} blok${t.height===2?' × 2 lantai':''} · L ${fmt(quote({kind:'room',type:t.id,x:0,f:0},1).cost)}+`;button.append(img,name,size);button.append(buildingEffects(t,1,!!management.resources));if(facility(t)?.groundOnly){const floor=document.createElement('small');floor.textContent='Khusus lantai 1';button.append(floor);}if(locked){const lock=document.createElement('small');lock.className='lock-label';lock.textContent='Butuh penelitian';button.append(lock);}button.onclick=()=>{if(locked){message('Ruangan belum diteliti. Buka Balai penelitian.',true);openService('research');return;}selected=t.id;document.querySelectorAll<HTMLButtonElement>('[data-room]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.room===selected)));setMode('room');showBuildCatalog(false);$('toggleCatalog').focus({preventScroll:true});};$('catalog').append(button);}if(!items.length){$('catalog').textContent='Tidak ada ruangan yang cocok.';}}
 for(const [id,event] of [['onlyUnlocked','change'],['search','input'],['category','change'],['widthFilter','change']]){
- $(id).addEventListener(event,()=>{$('catalog').scrollTop=0;renderCatalog();});
+ $(id).addEventListener(event,()=>{$('tools').scrollTop=0;renderCatalog();});
 }
 renderCatalog();
 $('toggleCatalog').onclick=()=>{
@@ -164,6 +166,7 @@ document.querySelectorAll<HTMLButtonElement>('button[data-build-page]').forEach(
  if(page!=='build'){setMode('view');if(page==='projects')refreshJobs();}
  selectBuildPage(page);
 });
+initBuildResize(document.querySelector<HTMLElement>('.panel')!,$<HTMLButtonElement>('buildResize'));
 $('collapse').onclick=()=>{const open=$('tools').hidden;setPanel(open);if(!open)setMode('view');};setPanel(false);
 const CELL=128, GROUND=0;
 const buildGridOpen=()=>!visitor&&!$('tools').hidden;
@@ -576,7 +579,11 @@ function appendUnitOperations(root:HTMLElement,r:Room,compact=false){
  const type=roomType(r.type);
  if(!type)return;
  const stock=merchandise(r.type),tab=managementTab(type)??(stock?'stock':undefined);
- if(isPlant(r))root.append(operatorAction(r,{management,dispatch:editResources}));
+ if(isPlant(r)){
+  const controls={management,dispatch:editResources};
+  root.append(operatorAction(r,controls));
+  if(!compact)root.append(automaticRepairAction(r,controls));
+ }
  const maintenance=maintenanceStatus(management,r);
  if(maintenance)root.append(maintenance);
  const repair=repairAction(r,{building:b,management,snapshot,openRepair},compact);

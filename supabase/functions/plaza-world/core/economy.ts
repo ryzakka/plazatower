@@ -1,4 +1,4 @@
-import {advanceResources,enableResources,finishRepairs,reserveLeft,inventoryCount,merchandise,resourceLayout,sellFromStock,settleResources,starterLeft} from './resources.ts';
+import {advanceResources,enableResources,finishRepairs,reserveLeft,inventoryCount,merchandise,resourceLayout,sellFromStock,settleResources,startAutomaticRepairs,starterLeft} from './resources.ts';
 import {newQueue,advanceQueue,queueStats,queueCorridor,receiveRedirect,finishQueue,type CustomerQueue,type QueueStats,type CustomerClass} from './customer-queue.ts';
 import {DAY,LEGACY_DAY,nextDay} from './day-clock.ts';
 import {dailyStock,stockCommodity,planSupply,warehouseCapacity,normalizeInventory,type Inventory,type StoreSupply,type SupplyReport,stockTotal as stockTotalForRoom} from './supply-chain.ts';
@@ -236,10 +236,56 @@ export function closeLiveDistrict(members:DistrictMember[],at:number,recordMobil
  return {market,rate:first.report.rate,population:planned.reduce((n,p)=>n+(p.economy.report?.population??0),0),mobility:mobility?.finish()};
 }
 export function updateDebt(g:Game,e:Economy,now:number){if(e.bankrupt)return;if(g.local>=0)e.negativeSince=null;else if(e.negativeSince===null)e.negativeSince=now;if(e.negativeSince!==null&&now-e.negativeSince>=INSOLVENCY){e.bankrupt=true;g.jobs=[];}}
-export function advance(g:Game,m:Management,e:Economy,now:number,live=false,centralResources=false){if(centralResources&&!e.liveDay)enableResources(m,g.building,e.inventory);e.dayLengthMs??=LEGACY_DAY;let finished=0,failed=0,days=0,changed=false;now=Math.max(e.lastAt,Math.floor(now));const end=Math.min(now,e.lastAt+MAX_OFFLINE);while(!e.bankrupt){const debt=e.negativeSince===null?Infinity:e.negativeSince+INSOLVENCY;const job=Math.min(Infinity,...g.jobs.map(j=>j.ends));const at=Math.min(e.nextAt,job,debt);if(at>end)break;updateDebt(g,e,at);if(e.bankrupt)break;const r=settle(g,at);finished+=r.finished;failed+=r.failed;if(e.nextAt<=at){if(e.liveDay?.at===at){advanceLiveSales({game:g,management:m,economy:e},at);closeLiveDistrict([{game:g,management:m,economy:e}],at);}else settleDay(g,m,e,at);if(centralResources&&!e.liveDay)enableResources(m,g.building,e.inventory);Object.assign(e,nextDay(at,end,e.dayLengthMs));days++;}}if(now>end){e.skippedMs+=now-end;e.nextAt+=now-end;if(e.negativeSince!==null&&!e.bankrupt)e.negativeSince+=now-end;for(const j of g.jobs){j.started+=now-end;j.ends+=now-end;}}if(live&&!e.bankrupt&&e.dayLengthMs===DAY&&days&&!e.liveDay){prepareLiveDistrict([{game:g,management:m,economy:e}],e.nextAt-DAY,e.nextAt,DEFAULT_POLICY,true,true);changed=true;}if(!e.liveDay&&!e.bankrupt&&m.resources){
- changed=finishRepairs(g.building,m,end)||changed;
- changed=advanceResources(g,m,simulate(g.building,m,e.activity),end)||changed;
- }if(e.liveDay){const member={game:g,management:m,economy:e};changed=advanceLiveSales(member,now)||changed;redirectLiveCustomers([member],now);}e.lastAt=now;return {finished,failed,days,changed};}
+export function advance(g:Game,m:Management,e:Economy,now:number,live=false,centralResources=false){
+ if(centralResources&&!e.liveDay)enableResources(m,g.building,e.inventory);
+ e.dayLengthMs??=LEGACY_DAY;
+ let finished=0,failed=0,days=0,changed=false;
+ now=Math.max(e.lastAt,Math.floor(now));
+ const end=Math.min(now,e.lastAt+MAX_OFFLINE);
+ const member={game:g,management:m,economy:e};
+ const scheduleRepairs=(at:number)=>{
+  if(!e.bankrupt&&Object.keys(m.resources?.autoRepair??{}).length){
+   changed=startAutomaticRepairs(g,m,simulate(g.building,m,e.activity),at)||changed;
+  }
+ };
+ while(!e.bankrupt){
+  const debt=e.negativeSince===null?Infinity:e.negativeSince+INSOLVENCY;
+  const job=Math.min(Infinity,...g.jobs.map(j=>j.ends));
+  const at=Math.min(e.nextAt,job,debt);
+  if(at>end)break;
+  updateDebt(g,e,at);
+  if(e.bankrupt)break;
+  const r=settle(g,at);
+  finished+=r.finished;failed+=r.failed;
+  if(e.nextAt>at)continue;
+  if(e.liveDay?.at===at){
+   advanceLiveSales(member,at);
+   closeLiveDistrict([member],at);
+  }else settleDay(g,m,e,at);
+  if(centralResources&&!e.liveDay)enableResources(m,g.building,e.inventory);
+  Object.assign(e,nextDay(at,end,e.dayLengthMs));
+  days++;
+  if(e.nextAt<=end)scheduleRepairs(at);
+ }
+ if(now>end){
+  e.skippedMs+=now-end;e.nextAt+=now-end;
+  if(e.negativeSince!==null&&!e.bankrupt)e.negativeSince+=now-end;
+  for(const j of g.jobs){j.started+=now-end;j.ends+=now-end;}
+ }
+ if(live&&!e.bankrupt&&e.dayLengthMs===DAY&&days&&!e.liveDay){
+  prepareLiveDistrict([member],e.nextAt-DAY,e.nextAt,DEFAULT_POLICY,true,true);
+  changed=true;
+ }
+ if(!e.liveDay&&!e.bankrupt&&m.resources){
+  changed=finishRepairs(g.building,m,end)||changed;
+  changed=advanceResources(g,m,simulate(g.building,m,e.activity),end)||changed;
+ }
+ if(e.liveDay)changed=advanceLiveSales(member,now)||changed;
+ scheduleRepairs(now);
+ if(e.liveDay)redirectLiveCustomers([member],now);
+ e.lastAt=now;
+ return {finished,failed,days,changed};
+}
 export type Direction='LG'|'GL';
 export function exchangeQuote(e:Economy,d:Direction,n:number){if(!Number.isSafeInteger(n)||n<=0)return 0;return Math.floor(d==='LG'?n*93/(100*e.rate):n*e.rate*93/100);}
 export function exchange(g:Game,e:Economy,d:Direction,n:number,now:number):Result{if(e.bankrupt)return {ok:false,reason:'Gedung bangkrut.'};const output=exchangeQuote(e,d,n);if(!output||!Number.isSafeInteger(output))return {ok:false,reason:'Nominal terlalu kecil atau tidak valid.'};if(d==='LG'){if(g.local<n||!Number.isSafeInteger(e.global+output))return {ok:false,reason:'Saldo tidak cukup atau melebihi batas.'};g.local-=n;e.global+=output;}else{if(e.global<n||!Number.isSafeInteger(g.local+output))return {ok:false,reason:'Saldo tidak cukup atau melebihi batas.'};e.global-=n;g.local+=output;}updateDebt(g,e,now);return {ok:true};}

@@ -14,22 +14,26 @@ export const WASTE_FACILITIES=[DEPOT,BURNER,RECYCLER];
 export const DELIVERY_MS=60_000;
 export const RECYCLED_PRICE=6;
 export const REPAIR_WARNING=80;
+export const TRUCK_CAPACITY=20;
+export const TRUCKS_PER_DOCK=4;
 export const resourceKey=(r:Room)=>`${r.f}:${r.x}:${r.type}`;
 export const isPlant=(r:Room)=>r.type==='power'||r.type==='water';
-export function canRepair(r:Room){
- const t=roomType(r.type);
- return r.type!==ELECTRICAL&&t?.kind==='utility'&&facility(t)?.kind!=='transit';
-}
+export const canRepair=isPlant;
 const level=(m:Management,r:Room)=>m.settings[resourceKey(r)]?.level??1;
 const total=(items:Record<string,number>)=>Object.values(items).reduce((n,v)=>n+v,0);
 
 type PlantCrew={operator:boolean};
 export type RepairJob={technicians:number;ends:number};
 type Patrol={from:number;to:number};
-type Truck={id:number;sku:string;quantity:number;cost:number;arrives:number};
+type Cargo={sku:string;quantity:number;cost:number};
+type Truck={id:number;arrives:number}&(Cargo|{cargo:Cargo[]});
+export const shipmentCargo=(truck:Truck):readonly Cargo[]=>'cargo' in truck?truck.cargo:[truck];
+export const shipmentQuantity=(truck:Truck)=>shipmentCargo(truck).reduce((n,line)=>n+line.quantity,0);
+const cargoCost=(cargo:readonly Cargo[])=>cargo.reduce((n,line)=>n+line.quantity*line.cost,0);
 export interface Resources {
  crew:Record<string,PlantCrew>;
  repairs?:Record<string,RepairJob>;
+ autoRepair?:Record<string,boolean>;
  patrols:Record<string,Patrol>;
  condition:Record<string,number>;
  starter:Record<string,number>;
@@ -48,7 +52,8 @@ export const newResources=():Resources=>({
  crew:{},patrols:{},condition:{},starter:{},shelf:{},inventory:{},orders:[],nextOrder:1,refills:{},
  floorWaste:{},waste:0,recycled:0,lastHaul:0,
 });
-export const conditionOf=(state:Resources,r:Room)=>state.condition[resourceKey(r)]??100;
+export const conditionOf=(state:Resources,r:Room)=>canRepair(r)?state.condition[resourceKey(r)]??100:100;
+export const autoRepairOn=(state:Resources,r:Room)=>canRepair(r)&&state.autoRepair?.[resourceKey(r)]===true;
 export const patrolOf=(state:Resources,r:Room)=>state.patrols[resourceKey(r)]??{from:r.f,to:r.f};
 export type Product={id:string;label:string;price:number};
 type Merchandise={commodity:Commodity;products:Product[]};
@@ -112,8 +117,12 @@ export function enableResources(m:Management,b:Building,previous?:Inventory){
 }
 export function pruneResources(state:Resources,b:Building){
  const keys=new Set(b.rooms.map(resourceKey));
- for(const dict of [state.crew,state.repairs??{},state.patrols,state.condition,state.starter,state.shelf,state.inventory,state.refills]){
+ for(const dict of [state.crew,state.patrols,state.starter,state.shelf,state.inventory,state.refills]){
   for(const key of Object.keys(dict))if(!keys.has(key))delete dict[key];
+ }
+ const plants=new Set(b.rooms.filter(canRepair).map(resourceKey));
+ for(const dict of [state.repairs,state.condition,state.autoRepair]){
+  if(dict)for(const key of Object.keys(dict))if(!plants.has(key))delete dict[key];
  }
 }
 export function starterLeft(m:Management,r:Room){
@@ -143,6 +152,69 @@ export function availableGoods(state:Resources,storage:Storage,type:string){
 }
 export function reserveLeft(m:Management,storage:Storage,r:Room){
  return (m.resources!.shelf[resourceKey(r)]??0)+availableGoods(m.resources!,storage,r.type);
+}
+export function orderSpace(state:Resources,storage:Storage){
+ const free=storage.reduce((sum,w)=>sum+Math.max(0,w.capacity-total(state.inventory[w.key]??{})),0);
+ return Math.max(0,free-state.orders.reduce((sum,truck)=>sum+shipmentQuantity(truck),0));
+}
+export function stockOrderPlan(b:Building,m:Management,s:ResourceSnapshot,balance:number){
+ const state=m.resources!;
+ const {storage,docks}=resourceLayout(b,m,s);
+ const inbound:Record<string,number>={};
+ for(const truck of state.orders)for(const line of shipmentCargo(truck)){
+  inbound[line.sku]=(inbound[line.sku]??0)+line.quantity;
+ }
+ const empty=b.rooms.filter(r=>merchandise(r.type)&&!m.settings[resourceKey(r)]?.off
+  &&starterLeft(m,r)+reserveLeft(m,storage,r)===0).sort((a,b)=>a.f-b.f||a.x-b.x);
+ let needed=0;
+ const requests=new Map<string,Cargo>();
+ for(const r of empty){
+  const {products}=merchandise(r.type)!;
+  let missing=originalStock(r);
+  for(const product of products){
+   const covered=Math.min(missing,inbound[product.id]??0);
+   inbound[product.id]=(inbound[product.id]??0)-covered;
+   missing-=covered;
+  }
+  if(!missing)continue;
+  const product=products[0];
+  const line=requests.get(product.id)??{sku:product.id,quantity:0,cost:product.price};
+  line.quantity+=missing;
+  requests.set(product.id,line);
+  needed+=missing;
+ }
+ const slots=Math.max(0,docks.length*TRUCKS_PER_DOCK-state.orders.length);
+ const free=orderSpace(state,storage);
+ let space=Math.min(free,slots*TRUCK_CAPACITY), money=Math.max(0,balance);
+ const cargo:Cargo[]=[];
+ for(const line of requests.values()){
+  const quantity=Math.min(line.quantity,space,Math.floor(money/line.cost));
+  if(!quantity)continue;
+  cargo.push({...line,quantity});
+  space-=quantity;
+  money-=quantity*line.cost;
+ }
+ const units=cargo.reduce((sum,line)=>sum+line.quantity,0);
+ return {empty,needed,units,cargo,slots,free,remaining:needed-units,cost:cargoCost(cargo),
+  trucks:Math.ceil(units/TRUCK_CAPACITY),signature:JSON.stringify(cargo)};
+}
+function dispatchCargo(state:Resources,cargo:readonly Cargo[],now:number){
+ let truck:Extract<Truck,{cargo:Cargo[]}>|undefined;
+ let space=0;
+ for(const line of cargo){
+  let left=line.quantity;
+  while(left){
+   if(!truck||!space){
+    truck={id:state.nextOrder++,arrives:now+DELIVERY_MS,cargo:[]};
+    state.orders.push(truck);
+    space=TRUCK_CAPACITY;
+   }
+   const quantity=Math.min(space,left);
+   truck.cargo.push({...line,quantity});
+   space-=quantity;
+   left-=quantity;
+  }
+ }
 }
 function withdraw(state:Resources,storage:Storage,r:Room,wanted:number){
  const goods=merchandise(r.type)!;
@@ -198,10 +270,10 @@ export function assignedOperators(b:Building,state:Resources,active:(r:Room)=>bo
  return assigned;
 }
 export function repairOf(state:Resources,r:Room){
- return state.repairs?.[resourceKey(r)];
+ return canRepair(r)?state.repairs?.[resourceKey(r)]:undefined;
 }
 export function techniciansBusy(state:Resources){
- return Object.values(state.repairs??{}).reduce((sum,repair)=>sum+repair.technicians,0);
+ return Object.entries(state.repairs??{}).reduce((sum,[key,repair])=>/:(power|water)$/.test(key)?sum+repair.technicians:sum,0);
 }
 export function repairQuote(b:Building,m:Management,s:ResourceSnapshot,r:Room){
  const state=m.resources;
@@ -215,12 +287,42 @@ export function repairQuote(b:Building,m:Management,s:ResourceSnapshot,r:Room){
  const materials=resourceLayout(b,m,s).wasteCapacity?Math.min(state.recycled,Math.floor(base/(4*RECYCLED_PRICE))):0;
  return {technicians,seconds,materials,cost:base-materials*RECYCLED_PRICE};
 }
+function beginRepair(g:Game,m:Management,r:Room,quote:NonNullable<ReturnType<typeof repairQuote>>,free:number,now:number):Result{
+ const state=m.resources!;
+ if(quote.technicians>free)return invalid('Teknisi tersedia belum cukup. Cek ruang kelistrikan atau tunggu pekerjaan lain selesai.');
+ if(g.local<quote.cost)return invalid('Saldo tidak cukup untuk perbaikan.');
+ g.local-=quote.cost;
+ state.recycled-=quote.materials;
+ (state.repairs??={})[resourceKey(r)]={technicians:quote.technicians,ends:now+quote.seconds*1000};
+ return {ok:true};
+}
+export function startAutomaticRepairs(g:Game,m:Management,s:ResourceSnapshot,now:number){
+ const state=m.resources;
+ if(!state?.autoRepair||!Object.keys(state.autoRepair).length)return false;
+ const b=g.building;
+ let free=crewCapacity(b,m,r=>roomActive(s,r)).technician-techniciansBusy(state);
+ if(free<=0)return false;
+ const access=accessCells(b,r=>!m.settings[resourceKey(r)]?.off);
+ const eligible=b.rooms.filter(r=>autoRepairOn(state,r)&&!m.settings[resourceKey(r)]?.off
+  &&access.has(cellKey(r.x,r.f))&&conditionOf(state,r)<=REPAIR_WARNING&&!repairOf(state,r));
+ eligible.sort((a,b)=>conditionOf(state,a)-conditionOf(state,b)||Number(b.type==='power')-Number(a.type==='power')||a.f-b.f||a.x-b.x);
+ let changed=false;
+ for(const r of eligible){
+  const quote=repairQuote(b,m,s,r);
+  if(quote&&beginRepair(g,m,r,quote,free,now).ok){
+   changed=true;
+   free-=quote.technicians;
+   if(!free)break;
+  }
+ }
+ return changed;
+}
 export function finishRepairs(b:Building,m:Management,now:number){
  const state=m.resources;
  if(!state?.repairs)return false;
- const completed=Object.entries(state.repairs).filter(([,job])=>job.ends<=now);
+ const installed=new Set(b.rooms.filter(canRepair).map(resourceKey));
+ const completed=Object.entries(state.repairs).filter(([key,job])=>!installed.has(key)||job.ends<=now);
  if(!completed.length)return false;
- const installed=new Set(b.rooms.map(resourceKey));
  for(const [key] of completed){
   if(installed.has(key))state.condition[key]=100;
   delete state.repairs[key];
@@ -271,15 +373,17 @@ export function advanceResources(g:Game,m:Management,s:ResourceSnapshot,now:numb
  if(docks.length){
   for(const order of state.orders){
    if(order.arrives>now)continue;
-   for(const w of storage){
-    const stock=state.inventory[w.key]??={};
-    const n=Math.min(order.quantity,Math.max(0,w.capacity-total(stock)));
-    if(n){stock[order.sku]=(stock[order.sku]??0)+n;order.quantity-=n;changed=true;}
-    if(!order.quantity)break;
+   for(const line of shipmentCargo(order)){
+    for(const w of storage){
+     if(!line.quantity)break;
+     const stock=state.inventory[w.key]??={};
+     const n=Math.min(line.quantity,Math.max(0,w.capacity-total(stock)));
+     if(n){stock[line.sku]=(stock[line.sku]??0)+n;line.quantity-=n;changed=true;}
+    }
    }
   }
   if(changed){
-   state.orders=state.orders.filter(o=>o.quantity>0);
+   state.orders=state.orders.filter(o=>shipmentQuantity(o)>0);
    for(const r of g.building.rooms)if(merchandise(r.type)&&roomActive(s,r))refillShelf(m,storage,r);
   }
  }
@@ -305,6 +409,13 @@ export function resourceCommand(g:Game,m:Management,s:ResourceSnapshot,op:Record
   const assigned=Object.values(state.crew).filter(c=>c.operator).length;
   if(op.assigned&&!crew?.operator&&assigned>=capacity)return invalid('Slot operator habis. Tambah atau tingkatkan ruang kelistrikan aktif.');
   state.crew[key]={operator:op.assigned};
+ }else if(op.action==='setAutoRepair'){
+  const r=b.rooms.find(r=>resourceKey(r)===op.key);
+  if(!r||!canRepair(r)||typeof op.enabled!=='boolean')return invalid('Perbaikan otomatis tersedia untuk genset dan pompa.');
+  const settings=state.autoRepair??={};
+  if(op.enabled)settings[resourceKey(r)]=true;
+  else delete settings[resourceKey(r)];
+  startAutomaticRepairs(g,m,s,now);
  }else if(op.action==='repairUnit'){
   const r=b.rooms.find(r=>resourceKey(r)===op.key);
   const quote=r&&repairQuote(b,m,s,r);
@@ -313,11 +424,7 @@ export function resourceCommand(g:Game,m:Management,s:ResourceSnapshot,op:Record
   const access=accessCells(b,r=>!m.settings[resourceKey(r)]?.off);
   if(!access.has(cellKey(r.x,r.f)))return invalid('Teknisi belum bisa menjangkau unit ini dari lobi.');
   const capacity=crewCapacity(b,m,r=>roomActive(s,r)).technician;
-  if(techniciansBusy(state)+quote.technicians>capacity)return invalid('Teknisi tersedia belum cukup. Cek ruang kelistrikan atau tunggu pekerjaan lain selesai.');
-  if(g.local<quote.cost)return invalid('Saldo tidak cukup untuk perbaikan.');
-  g.local-=quote.cost;
-  state.recycled-=quote.materials;
-  (state.repairs??={})[resourceKey(r)]={technicians:quote.technicians,ends:now+quote.seconds*1000};
+  return beginRepair(g,m,r,quote,capacity-techniciansBusy(state),now);
  }else if(op.action==='assignPatrol'){
   const r=b.rooms.find(r=>resourceKey(r)===op.key), {from,to}=op;
   if(!r||!['clean','security'].includes(r.type)||typeof from!=='number'||typeof to!=='number'||![from,to].every(n=>Number.isInteger(n)&&n>=MIN_FLOOR&&n<=MAX_FLOOR&&b.cells.some(c=>c.f===n))||from>to)return invalid('Pilih rentang lantai gedung yang valid.');
@@ -326,18 +433,23 @@ export function resourceCommand(g:Game,m:Management,s:ResourceSnapshot,op:Record
   const {storage,docks}=resourceLayout(b,m,s);
   const item=stockedProducts(b).find(p=>p.id===op.sku), n=op.quantity;
   if(!item||typeof n!=='number'||!Number.isSafeInteger(n)||n<1||n>100)return invalid('Pesanan barang tidak valid.');
-  const free=storage.reduce((sum,w)=>sum+Math.max(0,w.capacity-total(state.inventory[w.key]??{})),0);
-  const inTransit=state.orders.reduce((sum,o)=>sum+o.quantity,0);
-  if(!docks.length||n>free-inTransit||state.orders.length>=docks.length*4)return invalid('Periksa loading dock aktif, slot truk, dan ruang gudang.');
+  const trucks=Math.ceil(n/TRUCK_CAPACITY);
+  if(n>orderSpace(state,storage)||state.orders.length+trucks>docks.length*TRUCKS_PER_DOCK)return invalid('Periksa loading dock aktif, slot truk, dan ruang gudang.');
   const cost=item.price*n;
   if(g.local<cost)return invalid('Saldo tidak cukup.');
   g.local-=cost;
-  state.orders.push({id:state.nextOrder++,sku:item.id,quantity:n,cost:item.price,arrives:now+DELIVERY_MS});
+  dispatchCargo(state,[{sku:item.id,quantity:n,cost:item.price}],now);
+ }else if(op.action==='orderAllStock'){
+  const plan=stockOrderPlan(b,m,s,g.local);
+  if(!plan.units)return invalid('Belum ada stok habis yang dapat dipesan. Periksa pesanan berjalan, slot truk, gudang, dan saldo.');
+  if(op.signature!==plan.signature)return invalid('Kebutuhan pengiriman berubah. Tinjau kembali pesanan.');
+  g.local-=plan.cost;
+  dispatchCargo(state,plan.cargo,now);
  }else if(op.action==='cancelStock'){
   const i=state.orders.findIndex(o=>o.id===op.id);
   if(i<0)return invalid('Truk sudah selesai membongkar muatan.');
   const [order]=state.orders.splice(i,1);
-  g.local+=order.cost*order.quantity;
+  g.local+=cargoCost(shipmentCargo(order));
  }else if(op.action==='haulWaste'){
   const {wasteCapacity}=resourceLayout(b,m,s);
   if(!wasteCapacity||!state.waste||state.haulAt!==undefined)return invalid('Truk membutuhkan depo aktif, muatan, dan jadwal kosong.');
@@ -349,4 +461,4 @@ export function resourceCommand(g:Game,m:Management,s:ResourceSnapshot,op:Record
  }else return invalid('Perintah sumber daya tidak dikenal.');
  return {ok:true};
 }
-export const RESOURCE_ACTIONS=['assignCrew','assignPatrol','orderStock','cancelStock','haulWaste','sellRecycled','repairUnit'];
+export const RESOURCE_ACTIONS=['assignCrew','assignPatrol','orderStock','orderAllStock','cancelStock','haulWaste','sellRecycled','repairUnit','setAutoRepair'];

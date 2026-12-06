@@ -5,8 +5,9 @@ import {roomType} from './catalog';
 import {facility,facilityUnits} from './facilities';
 import {providerCapacity,setting,upgradeCost,type Management,type simulate} from './management';
 import {
- assignedOperators,availableGoods,BURNER,canRepair,conditionOf,crewCapacity,DEPOT,ELECTRICAL,merchandise,patrolOf,RECYCLED_PRICE,RECYCLER,REPAIR_WARNING,repairOf,repairQuote,techniciansBusy,
- resourceKey,resourceLayout,roomActive,starterLeft,stockedProducts,WASTE_FACILITIES,
+ assignedOperators,autoRepairOn,availableGoods,BURNER,canRepair,conditionOf,crewCapacity,DEPOT,ELECTRICAL,merchandise,patrolOf,RECYCLED_PRICE,RECYCLER,REPAIR_WARNING,repairOf,repairQuote,techniciansBusy,
+ orderSpace,resourceKey,resourceLayout,roomActive,shipmentCargo,shipmentQuantity,starterLeft,stockedProducts,stockOrderPlan,
+ TRUCK_CAPACITY,TRUCKS_PER_DOCK,WASTE_FACILITIES,
 } from './resources';
 import {GOODS_LABEL,warehouseCapacity,type Commodity} from './supply-chain';
 
@@ -113,6 +114,14 @@ export function operatorAction(r:Room,c:Pick<Controls,'management'|'dispatch'>){
  control.prepend(gameIcon('operator'));
  return control;
 }
+export function automaticRepairAction(r:Room,c:Pick<Controls,'management'|'dispatch'>){
+ const key=resourceKey(r), enabled=autoRepairOn(c.management.resources!,r);
+ const control=button(`Perbaikan otomatis · ${enabled?'Aktif':'Nonaktif'}`,()=>c.dispatch({action:'setAutoRepair',key,enabled:!enabled}));
+ control.dataset.focusKey=`${key}:autoRepair`;
+ control.setAttribute('aria-pressed',String(enabled));
+ control.prepend(gameIcon('technician'));
+ return control;
+}
 export function maintenanceStatus(m:Management,r:Room){
  const state=m.resources;
  if(!state||!canRepair(r))return;
@@ -152,7 +161,7 @@ function appendPlants(body:HTMLElement,rooms:Room[],c:Controls,k:'power'|'water'
   const card=roomCard(r,c);
   const max=providerCapacity(roomType(r.type)!,k,setting(c.management,r).level);
   const actions=element('div',undefined,'resource-actions');
-  actions.append(operatorAction(r,c));
+  actions.append(operatorAction(r,c),automaticRepairAction(r,c));
   addCardControls(card,line(k==='power'?'Daya tersedia':'Air tersedia',`${roomActive(c.snapshot,r)?Math.ceil(max*conditionOf(c.management.resources!,r)/100):0} / ${max}`),actions);
   cards.append(card);
  }
@@ -202,6 +211,46 @@ type StockPage=typeof stockPages[number]['id'];
 let stockPage:StockPage='orders';
 export function selectStockPage(page:StockPage){stockPage=page;}
 
+function appendStockNeeds(body:HTMLElement,c:Controls,stockLabel:(sku:string)=>string){
+ const plan=stockOrderPlan(c.building,c.management,c.snapshot,c.balance);
+ const panel=element('section',undefined,'resource-room resource-stock-needs');
+ panel.append(title('Stok habis','stock'));
+ if(!plan.empty.length){
+  panel.append(element('p','Semua toko yang dibuka masih memiliki stok.','manage-note'));
+  body.append(panel);
+  return;
+ }
+ const summary=element('details',undefined,'resource-card-controls');
+ summary.dataset.disclosure='empty-shops';
+ summary.append(element('summary',`${plan.empty.length} toko menunggu stok`));
+ const shops=element('ul',undefined,'resource-empty-shops');
+ for(const r of plan.empty)shops.append(element('li',roomLabel(r)));
+ summary.append(shops);
+ panel.append(summary,element('p',plan.needed
+  ?`${fmt(plan.needed)} unit dibutuhkan untuk mengisi stok awal toko, setelah memperhitungkan kiriman berjalan.`
+  :'Kiriman yang sedang berjalan sudah mencukupi kebutuhan toko ini.','manage-note'));
+ if(plan.units){
+  const review=element('details',undefined,'resource-card-controls resource-order-review');
+  review.dataset.disclosure='bulk-review';
+  review.append(element('summary','Pesan semua'),line('Pengiriman',`${plan.trucks} truk · ${fmt(plan.units)} unit`));
+  for(const item of plan.cargo)review.append(line(stockLabel(item.sku),`${fmt(item.quantity)} unit`));
+  review.append(line('Total',`L ${fmt(plan.cost)}`));
+  if(plan.remaining)review.append(element('p',`${fmt(plan.remaining)} unit masih dibutuhkan. Pesanan ini memakai slot, ruang gudang, dan saldo yang tersedia.`,'manage-note'));
+  const confirm=button('Konfirmasi pesanan',async()=>{
+   confirm.disabled=true;
+   try{await c.dispatch({action:'orderAllStock',signature:plan.signature});}
+   finally{confirm.disabled=false;}
+  });
+  confirm.dataset.focusKey='stock:confirmBulk';
+  review.append(confirm);
+  panel.append(review);
+ }else if(plan.needed){
+  const reason=!plan.slots?'Tunggu slot truk kosong atau aktifkan loading dock.'
+   :!plan.free?'Sediakan ruang di gudang aktif untuk menerima kiriman.':'Saldo lokal belum cukup untuk memesan.';
+  panel.append(element('p',reason,'manage-note'));
+ }
+ body.append(panel);
+}
 function appendStock(body:HTMLElement,rooms:Room[],c:Controls,refresh:()=>void){
  const state=c.management.resources!,{storage,docks}=resourceLayout(c.building,c.management,c.snapshot);
  const products=stockedProducts(c.building);
@@ -211,8 +260,8 @@ function appendStock(body:HTMLElement,rooms:Room[],c:Controls,refresh:()=>void){
  const stores=rooms.filter(r=>merchandise(r.type));
  const stored=storage.reduce((sum,w)=>sum+Object.values(state.inventory[w.key]??{}).reduce((n,v)=>n+v,0),0);
  const capacity=storage.reduce((sum,w)=>sum+w.capacity,0);
- const incoming=state.orders.reduce((sum,o)=>sum+o.quantity,0);
- const truckSlots=docks.length*4;
+ const incoming=state.orders.reduce((sum,o)=>sum+shipmentQuantity(o),0);
+ const truckSlots=docks.length*TRUCKS_PER_DOCK;
  const metrics=element('div',undefined,'resource-metrics');
  metrics.append(metric('stock','Gudang aktif',`${fmt(stored)} / ${fmt(capacity)}`,'Unit tersimpan dari kapasitas',stored,capacity),
   metric('truck','Slot truk',`${state.orders.length} / ${truckSlots}`,`${fmt(incoming)} unit dalam pesanan`,state.orders.length,truckSlots));
@@ -245,6 +294,7 @@ function appendStock(body:HTMLElement,rooms:Room[],c:Controls,refresh:()=>void){
   return;
  }
  if(stockPage==='shops'){
+  appendStockNeeds(body,c,stockLabel);
   const cards=element('div',undefined,'resource-grid');
   for(const r of stores){
    const card=element('article',undefined,'resource-room');
@@ -260,6 +310,7 @@ function appendStock(body:HTMLElement,rooms:Room[],c:Controls,refresh:()=>void){
   body.append(cards.childElementCount?cards:element('p','Belum ada toko yang menggunakan stok.','resource-empty'));
   return;
  }
+ if(stores.length)appendStockNeeds(body,c,stockLabel);
  if(products.length){
   const orderPanel=element('section',undefined,'resource-room');
   orderPanel.append(title('Pesan persediaan','truck'));
@@ -277,16 +328,18 @@ function appendStock(body:HTMLElement,rooms:Room[],c:Controls,refresh:()=>void){
   const quantity=element('input');
   quantity.setAttribute('aria-label','Jumlah unit');
   quantity.type='number';quantity.min='1';quantity.step='1';quantity.required=true;
-  const free=Math.max(0,capacity-stored-incoming);
-  quantity.max=String(Math.max(1,Math.min(100,free)));
+  const free=orderSpace(state,storage);
+  const limit=Math.min(100,free,Math.max(0,truckSlots-state.orders.length)*TRUCK_CAPACITY);
+  quantity.max=String(Math.max(1,limit));
   quantity.value=String(Math.min(10,Number(quantity.max)));
   quantityLabel.append(quantity);
-  const submit=element('button','Pesan truk');
+  const submit=element('button','Pesan barang');
   const quote=element('output');
   const update=()=>{
    const cost=(products.find(p=>p.id===select.value)?.price??0)*Number(quantity.value);
-   quote.textContent=`Total L ${fmt(cost)}`;
-   submit.disabled=!docks.length||!free||state.orders.length>=truckSlots||cost>c.balance||!quantity.validity.valid||!quantity.value;
+   const trucks=Math.ceil(Number(quantity.value)/TRUCK_CAPACITY);
+   quote.textContent=`${trucks} truk · L ${fmt(cost)}`;
+   submit.disabled=!limit||cost>c.balance||!quantity.validity.valid||!quantity.value;
   };
   select.onchange=quantity.oninput=update;
   update();
@@ -298,7 +351,7 @@ function appendStock(body:HTMLElement,rooms:Room[],c:Controls,refresh:()=>void){
    try{await c.dispatch({action:'orderStock',sku:select.value,quantity:Number(quantity.value)});}
    finally{update();}
   };
-  orderPanel.append(form);
+  orderPanel.append(form,element('p',`Setiap truk mengangkut hingga ${TRUCK_CAPACITY} unit. Satu loading dock aktif menyediakan ${TRUCKS_PER_DOCK} slot.`,'manage-note'));
   if(!storage.length||!docks.length)orderPanel.append(element('p','Aktifkan loading dock di L1 dan minimal satu gudang.','manage-note'));
   else if(!free)orderPanel.append(element('p','Sediakan ruang gudang atau batalkan pesanan yang belum tiba.','manage-note'));
   else if(state.orders.length>=truckSlots)orderPanel.append(element('p','Semua slot truk terpakai. Tunggu pesanan tiba atau tambah loading dock.','manage-note'));
@@ -307,9 +360,11 @@ function appendStock(body:HTMLElement,rooms:Room[],c:Controls,refresh:()=>void){
  if(state.orders.length){
   const cards=element('div',undefined,'resource-grid');
   for(const order of state.orders){
-   const card=element('div',undefined,'resource-room');
+   const card=element('div',undefined,'resource-room resource-shipment');
    const time=Math.max(0,Math.ceil((order.arrives-Date.now())/1000));
-   card.append(line(stockLabel(order.sku),`${order.quantity} unit`),
+   card.append(line(`Truk #${order.id}`,`${fmt(shipmentQuantity(order))} unit tersisa`));
+   for(const item of shipmentCargo(order))if(item.quantity)card.append(line(stockLabel(item.sku),`${fmt(item.quantity)} unit`));
+   card.append(
     element('p',time?`Tiba dalam ${time} detik`:'Menunggu bongkar','resource-state is-inactive'),
     button('Batalkan pesanan',()=>c.dispatch({action:'cancelStock',id:order.id})));
    cards.append(card);
@@ -393,6 +448,14 @@ function crewMetrics(c:Controls){
  }
  return metrics;
 }
+function crewHelp(){
+ const help=element('aside',undefined,'resource-room resource-crew-help');
+ help.append(title('Cara mendapatkan petugas','operator'),
+  element('p','Buka Bangun → Ruangan → Utilitas dan pilih Ruang kelistrikan. Hubungkan ruang itu ke lobi dan aktifkan. Setiap level menyediakan 2 slot operator dan 1 slot teknisi.'),
+  element('p','Pilih Tempatkan operator pada genset dan pompa. Pompa juga memerlukan listrik dari genset.'),
+  element('p',`Hanya genset dan pompa yang aus. Pilih Perbaiki untuk menugaskan teknisi, atau aktifkan Perbaikan otomatis pada unit. Pada kondisi ${REPAIR_WARNING}% atau lebih rendah, teknisi berangkat saat unit terjangkau, teknisi tersedia, dan saldo cukup. Biaya dibayar saat mulai dan unit berhenti selama 30–60 detik.`));
+ return help;
+}
 const disclosureKey=(node:HTMLDetailsElement)=>`${node.closest<HTMLElement>('[data-room-key]')?.dataset.roomKey??''}/${node.dataset.disclosure}`;
 
 export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon){
@@ -413,29 +476,15 @@ export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon)
  if(state){
   add('power','Listrik',[...electric,...generators],'Operator, genset, dan perawatan',body=>{
    body.append(crewMetrics(c));
-   if(!electric.length)body.append(element('p','Bangun ruang kelistrikan untuk membuka slot operator dan teknisi.','resource-empty'));
    appendPlants(body,generators,c,'power');
    const cards=element('div',undefined,'resource-grid');
    for(const r of electric)cards.append(roomCard(r,c));
    if(cards.childElementCount)body.append(title('Ruang kelistrikan','operator'),cards);
-   const service=rooms.filter(r=>canRepair(r)&&!['power','water'].includes(r.type)&&(conditionOf(state,r)<=REPAIR_WARNING||repairOf(state,r)));
-   if(service.length){
-    const details=element('details',undefined,'resource-card-controls');
-    details.dataset.disclosure='maintenance';
-    details.append(element('summary',`Fasilitas perlu perawatan · ${service.length}`));
-    for(const r of service){
-     const row=element('div',undefined,'resource-maintenance-row');
-     row.append(line(roomLabel(r),`${conditionOf(state,r)}%`));
-     const repair=repairAction(r,c)??maintenanceStatus(c.management,r);
-     if(repair)row.append(repair);
-     details.append(row);
-    }
-    body.append(details);
-   }
+   body.append(crewHelp());
   });
   add('water','Perairan',pumps,'Pompa dan pasokan air',body=>{
    appendPlants(body,pumps,c,'water');
-   body.append(element('p','Pompa membutuhkan operator dan suplai listrik. Slot petugas dikelola di Listrik.','manage-note'));
+   body.append(crewHelp());
   });
   for(const [kind,label] of [['clean','Kebersihan'],['security','Keamanan']] as const){
    const group=rooms.filter(r=>r.type===kind);
@@ -447,6 +496,7 @@ export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon)
  const operational=[...panels];
  panels.unshift({id:'overview',label:'Ringkasan',draw:body=>{
   if(electric.length&&state)body.append(crewMetrics(c));
+  if(state&&!electric.length)body.append(crewHelp());
   if(!operational.length){body.append(element('p','Fasilitas dan toko muncul di pusat kendali setelah selesai dibangun.','resource-empty'));return;}
   const grid=element('div',undefined,'resource-overview');
   for(const panel of operational){
