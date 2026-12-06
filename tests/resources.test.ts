@@ -1,12 +1,12 @@
 import {addRoom,addStructure,roomAt} from '../src/building';
 import {newGame} from '../src/construction';
-import {DAY,newEconomy,prepareLiveDistrict,advanceLiveSales,closeLiveDistrict,settleDay} from '../src/economy';
+import {DAY,newEconomy,prepareLiveDistrict,advance,advanceLiveSales,closeLiveDistrict,settleDay} from '../src/economy';
 import {decodeManagement,newManagement,roomKey,simulate,toggle} from '../src/management';
 import {
- advanceResources,BURNER,conditionOf,DELIVERY_MS,DEPOT,ELECTRICAL,enableResources,finishRepairs,repairQuote,techniciansBusy,
- RECYCLED_PRICE,RECYCLER,reserveLeft,resourceCommand,resourceLayout,sellFromStock,settleResources,starterLeft,
+ advanceResources,autoRepairOn,BURNER,conditionOf,DELIVERY_MS,DEPOT,ELECTRICAL,enableResources,finishRepairs,repairOf,repairQuote,techniciansBusy,
+ RECYCLED_PRICE,RECYCLER,reserveLeft,resourceCommand,resourceLayout,sellFromStock,settleResources,shipmentCargo,shipmentQuantity,starterLeft,stockOrderPlan,
 } from '../src/resources';
-import {command,createWorld} from '../src/world';
+import {advanceWorld,command,createWorld} from '../src/world';
 
 function check(value:unknown,label:string){
  if(!value)throw Error(label);
@@ -89,11 +89,15 @@ state.floorWaste[1]=25;
 settleResources(b,m,snapshot(),{});
 check(state.floorWaste[1]>0&&state.recycled>0&&state.waste===0,'assigned cleaners collect a limited load for recycling and incineration');
 const materials=state.recycled;
-state.condition[roomKey(depot)]=80;
-const depotRepair=repairQuote(b,m,snapshot(),depot)!;
-check(depotRepair.materials>0&&repair(depot).ok&&state.recycled===materials-depotRepair.materials,'recycled materials reduce the price of a scheduled repair');
-finishRepairs(b,m,now+depotRepair.seconds*1000);
-check(conditionOf(state,depot)===100,'repaired depot returns to operation');
+state.condition[roomKey(depot)]=0;
+(state.repairs??={})[roomKey(depot)]={technicians:1,ends:now+DAY};
+check(conditionOf(state,depot)===100&&snapshot().rooms.get(roomKey(depot))?.active&&techniciansBusy(state)===0,'legacy damage and repairs cannot disable other facilities or occupy a technician');
+check(repairQuote(b,m,snapshot(),depot)===null&&!edit({action:'setAutoRepair',key:roomKey(depot),enabled:true}).ok,'only gensets and pumps can be repaired');
+state.condition[roomKey(power)]=80;
+const powerRepair=repairQuote(b,m,snapshot(),power)!;
+check(powerRepair.materials>0&&repair(power).ok&&state.recycled===materials-powerRepair.materials,'recycled materials reduce the price of a scheduled repair');
+finishRepairs(b,m,now+powerRepair.seconds*1000);
+check(!repairOf(state,depot)&&conditionOf(state,power)===100,'repair completion clears legacy jobs and restores genset');
 const saleBalance=game.local, outputs=state.recycled;
 check(edit({action:'sellRecycled'}).ok&&game.local===saleBalance+outputs*RECYCLED_PRICE&&state.recycled===0,'depot sells recycled output once');
 state.waste=20;
@@ -112,7 +116,80 @@ advanceLiveSales(member,liveStart+DAY);
 closeLiveDistrict([member],liveStart+DAY);
 check(!state.orders.length&&economy.report?.supply?.manual,'live settlement applies the same managed stock rules');
 
+{
+ const testGame=structuredClone(game),testM=structuredClone(m),testB=testGame.building;
+ const testState=testM.resources!, testPower=roomAt(testB,2,0)!,testWater=roomAt(testB,4,0)!;
+ const electrical=roomAt(testB,6,0)!;
+ const testE=newEconomy(liveStart+DAY);
+ const auto=(r:typeof testPower,enabled:boolean)=>resourceCommand(testGame,testM,simulate(testB,testM),{action:'setAutoRepair',key:roomKey(r),enabled},testE.lastAt);
+ testState.condition[roomKey(testPower)]=76;
+ testState.condition[roomKey(testWater)]=0;
+ toggle(testM,electrical);
+ check(auto(testPower,true).ok&&auto(testWater,true).ok&&!techniciansBusy(testState),'automatic repair waits for an active electrical room');
+ toggle(testM,electrical);
+ const balance=testGame.local;
+ const quote=repairQuote(testB,testM,simulate(testB,testM),testWater)!;
+ advance(testGame,testM,testE,testE.lastAt+1);
+ const job=repairOf(testState,testWater)!;
+ check(!!job&&!repairOf(testState,testPower)&&testGame.local===balance-quote.cost,'local automatic dispatch prioritizes the lowest condition and charges once');
+ advance(testGame,testM,testE,testE.lastAt+1);
+ check(testGame.local===balance-quote.cost&&repairOf(testState,testWater)===job,'repeated ticks do not duplicate repair charges');
+ advance(testGame,testM,testE,job.ends);
+ check(conditionOf(testState,testWater)===100&&!!repairOf(testState,testPower),'idle technician starts the next eligible unit');
+ auto(testPower,false);
+ const powerJob=repairOf(testState,testPower)!;
+ advance(testGame,testM,testE,powerJob.ends);
+ testState.condition[roomKey(testPower)]=76;
+ advance(testGame,testM,testE,testE.lastAt+1);
+ check(!repairOf(testState,testPower)&&autoRepairOn(decodeManagement(JSON.parse(JSON.stringify(testM))).resources!,testWater),'disabling automation leaves the current repair running and persists the other setting');
+}
+
+{
+ const testGame=structuredClone(game),testM=structuredClone(m),testB=testGame.building;
+ const testState=testM.resources!;
+ testState.inventory={};
+ testState.shelf={};
+ for(const [type,x] of [['toko2_toko_gim',3],['toko2_toko_ponsel',6],['toko2_toko_buah',9]] as const){
+  check(addRoom(testB,type,x,1).ok,'place store for bulk test '+type);
+ }
+ const testStores=testB.rooms.filter(r=>r.type==='toko2_toko_buah'||r.type==='toko2_toko_gim'||r.type==='toko2_toko_ponsel');
+ const fresh=newManagement();
+ enableResources(fresh,testB);
+ const target=testStores.reduce((n,r)=>n+starterLeft(fresh,r),0);
+ for(const r of testStores)testState.starter[roomKey(r)]=0;
+ const snapshot=()=>simulate(testB,testM);
+ const edit=(op:Record<string,unknown>)=>resourceCommand(testGame,testM,snapshot(),op,now);
+ const plan=()=>stockOrderPlan(testB,testM,snapshot(),testGame.local);
+ check(target>50&&target<=70,'bulk fixture needs more than fifty units before inbound stock');
+ testState.orders.push({id:900,arrives:now+DELIVERY_MS,sku:'apel',quantity:target-50,cost:4});
+ const quote=plan();
+ const balance=testGame.local;
+ check(quote.needed===50&&quote.units===50&&quote.trucks===3&&quote.cargo.length===3,'legacy inbound stock reduces the mixed shipment to 50 units');
+ testState.orders.push({id:901,arrives:now+DELIVERY_MS,sku:'sabun',quantity:1,cost:4});
+ const limited=plan();
+ check(limited.units===40&&limited.trucks===2&&limited.remaining===10,'bulk quote leaves overflow visible when only two trucks are free');
+ testState.orders.pop();
+ check(!edit({action:'orderAllStock',signature:'[]'}).ok&&testGame.local===balance,'server rejects a stale bulk quote without charging');
+ check(edit({action:'orderAllStock',signature:quote.signature}).ok&&testGame.local===balance-quote.cost,'one bulk order charges the confirmed total');
+ check(testState.orders.slice(1).map(shipmentQuantity).join() === '20,20,10'&&testState.orders.some(order=>shipmentCargo(order).length>1),'50 mixed units allocate and fill three trucks together');
+ check(plan().needed===0&&!edit({action:'orderAllStock',signature:quote.signature}).ok,'inbound mixed shipments prevent duplicate orders');
+ const last=testState.orders.at(-1)!;
+ const refund=shipmentCargo(last).reduce((n,item)=>n+item.cost*item.quantity,0);
+ check(edit({action:'cancelStock',id:last.id}).ok&&testGame.local===balance-quote.cost+refund&&plan().needed===10,'canceling one truck only refunds its cargo and restores its unmet stock demand');
+ check(advanceResources(testGame,testM,snapshot(),now+DELIVERY_MS)&&!testState.orders.length,'legacy and mixed cargo unload together');
+ const storage=resourceLayout(testB,testM,snapshot()).storage;
+ const delivered=Object.values(testState.shelf).reduce((n,v)=>n+v,0)+storage.reduce((n,w)=>n+Object.values(testState.inventory[w.key]??{}).reduce((a,v)=>a+v,0),0);
+ check(delivered===target-10,'delivery conserves each shipped unit across shelves and warehouse');
+}
+
 const world=createWorld(now);
 world.centralResources=true;
 check(command(world,'owner',{action:'join',district:0,slot:0,name:'Gedung uji',color:'#b57c78',emblem:'☀'},now).ok,'online member starts with resource management');
 check(!command(world,'owner',{action:'orderStock',sku:'apel',quantity:1},now).ok,'server rejects orders without a completed store');
+const owner=world.members[0];
+owner.game=structuredClone(game);owner.management=structuredClone(m);
+const ownerPower=roomAt(owner.game.building,2,0)!;
+check(command(world,'owner',{action:'setAutoRepair',key:roomKey(ownerPower),enabled:true},now).ok,'server accepts the per-unit setting');
+owner.management.resources!.condition[roomKey(ownerPower)]=76;
+advanceWorld(world,now+1);
+check(!!repairOf(owner.management.resources!,ownerPower),'online world tick dispatches an automatic repair');

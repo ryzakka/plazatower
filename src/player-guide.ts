@@ -19,23 +19,24 @@ export const GUIDE_TOPICS = {
    'Struktur adalah petak lantai permanen. Lantai atas membutuhkan penopang di bawah, sedangkan basement digali dari tingkat terdekat ke permukaan.',
    'Ruangan menempati petak yang sudah selesai. Pilih ruangan, cek ukuran, lalu ketuk lokasi. Jika muncul batas lantai atau riset, penuhi syarat itu terlebih dahulu.',
    'Di konfirmasi, periksa biaya, jumlah pekerja, dan perkiraan waktu. Biaya langsung dibayar dan pekerja terikat sampai proyek selesai atau dibatalkan.',
-   'Cek Proyek konstruksi di panel Bangun. Ruangan yang selesai dibangun baru bisa dipakai jika kebutuhan akses dan utilitasnya terpenuhi. Pembatalan tidak mengembalikan biaya.',
+   'Tarik pegangan di bagian atas panel Bangun untuk memberi lebih banyak ruang pada daftar ruangan. Cek pekerjaan yang sedang berjalan di tab Proyek.',
   ],
  },
  utilities: {
   title:'Kenapa ruangan belum beroperasi?',
   steps:[
    'Ketuk ruangan → Detail untuk membaca statusnya. Cek jalur dari lobi terlebih dulu. Lift dan eskalator membutuhkan listrik.',
-   'Ruang kelistrikan menyediakan slot petugas. Di Kelola → Listrik dan petugas, tempatkan operator pada genset. Di Perairan, tempatkan operator pada pompa. Pompa juga membutuhkan daya dari genset.',
+   'Bangun Ruang kelistrikan dari Bangun → Ruangan → Utilitas dan hubungkan ke lobi. Setiap level aktif menyediakan 2 slot operator dan 1 slot teknisi. Tempatkan operator di Kelola → Listrik untuk genset dan Kelola → Perairan untuk pompa. Pompa juga membutuhkan listrik.',
    'Kapasitas adalah pasokan yang tersedia. Permintaan adalah kebutuhan ruangan yang terjangkau. Jika listrik atau air kurang, lihat prioritas distribusi di Kelola dan kapasitas fasilitas aktif.',
-   'Peralatan kehilangan kondisi saat dipakai. Ketuk unit yang mulai terdegradasi, pilih Perbaiki, lalu cek jumlah teknisi dan biayanya. Di Kebersihan dan Keamanan, tentukan lantai awal dan akhir. Pilih lantai yang sama untuk fokus di satu lantai.',
+   'Hanya genset dan pompa yang aus. Pilih Perbaiki untuk menugaskan teknisi, atau aktifkan Perbaikan otomatis agar teknisi berangkat saat kondisi 80% atau lebih rendah jika teknisi dan saldo tersedia.',
+   'Di Kebersihan dan Keamanan, tentukan lantai awal dan akhir. Pilih lantai yang sama untuk fokus di satu lantai.',
   ],
  },
  stock: {
   title:'Mengisi stok toko yang habis',
   steps:[
    'Stok awal toko hanya tersedia sekali. Setelah habis, toko hanya dapat menjual jika masih ada barang yang cocok di rak atau gudang aktif.',
-   'Bangun loading dock di L1 dan minimal satu gudang. Pastikan keduanya aktif, lalu pilih barang dan jumlah di Kelola → Stok dan logistik.',
+   'Aktifkan loading dock di L1 dan minimal satu gudang. Di Kelola → Stok → Stok habis, pilih Pesan semua dan periksa total barang, biaya, serta jumlah truk. Setiap truk mengangkut hingga 20 unit.',
    'Truk membawa barang ke gudang. Jika gudang atau loading dock berhenti beroperasi, pesanan dapat menunggu bongkar. Toko mengambil barang yang cocok secara otomatis dan menampilkan pemberitahuan pengisian.',
   ],
  },
@@ -44,7 +45,7 @@ export const GUIDE_TOPICS = {
   steps:[
    'Hunian dan transaksi menghasilkan sampah di lantainya. Tempatkan petugas kebersihan pada lantai itu dan sediakan depo aktif dengan ruang yang cukup.',
    'Di Kelola → Sampah dan daur ulang, jadwalkan truk ketika depo berisi sampah. Insinerator dan pusat daur ulang mengolah sampah dari depo saat aktif.',
-   'Jual hasil daur ulang dari depo. Stok di depo aktif juga bisa mengurangi biaya perbaikan fasilitas.',
+   'Jual hasil daur ulang dari depo. Hasil daur ulang juga bisa mengurangi biaya perbaikan genset dan pompa saat depo aktif.',
   ],
  },
  economy: {
