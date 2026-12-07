@@ -109,3 +109,16 @@
  background:#526c57 !important;color:#fff6df;
 }
 #app .panel #catalog [data-room] .money-amount .currency-icon { width:1.25em;height:1.25em; }
+#app .panel .panel-head strong {
+ display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+#app .panel .panel-head .build-resize-caption { font-size:inherit; }
+@media(max-width:600px) {
+ #app.building-open.catalog-open .build-pages,
+ #app.building-open.catalog-open .panel .modes { display:none; }
+ #app.building-open.catalog-open #buildPane { padding-top:.35rem; }
+}
+@media(max-width:360px) {
+ #app .panel .panel-head .build-resize-caption { display:none; }
+ #app .panel .panel-head #buildResize { min-width:40px; }
+}

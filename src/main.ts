@@ -261,6 +261,7 @@ function selectBuildPage(page:BuildPage){
 function showBuildCatalog(open:boolean){
  $('catalogWrap').hidden=!open;
  $('app').classList.toggle('catalog-open',open);
+ $('buildHeading').textContent=open?'Pilih ruangan':'Pembangunan';
  $('toggleCatalog').setAttribute('aria-expanded',String(open));
  $('toggleCatalog').textContent=open?'Tutup daftar':'Pilih ruangan';
  if(!open)$('tools').scrollTop=0;
