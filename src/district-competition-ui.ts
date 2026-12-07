@@ -1,3 +1,4 @@
+import {districtCurrency,formatCurrency} from './currency';
 import type {PublicCompetition} from './competition';
 import {competitiveHistoryPanel,districtChartColors,movementLabel} from './competitive-history-ui';
 import {districtImage} from './immersion-ui';
@@ -102,7 +103,7 @@ export function districtCompetition(comp:PublicCompetition,home:number,now:numbe
    const th=make('th',DISTRICTS[id].name);th.scope='col';
    th.style.borderBottomColor=districtChartColors[id];head.append(th);
   }
-  const getRate=(id:number)=>{const rate=comp.skyline.find(x=>x.district===id)?.rate;return rate?`1 G = ${fmt(rate)} L`:'—';};
+  const getRate=(id:number)=>{const rate=comp.skyline.find(x=>x.district===id)?.rate;return rate?`1 G = ${formatCurrency(rate,districtCurrency(id))}`:'—';};
   const rows=[
    ['Skor musim',fmt(left.seasonal),fmt(right.seasonal)],
    ['Skor keseluruhan',fmt(left.overall),fmt(right.overall)],
@@ -115,7 +116,7 @@ export function districtCompetition(comp:PublicCompetition,home:number,now:numbe
    const tr=body.insertRow(),th=make('th',name);th.scope='row';tr.append(th);
    tr.insertCell().textContent=a;tr.insertCell().textContent=b;
   }
-  comparison.append(table,make('small','Semakin sedikit L per G, semakin kuat Lokal.'));
+  comparison.append(table,make('small','Semakin sedikit unit mata uang distrik per G, semakin kuat kursnya.'));
  }
  return {root,select(district:number){selected=district;if(district===home)comparing=false;render();}};
 }

@@ -160,7 +160,7 @@ export function competitiveHistoryPanel(history:readonly Observation[],season:nu
   if(picture)chartWrap.append(picture.svg);
   else chartWrap.append(create('p','Belum ada catatan untuk ukuran ini.','history-note'));
   summary.append(time,legend);
-  const note=metric==='local'?'Nilai 100 L dalam G sebelum biaya. Angka lebih tinggi berarti Lokal lebih kuat.'
+  const note=metric==='local'?'Nilai 100 unit mata uang masing-masing distrik dalam G sebelum biaya.'
    :metric==='rank'?'Peringkat keseluruhan, dengan #1 di atas.':`${samples.length} catatan · waktu perangkat`;
   content.append(chartWrap,slider,summary,create('p',note,'history-note'));
   const remembered=samples.findIndex(s=>s.at===inspectedAt);

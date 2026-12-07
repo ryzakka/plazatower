@@ -1,3 +1,4 @@
+import {ownCurrency} from './currency-ui';
 import {buildingEffects,gameIcon,gameImage,type GameIcon} from './building-ui';
 import {openGuide} from './player-guide';
 import {accessCells,floorName,key as cellKey,type Building,type Room} from './building';
@@ -104,7 +105,7 @@ function roomCard(r:Room,c:Controls){
  const operations=element('div',undefined,'resource-actions');
  operations.append(
   button(config.off?'Aktifkan':'Nonaktifkan',()=>c.toggleRoom(r)),
-  button(config.level===3?'Level maksimum':`Tingkatkan · L ${fmt(cost)}`,()=>c.upgradeRoom(r),config.level===3||c.balance<cost),
+  button(config.level===3?'Level maksimum':`Tingkatkan · ${ownCurrency().code} ${fmt(cost)}`,()=>c.upgradeRoom(r),config.level===3||c.balance<cost),
  );
  settings.append(operations);
  card.append(settings);
@@ -146,7 +147,7 @@ export function maintenanceStatus(m:Management,r:Room){
 export function repairAction(r:Room,c:View&Pick<Controls,'openRepair'>,compact=false){
  const quote=repairQuote(c.building,c.management,c.snapshot,r);
  if(!quote)return;
- const control=button(compact?'Perbaiki':`Perbaiki · ${quote.technicians} teknisi · L ${fmt(quote.cost)}`,()=>c.openRepair(r));
+ const control=button(compact?'Perbaiki':`Perbaiki · ${quote.technicians} teknisi · ${ownCurrency().code} ${fmt(quote.cost)}`,()=>c.openRepair(r));
  control.classList.add('resource-repair');
  control.dataset.focusKey=`${resourceKey(r)}:repair`;
  control.prepend(gameIcon('technician'));
@@ -453,7 +454,7 @@ function appendStockNeeds(body:HTMLElement,c:Controls){
   review.dataset.disclosure='bulk-review';
   review.append(element('summary','Pesan semua'),line('Pengiriman',`${plan.trucks} truk · ${fmt(plan.units)} unit`));
   for(const item of plan.cargo)review.append(line(productLabel(item.sku),`${fmt(item.quantity)} unit`));
-  review.append(line('Total',`L ${fmt(plan.cost)}`));
+  review.append(line('Total',`${ownCurrency().code} ${fmt(plan.cost)}`));
   if(plan.remaining)review.append(element('p',`${fmt(plan.remaining)} unit masih dibutuhkan. Pesanan ini memakai slot, ruang gudang, dan saldo yang tersedia.`,'manage-note'));
   const confirm=button('Konfirmasi pesanan',async()=>{
    confirm.disabled=true;
@@ -524,7 +525,7 @@ function appendStock(body:HTMLElement,rooms:Room[],c:Controls,refresh:()=>void){
   const select=element('select');
   select.setAttribute('aria-label','Barang');
   for(const item of products){
-   const option=element('option',`${item.label} · L ${fmt(item.price)} / unit`);
+   const option=element('option',`${item.label} · ${ownCurrency().code} ${fmt(item.price)} / unit`);
    option.value=item.id;
    select.append(option);
   }
@@ -545,7 +546,7 @@ function appendStock(body:HTMLElement,rooms:Room[],c:Controls,refresh:()=>void){
   const update=()=>{
    const cost=(products.find(p=>p.id===select.value)?.price??0)*Number(quantity.value);
    const trucks=Math.ceil(Number(quantity.value)/TRUCK_CAPACITY);
-   quote.textContent=`${trucks} truk · L ${fmt(cost)}`;
+   quote.textContent=`${trucks} truk · ${ownCurrency().code} ${fmt(cost)}`;
    submit.disabled=!limit||cost>c.balance||!quantity.validity.valid||!quantity.value;
   };
   quantity.oninput=update;
@@ -607,7 +608,7 @@ function appendWaste(body:HTMLElement,rooms:Room[],c:Controls){
  if(state.lastHaul)body.append(line('Pengangkutan terakhir',`${state.lastHaul} unit`));
  if(rooms.some(r=>r.type===RECYCLER)||state.recycled){
   body.append(line('Hasil daur ulang',`${fmt(state.recycled)} unit`));
-  actions.append(button(`Jual hasil · L ${fmt(state.recycled*RECYCLED_PRICE)}`,()=>c.dispatch({action:'sellRecycled'}),!wasteCapacity||!state.recycled));
+  actions.append(button(`Jual hasil · ${ownCurrency().code} ${fmt(state.recycled*RECYCLED_PRICE)}`,()=>c.dispatch({action:'sellRecycled'}),!wasteCapacity||!state.recycled));
   if(state.recycled)body.append(element('p','Hasil daur ulang dari depo aktif otomatis membantu mengurangi biaya saat kamu memperbaiki unit.','manage-note'));
  }
  body.append(actions,cards,guide);

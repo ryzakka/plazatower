@@ -1,3 +1,4 @@
+import {ownCurrency} from './currency-ui';
 import {DEFAULT_MOBILITY,filterMobilityRoutes,type MobilityDirection,type MobilityFilter,type MobilityRoom,type MobilityDay,type MobilityRoute,type MobilityPolicy,type MobilityGroup} from './district-mobility';
 import {roomType} from './catalog';
 import {profile,DAY} from './economy';
@@ -113,7 +114,7 @@ export function mountDistrictTraffic(input:TrafficInput){
   close.setAttribute('aria-label','Tutup rincian rute');
   head.append(make('strong','',`${g.icon} ${g.name}`),close);
   info.append(head,make('h3','traffic-route-name',routeName(r)),
-   make('p','',`${fmt(r.count)} ${unit(r.group)}${r.group==='work'?'':` · L ${fmt(r.value)} omzet`}`));
+   make('p','',`${fmt(r.count)} ${unit(r.group)}${r.group==='work'?'':` · ${ownCurrency().code} ${fmt(r.value)} omzet`}`));
   const actions=make('div','traffic-info-actions');
   actions.append(btn('Lihat rute di peta',()=>showOnMap(r)));
   if(r.from!==r.to)actions.append(btn('Ke asal',()=>showOnMap(r,'from')),btn('Ke tujuan',()=>showOnMap(r,'to')));
@@ -129,7 +130,7 @@ export function mountDistrictTraffic(input:TrafficInput){
    const rooms=make('ul','traffic-destinations');
    for(const dest of r.destinations){
     const row=make('li');
-    row.append(make('strong','',roomName(dest.room)),make('span','',`${fmt(dest.count)} ${unit(r.group)}${r.group==='work'?'':` · L ${fmt(dest.value)}`}`));
+    row.append(make('strong','',roomName(dest.room)),make('span','',`${fmt(dest.count)} ${unit(r.group)}${r.group==='work'?'':` · ${ownCurrency().code} ${fmt(dest.value)}`}`));
     rooms.append(row);
    }
    info.append(heading,rooms);
@@ -151,7 +152,7 @@ export function mountDistrictTraffic(input:TrafficInput){
    :'Kunjungan dihitung dari transaksi. Asal gedung diperkirakan dari pola belanja distrik.';
   info.append(make('small','traffic-muted',note));
  };
- function drawRoutes(){svg?.remove();svg=null;if(pref.mode==='normal'&&!pref.selected)return;const ns='http://www.w3.org/2000/svg';svg=document.createElementNS(ns,'svg');svg.classList.add('traffic-lines');svg.setAttribute('aria-hidden','true');const routes=filteredRoutes().filter(r=>r.from!==r.to&&point(r,'from')&&point(r,'to')&&(pref.mode!=='economy'||r.value>0));const chosen=routes.find(r=>key(r)===pref.selected);const ranked=[...routes].sort((a,b)=>(pref.mode==='economy'?b.value-a.value:b.count-a.count)).slice(0,12);const show=pref.mode==='normal'?(chosen?[chosen]:[]):chosen&&!ranked.includes(chosen)?[...ranked.slice(0,11),chosen]:ranked;const streetY=street.offsetTop;show.forEach((r,i)=>{const a=point(r,'from')!,b=point(r,'to')!,y=streetY+9+i%4*7,g=groups[r.group];const selected=key(r)===pref.selected;const path=document.createElementNS(ns,'path');path.setAttribute('d',`M${a.x} ${a.y} V${y} H${b.x} V${b.y}`);path.setAttribute('stroke',g.color);path.setAttribute('stroke-width',selected?'3':'1.7');path.setAttribute('stroke-dasharray',selected?'':'5 4');path.setAttribute('opacity',selected?'1':'.72');path.setAttribute('fill','none');svg!.append(path);const arrow=document.createElementNS(ns,'path');const mid=(a.x+b.x)/2,dir=Math.sign(b.x-a.x)||1;arrow.setAttribute('d',`M${mid-5*dir} ${y-4} L${mid+4*dir} ${y} L${mid-5*dir} ${y+4} Z`);arrow.setAttribute('fill',g.color);svg!.append(arrow);const t=document.createElementNS(ns,'text');t.setAttribute('x',String(mid));t.setAttribute('y',String(y-5));t.setAttribute('text-anchor','middle');t.setAttribute('fill','#fff7e2');t.setAttribute('stroke','#343b3b');t.setAttribute('stroke-width','2');t.setAttribute('paint-order','stroke');t.textContent=pref.mode==='economy'?`L ${fmt(r.value)}`:fmt(r.count);svg!.append(t);});layer.prepend(svg);}
+ function drawRoutes(){svg?.remove();svg=null;if(pref.mode==='normal'&&!pref.selected)return;const ns='http://www.w3.org/2000/svg';svg=document.createElementNS(ns,'svg');svg.classList.add('traffic-lines');svg.setAttribute('aria-hidden','true');const routes=filteredRoutes().filter(r=>r.from!==r.to&&point(r,'from')&&point(r,'to')&&(pref.mode!=='economy'||r.value>0));const chosen=routes.find(r=>key(r)===pref.selected);const ranked=[...routes].sort((a,b)=>(pref.mode==='economy'?b.value-a.value:b.count-a.count)).slice(0,12);const show=pref.mode==='normal'?(chosen?[chosen]:[]):chosen&&!ranked.includes(chosen)?[...ranked.slice(0,11),chosen]:ranked;const streetY=street.offsetTop;show.forEach((r,i)=>{const a=point(r,'from')!,b=point(r,'to')!,y=streetY+9+i%4*7,g=groups[r.group];const selected=key(r)===pref.selected;const path=document.createElementNS(ns,'path');path.setAttribute('d',`M${a.x} ${a.y} V${y} H${b.x} V${b.y}`);path.setAttribute('stroke',g.color);path.setAttribute('stroke-width',selected?'3':'1.7');path.setAttribute('stroke-dasharray',selected?'':'5 4');path.setAttribute('opacity',selected?'1':'.72');path.setAttribute('fill','none');svg!.append(path);const arrow=document.createElementNS(ns,'path');const mid=(a.x+b.x)/2,dir=Math.sign(b.x-a.x)||1;arrow.setAttribute('d',`M${mid-5*dir} ${y-4} ${ownCurrency().code}${mid+4*dir} ${y} ${ownCurrency().code}${mid-5*dir} ${y+4} Z`);arrow.setAttribute('fill',g.color);svg!.append(arrow);const t=document.createElementNS(ns,'text');t.setAttribute('x',String(mid));t.setAttribute('y',String(y-5));t.setAttribute('text-anchor','middle');t.setAttribute('fill','#fff7e2');t.setAttribute('stroke','#343b3b');t.setAttribute('stroke-width','2');t.setAttribute('paint-order','stroke');t.textContent=pref.mode==='economy'?`${ownCurrency().code} ${fmt(r.value)}`:fmt(r.count);svg!.append(t);});layer.prepend(svg);}
  function animate(){if(disposed||!strip.isConnected||strip.closest<HTMLElement>('#worldOverlay')?.hidden){disposed=true;return;}if(document.hidden){raf=requestAnimationFrame(animate);return;}if(scene.clientWidth!==layoutWidth||scene.clientHeight!==layoutHeight){measure();drawRoutes();}const now=Date.now();const hour=input.nextAt?hourAt(input.nextAt,now,input.dayLengthMs??DAY):((now%DAY)+DAY)%DAY/DAY*24;const sec=now/1000;const streetY=street.offsetTop;let tracked=false;for(const a of agents){const from=point(a.route,'from'),to=point(a.route,'to');if(!from||!to){a.el.style.visibility='hidden';continue;}const room=roomType(a.route.sample.type);if(!room){a.el.style.visibility='hidden';continue;}const p=profile(room),duration=Math.max(3,Math.min(19,Math.abs(to.x-from.x)/40+2)),lane=streetY+(9+(a.index%3)*4)*spriteSize/32;const cycle=2*duration+8+((a.index*17)%11);let elapsed=((sec+a.index*13.37)%cycle+cycle)%cycle;const opening=(hour-p.start+24)%24;let allowed=opening<p.hours;let returning=false;
  if(a.route.group==='work'){const toStart=((hour-p.start+24+1)%24);const toEnd=((hour-(p.start+p.hours)+24+1)%24);allowed=toStart<2.1||toEnd<2.1;returning=toEnd<2.1&&!(toStart<2.1);elapsed=((sec+a.index*13.37)%(duration+5)+(duration+5))%(duration+5);if(elapsed>=duration)allowed=false;}else if(!allowed&&opening<p.hours+1){allowed=true;elapsed=duration+8+((a.index*17)%11)+elapsed%(duration);}
  if(!allowed){a.el.style.visibility='hidden';continue;}const wait=8+((a.index*17)%11);if(a.route.group!=='work'){if(elapsed>=duration&&elapsed<duration+wait){a.el.style.visibility='hidden';continue;}returning=elapsed>=duration+wait;if(returning)elapsed-=duration+wait;}
@@ -209,7 +210,7 @@ export function mountDistrictTraffic(input:TrafficInput){
   const metrics=make('div','traffic-metrics');
   const grouping=filterMobilityRoutes(currentRoutes(),{...f,direction:'all'});
   const measure=(rows:MobilityRoute[])=>pref.mode==='economy'?rows.reduce((n,r)=>n+r.value,0):count(rows);
-  const format=(n:number)=>pref.mode==='economy'?`L ${fmt(n)}`:fmt(n);
+  const format=(n:number)=>pref.mode==='economy'?`${ownCurrency().code} ${fmt(n)}`:fmt(n);
   for(const [direction,caption] of directions.filter(([d])=>d!=='all')){
    const metric=make('div');
    metric.append(make('small','',caption),make('strong','',format(measure(filterMobilityRoutes(grouping,{...f,direction})))));
