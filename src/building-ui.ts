@@ -25,7 +25,8 @@ const icons={
  settings:ui+'navigasi/pengaturan.png',
  truck:hud+'jam.png',
  recycle:hud+'daur_ulang.png',
- money:hud+'mata_uang_lokal.png',
+ money:'currency/finance/wallet.png',
+ tax:'currency/finance/tax.png',
  district:'paket_ui_apartemen_jilid4/ikon/distrik.png',
  globe:'paket_ui_apartemen_jilid4/ikon/globe.png',
 };

@@ -1,3 +1,4 @@
+import {districtCurrency,formatCurrency} from './currency';
 import {PROJECTS,PROJECT_DESIGNS,PROJECT_VALUE_SCALE,PROJECT_VOTE_MS,projectDefinition,projectDesign,projectTarget,publicProject,type Project} from './district-projects';
 export {PROJECTS} from './district-projects';
 export type {Project} from './district-projects';
@@ -209,11 +210,11 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number):
  else if(a==='upgrade'&&r&&g.local>=0)result=upgrade(g,m,r);
  else if(a==='setTransportRole'&&r&&!e.bankrupt)result=setTransportRole(g,m,e.activity,r,op.role,op.expected);
  else if(a==='toggle'&&r&&canToggle(r)){toggle(m,r);result=yes;}
- else if(a==='price'&&r&&integer(op.value))result=setPrice(e,m,r,Number(op.value));
+ else if(a==='price'&&r&&integer(op.value))result=setPrice(e,m,r,Number(op.value),districtCurrency(p.district));
  else if(a==='priority'&&Array.isArray(op.value)&&op.value.length===4&&new Set(op.value).size===4&&op.value.every(v=>PRIORITIES.includes(v as Priority))){m.priority=op.value as Priority[];result=yes;}
  else if(a==='floor'&&integer(op.f)&&Number(op.f)>=-5&&Number(op.f)<=49&&validText(op.value,0,40)){m.floorNames[String(op.f)]=String(op.value).trim();result=yes;}
  else if(a==='exchange'&&(op.direction==='LG'||op.direction==='GL')&&integer(op.amount)){e.rate=refreshDistrictRate(w,p.district);if(op.expectedRate!==e.rate||op.expectedOutput!==exchangeQuote(e,op.direction,Number(op.amount)))return no('Kurs telah berubah. Periksa hasil konversi terbaru.');result=exchange(g,e,op.direction,Number(op.amount),now);}
- else if(a==='transfer'&&integer(op.amount)&&Number(op.amount)>0){const recipient=active(w,p.district).find(x=>x.id===op.to&&x.id!==id),n=Number(op.amount);if(!recipient||blockedPair(w,id,recipient.id)||g.local<n||p.sent+n>transferLimit(p)||!Number.isSafeInteger(recipient.game.local+n))return no('Transfer tidak valid, saldo atau kuota kurang.');g.local-=n;p.sent+=n;recipient.game.local+=n;updateDebt(recipient.game,recipient.economy,now);pushNotice(w,recipient.id,`Transfer diterima: ${n} L dari ${p.identity.name}.`,now);pushNotice(w,id,`Transfer terkirim: ${n} L ke ${recipient.identity.name}.`,now);result=yes;}
+ else if(a==='transfer'&&integer(op.amount)&&Number(op.amount)>0){const recipient=active(w,p.district).find(x=>x.id===op.to&&x.id!==id),n=Number(op.amount);if(!recipient||blockedPair(w,id,recipient.id)||g.local<n||p.sent+n>transferLimit(p)||!Number.isSafeInteger(recipient.game.local+n))return no('Transfer tidak valid, saldo atau kuota kurang.');g.local-=n;p.sent+=n;recipient.game.local+=n;updateDebt(recipient.game,recipient.economy,now);const amount=formatCurrency(n,districtCurrency(p.district));pushNotice(w,recipient.id,`Transfer diterima: ${amount} dari ${p.identity.name}.`,now);pushNotice(w,id,`Transfer terkirim: ${amount} ke ${recipient.identity.name}.`,now);result=yes;}
  else if(a==='research'&&typeof op.id==='string'&&g.local>=0){const q=researchQuote(p,op.id,w.districts[p.district]);if(!q||p.researchJob||g.local<q.cost)return no('Riset tidak tersedia, sedang berjalan, atau saldo kurang.');g.local-=q.cost;p.researchJob={id:op.id,cost:q.cost,ends:now+q.seconds*1000};result=yes;}
  else if(a==='researchFinish'&&p.researchJob){const cost=Math.max(1,Math.ceil((p.researchJob.ends-now)/60000)*2);if(e.global<cost||op.expectedGlobal!==cost)return no('Saldo Global kurang atau biaya telah berubah.');e.global-=cost;p.researchJob.ends=now;finalize(w,p,now);result=yes;}
  else if(a==='openProjectVote'||a==='voteProject'||a==='contributeLocalProject'){
@@ -236,7 +237,7 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number):
     return no('Periksa desain terpilih, sisa target, dan saldo Lokal.');
    g.local-=n;c.fundedLocal+=n;p.contribution+=n/PROJECT_VALUE_SCALE;
    addContribution(w,p,project.id,n,true);
-   pushNotice(w,id,`Urun daya L ${n} untuk ${projectDesign(def.id,c.variant)!.name} tercatat.`,now);
+   pushNotice(w,id,`Urun daya ${formatCurrency(n,districtCurrency(p.district))} untuk ${projectDesign(def.id,c.variant)!.name} tercatat.`,now);
    if(c.fundedLocal===target)project.ends=now+def.seconds*1000;
   }
   result=yes;

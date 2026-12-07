@@ -1,3 +1,4 @@
+import {districtCurrency,formatCurrency} from './currency';
 import {gameIcon,gameImage,type GameIcon} from './building-ui';
 import {PROJECTS,PROJECT_VALUE_SCALE,PROJECT_DESIGNS,describeDesign,projectDesign,projectTarget,type ProjectKind} from './district-projects';
 import {avatar} from './player-identity-ui';
@@ -57,6 +58,7 @@ let selected:ProjectKind='monument';
 export function selectDistrictProject(kind?:ProjectKind){if(kind)selected=kind;}
 export function renderDistrictProjects(root:HTMLElement,view:Projection,dispatch:Dispatch){
  const member=view.me!;
+ const currency=districtCurrency(member.district),money=(n:number)=>formatCurrency(n,currency);
  const def=PROJECTS.find(p=>p.id===selected)!;
  const project=view.projects.find(p=>p.id===selected);
  const nav=make('nav',undefined,'campaign-nav');
@@ -86,7 +88,7 @@ export function renderDistrictProjects(root:HTMLElement,view:Projection,dispatch
  if(state==='idle'||state==='voting'){
   if(state==='idle'){
    box.append(make('p','Pilih desain untuk membuka voting distrik selama 5 menit. Jika seri, pilihan pertama di daftar menang.','manage-note'));
-   if(project.funded)box.append(make('p',`Dana sebelumnya setara L ${fmt(funded)} dan masuk ke target ini.`,'manage-note'));
+   if(project.funded)box.append(make('p',`Dana sebelumnya setara ${money(funded)} dan masuk ke target ini.`,'manage-note'));
   }else{
    const timer=make('strong',timeLabel(project.voteEnds!-view.now),'campaign-clock');
    timer.dataset.campaignEnds=String(project.voteEnds);timer.dataset.campaignCaption='Voting';
@@ -94,7 +96,7 @@ export function renderDistrictProjects(root:HTMLElement,view:Projection,dispatch
    const votes=Object.values(project.tally??{}).reduce((n,total)=>n+total,0);
    box.append(timer,make('p',`${fmt(votes)} suara · Pilihan bisa diubah sampai voting ditutup.`,'manage-note'));
   }
-  box.append(make('p',`Target urun daya L ${fmt(target)}`,'campaign-target'));
+  box.append(make('p',`Target urun daya ${money(target)}`,'campaign-target'));
   const grid=make('div',undefined,'campaign-designs');
   for(const design of PROJECT_DESIGNS[def.id]){
    const item=make('article',undefined,'campaign-design');
@@ -129,7 +131,7 @@ export function renderDistrictProjects(root:HTMLElement,view:Projection,dispatch
  }
  const meter=make('progress');meter.max=target;meter.value=project.complete?target:funded;
  meter.setAttribute('aria-label',`Dana terkumpul untuk ${def.name}`);
- data.append(meter,make('strong',`L ${fmt(funded)} / ${fmt(target)}`));
+ data.append(meter,make('strong',`${money(funded)} / ${fmt(target)}`));
  if(state==='complete')data.append(make('p','Selesai · manfaat aktif untuk distrik.'));
  if(state==='building'){
   const timer=make('p',`Pembangunan · ${timeLabel(project.ends!-view.now)}`,'campaign-clock');
@@ -139,7 +141,7 @@ export function renderDistrictProjects(root:HTMLElement,view:Projection,dispatch
  if(state==='funding'){
   const left=Math.max(0,target-funded),max=Math.max(0,Math.min(left,member.game.local));
   const form=make('form',undefined,'campaign-form');
-  const label=make('label','Jumlah Lokal');
+  const label=make('label','Jumlah '+currency.code);
   const input=make('input');input.type='number';input.min='1';input.max=String(max);input.step='1';input.required=true;input.disabled=!max;
   input.value=max?String(Math.min(max,1000)):'';
   label.append(input);
@@ -150,7 +152,7 @@ export function renderDistrictProjects(root:HTMLElement,view:Projection,dispatch
    if(!Number.isSafeInteger(amount)||amount<1||amount>max)return;
    void send({action:'contributeLocalProject',amount,variant:variant?.id},submit);
   };
-  const rest=make('p',`Sisa target L ${fmt(left)} · Saldo Anda L ${fmt(member.game.local)}`,'manage-note');
+  const rest=make('p',`Sisa target ${money(left)} · Saldo Anda ${money(member.game.local)}`,'manage-note');
   form.append(label,submit);box.append(rest,form,status);
  }
  if(project.contributors.length){
@@ -158,7 +160,7 @@ export function renderDistrictProjects(root:HTMLElement,view:Projection,dispatch
   contributors.append(make('summary',`Kontributor · ${fmt(project.contributors.length)} pemain`));
   for(const person of project.contributors){
    const row=make('div',undefined,'release-contributor');
-   const amount=[person.localAmount?`L ${fmt(person.localAmount)}`:'',person.amount?`G ${fmt(person.amount)} sebelumnya`:''].filter(Boolean).join(' · ');
+   const amount=[person.localAmount?money(person.localAmount):'',person.amount?`G ${fmt(person.amount)} sebelumnya`:''].filter(Boolean).join(' · ');
    row.append(avatar(person.playerProfile),make('span',person.name),make('strong',amount));
    contributors.append(row);
   }

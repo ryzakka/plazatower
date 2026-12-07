@@ -1,3 +1,5 @@
+import {districtCurrency,formatCurrency} from './currency';
+import {localMoney,moneyIcon} from './currency-ui';
 import {projectDesign,projectTarget} from './district-projects';
 import {floorName,type Building,type Room} from './building';
 import {roomType} from './catalog';
@@ -17,7 +19,7 @@ const node=<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string,classes?:s
  return el;
 };
 const fmt=(n:number)=>n.toLocaleString('id-ID',{maximumFractionDigits:1});
-const money=(n:number)=>`L ${fmt(n)}`;
+const money=localMoney;
 const location=(r:Room)=>`${floorName(r.f)} · Blok ${r.x+1}`;
 function heading(title:string,icon:GameIcon,tag:'h2'|'h3'='h2'){
  const head=node(tag,undefined,'statistics-heading');
@@ -141,6 +143,7 @@ export function renderBuildingStatistics(root:HTMLElement,c:BuildingData){
   button('Lihat pegawai',c.openPeople,'operator'));
  if(c.economy.bankrupt)people.append(node('p','Operasional gedung berhenti.','manage-note'));
  const revenue=section('Usaha & keuangan',day?`Hari virtual terakhir · H${day.day}`:'Menunggu laporan hari virtual pertama','money');
+ revenue.querySelector('h2 img')?.replaceWith(moneyIcon('currency/finance/report.png'));
  if(day){
   const sold=Object.entries(day.rooms).reduce((count,[key,entry])=>{
    const type=roomType(key.split(':')[2]);
@@ -148,7 +151,7 @@ export function renderBuildingStatistics(root:HTMLElement,c:BuildingData){
   },0);
   revenue.append(pair('Penjualan toko dan usaha',fmt(sold),'business'),pair('Pendapatan kotor',money(day.income)),
    pair('Biaya operasional',money(day.expenses)),pair('Termasuk utilitas',money(day.utility)),
-   pair('Termasuk relaksasi',money(day.relaxation)),pair('Pajak',money(day.tax)),pair('Laba bersih',money(day.net)),
+   pair('Termasuk relaksasi',money(day.relaxation)),pair('Pajak',money(day.tax),'tax'),pair('Laba bersih',money(day.net)),
    pair('Kepuasan penghuni',day.satisfaction+'%','relax'));
   const spending=day.districtConsumption;
   if(spending){
@@ -180,7 +183,7 @@ export function renderBuildingStatistics(root:HTMLElement,c:BuildingData){
 }
 
 export function renderDistrictStatistics(root:HTMLElement,v:Projection|null,district:number,canShowFlows:boolean){
- const region=DISTRICTS[district];
+ const region=DISTRICTS[district],currency=districtCurrency(district);
  const own=v?.me?.district===district;
  const ranked=v?.competition?.districts.find(d=>d.district===district);
  const skyline=v?.competition?.skyline.find(d=>d.district===district);
@@ -192,7 +195,7 @@ export function renderDistrictStatistics(root:HTMLElement,v:Projection|null,dist
  }
  const population=labor?.reduce((n,x)=>n+x.population,0)??ranked?.values.population??0;
  summary.append(pair('Gedung aktif',`${v.districts[district].count} / 10`),pair('Penduduk',`${fmt(population)} jiwa`,'operator'),
-  pair('Tinggi total',`${fmt(ranked?.values.height??0)} lantai`),pair('Kurs saat ini',own||skyline?`1 G = ${fmt(own?v.rate:skyline!.rate)} L`:'—','money'),
+  pair('Tinggi total',`${fmt(ranked?.values.height??0)} lantai`),pair('Kurs saat ini',own||skyline?`1 G = ${formatCurrency(own?v.rate:skyline!.rate,currency)}`:'—','money'),
   pair('Proyek selesai',`${skyline?.completed.length??0} / ${PROJECTS.length}`,'build'));
  const projects=detail('Status proyek distrik','build');
  const states=own?v.projects:v.visitDistrict?.id===district?v.visitDistrict.projects:[];
@@ -200,7 +203,7 @@ export function renderDistrictStatistics(root:HTMLElement,v:Projection|null,dist
   const state=states.find(x=>x.id===def.id);
   const design=projectDesign(def.id,state?.variant);
   const status=state?.complete||skyline?.completed.includes(def.id)?'Selesai':state?.ends?'Sedang dibangun':
-   design?`L ${fmt(state?.fundedLocal??0)} / ${fmt(projectTarget(def.id))}`:state?.voteEnds?'Voting':'Belum dimulai';
+   design?`${formatCurrency(state?.fundedLocal??0,currency)} / ${fmt(projectTarget(def.id))}`:state?.voteEnds?'Voting':'Belum dimulai';
   projects.append(pair(design?.name??def.name,status));
  }
  summary.append(projects);
