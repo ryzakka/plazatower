@@ -1,3 +1,5 @@
+import {renderFinance} from './finance-ui';
+import {renderTopUp} from './currency-top-up-ui';
 import {districtCurrency,formatCurrency,GLOBAL_CURRENCY} from './currency';
 import {renderCurrencyExchange} from './currency-exchange-ui';
 import {globalMoney,localMoney,ownCurrency,saleIndicator,setCurrencyDistrict,setHudMoney} from './currency-ui';
@@ -1096,10 +1098,11 @@ function dailyFeedback(previousDay:number,previousAt:number|undefined,previousCr
  if(economy.day>previousDay&&economy.report){const r=economy.report,body=$('dailyRecapBody');$('dailyRecapTitle').textContent=`Hari ${r.day} selesai`;body.replaceChildren(row('Omzet hari ini',`+${ownCurrency().code} ${fmt(r.income)}`),row('Biaya operasional & utilitas',`−${ownCurrency().code} ${fmt(r.expenses)}`),row('Pajak',`−${ownCurrency().code} ${fmt(r.tax)}`),row('Laba bersih',`${r.net>=0?'+':'−'}${ownCurrency().code} ${fmt(Math.abs(r.net))}`),row('Saldo sekarang',`${localMoney(game.local)}`),el('small','Penjualan hari berjalan masuk saat transaksi diproses. Sewa, biaya dan pajak diselesaikan pada penutupan hari.'));if(economy.day-previousDay>1)body.prepend(el('small',`${economy.day-previousDay} hari diselesaikan · rekap hari terakhir.`));$('dailyRecap').hidden=false;}
  const live=economy.liveDay,delta=live&&live.at===previousAt?live.credited-previousCredit:0;if(delta>0&&!visitor){const pulse=$('salePulse');saleIndicator(pulse,delta);pulse.hidden=false;clearTimeout(salePulseTimer);salePulseTimer=setTimeout(()=>pulse.hidden=true,2800);}
 }
+$('dailyRecapFinance').onclick=()=>{$('dailyRecap').hidden=true;openStatistics('finance');};
 $('dailyRecapClose').onclick=$('dailyRecapOk').onclick=()=>{$('dailyRecap').hidden=true;};
 function updateEconomyHud(){const now=Date.now();setHudMoney($('globalStat'),economy.global,GLOBAL_CURRENCY);$('populationStat').textContent=`${fmt(economy.bankrupt?0:economy.liveDay?.report.population??economy.report?.population??0)} jiwa`;$('dayStat').textContent=`H${economy.day+1} · ${Math.floor(Math.max(0,Math.ceil((economy.nextAt-now)/1000))/60)}:${String(Math.max(0,Math.ceil((economy.nextAt-now)/1000))%60).padStart(2,'0')}`;$('debtStat').hidden=!(economy.bankrupt||economy.negativeSince!==null);$('debtStat').textContent=economy.bankrupt?'BANGKRUT':`Defisit · ${Math.max(0,Math.ceil((INSOLVENCY-(now-(economy.negativeSince??now)))/3600000))} jam tersisa`;if(economy.bankrupt)$('dayStat').textContent='Operasi berhenti';}
 function appendRoomEconomy(root:HTMLElement,r:Room){const t=roomType(r.type)!;const q=priceBounds(t,setting(management,r).level);const d=economy.report?.rooms[roomKey(r)];roomAdvice(root,t,snapshot.rooms.get(roomKey(r)),d,economy);if(t.kind==='business'&&!profile(t).office){root.append(action('Lihat persaingan kategori ini',()=>{selectMarketGroup(profile(t).group);$<HTMLDialogElement>('roomInfo').close();openEconomy('competition');}));}root.append(el('h3','Ekonomi ruangan'),row('Kategori',t.kind==='housing'?'Hunian':profile(t).office?'Sewa kantor':LABELS[profile(t).group]),row('Jam operasional',`${String(profile(t).start).padStart(2,'0')}.00 – ${String((profile(t).start+profile(t).hours)%24).padStart(2,'0')}.00 (${profile(t).hours} jam)`),row('Profil operasional',t.kind==='housing'?'Sewa hunian':profile(t).label),row('Pekerja dasar',String(t.kind==='housing'?0:profile(t).staff*t.width)));const pr=profile(t);if(t.kind==='housing'){root.append(row('Kapasitas hunian bintang 1',String(pr.housing)),row('Komposisi awal (dasar/menengah/premium)',housingMix(t).join(' / ')+' %'));}else{root.append(row('Kapasitas nominal sebelum penyesuaian',String(pr.capacity*t.width)),row('Harga dasar layanan',`${ownCurrency().code} ${fmt(pr.price)}`),row('Biaya tetap dasar/hari',`${ownCurrency().code} ${fmt(pr.fixed*t.width)}`),row('Biaya variabel',`${Math.round(pr.variable*100)}% pendapatan`),row('Listrik / air dasar',`${pr.power*t.width} / ${pr.water*t.width}`));}if(d){root.append(row(t.kind==='housing'?'Penghuni / kapasitas':'Transaksi / kapasitas efektif',t.kind==='housing'?`${d.occupants} / ${d.capacity}`:`${d.sold} / ${d.capacity}`),row('Pekerja / lowongan',`${d.staff} / ${d.jobs}`),row('Produktivitas',`${d.productivity}%`),row('Pendapatan hari terakhir',`${ownCurrency().code} ${fmt(d.revenue)}`),row('Biaya langsung hari terakhir',`${ownCurrency().code} ${fmt(d.expense)}`));}else root.append(el('p','Belum ada laporan hari virtual untuk ruangan ini.','manage-note'));const wrap=el('div',undefined,'price-form');const input=document.createElement('input');input.type='number';input.min=String(q.min);input.max=String(q.max);input.step='1';input.value=String(price(economy,management,r));input.setAttribute('aria-label','Harga dalam '+ownCurrency().code);input.disabled=blocked||economy.bankrupt;wrap.append(el('label',`${t.kind==='housing'?'Sewa per penghuni / hari':'Harga per transaksi'} · ${q.min}–${q.max} ${ownCurrency().code}`),input,action('Simpan harga',()=>{const val=Number(input.value);tick();if(!b.rooms.includes(r))return;if(onlineMode()){void remote({action:'price',x:r.x,f:r.f,type:r.type,value:val});return;}const result=setPrice(economy,management,r,val,ownCurrency());if(result.ok)changed('Harga diperbarui untuk periode selanjutnya.');else message(result.reason,true);}));root.append(wrap);const history=economy.roomHistory?.[roomKey(r)]??[];if(history.length){root.append(el('h3','Riwayat 7 hari virtual'),el('p','Margin langsung; belum termasuk utilitas bersama dan pajak.','manage-note'));for(const h of [...history].reverse())root.append(row(`Hari ${h.day} · ${h.sold} transaksi`,`${h.revenue-h.expense>=0?'+':''}${fmt(h.revenue-h.expense)} ${ownCurrency().code}`));}}
-type EconomyPage='market'|'exchange'|'statistics'|'competition';
+type EconomyPage='market'|'exchange'|'statistics'|'competition'|'topUp';
 let economyPage:EconomyPage='market';
 function openEconomy(page:EconomyPage){if(page==='statistics'){openStatistics('building');return;}if(economyPage!==page)$('economyBody').scrollTop=0;economyPage=page;tick();renderEconomy();const d=$<HTMLDialogElement>('economyDialog');if(!d.open)d.showModal();}
 function convertCurrency(direction:Direction,amount:number,expectedRate:number,expectedOutput:number){
@@ -1119,14 +1122,20 @@ function exchangeRatesSignature(view:Projection|null){
 }
 function renderEconomy(){
  const root=$('economyBody'),dialog=$('economyDialog');
- if(dialog.dataset.page===economyPage&&root.contains(document.activeElement)&&document.activeElement?.matches('input, select'))return;
+ if(economyPage==='exchange'&&dialog.dataset.page===economyPage&&root.dataset.currency===ownCurrency().code&&root.contains(document.activeElement)&&document.activeElement?.matches('input, select'))return;
  const previousAmount=root.querySelector<HTMLInputElement>('.exchange-form input')?.value;
  const previousDirection=root.querySelector<HTMLSelectElement>('.exchange-form select')?.value;
+ const previousPackage=Number(root.querySelector<HTMLInputElement>('input[name=topUpAmount]:checked')?.value)||undefined;
  root.replaceChildren();
- $('economyTitle').textContent={market:'Pasar kebutuhan',competition:'Persaingan usaha',exchange:'Bursa mata uang',statistics:'Profil & statistik'}[economyPage];
+ $('economyTitle').textContent={market:'Pasar kebutuhan',competition:'Persaingan usaha',exchange:'Bursa mata uang',statistics:'Profil & statistik',topUp:'Top Up'}[economyPage];
  dialog.dataset.page=economyPage;
+ root.dataset.currency=ownCurrency().code;
  document.querySelectorAll<HTMLButtonElement>('[data-economy]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.economy===economyPage)));
  const view=onlineView(),online=onlineMode(),report=economy.report;
+ if(economyPage==='topUp'){
+  renderTopUp(root,game.local,previousPackage);
+  return;
+ }
  if(economyPage==='competition'){
   renderDistrictMarket(root,online?view?.districtMarket??null:localDistrictMarket(report,'local',{name:'Gedung uji',color:'#849b75',emblem:'◆'},DEFAULT_PLAYER),online?view?.me?.id??'':'local',online);
   return;
@@ -1135,7 +1144,7 @@ function renderEconomy(){
  else if(economy.negativeSince!==null)root.append(el('p','Saldo negatif. Konstruksi, perluasan dan peningkatan diblokir. Pulihkan saldo sebelum 24 jam waktu nyata.','debt-notice'));
  if(economyPage==='exchange'){
   root.dataset.exchangeRates=exchangeRatesSignature(view);
-  renderCurrencyExchange(root,{economy,localBalance:game.local,view:online?view??undefined:undefined,previousAmount,previousDirection,disabled:blocked||economy.bankrupt,convert:convertCurrency});
+  renderCurrencyExchange(root,{economy,localBalance:game.local,view:online?view??undefined:undefined,previousAmount,previousDirection,disabled:blocked||economy.bankrupt,convert:convertCurrency,topUp:()=>openEconomy('topUp')});
   return;
  }
  root.prepend(el('p',online?'Ekonomi online · permintaan dan pekerjaan dibagi oleh seluruh gedung dalam distrik.':'Ekonomi uji lokal · seluruh permintaan berasal dari penghuni gedung ini. Belum terhubung ke pasar distrik.','manage-note'));
@@ -1149,8 +1158,8 @@ function renderEconomy(){
 }
 $('economyOpen').onclick=()=>openEconomy('market');document.addEventListener('plaza:district-market',()=>openEconomy('competition'));document.querySelectorAll<HTMLButtonElement>('[data-economy]').forEach(b=>b.onclick=()=>openEconomy(b.dataset.economy as EconomyPage));$('economyClose').onclick=()=>$<HTMLDialogElement>('economyDialog').close();
 
-type StatisticsPage='building'|'district'|'compare';
-const statisticsPages=[['building','Gedung Saya','housing'],['district','Distrik','district'],['compare','Antardistrik','globe']] as const;
+type StatisticsPage='building'|'finance'|'district'|'compare';
+const statisticsPages=[['building','Gedung Saya','housing'],['finance','Keuangan','ledger'],['district','Distrik','district'],['compare','Antardistrik','globe']] as const;
 let statisticsPage:StatisticsPage='building',statisticsDistrict=0,statisticsSignature='',statisticsMapScroll=0;
 const statisticsDialog=$<HTMLDialogElement>('statisticsDialog');
 function statsAction(run:()=>void){statisticsDialog.close();run();}
@@ -1164,6 +1173,7 @@ function renderStatistics(force=false){
   ?[statisticsPage,b.rooms,snapshot.used,snapshot.capacity,[...snapshot.rooms],management.resources?.inventory,
    management.resources?.waste,management.resources?.recycled,management.resources?.starter,management.resources?.shelf,
    economy.liveDay?.report.day,economy.liveDay?.supply?.stores,economy.report?.day,economy.bankrupt,game.local,v?.people]
+  :statisticsPage==='finance'?[statisticsPage,ownCurrency().code,economy.report?.day,economy.history.length]
   :[statisticsPage,statisticsDistrict,v?.districts[statisticsDistrict],v?.people?.district,v?.visitDistrict?.id,v?.visitDistrict?.towers,
     statisticsPage==='compare'?v?.competition?.history:undefined,v?.competition?.districts]);
  if(!force&&statisticsSignature===signature)return;
@@ -1181,7 +1191,10 @@ function renderStatistics(force=false){
    openPeople:()=>statsAction(()=>{openPeoplePage(viewer,'shops');openManagement('housing');}),
    openStock:()=>statsAction(()=>{selectStockPage('warehouses');openManagement('stock');}),
    openUtilities:k=>statsAction(()=>openManagement(k)),
+   openFinance:()=>openStatistics('finance'),
   });
+ }else if(statisticsPage==='finance'){
+  renderFinance(root,economy);
  }else if(statisticsPage==='district'){
   renderDistrictStatistics(root,v,statisticsDistrict,!!canShowFlows);
   if(canShowFlows)prepareDistrictFlows(statisticsDistrict);

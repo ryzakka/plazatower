@@ -1,3 +1,4 @@
+import {BASE_EXCHANGE_RATE} from './currency';
 import {liveQueue} from './economy';
 import type {QueueStats} from './customer-queue';
 import {publicHistory} from './competitive-history';
@@ -12,7 +13,7 @@ export type Metric=typeof METRICS[number];
 export type Scores=Record<Metric,number>;
 const zero=():Scores=>({height:0,population:0,economy:0,development:0,prestige:0,tax:0,research:0,contribution:0});
 const sum=(a:Scores,b:Scores)=>{for(const k of METRICS)a[k]+=b[k];return a;};
-export function scores(p:Member):Scores{const r=p.economy.report;return {height:Math.max(0,...p.game.building.cells.map(c=>c.f+1)),population:r?.population??0,economy:Object.values(r?.rooms??{}).reduce((s,d)=>s+d.sold,0),development:p.game.building.rooms.filter(r=>!setting(p.management,r).off).reduce((s,r)=>s+(roomType(r.type)?.width??1)*setting(p.management,r).level,0),prestige:0,tax:p.economy.taxGlobal??p.economy.totalTax/(p.economy.rate||100),research:Object.values(p.research).reduce((a,b)=>a+b,0),contribution:p.contribution};}
+export function scores(p:Member):Scores{const r=p.economy.report;return {height:Math.max(0,...p.game.building.cells.map(c=>c.f+1)),population:r?.population??0,economy:Object.values(r?.rooms??{}).reduce((s,d)=>s+d.sold,0),development:p.game.building.rooms.filter(r=>!setting(p.management,r).off).reduce((s,r)=>s+(roomType(r.type)?.width??1)*setting(p.management,r).level,0),prestige:0,tax:p.economy.taxGlobal??p.economy.totalTax/(p.economy.rate||BASE_EXCHANGE_RATE),research:Object.values(p.research).reduce((a,b)=>a+b,0),contribution:p.contribution};}
 const memberKey=(p:Member)=>`${p.id}:${p.district}:${p.identity.name}`;
 const districtScores=(w:World,d:number)=>{const s=w.members.filter(p=>p.status==='active'&&p.district===d).reduce((a,p)=>sum(a,scores(p)),zero());s.prestige=w.districts[d].projects.filter(p=>p.complete).length;return s;};
 type Baseline={season:number;at:number;districts:Scores[];members:Record<string,Scores>};

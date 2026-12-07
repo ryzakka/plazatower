@@ -2,7 +2,7 @@ import {ownCurrency} from './currency-ui';
 import {openGuide} from './player-guide';
 import {districtImage} from './immersion-ui';
 import type {Projection} from './world';
-type EconomyPage='market'|'exchange'|'statistics';
+type EconomyPage='market'|'exchange'|'statistics'|'topUp';
 type ServicePage='research'|'projects'|'neighbors'|'transfer'|'chat';
 type Options={markRead:(ids:string[])=>Promise<boolean>;openEconomy:(page:EconomyPage)=>void;openService:(page:ServicePage)=>void;view:()=>Projection|null;warnings:()=>string[];identity:()=>{name:string;subtitle:string;local:number;global:number;emblem:string;color:string}};
 type Notice={message:string;error:boolean;at:number;read:boolean};
@@ -23,6 +23,7 @@ function renderHub(){if(!options)return;const o=options,identity=o.identity(),he
 {name:'Penelitian',desc:'Teknologi, ekonomi & ruangan',icon:ui5+'cetak_biru.png',go:()=>o.openService('research'),online:true},
 {name:'Proyek distrik',desc:'Pendanaan landmark',icon:ui5+'gulungan_rencana.png',go:()=>o.openService('projects'),online:true},
 {name:'Bursa',desc:`Tukar ${ownCurrency().code} dan G`,icon:'currency/exchange/exchange.png',go:()=>o.openEconomy('exchange')},
+{name:'Top Up',desc:'Paket mata uang lokal',icon:'currency/finance/bank.png',go:()=>o.openEconomy('topUp')},
 {name:'Statistik',desc:'Sumber daya, penduduk dan distrik',icon:'paket_ui_apartemen_36/kontrol/statistik.png',go:()=>o.openEconomy('statistics')},
 {name:'Pasar',desc:'Permintaan & kapasitas',icon:ui4+'keranjang.png',go:()=>o.openEconomy('market')},
 {name:'Transfer Lokal',desc:`Kirim ${ownCurrency().code} dalam distrik`,icon:'currency/finance/wallet.png',go:()=>o.openService('transfer'),online:true},
