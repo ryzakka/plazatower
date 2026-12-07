@@ -7,12 +7,12 @@
 #app .campaign-shortcuts button { display:flex;align-items:center;gap:.22rem;min-height:34px;padding:3px 6px;font-size:.72rem; }
 #app .campaign-shortcuts .game-icon { width:18px;height:18px; }
 #app:not(.visiting):has(.campaign-shortcuts:not([hidden])) {
- --project-shortcut-space:44px;
+ --project-shortcut-space:52px;
 }
 #app:not(.visiting):has(.campaign-shortcuts:not([hidden])) #layerTools {
  top:calc(var(--hud-height,46px) + var(--world-nav-height,44px) + 53px)!important;
 }
-#app.world-expanded #worldOverlay { padding-top:calc(46px + var(--project-shortcut-space,0px)); }
+#app.world-expanded:has(.campaign-shortcuts:not([hidden])) #worldOverlay { padding-top:calc(46px + var(--project-shortcut-space,0px)); }
 #app[data-scale=district]:has(.campaign-shortcuts:not([hidden])) .district-strip.district-scene {
  --district-offset:calc(51px + var(--project-shortcut-space,0px));
  height:max(205px,calc(100dvh - var(--open-top) - var(--open-bottom) - var(--district-offset)));
