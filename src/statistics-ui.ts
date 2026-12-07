@@ -1,3 +1,4 @@
+import {formatIndicativeCurrency,publishedDistrictRate} from './exchange-rates';
 import {districtCurrency,formatCurrency} from './currency';
 import {localMoney,moneyIcon,setMoneyText} from './currency-ui';
 import {projectDesign,projectTarget} from './district-projects';
@@ -191,9 +192,10 @@ export function renderDistrictStatistics(root:HTMLElement,v:Projection|null,dist
   summary.append(node('p','Laporan distrik tersedia setelah bergabung ke dunia online.','manage-note'));
   root.replaceChildren(summary);return;
  }
+ const rate=publishedDistrictRate(v,district);
  const population=labor?.reduce((n,x)=>n+x.population,0)??ranked?.values.population??0;
  summary.append(pair('Gedung aktif',`${v.districts[district].count} / 10`),pair('Penduduk',`${fmt(population)} jiwa`,'operator'),
-  pair('Tinggi total',`${fmt(ranked?.values.height??0)} lantai`),pair('Kurs saat ini',own||skyline?`1 G = ${formatCurrency(own?v.rate:skyline!.rate,currency)}`:'—','money'),
+  pair('Tinggi total',`${fmt(ranked?.values.height??0)} lantai`),pair('Kurs acuan',rate===undefined?'—':`1 G = ${formatIndicativeCurrency(rate,currency)}`,'money'),
   pair('Proyek selesai',`${skyline?.completed.length??0} / ${PROJECTS.length}`,'build'));
  const projects=detail('Status proyek distrik','build');
  const states=own?v.projects:v.visitDistrict?.id===district?v.visitDistrict.projects:[];

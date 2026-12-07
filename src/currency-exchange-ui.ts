@@ -1,7 +1,8 @@
 import {BASE_EXCHANGE_RATE,districtCurrency,formatCurrency,GLOBAL_CURRENCY,type Currency} from './currency';
 import {conversionImage,currencyIcon,moneyIcon,ownCurrency,setMoneyText} from './currency-ui';
 import {exchangeQuote,type Direction,type Economy} from './economy';
-import type {Projection} from './world';
+import {formatIndicativeCurrency,indicativeExchange,publishedDistrictRate} from './exchange-rates';
+import {DISTRICTS,type Projection} from './world';
 
 function node<K extends keyof HTMLElementTagNameMap>(tag:K,label?:string,className?:string){
  const element=document.createElement(tag);
@@ -10,27 +11,41 @@ function node<K extends keyof HTMLElementTagNameMap>(tag:K,label?:string,classNa
  return element;
 }
 
-function wallet(currency:Currency,value:number,kind:'local'|'global'){
- const card=node('section',undefined,'currency-wallet '+kind);
- const label=node('small');
- label.append(currencyIcon(currency),currency.name);
- const amount=node('strong');amount.textContent=formatCurrency(value,currency);
- card.append(label,amount);
- return card;
+function heading(label:string,icon:string){
+ const title=node('h3',undefined,'currency-exchange-heading');
+ title.append(moneyIcon(icon),label);
+ return title;
 }
 
-function wallets(localBalance:number,globalBalance:number){
- const cards=node('div',undefined,'currency-wallets');
- cards.append(wallet(ownCurrency(),localBalance,'local'),wallet(GLOBAL_CURRENCY,globalBalance,'global'));
- return cards;
+function wallet(currency:Currency,kind:'local'|'global'){
+ const card=node('section',undefined,'currency-wallet '+kind);
+ const label=node('small');
+ label.append(currencyIcon(currency),`${currency.name} · ${currency.code}`);
+ const balance=node('strong');
+ const use=kind==='local'?'Konstruksi, operasional, dan urun daya distrik sendiri.':'Pekerja internasional dan percepatan riset online.';
+ card.append(label,balance,node('p',use,'currency-wallet-use'));
+ return {card,balance};
+}
+
+function wallets(){
+ const group=node('div',undefined,'currency-wallets');
+ const currency=ownCurrency(),local=wallet(currency,'local'),global=wallet(GLOBAL_CURRENCY,'global');
+ group.append(local.card,global.card);
+ const update=(localBalance:number,globalBalance:number)=>{
+  local.balance.textContent=formatCurrency(localBalance,currency);
+  global.balance.textContent=formatCurrency(globalBalance,GLOBAL_CURRENCY);
+ };
+ return {group,update};
 }
 
 export function renderWallet(root:HTMLElement,localBalance:number,globalBalance:number,actions:{
  exchange:()=>void;transfer:()=>void;topUp:()=>void;transferStatus:string;
 }){
+ const balances=wallets();
+ balances.update(localBalance,globalBalance);
  const buttons=node('div',undefined,'wallet-actions');
  for(const [id,label,description,activate] of [
-  ['exchange','Bursa mata uang','Konversi saldo lokal dan Global',actions.exchange],
+  ['exchange','Bursa mata uang','Lihat kurs distrik dan tukar saldo Lokal ↔ Global',actions.exchange],
   ['transfer','Transfer Lokal',actions.transferStatus,actions.transfer],
   ['topUp','Top Up Premium','Pratinjau paket Koin Premium',actions.topUp],
  ] as const){
@@ -41,121 +56,248 @@ export function renderWallet(root:HTMLElement,localBalance:number,globalBalance:
   control.onclick=activate;
   buttons.append(control);
  }
- root.replaceChildren(wallets(localBalance,globalBalance),buttons);
+ root.replaceChildren(balances.group,buttons);
 }
 
-function rateBoard(view:Projection){
- const rates=node('section',undefined,'currency-rates');
- const heading=node('h3',undefined,'currency-exchange-heading');
- heading.append(moneyIcon('currency/exchange/rates.png'),'Kurs antar distrik');
- rates.append(heading,node('p',`Kurs dasar 1 G = ${BASE_EXCHANGE_RATE.toLocaleString('id-ID')} unit lokal. Kurs distrik aktif mengikuti hasil ekonomi harian.`,'currency-rate-note'));
- for(const district of view.districts){
-  const currency=districtCurrency(district.id);
-  const rate=district.id===view.me?.district?view.rate:view.competition?.skyline.find(x=>x.district===district.id)?.rate;
-  const line=node('div',undefined,'currency-rate-row');
-  const name=node('div',undefined,'currency-rate-name');
-  const details=node('div',district.name);
-  details.append(node('small',`${currency.name} · ${currency.code}`));
-  name.append(currencyIcon(currency),details);
-  const amount=node('strong');amount.textContent=rate===undefined?'—':`1 G = ${formatCurrency(rate,currency)}`;
-  line.append(name,amount);
-  rates.append(line);
- }
- return rates;
-}
-
-function rateFactors(index:NonNullable<Projection['rateIndex']>){
+function rateFactors(){
  const factors=node('details',undefined,'currency-rate-index');
  const summary=node('summary');
- summary.append(moneyIcon('currency/exchange/timbangan_kurs.png'),'Komponen indeks kurs distrik');
- factors.append(summary);
+ summary.append(moneyIcon('currency/exchange/timbangan_kurs.png'),'Faktor kurs distrik saya');
  const list=node('dl');
- for(const [label,value,weight] of [
-  ['Produktivitas',index.productivity,35],
-  ['Pemenuhan kebutuhan primer',index.fulfillment,25],
-  ['Blok produktif aktif secara manual',index.assets,20],
-  ['Stabilitas saldo dan laba',index.stability,15],
-  ['Populasi',index.population,5],
- ] as const)list.append(node('dt',`${label} · bobot ${weight}%`),node('dd',`${Math.round(value*100)}%`));
- factors.append(list);
- return factors;
+ const values=[
+  ['productivity','Produktivitas',35],
+  ['fulfillment','Pemenuhan kebutuhan primer',25],
+  ['assets','Blok produktif aktif secara manual',20],
+  ['stability','Stabilitas saldo dan laba',15],
+  ['population','Populasi',5],
+ ] as const;
+ const rows=values.map(([key,label,weight])=>{
+  const score=node('dd');
+  list.append(node('dt',`${label} (${weight}%)`),score);
+  return {key,score};
+ });
+ factors.append(summary,list);
+ return {factors,update(index?:Projection['rateIndex']){
+  factors.hidden=!index;
+  if(index)for(const {key,score} of rows)score.textContent=`${Math.round(index[key]*100)}%`;
+ }};
 }
 
-type ExchangeOptions={
+function labeled<T extends HTMLElement>(title:string,field:T){
+ const label=node('label');
+ field.setAttribute('aria-label',title);
+ label.append(node('span',title),field);
+ return label;
+}
+
+const districtPairs=DISTRICTS.map((district,id)=>({id,name:district.name,currency:districtCurrency(id)}));
+const comparisonCurrencies=[GLOBAL_CURRENCY,...districtPairs.map(pair=>pair.currency)];
+
+export type ComparisonDraft={amount:string;from:string;to:string};
+
+function comparisonForm(ownDistrict?:number,saved?:ComparisonDraft){
+ const panel=node('section',undefined,'currency-comparison');
+ panel.append(node('h4','Bandingkan mata uang'));
+ const form=node('form',undefined,'currency-comparison-form');
+ const amount=node('input');
+ amount.type='number';
+ amount.min='0';
+ amount.step='any';
+ amount.inputMode='decimal';
+ amount.value=saved?.amount??'1000';
+ amount.name='comparisonAmount';
+ const source=node('select'),target=node('select');
+ for(const currency of comparisonCurrencies){
+  const label=`${currency.code} · ${currency.name}`;
+  source.add(new Option(label,currency.code));
+  target.add(new Option(label,currency.code));
+ }
+ source.name='comparisonSource';target.name='comparisonTarget';
+ source.value=saved?.from??(districtPairs[ownDistrict??0]??districtPairs[0]).currency.code;
+ target.value=saved?.to??GLOBAL_CURRENCY.code;
+ const swap=node('button','⇄','secondary');
+ swap.type='button';
+ swap.setAttribute('aria-label','Balik mata uang pembanding');
+ const result=node('output',undefined,'currency-comparison-result');
+ result.setAttribute('aria-live','polite');
+ let rates=new Map<string,number>();
+ function update(){
+  const from=comparisonCurrencies.find(currency=>currency.code===source.value)!;
+  const to=comparisonCurrencies.find(currency=>currency.code===target.value)!;
+  const amountValue=amount.valueAsNumber;
+  const converted=indicativeExchange(amountValue,rates.get(from.code),rates.get(to.code));
+  const text=converted!==undefined
+   ?`${formatIndicativeCurrency(amountValue,from)} ≈ ${formatIndicativeCurrency(converted,to)}`
+   :!Number.isFinite(amountValue)||amountValue<=0?'Masukkan nominal di atas nol.':'Kurs pasangan ini belum tersedia.';
+  if(result.textContent!==text)result.textContent=text;
+ }
+ swap.onclick=()=>{[source.value,target.value]=[target.value,source.value];update();};
+ form.oninput=update;
+ form.onchange=update;
+ form.onsubmit=event=>event.preventDefault();
+ form.append(labeled('Nominal pembanding',amount),labeled('Dari',source),swap,labeled('Ke',target),result);
+ panel.append(form);
+ return {panel,update(next:Map<string,number>){rates=next;update();}};
+}
+
+function rateBoard(initialView?:Projection,saved?:ComparisonDraft){
+ const panel=node('section',undefined,'currency-rates');
+ const note=node('p',undefined,'currency-rate-note');
+ const table=node('table',undefined,'currency-rate-table');
+ const caption=node('caption','Kurs acuan terhadap Global (G)');
+ table.append(caption);
+ const head=table.createTHead().insertRow();
+ for(const label of ['Mata uang distrik','1 G → Lokal','100 Lokal → G']){
+  const column=node('th',label);
+  column.scope='col';
+  head.append(column);
+ }
+ const body=table.createTBody();
+ const rows=districtPairs.map(({id,name,currency})=>{
+  const row=body.insertRow();
+  const nameCell=node('th');
+  nameCell.scope='row';
+  const identity=node('span',undefined,'currency-rate-name');
+  const details=node('span',`${currency.code} · ${currency.name}`);
+  details.append(node('small',name));
+  const own=node('small','Distrik saya','currency-rate-own');
+  own.hidden=true;
+  details.append(own);
+  identity.append(currencyIcon(currency),details);
+  nameCell.append(identity);
+  row.append(nameCell);
+  return {id,currency,row,own,direct:row.insertCell(),inverse:row.insertCell()};
+ });
+ const comparison=comparisonForm(initialView?.me?.district,saved);
+ const factors=rateFactors();
+ panel.append(heading('Kurs distrik','currency/exchange/rates.png'),note,table,comparison.panel,factors.factors);
+ let signature:string|undefined;
+ return {panel,update(view?:Projection){
+  const published=rows.map(({id})=>view?publishedDistrictRate(view,id):BASE_EXCHANGE_RATE);
+  const next=JSON.stringify([Boolean(view),view?.me?.district,published,view?.rateIndex]);
+  if(signature===next)return;
+  signature=next;
+  note.textContent=view
+   ?'Kurs acuan mencerminkan ekonomi setiap distrik. Perbandingan dihitung sebelum biaya dan pembulatan.'
+   :`Mode uji memakai kurs dasar 1 G = ${BASE_EXCHANGE_RATE.toLocaleString('id-ID')} unit per distrik untuk perbandingan.`;
+  const rates=new Map<string,number>([[GLOBAL_CURRENCY.code,1]]);
+  for(const [index,{id,currency,row,own,direct,inverse}] of rows.entries()){
+   const rate=published[index];
+   const mine=id===view?.me?.district;
+   own.hidden=!mine;
+   row.classList.toggle('currency-rate-current',mine);
+   direct.textContent=rate===undefined?'—':formatIndicativeCurrency(rate,currency);
+   inverse.textContent=rate===undefined?'—':formatIndicativeCurrency(100/rate,GLOBAL_CURRENCY);
+   if(rate!==undefined)rates.set(currency.code,rate);
+  }
+  comparison.update(rates);
+  factors.update(view?.rateIndex);
+ }};
+}
+
+type ExchangeState={economy:Economy;localBalance:number;view?:Projection;disabled:boolean};
+
+type ExchangeOptions=ExchangeState&{
  topUp:()=>void;
- economy:Economy;
- localBalance:number;
- view?:Projection;
  previousAmount?:string;
  previousDirection?:string;
- disabled:boolean;
- convert:(direction:Direction,amount:number,expectedRate:number,expectedOutput:number)=>string|void;
+ previousComparison?:ComparisonDraft;
+ convert:(direction:Direction,amount:number,expectedRate:number,expectedOutput:number)=>Promise<string|void>;
 };
 
 export function renderCurrencyExchange(root:HTMLElement,options:ExchangeOptions){
- const {economy,view}=options;
  const local=ownCurrency(),global=GLOBAL_CURRENCY;
  const page=node('div',undefined,'currency-exchange');
- const balances=wallets(options.localBalance,economy.global);
+ const debtNotice=node('p',undefined,'debt-notice');
+ const balances=wallets();
+ const board=rateBoard(options.view,options.previousComparison);
  const topUp=node('button','Lihat Top Up Premium','currency-to-top-up');
  topUp.type='button';topUp.onclick=options.topUp;
  const converter=node('section',undefined,'currency-converter');
- const heading=node('h3',undefined,'currency-exchange-heading');
- heading.append(moneyIcon('currency/finance/calculator.png'),'Konversi mata uang');
  const direction=node('select');
- direction.setAttribute('aria-label','Arah konversi');
- for(const [id,from,to] of [['LG',local,global],['GL',global,local]] as const){
-  const option=node('option',`${from.name} (${from.code}) → ${to.name} (${to.code})`);
-  option.value=id;direction.append(option);
- }
+ for(const [id,from,to] of [['LG',local,global],['GL',global,local]] as const)
+  direction.add(new Option(`${from.name} (${from.code}) → ${to.name} (${to.code})`,id));
  direction.value=options.previousDirection==='GL'?'GL':'LG';
  const amount=node('input');
- amount.type='number';amount.min='1';amount.step='1';amount.required=true;
- const defaultAmount=()=>direction.value==='LG'?String(Math.max(1000,Math.ceil(economy.rate*100/93))):'10';
+ amount.type='number';amount.min='1';amount.step='1';amount.required=true;amount.inputMode='numeric';
+ let state:ExchangeState=options;
+ let pending=false;
+ const defaultAmount=()=>direction.value==='LG'?String(Math.ceil(state.economy.rate*100/93)):'1';
  amount.value=options.previousAmount??defaultAmount();
- const directionVisual=node('div',undefined,'currency-direction-visual');
- const artwork=node('img');
- artwork.alt='';
- const currentRate=node('strong',`1 G = ${formatCurrency(economy.rate,local)}`);
- directionVisual.append(artwork,currentRate);
- const directionLabel=node('label');
- directionLabel.append(node('span','Arah konversi'),direction);
- const amountLabel=node('label');
+
+ const currentRate=node('p',undefined,'currency-current-rate');
+ const directionArt=node('img');
+ directionArt.alt='';
+ const rateLabel=node('strong');
+ currentRate.append(directionArt,rateLabel);
  const amountTitle=node('span');
+ const amountLabel=node('label');
  amountLabel.append(amountTitle,amount);
- const quote=node('small');
+ const max=node('button','Maksimum','secondary');
+ max.type='button';
+ const quote=node('output',undefined,'currency-transfer-quote');
  quote.setAttribute('aria-live','polite');
- const submit=node('button','Konversi');submit.type='submit';
+ const feedback=node('p',undefined,'currency-quote-feedback');
+ feedback.setAttribute('role','status');
+ const submit=node('button','Tukar saldo');submit.type='submit';
  const form=node('form',undefined,'exchange-form');
- const updateQuote=()=>{
-  const dir=direction.value as Direction,n=Number(amount.value);
-  const from=dir==='LG'?local:global,to=dir==='LG'?global:local;
-  const output=exchangeQuote(economy,dir,n);
-  const valid=output>0&&Number.isSafeInteger(output);
-  const affordable=n<=(dir==='LG'?options.localBalance:economy.global);
-  artwork.src=conversionImage(local,dir);
-  amountTitle.textContent=`Nominal yang ditukar · ${from.code}`;
-  const result=valid?`Diterima ${formatCurrency(output,to)}`:'Masukkan nominal yang menghasilkan saldo tujuan.';
-  setMoneyText(quote,result+(valid&&!affordable?' · Saldo tidak cukup':''));
-  submit.disabled=options.disabled||!valid||!affordable;
- };
- direction.onchange=()=>{amount.value=defaultAmount();updateQuote();};
- amount.oninput=updateQuote;
- form.onsubmit=event=>{
+ const getDirection=():Direction=>direction.value==='GL'?'GL':'LG';
+ const sourceCurrency=()=>getDirection()==='LG'?local:global;
+ const fromBalance=()=>getDirection()==='LG'?state.localBalance:state.economy.global;
+
+ function updateQuote(){
+  const value=amount.valueAsNumber,dir=getDirection();
+  const target=dir==='LG'?global:local;
+  const output=exchangeQuote(state.economy,dir,value);
+  const enough=value<=fromBalance();
+  const validAmount=Number.isSafeInteger(value)&&value>0;
+  const text=!validAmount?'Masukkan nominal bulat di atas nol.'
+   :output<1?'Nominal terlalu kecil atau melebihi batas.'
+   :!enough?`Saldo kurang · diterima ${formatCurrency(output,target)}`
+   :`Diterima ${formatCurrency(output,target)}`;
+  if(quote.textContent!==text)quote.textContent=text;
+  const rate=`Kurs acuan 1 G = ${formatCurrency(state.economy.rate,local)}`;
+  if(rateLabel.textContent!==rate)rateLabel.textContent=rate;
+  const art=conversionImage(local,dir);
+  if(directionArt.getAttribute('src')!==art)directionArt.src=art;
+  amountTitle.textContent=`Nominal ${sourceCurrency().code} · saldo ${formatCurrency(fromBalance(),sourceCurrency())}`;
+  direction.disabled=amount.disabled=pending;
+  max.disabled=pending||fromBalance()<=0;
+  submit.disabled=pending||state.disabled||output<1||!enough;
+ }
+ direction.onchange=()=>{amount.value=defaultAmount();feedback.textContent='';updateQuote();};
+ amount.oninput=()=>{feedback.textContent='';updateQuote();};
+ max.onclick=()=>{amount.value=String(fromBalance());feedback.textContent='';updateQuote();};
+ form.onsubmit=async event=>{
   event.preventDefault();
   if(submit.disabled)return;
-  const dir=direction.value as Direction,n=Number(amount.value);
-  const result=options.convert(dir,n,economy.rate,exchangeQuote(economy,dir,n));
-  if(result)quote.textContent=result;
+  const dir=getDirection(),value=amount.valueAsNumber,rate=state.economy.rate;
+  const output=exchangeQuote(state.economy,dir,value);
+  const restoreFocus=form.contains(document.activeElement);
+  pending=true;feedback.textContent='';updateQuote();
+  try{
+   const result=await options.convert(dir,value,rate,output);
+   if(result)feedback.textContent=result;
+  }finally{
+   pending=false;updateQuote();
+   if(restoreFocus&&form.isConnected&&document.activeElement===document.body)amount.focus({preventScroll:true});
+  }
  };
- form.append(directionLabel,amountLabel,quote,submit);
- const fee=node('p',undefined,'currency-fee');
- fee.append(moneyIcon('currency/exchange/biaya_transaksi.png'),'Biaya 7% setiap arah. Hasil konversi dibulatkan ke bawah.');
- converter.append(heading,directionVisual,form,fee);
- page.append(balances,converter);
- if(view)page.append(rateBoard(view));
- if(view?.rateIndex)page.append(rateFactors(view.rateIndex));
- page.append(topUp);
+ form.append(labeled('Arah penukaran',direction),amountLabel,max,quote,submit,feedback);
+ const fee=node('p','Biaya 7% sudah diperhitungkan dalam hasil. Saldo yang diterima dibulatkan ke bawah.','currency-fee');
+ converter.append(heading('Konversi saldo','currency/finance/calculator.png'),currentRate,form,fee);
+ page.append(debtNotice,balances.group,converter,board.panel,topUp);
  root.append(page);
- updateQuote();
+
+ function update(next:ExchangeState){
+  state=next;
+  debtNotice.hidden=!next.economy.bankrupt&&next.economy.negativeSince===null;
+  const debtText=next.economy.bankrupt?'Gedung bangkrut. Penukaran saldo dihentikan.':'Saldo lokal negatif. Kamu bisa menukar G ke mata uang lokal untuk memulihkannya.';
+  if(debtNotice.textContent!==debtText)debtNotice.textContent=debtText;
+  balances.update(next.localBalance,next.economy.global);
+  board.update(next.view);
+  updateQuote();
+ }
+ update(options);
+ return update;
 }

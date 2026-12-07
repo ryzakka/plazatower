@@ -1,4 +1,5 @@
-import {districtCurrency,formatCurrency} from './currency';
+import {districtCurrency,GLOBAL_CURRENCY} from './currency';
+import {formatIndicativeCurrency,indicativeExchange,publishedDistrictRate} from './exchange-rates';
 import {currencyIcon,setMoneyText} from './currency-ui';
 import {landmarkImage} from './district-projects-ui';
 import {describeDesign,projectDesign} from './district-projects';
@@ -443,9 +444,23 @@ function globe(root:HTMLElement,v:Projection|null){
  info.append(nav,...Object.values(sections));
  showSection(globeSection);
  sections.summary.append(stats);
- const rates=make('section',undefined,'rival-rate');const currency=districtCurrency(i);
- const currencyTitle=make('h4',currency.name+' · '+currency.code,'currency-exchange-heading');currencyTitle.prepend(currencyIcon(currency));rates.append(currencyTitle);const rate=s.rate,own=v?.me?comp?.skyline.find(x=>x.district===v.me!.district)?.rate:undefined;
- if(Number.isFinite(rate)&&rate>0){rates.append(make('strong',`1 G = ${formatCurrency(rate,currency)}`),make('p',`100 ${currency.code} = ${(100/rate).toLocaleString('id-ID',{maximumFractionDigits:3})} G · sebelum biaya 7%.`));if(own&&own>0&&i!==v?.me?.district){const diff=(own/rate-1)*100;rates.append(make('small',Math.abs(diff)<.05?'Setara dengan Lokal distrik Anda.':`${fmt(Math.abs(diff))}% ${diff>0?'lebih kuat':'lebih lemah'} dari Lokal distrik Anda.`));}if(!s.buildings.length)rates.append(make('small','Distrik kosong · kurs dasar sistem.'));}else rates.append(make('p','Kurs belum tersedia dari server.'));sections.summary.append(rates);
+ const rates=make('section',undefined,'rival-rate');
+ const currency=districtCurrency(i);
+ const currencyTitle=make('h4',currency.name+' · '+currency.code,'currency-exchange-heading');
+ currencyTitle.prepend(currencyIcon(currency));
+ rates.append(currencyTitle);
+ const rate=v?publishedDistrictRate(v,i):undefined;
+ if(rate!==undefined){
+  rates.append(make('strong',`1 G = ${formatIndicativeCurrency(rate,currency)}`),
+   make('p',`100 ${currency.code} ≈ ${formatIndicativeCurrency(100/rate,GLOBAL_CURRENCY)} sebelum biaya.`));
+  const own=v?.me?.district;
+  if(v&&own!==undefined&&own!==i){
+   const estimate=indicativeExchange(100,rate,publishedDistrictRate(v,own));
+   if(estimate!==undefined)
+    rates.append(make('small',`100 ${currency.code} ≈ ${formatIndicativeCurrency(estimate,districtCurrency(own))} di distrik saya.`));
+  }
+ }else rates.append(make('p','Kurs belum tersedia dari server.'));
+ sections.summary.append(rates);
  const rival=make('section',undefined,'rival-comparison');rival.append(make('h4','Persaingan distrik'));const near=ranks.filter(x=>x.row.district!==i).sort((a,b)=>Math.abs(a.row.overall-r.overall)-Math.abs(b.row.overall-r.overall)||a.rank-b.rank);const ownRival=near.find(x=>x.row.district===v?.me?.district);const others=ownRival?[ownRival,...near.filter(x=>x!==ownRival).slice(0,1)]:near.slice(0,2);
  for(const other of others){const delta=r.overall-other.row.overall,b=button('',()=>{select(other.row.district);focusWorldControl('world-district-heading');});b.className='rival-compare-row';const desc=make('span');desc.append(make('strong',DISTRICTS[other.row.district].name),make('small',`#${other.rank} · ${fmt(other.row.overall)} poin${other.row.district===v?.me?.district?' · Anda':''}`));const gap=make('span',Math.abs(delta)<1e-8?'Setara':`${delta>0?'Unggul':'Tertinggal'} ${fmt(Math.abs(delta))}`);gap.className=delta>0?'rival-positive':delta<0?'rival-negative':'';b.append(districtImage('icon',other.row.district),desc,gap);rival.append(b);}
  const roster=make('section',undefined,'rival-roster'),members=players(i);roster.append(make('h4',`Pemain aktif · ${members.length}/10`));
