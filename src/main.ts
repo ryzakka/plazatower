@@ -18,7 +18,7 @@ import {sampleEntryJourney} from './entry-motion';
 import {TowerFrontage,streetFleet} from './tower-transit';
 import {civilianNpc,dutyNpc,npcFrame,npcSeed,staffNpc,NPC_ASSET,NPC_FRAME_SIZE,NPC_TEXTURE} from './npc';
 import {IMMERSION_TEXTURES,repeatPositions,immersionPath} from './immersion';
-import {buildingShell,roofBanner} from './building-shell';
+import {buildingShell,roofBanner,streetFacilityInset} from './building-shell';
 import {CameraGesture,type ScreenPoint} from './camera-gesture';
 import {INSPECTIONS,INSPECTION_LABELS,roomMark,relaxationCells,type Inspection,type Tone} from './inspection';
 import {initInterface,recordNotice,refreshNoticeScope} from './interface-ui';
@@ -100,7 +100,8 @@ function setGlassView(show:boolean){
  glassOn=show;
  $('app').dataset.facade=show?'street':'cutaway';
  glassToggle.setAttribute('aria-pressed',String(show));
- glassToggle.textContent=show?'Kaca aktif · Rubanah tersembunyi':'Kaca mati · Rubanah tampil';
+ $('facadeMode').textContent=show?'Rubanah tersembunyi':'Rubanah tampil';
+ $('facadeSwitchState').textContent=show?'ON':'OFF';
  try{localStorage.setItem('plaza-facade-glass',show?'on':'off');}catch{}
  if(show&&focusRoom&&focusRoom.f<0){focusRoom=undefined;choices=[];renderContext();}
  world?.refreshFacade();
@@ -445,8 +446,9 @@ if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;choices=[];renderContex
   this.frontage.draw(b,active,!visitor,glassOn,!!report&&(report.population>0||Object.values(report.rooms).some(r=>r.staff>0)));
   if(!visitor)for(const plot of TRANSIT_PLOTS){
    if(roomAt(b,plot.x,plot.f)||game.jobs.some(j=>j.target.x===plot.x&&j.target.f===plot.f))continue;
-   this.layer.add(this.add.image(plot.x*CELL+12,-CELL+12,plot.type).setOrigin(0)
-    .setDisplaySize(CELL*2-24,CELL-12).setTint(0xa29f94).setAlpha(.58));
+   const inset=streetFacilityInset(plot);
+   this.layer.add(this.add.image(plot.x*CELL+inset.x,-CELL+inset.y,plot.type).setOrigin(0)
+    .setDisplaySize(CELL*2-inset.x*2,CELL-inset.y).setTint(0xa29f94).setAlpha(.58));
    const narrow=this.cameras.main.width<700;
    const label=this.add.text((plot.x+1)*CELL,-CELL+9,narrow?`Terkunci\nL ${fmt(plot.cost)}`:`Terkunci · L ${fmt(plot.cost)}`,{
     align:'center',fontFamily:'system-ui',fontStyle:'bold',fontSize:'20px',color:'#ffe4a3',backgroundColor:'#483641',padding:{x:8,y:5}
@@ -457,9 +459,9 @@ if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;choices=[];renderContex
   const visibleCells=b.cells.filter(c=>floorVisible(c.f)),visibleRooms=b.rooms.filter(r=>floorVisible(r.f));
   this.shell.clear();for(const r of buildingShell(visibleCells))this.shell.fillStyle(r.color,1).fillRect(r.x,r.y,r.w,r.h);this.roofIcon?.destroy();this.roofIcon=undefined;const flag=roofBanner(b.cells),flagKey='im-icon-'+(onlineView()?.me?.district??0);if(flag&&!this.failed.has(flagKey))this.roofIcon=this.add.image(flag.x+16,flag.y+10,flagKey).setDisplaySize(20,20).setDepth(1.6);
   for(const c of visibleCells){const variant=c.f<0?'floor-kosong_ubin_abu':c.f>0&&c.x%5===4?'floor-kosong_jendela_kota':'structure';const img=this.add.image(c.x*CELL,yFor(c.f),this.failed.has(variant)?'structure':variant).setOrigin(0).setDisplaySize(CELL,CELL);this.layer.add(img);}
-  for(const r of [...visibleRooms].sort((a,c)=>a.f-c.f)){const t=roomType(r.type)!;const texture=transportTexture(t,transportStyle);const wingInset=transitWingRoom(r)?12:0;
-   const img=this.add.image(r.x*CELL+wingInset,yFor(r.f+(t.height??1)-1)+wingInset,this.failed.has(texture)?r.type:texture)
-    .setOrigin(0).setDisplaySize(t.width*CELL-wingInset*2,(t.height??1)*CELL-wingInset);const st=snapshot.rooms.get(roomKey(r));if(economy.bankrupt||!st?.active)img.setTint(0x777f89);(isFrontTransport(r.type)?this.front:this.layer).add(img);this.roomImages.push({room:r,image:img});if(t.kind==='lift'&&st?.active&&!economy.bankrupt)this.liftImages.set(key(r.x,r.f),img);if(t.kind==='escalator'&&st?.active&&!economy.bankrupt)this.escalators.push(r);if(canUpgrade(r)&&st){const stars=this.add.text(r.x*CELL+5,yFor(r.f)+4,`★`.repeat(st.level),{fontFamily:"system-ui",fontSize:"15px",color:"#ffdc80",stroke:"#35291e",strokeThickness:3});this.layer.add(stars);}}
+  for(const r of [...visibleRooms].sort((a,c)=>a.f-c.f)){const t=roomType(r.type)!;const texture=transportTexture(t,transportStyle);const inset=streetFacilityInset(r);
+   const img=this.add.image(r.x*CELL+inset.x,yFor(r.f+(t.height??1)-1)+inset.y,this.failed.has(texture)?r.type:texture)
+    .setOrigin(0).setDisplaySize(t.width*CELL-inset.x*2,(t.height??1)*CELL-inset.y);const st=snapshot.rooms.get(roomKey(r));if(economy.bankrupt||!st?.active)img.setTint(0x777f89);(isFrontTransport(r.type)?this.front:this.layer).add(img);this.roomImages.push({room:r,image:img});if(t.kind==='lift'&&st?.active&&!economy.bankrupt)this.liftImages.set(key(r.x,r.f),img);if(t.kind==='escalator'&&st?.active&&!economy.bankrupt)this.escalators.push(r);if(canUpgrade(r)&&st){const stars=this.add.text(r.x*CELL+5,yFor(r.f)+4,`★`.repeat(st.level),{fontFamily:"system-ui",fontSize:"15px",color:"#ffdc80",stroke:"#35291e",strokeThickness:3});this.layer.add(stars);}}
   // Stockout badge: authoritative previous settlement, not a live estimate.
   for(const r of visibleRooms.filter(room=>room.type===TICKET_OFFICE)){
    const label=this.add.text((r.x+1)*CELL,yFor(r.f)+20,'LOKET TIKET STASIUN',{fontFamily:'monospace',fontStyle:'bold',fontSize:'13px',backgroundColor:'#25384e',color:'#fff3cf',padding:{x:7,y:3}}).setOrigin(.5);

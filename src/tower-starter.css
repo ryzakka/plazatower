@@ -1,7 +1,44 @@
-#app .starter-checklist {
+#app .tower-view-controls {
  position: absolute;
- z-index: 6;
- inset: calc(var(--hud-height,46px) + 49px) 12px auto auto;
+ z-index: 9;
+ inset: calc(var(--hud-height,46px) + 4px) max(12px,env(safe-area-inset-right)) auto auto;
+ display: grid;
+ justify-items: end;
+ gap: 6px;
+ pointer-events: none;
+}
+#app.world-expanded .tower-view-controls,
+#app.visiting .tower-view-controls { display: none; }
+#app #facadeGlass {
+ display: inline-flex;
+ align-items: center;
+ gap: .75rem;
+ min-height: 44px;
+ padding: .34rem .5rem .34rem .7rem;
+ border: 1px solid #b78c59;
+ border-radius: 8px;
+ background: #fff1d2;
+ color: #49323c;
+ box-shadow: 0 3px 8px #36283759;
+ text-align: start;
+ pointer-events: auto;
+}
+#facadeGlass strong,
+#facadeGlass small { display: block; line-height: 1.18; }
+#facadeGlass small { color: #695044; font-size: .72rem; }
+#facadeSwitchState {
+ min-width: 2.25rem;
+ padding: .24rem .35rem;
+ border-radius: 20px;
+ background: #ebe1d6;
+ color: #624653;
+ text-align: center;
+ font-size: .72rem;
+ font-weight: 800;
+}
+#facadeGlass[aria-pressed="true"] #facadeSwitchState { color: #eef8ea; background: #346857; }
+#app .starter-checklist {
+ pointer-events: auto;
  width: min(246px, calc(100vw - 24px));
  border: 1px solid #ae8a5b;
  border-radius: 6px;
@@ -46,7 +83,13 @@
 .transit-unlock-body dl div { display: flex; justify-content: space-between; gap: .5rem; padding-block: .35rem; border-block-end: 1px solid #b995674c; }
 .transit-unlock-body dd { margin: 0; font-weight: 700; }
 @media(max-width: 600px) {
- #app .starter-checklist { inset-inline-end: 6px; width: min(225px, calc(100vw - 12px)); }
+ #app .tower-view-controls {
+  inset-block-start: calc(var(--hud-height,46px) + 49px);
+  inset-inline-end: max(6px,env(safe-area-inset-right));
+ }
+ #app:not(.world-expanded):not(.visiting) #layerTools { top: calc(var(--hud-height,46px) + 99px) !important; }
+ #app:has(#layerTools:not([hidden])) .starter-checklist { visibility: hidden; }
+ #app .starter-checklist { width: min(225px, calc(100vw - 12px)); }
  .starter-checklist summary { min-height: 39px; }
  .starter-checklist li button { min-height: 38px; }
 }

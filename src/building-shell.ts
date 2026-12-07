@@ -1,8 +1,14 @@
 /** Shared architectural cutaway renderer. Geometry is cosmetic, never occupies a block. */
-import type {Cell} from './building';
+import type {Cell,Room} from './building';
 import {architectureDetails} from './architecture-detail';
+import {CITY_STOP,transitWingRoom} from './facilities';
 export const SHELL_UNIT=128;
 export const SHELL_PADDING={left:18,right:24,top:70,bottom:12} as const;
+export function streetFacilityInset(room:Room){
+ if(!transitWingRoom(room))return {x:0,y:0};
+ const inset=room.type===CITY_STOP?34:12;
+ return {x:inset,y:inset};
+}
 export type ShellRect={x:number;y:number;w:number;h:number;color:number};
 const P={outline:0x513d38,shadow:0x79594b,stone:0xb38b71,mid:0xc7a58a,light:0xe5c9a5,highlight:0xf5e4c7,metal:0x9c9484,rail:0xddd4b9,dark:0x9a7967,soil:0x6f5d53};
 /** y=0 is ground level; the structure of floor 0 extends from -128 to 0. */
