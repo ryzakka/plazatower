@@ -1,0 +1,103 @@
+/* One dashboard row and one map row, with activity controls in the map row. */
+#app .hud { display:flex;align-items:center;gap:.45rem; }
+#app .hud .stats { display:flex;align-items:center;flex:1 1 auto;min-width:0;overflow:visible;gap:0;padding:0; }
+#app .hud #dayStat { background:none;border:0;box-shadow:none;color:#fff1d5;white-space:nowrap;font-size:.81rem; }
+#app .hud .stats .hud-day-phase { padding:0!important;min-height:0;display:inline;font-size:inherit;border:0; }
+#app .hud .stats .hud-day-phase::before { display:none; }
+#app .hud-actions { display:flex;align-items:center;gap:.25rem;flex:none; }
+#app .hud-actions button { color:#fff0d0;background:none;border:1px solid transparent;box-shadow:none; }
+#app .hud-actions button:focus-visible,#app .hud #dayStat:focus-visible { outline:2px solid #ffe4a0;outline-offset:-2px; }
+#app .hud-actions #summaryOpen { display:grid;place-items:center;width:38px;height:38px;padding:0; }
+#app .hud-actions #summaryOpen img,#app .hud #menuFallback { width:23px;height:23px;object-fit:contain; }
+#app .hud-actions #menuOpen { display:flex;align-items:center;gap:.4rem;min-height:40px; }
+#app .hud #playerProfileOpen { display:inline-flex;padding:0;border:0;min-height:0; }
+#app .hud #playerProfileOpen[hidden],#app .hud #menuFallback[hidden] { display:none!important; }
+#app .hud #districtHud { width:26px;height:26px;object-fit:contain; }
+#app .world-nav {
+ display:flex;align-items:center;inset-inline:6px!important;max-width:none;gap:.26rem;
+}
+.map-activities { margin-inline-start:auto;display:flex;align-items:center;gap:.3rem;min-width:0; }
+#app .map-activities #viewToolsToggle,#app .map-activities #projectOpen {
+ display:flex;align-items:center;justify-content:center;gap:.25rem;
+ min-height:38px;width:auto;padding:.3rem .55rem;background:#4c3948;color:#fff2d7;border:1px solid #b79366;
+}
+#app .map-activities #projectOpen[hidden],#app.world-expanded #projectOpen,#app.world-expanded #viewToolsToggle,#app.visiting #projectOpen { display:none!important; }
+#app .map-activities #projectOpen img { width:22px;height:22px;object-fit:contain; }
+#app .map-activities #districtProjectShortcuts {
+ position:static;inset:auto;margin:0;padding:0;display:flex;align-items:center;
+}
+#app .map-activities #districtProjectShortcuts[hidden] { display:none; }
+#app #districtProjectShortcuts button { min-height:37px; }
+#app #layerTools:not([hidden]) {
+ inset-inline:auto 8px!important;display:grid;gap:.4rem;width:min(270px,calc(100% - 16px));z-index:16;
+}
+#app #layerTools #facadeGlass { width:100%;justify-content:space-between;box-shadow:none; }
+#app #layerTools #facadeGlass small { display:block; }
+#app #layerTools select { max-width:none;width:100%; }
+#app .build-pages { display:flex!important; }
+#app.catalog-open #buildPane { padding-top:0; }
+#app .build-filters #subcategory:not([hidden]) { grid-column:1/-1; }
+#app #dailyRecapShortcut {
+ position:absolute;z-index:8;inset:auto 8px calc(var(--open-bottom) + 103px) auto;
+ max-width:calc(100% - 16px);min-height:36px;background:#faf0d2;color:#4d3640;border:1px solid #a78b63;padding:.35rem .6rem;
+}
+#app #dailyRecapShortcut[hidden],#app.building-open #dailyRecapShortcut,#app.world-expanded #dailyRecapShortcut,#app.visiting #dailyRecapShortcut { display:none; }
+#app #dailyRecap[open] {
+ display:block!important;position:fixed;inset:0;margin:auto;max-height:85dvh;overflow:auto;width:min(460px,calc(100% - 22px));
+}
+#app #dailyRecap:not([open]) { display:none!important; }
+#app #dailyRecap .actions { justify-content:flex-end;gap:.45rem; }
+#app #projectDialog { width:min(630px,calc(100% - 20px)); }
+#projectDialog #jobs { display:grid;gap:.45rem; }
+#projectDialog .job { display:grid;grid-template-columns:48px minmax(0,1fr) auto;align-items:center;gap:.45rem; }
+.summary-stats { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem;margin-block:.65rem; }
+.summary-stats span:not([hidden]) { padding:.45rem;background:#efe1be;color:#493443;border-radius:.35rem; }
+#app #noticeDaily:not([hidden]) { margin-block:.3rem; }
+@media(max-width:700px),(orientation:portrait) {
+ #app .hud { gap:.12rem; }
+ #app .hud-actions { gap:0; }
+ #app .hud-actions #summaryOpen,#app .hud .stats .hud-day-phase,#app .hud #districtHud { display:none; }
+ #app .hud #cashStat,#app .hud #globalStat { white-space:nowrap; }
+ #app .hud #dayStat { padding:.2rem .25rem;font-size:.7rem; }
+ #app .hud .hud-actions #menuOpen { width:37px;min-width:37px;justify-content:center;padding:0; }
+ #app .hud .hud-actions #noticeOpen { width:34px;min-width:34px; }
+ #app .map-activities #districtProjectShortcuts .campaign-shortcut-text { display:none; }
+ #app .map-activities #viewToolsToggle,#app .map-activities #projectOpen { min-height:36px;font-size:.73rem; }
+ #app #projectDialog[open] { inset:auto 0 0;margin:0 auto;max-height:63dvh; }
+}
+@media(max-width:380px) {
+ #app .hud #cashStat,#app .hud #globalStat { font-size:.68rem;padding-inline:.25rem!important; }
+ #app .world-nav { gap:1px; }
+ #app .map-activities { gap:2px; }
+ #app .map-activities #viewToolsToggle,#app .map-activities #projectOpen { padding-inline:.28rem; }
+}
+#app:not(.world-expanded):not(.visiting) #layerTools:not([hidden]) { top:calc(var(--hud-height,46px) + var(--world-nav-height,44px) + 8px)!important; }
+#app .map-activities #districtProjectShortcuts:not([hidden]) { gap:.15rem;border:0;background:none;box-shadow:none; }
+#app #districtProjectShortcuts button { min-width:30px; }
+#app #viewToolsToggle[aria-expanded=true] { background:#665145; }
+.manage-shortcuts,.achievement-filters { display:flex;gap:.35rem;margin:.4rem 0; }
+.manage-shortcuts { justify-content:flex-end; }
+.achievement-filters [aria-pressed=true] { background:#506c56;color:#fff5d4; }
+@media(max-width:420px) {
+ #app #districtProjectShortcuts button { min-width:29px;min-height:34px;padding-inline:.2rem; }
+ #app #districtProjectShortcuts .game-icon { width:17px;height:17px; }
+ #app .map-activities #projectOpen { padding-inline:.22rem; }
+ #app .map-activities #projectOpen img { width:16px;height:16px; }
+ .manage-shortcuts button { flex:1; }
+}
+#app.building-open .map-activities #viewToolsToggle { display:flex!important; }
+#app #manageBody .resource-groups { display:flex;flex-wrap:wrap;gap:.3rem;padding:.4rem; }
+#app #manageBody .resource-groups button { flex:1 1 auto;min-height:36px;padding:.25rem .45rem;font-size:.77rem; }
+#app #manageBody .resource-groups [aria-pressed=true] { background:#4e6b54;color:#fff4db; }
+#app #manageBody .resource-tabs[hidden] { display:none; }
+#app .hud #menuOpen .player-avatar { width:32px;height:32px; }
+
+#app #demolitionTools summary { cursor:pointer;font-weight:700;min-height:34px;padding:.45rem .5rem;background:#f9e7d4;border:1px solid #bd977e;border-radius:.35rem; }
+#app #demolitionTools .demolition-tools { margin-top:.35rem; }
+#app #tutorialDock summary span+span { float:none;margin-inline-start:.4rem; }
+#app #economyTabs[hidden],#app #economyDialog #economyBack[hidden],#app #economyDialog #marketGuide[hidden] { display:none; }
+
+@media(max-width:380px) {
+ #app .world-nav button[data-scale] { min-width:40px;width:40px; }
+ #app .map-activities #districtProjectShortcuts:not([hidden]) { gap:2px; }
+}

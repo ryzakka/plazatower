@@ -1,3 +1,4 @@
+import {facilityCategoryName} from './facility-category';
 import type {RoomType} from './catalog';
 import {externalCapacity,externalRate,TICKET_OFFICE,facility,facilityUnits} from './facilities';
 import {BALANCE,providerCapacity,roomUtilityDemand,UTILITIES,source,type Utility} from './management';
@@ -47,22 +48,23 @@ type Benefit={icon:GameIcon;value:string;label:string};
 type BuildingIdentity={category:string;benefits:Benefit[]};
 const benefit=(icon:GameIcon,value:string,label:string):Benefit=>({icon,value,label});
 export function buildingIdentity(t:RoomType,level=1,central=true):BuildingIdentity{
+ const category=facilityCategoryName(t);
  const support=facility(t);
- if(support?.kind==='storage')return {category:'Logistik · Gudang',benefits:[benefit('stock',`+${warehouseCapacity(facilityUnits(support,level))} unit`,'Kapasitas gudang')]};
- if(support?.kind==='loading')return {category:'Logistik · Loading dock',benefits:[benefit('truck',central?'+4 slot':`+${facilityUnits(support,level)*5} unit`,central?'Pesanan truk':'Penerimaan harian')]};
- if(support?.kind==='transit')return {category:`Transportasi · ${support.label}`,benefits:[benefit('access',
+ if(support?.kind==='storage')return {category,benefits:[benefit('stock',`+${warehouseCapacity(facilityUnits(support,level))} unit`,'Kapasitas gudang')]};
+ if(support?.kind==='loading')return {category,benefits:[benefit('truck',central?'+4 slot':`+${facilityUnits(support,level)*5} unit`,central?'Pesanan truk':'Penerimaan harian')]};
+ if(support?.kind==='transit')return {category,benefits:[benefit('access',
   t.id===TICKET_OFFICE?'Stasiun Induk':`+${externalRate(t.id,level)}% pembeli`,t.id===TICKET_OFFICE?'Akses kereta distrik':`Maks. ${externalCapacity(t.id,level)} per hari`)]};
  if(t.id==='power'||t.id==='water'){
   const k=t.id;
-  return {category:k==='power'?'Utilitas · Listrik':'Utilitas · Perairan',
+  return {category,
    benefits:[benefit(k,`+${providerCapacity(t,k,level)} unit`,k==='power'?'Produksi daya maks.':'Produksi air maks.')]};
  }
- if(t.id===ELECTRICAL)return {category:'Utilitas · Petugas',benefits:central
+ if(t.id===ELECTRICAL)return {category,benefits:central
   ?[benefit('operator',`+${2*level}`,'Slot operator'),benefit('technician',`+${level}`,'Slot teknisi')]
   :[benefit('power',`+${providerCapacity(t,'power',level)} unit`,'Kapasitas listrik')]};
  if(t.id==='clean'||t.id==='security'){
   const k=t.id;
-  return {category:k==='clean'?'Utilitas · Kebersihan':'Utilitas · Keamanan',
+  return {category,
    benefits:[benefit(k,`+${providerCapacity(t,k,level)} unit`,k==='clean'?'Layanan kebersihan':'Layanan keamanan')]};
  }
  if([DEPOT,BURNER,RECYCLER].includes(t.id)){
@@ -70,23 +72,23 @@ export function buildingIdentity(t:RoomType,level=1,central=true):BuildingIdenti
    ?[benefit(t.id===RECYCLER?'recycle':'waste',`+${level*(t.id===DEPOT?80:t.id===BURNER?20:12)} unit`,
     t.id===DEPOT?'Kapasitas depo':t.id===BURNER?'Pembakaran / hari':'Daur ulang / hari')]
    :[benefit('clean',`+${providerCapacity(t,'clean',level)} unit`,'Layanan kebersihan')];
-  return {category:'Utilitas · Sampah',benefits};
+  return {category,benefits};
  }
  const factor=1+(level-1)*.25;
  const profile=roomProfile(t);
- if(t.kind==='housing')return {category:'Hunian',benefits:[benefit('housing',`+${Math.floor(profile.housing*factor)}`,'Kapasitas penghuni')]};
- if(t.kind==='business')return {category:`Usaha · ${profile.label}`,benefits:[
+ if(t.kind==='housing')return {category,benefits:[benefit('housing',`+${Math.floor(profile.housing*factor)}`,'Kapasitas penghuni')]};
+ if(t.kind==='business')return {category,benefits:[
   benefit('operator',`+${Math.round(t.width*profile.staff*factor)}`,'Lapangan kerja'),
   benefit(profile.office?'money':'business',profile.office?'Pendapatan':'Penjualan',profile.office?'Dari pekerja':'Dari pelanggan'),
  ]};
- if(t.kind==='relaxation')return {category:'Relaksasi',benefits:[
+ if(t.kind==='relaxation')return {category,benefits:[
   benefit('relax',`+${t.width*BALANCE.relaxPerBlock}%`,'Bonus dekat fasilitas'),
   benefit('access',`${BALANCE.radius[level-1]} blok`,'Radius layanan'),
  ]};
- if(t.kind==='entry')return {category:'Akses · Lobi',benefits:[benefit('access','Pintu masuk','Akses gedung')]};
- if(['lift','stairs','escalator'].includes(t.kind))return {category:`Transportasi · ${t.kind==='lift'?'Lift':t.kind==='stairs'?'Tangga':'Eskalator'}`,
+ if(t.kind==='entry')return {category,benefits:[benefit('access','Pintu masuk','Akses gedung')]};
+ if(['lift','stairs','escalator'].includes(t.kind))return {category,
   benefits:[benefit('access','Antarlantai','Jalur akses')]};
- return {category:'Utilitas',benefits:[]};
+ return {category,benefits:[]};
 }
 export function managementTab(t:RoomType):GameIcon|undefined{
  if(t.id===ELECTRICAL||t.id==='power')return 'power';

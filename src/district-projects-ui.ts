@@ -47,7 +47,7 @@ export function renderProjectShortcuts(root:HTMLElement,v:Projection|null,open:(
   const def=PROJECTS.find(def=>def.id===p.id);
   if(!def)continue;
   const b=act('',()=>open(def.id));
-  b.append(gameIcon(icons[def.id]),make('span',def.id==='monument'?'Monumen':def.id==='library'?'Pustaka':'Taman'));
+  b.append(gameIcon(icons[def.id]),make('span',def.id==='monument'?'Monumen':def.id==='library'?'Pustaka':'Taman','campaign-shortcut-text'));
   if(phase(p)==='voting')b.classList.add('campaign-voting');
   b.setAttribute('aria-label',`${phase(p)==='voting'?'Voting':'Urun daya'} ${def.name.toLowerCase()}`);
   b.title=b.getAttribute('aria-label')!;

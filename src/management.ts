@@ -1,3 +1,4 @@
+import {facilityTheme} from './facility-category';
 import {publicTransport,transportRole,validTransportRole,type TransportRole} from './transport-role';
 import {readTutorial,type TutorialProgress} from './tutorial';
 import {ELECTRICAL,DEPOT,WASTE_FACILITIES,assignedOperators,crewCapacity,conditionOf,canRepair,isPlant,patrolOf,repairOf,pruneResources,resourceKey,type Resources} from './resources';
@@ -26,7 +27,7 @@ export function source(t:RoomType,central=false):Utility|undefined {
  if(t.id==='security')return 'security';
  if(t.id==='clean'||(!central&&WASTE_FACILITIES.includes(t.id)))return 'clean';
 }
-export const theme=(t:RoomType):string=>{if(t.kind==='housing')return 'Hunian';if(t.kind==='utility')return 'Utilitas';if(t.kind==='relaxation')return 'Relaksasi';if(t.kind!=='business')return '';const n=t.name.toLowerCase();if(/apotek|klinik|rumah sakit|dokter|kesehatan|medis|laboratorium/.test(n))return 'Kesehatan';if(/kantor|bank|atm|cowork|bisnis|asuransi|notaris/.test(n))return 'Bisnis';if(/restoran|makan|minuman|kopi|roti|kue|kafe|cafe|warung|kuliner|bakery|dapur|pizza|burger|sushi|teh|es krim|barbek|food|ramen/.test(n))return 'Kuliner';if(/bioskop|game|gim|karaoke|hiburan|olahraga|gym|fitness|biliar|arcade|bowling|bermain/.test(n))return 'Gembira';return 'Belanja dan jasa';};
+export const theme=facilityTheme;
 export function floorThemes(b:Building){const counts=new Map<number,Map<string,number>>();for(const r of b.rooms){const t=roomType(r.type)!;const name=theme(t);if(!name)continue;const c=counts.get(r.f)??new Map<string,number>();c.set(name,(c.get(name)??0)+t.width);counts.set(r.f,c);}const out=new Map<number,{theme:string;share:number;bonus:number}>();for(const [f,c] of counts){const ranked=[...c].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));const total=ranked.reduce((s,p)=>s+p[1],0);const share=ranked[0][1]/total;const tie=ranked.length>1&&ranked[0][1]===ranked[1][1];const bonus=tie?0:share>=1?15:share>=.75?10:share>=.5?5:0;out.set(f,{theme:bonus?ranked[0][0]:'Campuran',share,bonus});}return out;}
 export function upgradeCost(m:Management,r:Room){return setting(m,r).level*roomType(r.type)!.width*BALANCE.upgradePerBlock;}
 export const terminalExpansion=(m:Management,r:Room)=>r.type===BUS_TERMINAL&&setting(m,r).level===3;
