@@ -36,7 +36,8 @@
  font-size: .72rem;
  font-weight: 800;
 }
-#facadeGlass[aria-pressed="true"] #facadeSwitchState { color: #eef8ea; background: #346857; }
+#app[data-facade="street"] #facadeSwitchState,
+#app[data-facade="mixed"] #facadeSwitchState { color: #eef8ea; background: #346857; }
 #app .starter-checklist {
  pointer-events: auto;
  width: min(246px, calc(100vw - 24px));

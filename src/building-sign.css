@@ -48,3 +48,29 @@
  font-weight: 700;
  line-height: 1;
 }
+
+#app .mall-love {
+ display: inline-flex;
+ justify-content: center;
+ align-items: center;
+ gap: .22em;
+ flex: 0 0 auto;
+ padding: 4px 7px;
+ min-width: 44px;
+ min-height: 38px;
+ border: 1px solid #c49b7c;
+ border-radius: 6px;
+ color: #642b42;
+ background: #f6dfcb;
+ font-size: 13px;
+ font-weight: 800;
+ box-sizing: border-box;
+ font-variant-numeric: tabular-nums;
+}
+#app .mall-love span:first-child { font-size: 1.45em; line-height: 1; }
+#app button.mall-love:hover { background: #fff0db; }
+#app .mall-love[aria-pressed="true"] { background: #932f54; color: #fff0df; border-color: #e9bda6; }
+#visitorLove:empty { display: none; }
+@media(max-width: 560px) {
+ #visitorLove .mall-love { padding-inline: 5px; }
+}

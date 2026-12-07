@@ -66,7 +66,7 @@ export class TowerDuty {
   }
  }
 
- update(now:number,motion:boolean,floorVisible:(floor:number)=>boolean,doors:Map<string,number>){
+ update(now:number,motion:boolean,floorVisible:(floor:number)=>boolean,doors:Map<string,number>,floorAlpha:(floor:number)=>number){
   for(const {round,started,character,sprite,bag} of this.workers.values()){
    const p=sampleDuty(round,motion?now-started:0);
    const direction=p.leg?p.leg.b.x-p.leg.a.x:0;
@@ -83,8 +83,9 @@ export class TowerDuty {
    const x=(p.x+.5)*this.cell,y=-p.f*this.cell-5;
    const pose=direction<0?'left':direction>0?'right':lift||p.action==='check'&&p.progress<.7?'back':works?'right':'front';
    const visible=floorVisible(p.f)&&!lift?.hidden;
-   sprite.setPosition(x,y+lean*3).setFrame(npcFrame(character,pose,p.leg?Math.floor(now/150):0)).setVisible(visible);
+   sprite.setAlpha(floorAlpha(p.f)).setPosition(x,y+lean*3).setFrame(npcFrame(character,pose,p.leg?Math.floor(now/150):0)).setVisible(visible);
    if(bag){
+    bag.setAlpha(floorAlpha(p.litterAt?.f??p.f));
     const height=picking?p.progress*15:dropping?(1-p.progress)*15:p.carrying?15:0;
     if(p.litterAt)bag.setPosition((p.litterAt.x+.5)*this.cell+12,-p.litterAt.f*this.cell-5).setVisible(floorVisible(p.litterAt.f));
     else bag.setPosition(x+(direction<0?-12:12),y-height).setVisible(visible&&(works||p.carrying));

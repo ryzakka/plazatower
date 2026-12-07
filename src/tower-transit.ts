@@ -1,3 +1,4 @@
+import {STREET_WING_OFFSET} from './building-shell';
 import type * as Phaser from 'phaser';
 import {roomType} from './catalog';
 import type {Building,Room} from './building';
@@ -98,7 +99,7 @@ export class TowerFrontage {
    return b.cells.filter(c=>c.f===0&&c.x>=start&&c.x<=end).length===end-start+1;
   }):undefined;
   const ramps=wings.filter(active);
-  const left=LEFT_TRANSIT_EDGE*cell-30-8*cell,roadEnd=(b.land+8)*cell;
+  const left=LEFT_TRANSIT_EDGE*cell-STREET_WING_OFFSET-30-8*cell,roadEnd=(b.land+8)*cell;
   this.paving.clear();
   if(owner){
    const roadStart=left;
@@ -144,7 +145,7 @@ export class TowerFrontage {
    this.addTrip(key,mode,route,lane,now-route.arrival+delay,person);
   };
   for(const r of ramps){
-   const middle=(r.x+1)*cell;
+   const middle=(r.x+1)*cell-STREET_WING_OFFSET;
    if(r.type===CITY_STOP){
     add('angkot',middle-30,58,1800,0);
     add('tram',middle+32,111,4600,1);

@@ -169,3 +169,28 @@
   height: max(230px, calc(100dvh - var(--open-top) - var(--open-bottom) - 48px));
  }
 }
+
+#app .district-scene .district-plot-signs {
+ position: absolute;
+ z-index: 3;
+ bottom: 3px;
+ left: 50%;
+ transform: translateX(-50%);
+ width: min(calc(100% - 8px), 285px);
+ display: flex;
+ align-items: stretch;
+ gap: 5px;
+}
+#app .district-plot-signs .district-building-sign {
+ position: relative;
+ inset: auto;
+ transform: none;
+ width: auto;
+ min-width: 0;
+ flex: 1;
+}
+.district-visit-status {
+ padding: 1rem;
+ color: #3b4650;
+}
+.district-visit-action { min-height: 40px; margin-block: .25rem .5rem; }
