@@ -23,3 +23,7 @@ ok(rankMovement([seasonBefore,seasonAfter],1,'seasonal')?.delta===1,'season move
 ok(rivalryEvents([seasonBefore,seasonAfter],6,'seasonal').some(e=>e.winner===1&&e.loser===0),'season overtake uses season score');
 const seasonReset={...seasonAfter,season:seasonBefore.season+1};
 ok(rankMovement([seasonBefore,seasonReset],1,'seasonal')===null&&!rivalryEvents([seasonBefore,seasonReset],6,'seasonal').length,'season reset does not generate movement');
+
+const observedMetrics=w.competitiveHistory?.at(-1)?.districts[0];
+ok(observedMetrics&&['population','economy','development'].every(key=>Number.isFinite(observedMetrics[key as 'population'|'economy'|'development'])),'new observations store trend metrics');
+ok(historyValue({district:0,rank:1,rate:100,members:1,overall:0,seasonal:0},'population')===null,'legacy history has a gap for missing population data');

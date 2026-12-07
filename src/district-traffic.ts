@@ -19,7 +19,10 @@ function freshPreferences(scope:string,own:string,mode:Mode='normal'){
   activity:'work' as MobilityFilter['activity'],direction:'incoming' as MobilityDirection,category:undefined as MobilityFilter['category']};
 }
 let preference=freshPreferences('','');
-export function focusDistrictFlows(scope:string,own:string){preference=freshPreferences(scope,own,'flow');}
+export function focusDistrictFlows(scope:string,own:string){
+ if(preference.scope!==scope)preference=freshPreferences(scope,own,'flow');
+ else if(preference.mode==='normal')preference.mode='flow';
+}
 export function sampleRoutes(routes:MobilityRoute[],limit:number):MobilityRoute[]{
  const cross=routes.filter(r=>r.from!==r.to&&r.count>0);if(!cross.length||limit<=0)return [];
  const sorted=[...cross].sort((a,b)=>b.count-a.count||key(a).localeCompare(key(b)));const selected=sorted.slice(0,limit),samples=[...selected],shown=selected.map(()=>1);
@@ -27,12 +30,16 @@ export function sampleRoutes(routes:MobilityRoute[],limit:number):MobilityRoute[
  while(samples.length<limit){let best=-1,score=-1;for(let i=0;i<selected.length;i++){if(shown[i]>=selected[i].count)continue;const w=Math.sqrt(selected[i].count)/(shown[i]+1);if(w>score){best=i;score=w;}}if(best<0)break;shown[best]++;samples.push(selected[best]);}return samples;
 }
 interface Point{x:number;y:number}
-interface TrafficInput{root:HTMLElement;scene:HTMLElement;street:HTMLElement;strip:HTMLElement;tools:HTMLElement;spriteSize:number;towers:PublicTower[];history:MobilityDay[];policy?:MobilityPolicy;own:string;scope:string;now:number;nextAt?:number;dayLengthMs?:number;door:(t:PublicTower)=>Point|null;inspect:(t:PublicTower)=>void;online:boolean;people?:PeopleView}
+interface TrafficInput{host:HTMLElement;scene:HTMLElement;street:HTMLElement;strip:HTMLElement;spriteSize:number;towers:PublicTower[];history:MobilityDay[];policy?:MobilityPolicy;own:string;scope:string;now:number;nextAt?:number;dayLengthMs?:number;door:(t:PublicTower)=>Point|null;inspect:(t:PublicTower)=>void;showMap:()=>void;online:boolean;people?:PeopleView}
 export function mountDistrictTraffic(input:TrafficInput){
- const {root,scene,street,strip,tools,spriteSize,towers,history,own,scope,door,inspect,online}=input,policy=input.policy??DEFAULT_MOBILITY;
+ const {host,scene,street,strip,spriteSize,towers,history,own,scope,door,inspect,online}=input,policy=input.policy??DEFAULT_MOBILITY;
  if(preference.scope!==scope)preference=freshPreferences(scope,own);
  const pref=preference;const towerMap=new Map(towers.map(t=>[t.id,t]));if(pref.tower&&!towerMap.has(pref.tower)){pref.tower=own;pref.direction='incoming';}
- const controls=make('div','traffic-tools');const panel=make('section','traffic-panel');panel.id='districtTrafficPanel';const layer=make('div','traffic-layer');scene.append(layer);tools.append(controls);root.append(panel);
+ const previous=host.querySelector('.traffic-route-list');
+ const scroll=previous?.scrollTop??0;
+ const focused=host.contains(document.activeElement)?document.activeElement as HTMLElement:undefined;
+ const controls=make('div','traffic-tools');const panel=make('section','traffic-panel');panel.id='districtTrafficPanel';
+ const layer=make('div','traffic-layer');scene.append(layer);host.replaceChildren(controls,panel);
  const activeHistory=policy.enabled?history:[];
  controls.hidden=!online||!policy.enabled;
  const current=activeHistory.at(-1);let day=activeHistory.find(d=>d.at===pref.day)??current;const modeButtons:HTMLButtonElement[]=[];
@@ -45,12 +52,12 @@ export function mountDistrictTraffic(input:TrafficInput){
  if(day)select.value=String(day.at);
  select.onchange=()=>selectDay(Number(select.value));
  const modes=make('div','traffic-modes');
- for(const [id,label] of [['normal','Normal'],['flow','Arus NPC'],['economy','Arus ekonomi']] as [Mode,string][]){
+ for(const [id,label] of [['flow','Arus NPC'],['economy','Arus ekonomi']] as [Mode,string][]){
   const b=btn(label,()=>{
    if(pref.mode!==id){pref.mode=id;resetSelection();render();}
-   if(id!=='normal')panel.scrollIntoView({block:'nearest'});
+
   });
-  if(id!=='normal')b.setAttribute('aria-controls',panel.id);
+  b.dataset.trafficFilter=id;b.setAttribute('aria-controls',panel.id);
   modeButtons.push(b);modes.append(b);
  }
  controls.append(modes,select);
@@ -72,6 +79,7 @@ export function mountDistrictTraffic(input:TrafficInput){
    .filter(p=>p.building===r.from).map(p=>residentName(p.id))
   :[];
  const showOnMap=(r:MobilityRoute,side?:'from'|'to')=>{
+  input.showMap();
   const a=point(r,'from'),b=point(r,'to');
   if(a&&b&&!side&&Math.abs(a.x-b.x)<=strip.clientWidth*.78){
    strip.scrollLeft=(a.x+b.x-strip.clientWidth)/2;
@@ -255,7 +263,7 @@ export function mountDistrictTraffic(input:TrafficInput){
 
  function render(){
  cancelAnimationFrame(raf);measure();disposed=false;layer.replaceChildren();svg=null;agents=[];
- modeButtons.forEach((b,i)=>b.setAttribute('aria-pressed',String(['normal','flow','economy'][i]===pref.mode)));
+ modeButtons.forEach((b,i)=>b.setAttribute('aria-pressed',String(['flow','economy'][i]===pref.mode)));
  select.hidden=pref.mode==='normal'||!day;
  panel.dataset.mode=pref.mode;
  panel.replaceChildren();
@@ -265,7 +273,7 @@ export function mountDistrictTraffic(input:TrafficInput){
   return;
  }
  const routes=filteredRoutes();const sample=day===current?sampleRoutes(routes.filter(r=>valid(r)&&!!point(r,'from')&&!!point(r,'to')),Math.min(40,Math.ceil(Math.min(24,Math.sqrt(routes.reduce((n,r)=>n+(r.from!==r.to?r.count:0),0))*2)*policy.density))):[];
- for(const [index,route] of sample.entries()){const el=btn('',()=>setSelected(route),'traffic-agent');el.style.visibility=reduced?'visible':'hidden';el.style.setProperty('--traffic-color',groups[route.group].color);el.style.setProperty('--traffic-sprite-size',spriteSize+'px');
+ for(const [index,route] of sample.entries()){const el=btn('',()=>{setSelected(route);if(!host.closest('dialog[open]'))host.dispatchEvent(new Event('plaza:show-flows',{bubbles:true}));},'traffic-agent');el.style.visibility=reduced?'visible':'hidden';el.style.setProperty('--traffic-color',groups[route.group].color);el.style.setProperty('--traffic-sprite-size',spriteSize+'px');
  const sprite=make('span','traffic-sprite'),bubble=make('span','traffic-bubble',groups[route.group].icon);el.append(sprite,bubble);layer.append(el);const type=roomType(route.sample.type);const character=route.group==='work'&&type?staffNpc(type,npcSeed(route.sample)+index):civilianNpc(index);agents.push({route,el,sprite,index,character,point:null,phase:'Berangkat'});if(reduced){const a=point(route,'from')!,b=point(route,'to')!;el.style.transform=`translate(${Math.round((a.x+b.x)/2-spriteSize/2)}px,${street.offsetTop+12+index%3*3-spriteSize}px)`;sprite.style.backgroundPosition=npcBackgroundPosition(character,'front',spriteSize);el.setAttribute('aria-label',groups[route.group].name);}}
  if(pref.selected&&!routes.some(r=>key(r)===pref.selected)){pref.selected=null;pref.follow=false;}if(day!==current)pref.follow=false;
  info=make('section','traffic-info');info.setAttribute('aria-label','Rincian rute');
@@ -274,5 +282,15 @@ export function mountDistrictTraffic(input:TrafficInput){
  updateSelection();drawRoutes();
  if(!reduced&&sample.length)raf=requestAnimationFrame(animate);
  }
- requestAnimationFrame(()=>{if(strip.isConnected)render();});
+ requestAnimationFrame(()=>{
+  if(!strip.isConnected)return;
+  render();
+  const list=panel.querySelector('.traffic-route-list');
+  if(list)list.scrollTop=scroll;
+  if(focused)for(const e of host.querySelectorAll<HTMLElement>('[data-traffic-filter],[data-traffic-route]')){
+   if(focused.dataset.trafficFilter?e.dataset.trafficFilter===focused.dataset.trafficFilter:e.dataset.trafficRoute&&e.dataset.trafficRoute===focused.dataset.trafficRoute){
+    e.focus({preventScroll:true});break;
+   }
+  }
+ });
 }

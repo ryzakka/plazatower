@@ -62,8 +62,21 @@ export function externalVisits(b:Building,s:{rooms:Map<string,{active:boolean;le
  }
  return [...byStop.values()].reduce((total,n)=>total+n,0);
 }
-export interface RoomStatus {condition?:number;repairing?:boolean;provider?:Utility;transportPenalty?:number;active:boolean;reason:string;need:Vector;used:Vector;comfort:number;relax:number;synergy:number;level:number;capacityFactor:number;qualityFactor:number;priceFactor:number;operatingFactor:number}
+export interface RoomStatus {shortages?:Utility[];condition?:number;repairing?:boolean;provider?:Utility;transportPenalty?:number;active:boolean;reason:string;need:Vector;used:Vector;comfort:number;relax:number;synergy:number;level:number;capacityFactor:number;qualityFactor:number;priceFactor:number;operatingFactor:number}
 export function providerCapacity(t:RoomType,k:Utility,level:number){return Math.round(t.width*BALANCE.capacityPerBlock[k]*BALANCE.capacityMultiplier[level-1]*utilityScale(t.id));}
+export function roomUtilityDemand(t:RoomType,central:boolean,activity:number,level:number):Vector{
+ const need=vec();
+ if(central&&t.id==='water')need.power=t.width*2;
+ else if(t.kind==='lift'||t.kind==='escalator')need.power=t.width*(t.kind==='lift'?3:2);
+ else if(!source(t,central)&&PRIORITIES.includes(t.kind as Priority)&&(!central||t.id!==ELECTRICAL&&!WASTE_FACILITIES.includes(t.id))){
+  return utilityLoad(t,activity,1+(level-1)*.25);
+ }
+ return need;
+}
+export function displayRoomDemand(t:RoomType,central:boolean,status:RoomStatus,activity:number){
+ const fallback=roomUtilityDemand(t,central,activity,status.level);
+ return Object.fromEntries(UTILITIES.map(k=>[k,status.need[k]||fallback[k]])) as Vector;
+}
 export function simulate(b:Building,m:Management,activity?:Record<string,number>){const potential=accessCells(b,r=>!setting(m,r).off);const capacity=vec(),requested=vec(),used=vec(),rooms=new Map<string,RoomStatus>();const ordered=b.rooms.slice().sort((a,c)=>a.f-c.f||a.x-c.x);const floors=floorThemes(b);
  const resources=m.resources;
  const physicallyOpen=(r:Room)=>!setting(m,r).off&&reachable(r,potential);
@@ -82,7 +95,7 @@ export function simulate(b:Building,m:Management,activity?:Record<string,number>
   const condition=conditionOf(resources!,r);
   if(!condition){providerStatus.set(id,{active:false,reason:'Peralatan rusak'});continue;}
   if(isPlant(r)&&!operators.has(id)){providerStatus.set(id,{active:false,reason:'Butuh operator'});continue;}
-  const draw=k==='water'?t.width*2:0;
+  const draw=k==='water'?roomUtilityDemand(t,true,0,setting(m,r).level).power:0;
   if(draw){
    requested.power+=draw;
    if(capacity.power-used.power<draw){providerStatus.set(id,{active:false,reason:'Butuh listrik untuk pompa',draw});continue;}
@@ -103,7 +116,7 @@ export function simulate(b:Building,m:Management,activity?:Record<string,number>
  for(const r of ordered){const t=roomType(r.type)!;const s=setting(m,r);const k=source(t,!!resources);if(!resources&&k&&!s.off&&reachable(r,potential))capacity[k]+=providerCapacity(t,k,s.level);rooms.set(roomKey(r),{condition:resources&&canRepair(r)?conditionOf(resources,r):undefined,repairing:resources&&!!repairOf(resources,r),provider:k,active:false,reason:s.off?'Dinonaktifkan':'Belum mendapat akses',need:vec(),used:vec(),comfort:100,relax:0,synergy:0,level:s.level,capacityFactor:1+(s.level-1)*.25,qualityFactor:1+(s.level-1)*.1,priceFactor:1+(s.level-1)*.15,operatingFactor:1+(s.level-1)*.2});}
  // Infrastructure power is reserved before category allocations; providers use physical maintenance access to avoid circular dependencies.
  const transport=ordered.filter(r=>!setting(m,r).off&&reachable(r,potential)&&['lift','escalator'].includes(roomType(r.type)!.kind));
- for(const r of transport){const t=roomType(r.type)!;const st=rooms.get(roomKey(r))!;st.need.power=t.width*(t.kind==='lift'?3:2);requested.power+=st.need.power;st.reason='Listrik atau akses transportasi tidak cukup';}
+ for(const r of transport){const t=roomType(r.type)!;const st=rooms.get(roomKey(r))!;st.need.power=roomUtilityDemand(t,!!resources,0,st.level).power;requested.power+=st.need.power;st.reason='Listrik atau akses transportasi tidak cukup';}
  const powered=new Set<string>();const poweredLifts=new Set<string>();const network=accessNetwork(b,r=>!setting(m,r).off&&!['lift','escalator'].includes(roomType(r.type)!.kind));const access=network.access;
  // Expand only from reachable landings; a disconnected upper segment cannot consume the entire supply first.
  for(let pass=0;pass<transport.length;pass++){let changed=false;for(const r of transport){const t=roomType(r.type)!;const st=rooms.get(roomKey(r))!;if(powered.has(roomKey(r))||st.need.power>capacity.power-used.power)continue;const atLanding=reachable(r,access)||(t.kind==='lift'&&[r.f-1,r.f+1].some(f=>access.has(key(r.x,f))&&poweredLifts.has(key(r.x,f))));if(!atLanding)continue;powered.add(roomKey(r));st.used.power=st.need.power;used.power+=st.need.power;if(t.kind==='lift')poweredLifts.add(key(r.x,r.f));network.activate(r);changed=true;}if(!changed)break;}
@@ -114,12 +127,14 @@ export function simulate(b:Building,m:Management,activity?:Record<string,number>
    st.active=provider.active;
    st.reason=provider.reason;
    st.need.power=provider.draw??0;
+   if(provider.reason==='Butuh listrik untuk pompa')st.shortages=['power'];
    if(st.active)st.used.power=st.need.power;
   }else if(st.provider){
    st.active=reachable(r,potential);
    st.reason=st.active?'Penyedia utilitas':'Tidak ada akses pemeliharaan';
   }else if(['entry','stairs','lift','escalator'].includes(t.kind)){
    st.active=reachable(r,access)&&(!['lift','escalator'].includes(t.kind)||powered.has(roomKey(r)));
+   if(!st.active&&st.need.power>0&&(reachable(r,access)||t.kind==='lift'&&[r.f-1,r.f+1].some(f=>access.has(key(r.x,f))&&poweredLifts.has(key(r.x,f))))&&st.need.power>capacity.power-used.power)st.shortages=['power'];
    if(!st.active&&st.used.power){used.power-=st.used.power;st.used.power=0;}
    if(st.active)st.reason='Akses aktif';
   }
@@ -129,7 +144,7 @@ export function simulate(b:Building,m:Management,activity?:Record<string,number>
   ?accessCells(b,r=>publicTransport(r)&&rooms.get(roomKey(r))?.active===true)
   :access;
  normal.sort((a,c)=>m.priority.indexOf(roomType(a.type)!.kind as Priority)-m.priority.indexOf(roomType(c.type)!.kind as Priority)||a.f-c.f||a.x-c.x);
- for(const r of normal){const t=roomType(r.type)!;const st=rooms.get(roomKey(r))!;if(st.repairing){st.reason='Sedang diperbaiki';continue;}if(setting(m,r).off||!reachable(r,access))continue;if(st.condition===0){st.reason='Peralatan rusak';continue;}if(usesPublicAccess(r)&&!reachable(r,publicAccess)){st.reason='Tidak ada akses umum';continue;}if(facility(t)?.groundOnly&&r.f!==0){st.reason='Fasilitas ini hanya beroperasi di lantai 1';continue;}const a=activity?Math.max(0,Math.min(1,activity[roomKey(r)]??0)):m.activity/100;st.need=utilityLoad(t,a,st.capacityFactor);add(requested,st.need);if(st.need.power>capacity.power-used.power||st.need.water>capacity.water-used.water){st.reason='Listrik atau air tidak cukup';continue;}st.active=true;st.reason='Beroperasi';for(const k of UTILITIES){if(resources&&(k==='clean'||k==='security')){
+ for(const r of normal){const t=roomType(r.type)!;const st=rooms.get(roomKey(r))!;if(st.repairing){st.reason='Sedang diperbaiki';continue;}if(setting(m,r).off||!reachable(r,access))continue;if(st.condition===0){st.reason='Peralatan rusak';continue;}if(usesPublicAccess(r)&&!reachable(r,publicAccess)){st.reason='Tidak ada akses umum';continue;}if(facility(t)?.groundOnly&&r.f!==0){st.reason='Fasilitas ini hanya beroperasi di lantai 1';continue;}const a=activity?Math.max(0,Math.min(1,activity[roomKey(r)]??0)):m.activity/100;st.need=roomUtilityDemand(t,!!resources,a,st.level);add(requested,st.need);if(st.need.power>capacity.power-used.power||st.need.water>capacity.water-used.water){st.shortages=(['power','water'] as const).filter(k=>st.need[k]>capacity[k]-used[k]);st.reason='Listrik atau air tidak cukup';continue;}st.active=true;st.reason='Beroperasi';for(const k of UTILITIES){if(resources&&(k==='clean'||k==='security')){
   const budget=serviceByFloor[k].get(r.f)??0, spent=serviceUsed[k].get(r.f)??0;
   st.used[k]=Math.min(st.need[k],Math.max(0,budget-spent));
   serviceUsed[k].set(r.f,spent+st.used[k]);

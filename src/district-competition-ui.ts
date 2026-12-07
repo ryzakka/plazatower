@@ -27,7 +27,7 @@ export function districtCompetition(comp:PublicCompetition,home:number,now:numbe
  const controls=make('div',undefined,'district-rank-actions');
  const compare=make('button','Bandingkan dengan distrik saya');
  compare.dataset.globeControl='compare';
- const details=make('button','Lihat profil distrik ↓');
+ const details=make('button','Statistik distrik terpilih');
  details.dataset.globeControl='details';details.onclick=onDetails;
  const rivals=make('select');rivals.setAttribute('aria-label','Pilih distrik pembanding');rivals.dataset.globeControl='rival';
  for(const [id,d] of DISTRICTS.entries())if(id!==home)rivals.add(new Option(d.name,String(id)));
