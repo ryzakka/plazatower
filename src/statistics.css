@@ -59,8 +59,13 @@
  #app .district-toolbar-actions { width:100%;justify-content:flex-start; }
  #app[data-scale=district] .district-strip.district-scene { height:max(205px,calc(100dvh - var(--open-top) - var(--open-bottom) - 95px)); }
 }
-#app #statisticsTitle { color:#fff1d5;margin:0; }
+#app #statisticsTitle { justify-content:flex-start;color:#fff1d5;margin:0; }
 #app #statisticsClose {
  display:grid;place-items:center;min-width:38px;min-height:38px;padding:0;
- color:#503b46;background:#f4e4bf;border:1px solid #c6ab7e;border-radius:5px;box-shadow:none;
+ color:#503b46;background:#f4e4bf!important;border:1px solid #c6ab7e!important;border-radius:5px;box-shadow:none;
+}
+@media(max-width:380px) {
+ #app .statistics-dialog .page-tabs { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding-inline:.3rem;gap:.2rem; }
+ #app .statistics-dialog .page-tabs button { justify-content:center;min-width:0;font-size:.65rem;padding-inline:.08rem; }
+ #app .statistics-dialog .page-tabs img { width:15px;height:15px; }
 }
