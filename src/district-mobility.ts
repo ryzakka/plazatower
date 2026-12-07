@@ -19,10 +19,31 @@ export function splitVisits(count:number,weights:number[],offset:number){
 export function mobilityRecorder(sources:MobilitySource[],at:number){
  const routes=new Map<string,MobilityRoute>();const workers=sources.map(s=>s.population);let serial=0;
  const offset=()=>{const n=(Math.imul(++serial,2654435761)^(Math.floor(at/DAY)))>>>0;return n/4294967296;};
- const add=(to:string,group:MobilityGroup,room:MobilityRoom,count:number,unit:number,weights:number[],worker=false)=>{
-  if(!count)return;const shares=splitVisits(count,weights,offset());shares.forEach((n,i)=>{if(!n)return;if(worker)workers[i]-=n;const from=sources[i].id,key=JSON.stringify([from,to,group]);let route=routes.get(key);if(!route){route={from,to,group,count:0,value:0,sample:{type:room.type,f:room.f,x:room.x}};routes.set(key,route);}route.count+=n;route.value+=n*unit;});
+ const record=(index:number,to:string,group:MobilityGroup,room:MobilityRoom,count:number,unit:number)=>{
+  const from=sources[index].id,key=JSON.stringify([from,to,group]);
+  let route=routes.get(key);
+  if(!route){route={from,to,group,count:0,value:0,sample:{type:room.type,f:room.f,x:room.x}};routes.set(key,route);}
+  route.count+=count;route.value+=count*unit;
  };
- return {work:(to:string,room:MobilityRoom,count:number)=>add(to,'work',room,count,0,workers,true),sale:(to:string,group:Exclude<MobilityGroup,'work'>,room:MobilityRoom,count:number,unit:number,ci:number)=>add(to,group,room,count,unit,sources.map(s=>s.budgets[ci]??0)),finish:():MobilityDay=>({at,routes:[...routes.values()]})};
+ const add=(to:string,group:MobilityGroup,room:MobilityRoom,count:number,unit:number,weights:number[],worker=false)=>{
+  if(!count)return;
+  splitVisits(count,weights,offset()).forEach((n,i)=>{
+   if(!n)return;
+   if(worker)workers[i]-=n;
+   record(i,to,group,room,n,unit);
+  });
+ };
+ const sourceIndex=new Map(sources.map((source,i)=>[source.id,i]));
+ return {work:(to:string,room:MobilityRoom,count:number,origins:readonly string[]=[])=>{
+  let observed=0;
+  for(const from of origins){
+   const index=sourceIndex.get(from);
+   if(index===undefined||observed>=count)continue;
+   record(index,to,'work',room,1,0);workers[index]--;observed++;
+  }
+  add(to,'work',room,count-observed,0,workers,true);
+ },sale:(to:string,group:Exclude<MobilityGroup,'work'>,room:MobilityRoom,count:number,unit:number,ci:number)=>
+  add(to,group,room,count,unit,sources.map(s=>s.budgets[ci]??0)),finish:():MobilityDay=>({at,routes:[...routes.values()]})};
 }
 export function keepMobility(history:MobilityDay[]|undefined,day:MobilityDay,days:number){return [...(history??[]).filter(d=>d.at<day.at&&d.at>day.at-days*DAY),day].slice(-days);}
 export function visibleMobility(history:MobilityDay[]|undefined,ids:ReadonlySet<string>,now:number,days:number,joinedAt?:ReadonlyMap<string,number>):MobilityDay[]{return (history??[]).filter(d=>d.at>now-(days+1)*DAY&&d.at<=now).slice(-days).map(d=>({at:d.at,routes:d.routes.filter(r=>ids.has(r.from)&&ids.has(r.to)&&(joinedAt?.get(r.from)??0)<=d.at&&(joinedAt?.get(r.to)??0)<=d.at)}));}

@@ -1,4 +1,5 @@
 import type {RoomType} from './catalog';
+import {personSeed} from './people';
 import {roomProfile} from './room-profile';
 
 // Characters are packed in filename order from the supplied PNGs. The ten
@@ -45,6 +46,8 @@ const choose = (choices:readonly number[], seed:number) => choices[seed%choices.
 export const npcSeed = ({x, f}:{x:number; f:number}) => x + Math.abs(f)*3;
 export const dutyNpc = (duty:keyof typeof dutyStaff, seed:number) => choose(dutyStaff[duty],seed);
 export const civilianNpc = (seed:number) => choose(civilians,seed);
+
+export const residentNpc=(id:string)=>choose([characters.bluePolo,characters.beigeHoodie,characters.greenHoodie,characters.greenSkirt,characters.pinkSkirt,characters.seniorWoman,characters.officeSatchelMan,characters.officeWoman],personSeed(id));
 
 export function staffNpc(room:RoomType, seed:number){
  const {id} = room;
