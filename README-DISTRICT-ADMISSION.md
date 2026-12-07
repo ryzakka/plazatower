@@ -1,4 +1,7 @@
 # District Admission Control
+
+Untuk versi dengan tabel konfigurasi, gunakan [panduan Pengaturan Plaza Tower](README-SETTINGS.md). Panduan di bawah ini berlaku untuk versi lama.
+
 Patch kecil untuk First Journey. Ekstrak di root proyek. Empat berkas kode dan satu tes baru. Tidak mengubah aset, chat, ekonomi, atau struktur database.
 
 1. Supabase > Edge Functions > Secrets: tambahkan PLAZA_OPEN_DISTRICTS dengan nilai `arunika` (contoh).

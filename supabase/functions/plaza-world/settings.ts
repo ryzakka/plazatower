@@ -1,0 +1,77 @@
+import type {SupabaseClient} from 'npm:@supabase/supabase-js@2.49.0';
+import {readMobilityPolicy} from './core/district-mobility.ts';
+import {readEconomicPolicy, type EconomicPolicy} from './core/economic-policy.ts';
+import {DISTRICTS, parseOpenDistricts, type World} from './core/world.ts';
+
+function legacyGameSettings(get:(key:string)=>string|undefined){
+ const mobility=readMobilityPolicy(get);
+ return {
+  chat_enabled:get('PLAZA_CHAT_ENABLED')==='true',
+  chat_mode:get('PLAZA_CHAT_MODE')==='direct'?'direct' as const:'review' as const,
+  mobility_enabled:mobility.enabled,
+  npc_density:mobility.density,
+  mobility_history_days:mobility.historyDays,
+  supply_enabled:get('PLAZA_SUPPLY_ENABLED')!=='false',
+  live_sales_enabled:get('PLAZA_LIVE_SALES')!=='false',
+  customer_experience_enabled:get('PLAZA_CUSTOMER_EXPERIENCE')!=='false',
+ };
+}
+
+interface EconomyRow {
+ purchasing_power:number;
+ construction_cost:number;
+ operating_cost:number;
+ service_capacity:number;
+ population_growth:number;
+ tax_rate:number;
+ updated_at:string;
+}
+
+interface Snapshot {
+ world:{revision:number;state:World}|null;
+ game:ReturnType<typeof legacyGameSettings>|null;
+ economy:EconomyRow|null;
+ districts:{district_id:number;registration_open:boolean}[];
+}
+
+export async function readWorldSettings(admin:SupabaseClient){
+ const {data,error}=await admin.rpc('plaza_read_world_settings_v1');
+ if(error)throw error;
+ const {world,game,economy,districts}=data as Snapshot;
+ if(!game&&!economy&&!districts.length)return;
+ if(!game||!economy||districts.length!==DISTRICTS.length)throw Error('Pengaturan Plaza Tower tidak lengkap.');
+ const updatedAt=Date.parse(economy.updated_at);
+ if(!Number.isFinite(updatedAt))throw Error('Waktu perubahan pengaturan ekonomi tidak valid.');
+ const policy:EconomicPolicy={
+  purchasingPower:economy.purchasing_power,
+  constructionCost:economy.construction_cost,
+  operatingCost:economy.operating_cost,
+  serviceCapacity:economy.service_capacity,
+  populationGrowth:economy.population_growth,
+  taxRate:economy.tax_rate,
+ };
+ return {
+  world,game,economy:{policy,updatedAt},
+  openDistricts:districts.filter(district=>district.registration_open).map(district=>district.district_id),
+ };
+}
+
+export async function seedWorldSettings(admin:SupabaseClient,get:(key:string)=>string|undefined){
+ const economy=readEconomicPolicy(get);
+ const openDistricts=parseOpenDistricts(get('PLAZA_OPEN_DISTRICTS'));
+ const {error}=await admin.rpc('plaza_seed_settings_v1',{
+  initial_game:legacyGameSettings(get),
+  initial_economy:{
+   purchasing_power:economy.purchasingPower,
+   construction_cost:economy.constructionCost,
+   operating_cost:economy.operatingCost,
+   service_capacity:economy.serviceCapacity,
+   population_growth:economy.populationGrowth,
+   tax_rate:economy.taxRate,
+  },
+  initial_districts:DISTRICTS.map(({name},id)=>({
+   district_id:id,district_name:name,registration_open:openDistricts.includes(id),
+  })),
+ });
+ if(error)throw error;
+}

@@ -1,5 +1,7 @@
 # Plaza Tower — Economic Rebalance
 
+Untuk versi dengan tabel konfigurasi, gunakan [panduan Pengaturan Plaza Tower](README-SETTINGS.md). Panduan di bawah ini berlaku untuk versi lama.
+
 Patch incremental untuk First Journey + District Admission. Cadangkan proyek terlebih dahulu, ekstrak ke root yang sama. Jangan hapus aset atau .env.local yang sudah ada. Patch juga menyertakan first-journey.ts dari District Admission agar UI penerimaan distrik tetap serasi dengan server.
 
 ## Instalasi sekali saja
