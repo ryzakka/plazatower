@@ -1,4 +1,4 @@
-import {districtCurrency,formatCurrency,GLOBAL_CURRENCY,type Currency} from './currency';
+import {BASE_EXCHANGE_RATE,districtCurrency,formatCurrency,GLOBAL_CURRENCY,type Currency} from './currency';
 import {conversionImage,currencyIcon,moneyIcon,ownCurrency} from './currency-ui';
 import {exchangeQuote,type Direction,type Economy} from './economy';
 import type {Projection} from './world';
@@ -22,7 +22,7 @@ function rateBoard(view:Projection){
  const rates=node('section',undefined,'currency-rates');
  const heading=node('h3',undefined,'currency-exchange-heading');
  heading.append(moneyIcon('currency/exchange/rates.png'),'Kurs antar distrik');
- rates.append(heading);
+ rates.append(heading,node('p',`Kurs dasar 1 G = ${BASE_EXCHANGE_RATE.toLocaleString('id-ID')} unit lokal. Kurs distrik aktif mengikuti hasil ekonomi harian.`,'currency-rate-note'));
  for(const district of view.districts){
   const currency=districtCurrency(district.id);
   const rate=district.id===view.me?.district?view.rate:view.competition?.skyline.find(x=>x.district===district.id)?.rate;
@@ -39,7 +39,9 @@ function rateBoard(view:Projection){
 
 function rateFactors(index:NonNullable<Projection['rateIndex']>){
  const factors=node('details',undefined,'currency-rate-index');
- factors.append(node('summary','Komponen indeks kurs distrik'));
+ const summary=node('summary');
+ summary.append(moneyIcon('currency/exchange/timbangan_kurs.png'),'Komponen indeks kurs distrik');
+ factors.append(summary);
  const list=node('dl');
  for(const [label,value,weight] of [
   ['Produktivitas',index.productivity,35],
@@ -53,6 +55,7 @@ function rateFactors(index:NonNullable<Projection['rateIndex']>){
 }
 
 type ExchangeOptions={
+ topUp:()=>void;
  economy:Economy;
  localBalance:number;
  view?:Projection;
@@ -67,10 +70,13 @@ export function renderCurrencyExchange(root:HTMLElement,options:ExchangeOptions)
  const local=ownCurrency(),global=GLOBAL_CURRENCY;
  const page=node('div',undefined,'currency-exchange');
  const wallets=node('div',undefined,'currency-wallets');
- wallets.append(wallet(local,options.localBalance,'local'),wallet(global,economy.global,'global'));
+ const localWallet=wallet(local,options.localBalance,'local');
+ const topUp=node('button','Top Up','currency-to-top-up');topUp.type='button';topUp.onclick=options.topUp;
+ localWallet.append(topUp);
+ wallets.append(localWallet,wallet(global,economy.global,'global'));
  const converter=node('section',undefined,'currency-converter');
  const heading=node('h3',undefined,'currency-exchange-heading');
- heading.append(moneyIcon('currency/exchange/exchange.png'),'Konversi mata uang');
+ heading.append(moneyIcon('currency/finance/calculator.png'),'Konversi mata uang');
  const direction=node('select');
  direction.setAttribute('aria-label','Arah konversi');
  for(const [id,from,to] of [['LG',local,global],['GL',global,local]] as const){
@@ -80,7 +86,7 @@ export function renderCurrencyExchange(root:HTMLElement,options:ExchangeOptions)
  direction.value=options.previousDirection==='GL'?'GL':'LG';
  const amount=node('input');
  amount.type='number';amount.min='1';amount.step='1';amount.required=true;
- const defaultAmount=()=>direction.value==='LG'?'1000':'10';
+ const defaultAmount=()=>direction.value==='LG'?String(Math.max(1000,Math.ceil(economy.rate*100/93))):'10';
  amount.value=options.previousAmount??defaultAmount();
  const directionVisual=node('div',undefined,'currency-direction-visual');
  const artwork=node('img');
@@ -118,7 +124,9 @@ export function renderCurrencyExchange(root:HTMLElement,options:ExchangeOptions)
   if(result)quote.textContent=result;
  };
  form.append(directionLabel,amountLabel,quote,submit);
- converter.append(heading,directionVisual,form,node('p','Biaya 7% setiap arah. Hasil konversi dibulatkan ke bawah.','currency-fee'));
+ const fee=node('p',undefined,'currency-fee');
+ fee.append(moneyIcon('currency/exchange/biaya_transaksi.png'),'Biaya 7% setiap arah. Hasil konversi dibulatkan ke bawah.');
+ converter.append(heading,directionVisual,form,fee);
  page.append(wallets,converter);
  if(view)page.append(rateBoard(view));
  if(view?.rateIndex)page.append(rateFactors(view.rateIndex));

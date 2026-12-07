@@ -79,7 +79,7 @@ export function renderUnitUtilities(room:Room,status:RoomStatus,management:Manag
 type BuildingData={
  building:Building;economy:Economy;management:Management;snapshot:ReturnType<typeof simulate>;people?:PeopleView;
  balance:number;viewer:string;outOfStock:(room:Room)=>boolean;inspect:(room:Room)=>void;
- openStock:()=>void;openPeople:()=>void;openUtilities:(kind:Utility)=>void;
+ openStock:()=>void;openPeople:()=>void;openFinance:()=>void;openUtilities:(kind:Utility)=>void;
 };
 const resourceDetail=(c:BuildingData)=>{
  const {building,management,snapshot,economy}=c;
@@ -163,9 +163,7 @@ export function renderBuildingStatistics(root:HTMLElement,c:BuildingData){
    }
    revenue.append(summary);
   }
-  const history=detail('Riwayat keuangan · 30 hari virtual');
-  for(const h of [...c.economy.history].reverse())history.append(pair(`H${h.day} · Pajak ${money(h.tax)}`,money(h.net)));
-  revenue.append(history);
+  revenue.append(button('Lihat laporan laba-rugi',c.openFinance,'ledger'));
  }
  revenue.append(pair('Saldo sekarang',`${money(c.balance)} · G ${fmt(c.economy.global)}`,'money'));
  const shortage=c.building.rooms.filter(r=>c.snapshot.rooms.get(roomKey(r))?.active&&c.outOfStock(r));

@@ -65,7 +65,7 @@
  color:#503b46;background:#f4e4bf!important;border:1px solid #c6ab7e!important;border-radius:5px;box-shadow:none;
 }
 @media(max-width:380px) {
- #app .statistics-dialog .page-tabs { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding-inline:.3rem;gap:.2rem; }
+ #app .statistics-dialog .page-tabs { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding-inline:.3rem;gap:.2rem; }
  #app .statistics-dialog .page-tabs button { justify-content:center;min-width:0;font-size:.65rem;padding-inline:.08rem; }
  #app .statistics-dialog .page-tabs img { width:15px;height:15px; }
 }

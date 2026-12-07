@@ -25,6 +25,7 @@
 .currency-direction-visual img { width:32px;height:32px; }
 .currency-rates { border:1px solid #bfa579;border-radius:5px;min-width:0; }
 .currency-rates h3 { padding:.55rem .65rem;border-bottom:1px solid #bfa579; }
+.currency-rates .currency-rate-note { font-size:.76rem;margin:0;padding:.45rem .65rem;border-bottom:1px solid #dac6a2; }
 .currency-rate-row { display:flex;align-items:center;justify-content:space-between;gap:.45rem;padding:.45rem .65rem; }
 .currency-rate-row + .currency-rate-row { border-top:1px solid #dac6a2; }
 .currency-rate-row strong { text-align:right;white-space:nowrap;font-size:.85rem; }
