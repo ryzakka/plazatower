@@ -88,6 +88,7 @@ toggle(m,warehouse);
 state.floorWaste[1]=25;
 settleResources(b,m,snapshot(),{});
 check(state.floorWaste[1]>0&&state.recycled>0&&state.waste===0,'assigned cleaners collect a limited load for recycling and incineration');
+check(state.lastCollected?.[1]===25-state.floorWaste[1],'daily collection records only the waste actually moved');
 const materials=state.recycled;
 state.condition[roomKey(depot)]=0;
 (state.repairs??={})[roomKey(depot)]={technicians:1,ends:now+DAY};

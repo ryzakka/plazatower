@@ -43,6 +43,7 @@ export interface Resources {
  nextOrder:number;
  refills:Record<string,number>;
  floorWaste:Record<string,number>;
+ lastCollected?:Record<string,number>;
  waste:number;
  recycled:number;
  haulAt?:number;
@@ -355,10 +356,12 @@ export function settleResources(b:Building,m:Management,s:ResourceSnapshot,repor
    floors.forEach((f,i)=>collection.set(f,(collection.get(f)??0)+Math.floor(throughput/floors.length)+(i<throughput%floors.length?1:0)));
   }
  }
+ const lastCollected:Record<string,number>={};
  for(const [floor,capacity] of collection){
   const n=Math.min(state.floorWaste[floor]??0,Math.max(0,wasteCapacity-state.waste),capacity);
-  if(n){state.waste+=n;state.floorWaste[floor]-=n;}
+  if(n){state.waste+=n;state.floorWaste[floor]-=n;lastCollected[floor]=n;}
  }
+ state.lastCollected=lastCollected;
  // Recycling gets first use of the shared depot contents.
  for(const type of [RECYCLER,BURNER])for(const r of b.rooms){
   if(wasteCapacity&&r.type===type&&active(r))shiftWaste(state,type,(type===RECYCLER?12:20)*level(m,r));
