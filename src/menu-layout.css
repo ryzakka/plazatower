@@ -65,7 +65,7 @@
  min-height:44px;
  white-space:normal;
 }
-#app #manageTabs { padding:.4rem 0; }
+#app #manageTabs { padding:.4rem 0;grid-template-columns:repeat(4,minmax(0,1fr)); }
 #app #manageTabs button[aria-pressed=true] {
  background:#4e6b54;
  color:#fff4db;
@@ -130,7 +130,8 @@
   max-width:none;
   padding:.45rem .6rem;
  }
- #app :is(#economyTabs,#manageTabs) { grid-template-columns:repeat(3,minmax(0,1fr)); }
+ #app #economyTabs { grid-template-columns:repeat(3,minmax(0,1fr)); }
+ #app #manageTabs { grid-template-columns:repeat(2,minmax(0,1fr)); }
  #app :is(#serviceTabs,#statisticsTabs) { grid-template-columns:repeat(2,minmax(0,1fr)); }
  #app :is(#economyTabs,#manageTabs,#serviceTabs,#statisticsTabs) button { padding-inline:.35rem; }
 }

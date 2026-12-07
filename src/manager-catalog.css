@@ -1,0 +1,149 @@
+#app #managerCatalog {
+ min-width:0;
+ min-height:0;
+ overflow:auto;
+ overscroll-behavior:contain;
+ padding:.25rem .3rem .75rem;
+ color:#493841;
+}
+#app .manager-intro {
+ padding:.4rem .25rem .7rem;
+ border-bottom:1px solid #b49872;
+}
+#app .manager-title {
+ display:flex;
+ flex-wrap:wrap;
+ align-items:baseline;
+ gap:.25rem .65rem;
+}
+#app .manager-title h3 {margin:0;font-size:clamp(1.15rem,3.4vw,1.55rem);line-height:1.15}
+#app .manager-preview {
+ color:#675033;
+ font:600 .77rem/1.2 system-ui,sans-serif;
+}
+#app .manager-intro p {margin:.35rem 0 0;color:#614c3f;font-size:.86rem}
+#app .manager-filters {
+ display:grid;
+ grid-template-columns:minmax(0,1.6fr) repeat(2,minmax(0,1fr));
+ gap:.55rem;
+ padding:.65rem .25rem 0;
+}
+#app .manager-filters label {
+ display:grid;
+ gap:.25rem;
+ min-width:0;
+ color:#513f36;
+ font-size:.78rem;
+ font-weight:700;
+}
+#app .manager-filters :is(input,select) {
+ width:100%;
+ min-width:0;
+ min-height:42px;
+ padding:.38rem .45rem;
+ background:#fffaef;
+ color:#48363b;
+ border:1px solid #ac8a6a;
+ border-radius:.4rem;
+ font:400 .88rem system-ui,sans-serif;
+}
+#app .manager-count {
+ margin:.55rem .25rem .25rem;
+ color:#675144;
+ font:600 .76rem system-ui,sans-serif;
+}
+#app .manager-results {padding:.1rem .25rem}
+#app .manager-section + .manager-section {margin-top:.85rem}
+#app .manager-section h4 {
+ margin:.3rem 0 .38rem;
+ color:#4e3b42;
+ font-size:.96rem;
+}
+#app .manager-grid {
+ display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ align-items:start;
+ gap:.48rem;
+}
+#app .manager-card {
+ display:grid;
+ gap:.38rem;
+ min-width:0;
+ padding:.65rem;
+ background:#fff7e7;
+ border:1px solid #c9ae87;
+ border-radius:.55rem;
+ box-shadow:0 2px 0 #d4b68c45;
+}
+#app .manager-person {
+ display:grid;
+ grid-template-columns:auto minmax(0,1fr) auto;
+ align-items:center;
+ gap:.55rem;
+}
+#app .manager-person .player-avatar {
+ width:52px;
+ height:52px;
+ border-radius:7px;
+}
+#app .manager-person-name {min-width:0;overflow-wrap:anywhere}
+#app .manager-person-name strong {color:#47303e;font-size:.98rem;line-height:1.18}
+#app .manager-person-name p {
+ margin:.16rem 0 0;
+ color:#604b47;
+ font-size:.76rem;
+ line-height:1.25;
+}
+#app .manager-price {
+ display:inline-flex;
+ align-items:center;
+ align-self:start;
+ gap:.25rem;
+ padding:.24rem .35rem;
+ background:#f3e4c4;
+ border-radius:.35rem;
+ color:#52391e;
+ font-size:.76rem;
+ white-space:nowrap;
+}
+#app .manager-price img {width:15px;height:15px}
+#app .manager-effect {
+ margin:.1rem 0 0;
+ color:#36543b;
+ font-size:.86rem;
+ font-weight:700;
+}
+#app :is(.manager-target,.manager-field) {
+ margin:0;
+ color:#654e43;
+ font-size:.76rem;
+ overflow-wrap:anywhere;
+}
+#app .manager-field {justify-self:start;color:#64502f}
+#app .manager-details {
+ min-width:0;
+ border-top:1px solid #dccbb0;
+}
+#app .manager-details summary {
+ min-height:37px;
+ padding:.56rem .15rem;
+ color:#513a46;
+ font-size:.79rem;
+ cursor:pointer;
+}
+#app .manager-details > div {padding:0 .12rem .25rem}
+#app .manager-details p {
+ margin:0 0 .3rem;
+ color:#543f3d;
+ font-size:.8rem;
+ line-height:1.42;
+}
+#app .manager-empty {padding:.65rem 0;color:#604b47;font-size:.88rem}
+@media(max-width:680px){
+ #app .manager-filters {grid-template-columns:repeat(2,minmax(0,1fr));gap:.38rem}
+ #app .manager-filters > label:first-child {grid-column:1/-1}
+ #app .manager-grid {grid-template-columns:minmax(0,1fr)}
+ #app .manager-card {padding:.58rem}
+ #app .manager-person .player-avatar {width:44px;height:44px}
+ #app .manager-filters :is(input,select),#app .manager-details summary {min-height:44px}
+}
