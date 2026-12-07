@@ -15,10 +15,35 @@ export function recordCompetition(w:World,now:number,pending=false):boolean{
  w.competitiveHistory=[...history.filter(s=>s.at>=now-HISTORY_RETENTION),{at:now,season:base.season,districts}].slice(-HISTORY_LIMIT);return true;
 }
 export function publicHistory(w:World,now:number):Observation[]{return (w.competitiveHistory??[]).filter(s=>s.at>=now-HISTORY_RETENTION&&s.at<=now).slice(-HISTORY_LIMIT);}
-export function rankMovement(history:readonly Observation[],district:number){const a=history.at(-2),b=history.at(-1);const prev=a?.districts.find(x=>x.district===district),last=b?.districts.find(x=>x.district===district);return a&&b&&prev&&last&&prev.members>0&&last.members>0?{delta:prev.rank-last.rank,from:a.at,to:b.at,rank:last.rank}:null;}
+type RankingPeriod='overall'|'seasonal';
+export function rankMovement(history:readonly Observation[],district:number,period:RankingPeriod='overall'){
+ const a=history.at(-2),b=history.at(-1);
+ const prev=a?.districts.find(x=>x.district===district),last=b?.districts.find(x=>x.district===district);
+ if(!a||!b||!prev?.members||!last?.members||period==='seasonal'&&a.season!==b.season)return null;
+ const rank=(sample:Observation,row:DistrictObservation)=>period==='overall'?row.rank:1+sample.districts.filter(d=>d.seasonal>row.seasonal).length;
+ return {delta:rank(a,prev)-rank(b,last),from:a.at,to:b.at,rank:rank(b,last)};
+}
 export type RivalEvent={from:number;at:number;winner:number;loser:number;gap:number};
-/** Strict reversal of two occupied districts between observations; ties are not overtakes. */
-export function rivalryEvents(history:readonly Observation[],limit=12):RivalEvent[]{const events:RivalEvent[]=[];for(let i=history.length-1;i>0;i--){const a=history[i-1],b=history[i];for(const winner of b.districts){const prev=a.districts.find(x=>x.district===winner.district);if(!prev?.members||!winner.members)continue;for(const loser of b.districts){const old=a.districts.find(x=>x.district===loser.district);if(!old?.members||!loser.members||winner.district===loser.district)continue;if(prev.overall<old.overall&&winner.overall>loser.overall)events.push({from:a.at,at:b.at,winner:winner.district,loser:loser.district,gap:winner.overall-loser.overall});}}if(events.length>=limit)break;}return events.slice(0,limit);}
+/** A tie alone does not count as an overtake. */
+export function rivalryEvents(history:readonly Observation[],limit=12,period:RankingPeriod='overall'):RivalEvent[]{
+ const events:RivalEvent[]=[];
+ for(let i=history.length-1;i>0;i--){
+  const a=history[i-1],b=history[i];
+  if(period==='seasonal'&&a.season!==b.season)continue;
+  for(const winner of b.districts){
+   const prev=a.districts.find(x=>x.district===winner.district);
+   if(!prev?.members||!winner.members)continue;
+   for(const loser of b.districts){
+    const old=a.districts.find(x=>x.district===loser.district);
+    if(!old?.members||!loser.members||winner.district===loser.district)continue;
+    if(prev[period]<old[period]&&winner[period]>loser[period])
+     events.push({from:a.at,at:b.at,winner:winner.district,loser:loser.district,gap:winner[period]-loser[period]});
+   }
+  }
+  if(events.length>=limit)break;
+ }
+ return events.slice(0,limit);
+}
 export type HistoryMetric='overall'|'seasonal'|'local'|'rank';
 export function historyValue(row:DistrictObservation,metric:HistoryMetric){return metric==='local'?(row.rate>0?100/row.rate:null):metric==='rank'?row.rank:row[metric];}
 /** Plot gaps instead of interpolating unobserved intervals; season scores reset. */

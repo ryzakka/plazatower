@@ -1,0 +1,42 @@
+#app #quickNav #chatOpen { position:relative; }
+#chatUnread,.chat-channel-count {
+ display:inline-grid;
+ place-items:center;
+ min-width:18px;
+ min-height:18px;
+ padding:1px 4px;
+ box-sizing:border-box;
+ border-radius:12px;
+ background:#96354e;
+ color:#fff8e8;
+ border:1px solid #efc4a8;
+ font-size:10px;
+ font-weight:800;
+ font-variant-numeric:tabular-nums;
+}
+#chatUnread { position:absolute;top:1px;left:calc(50% + 7px); }
+#chatUnread[hidden],.chat-panel [hidden] { display:none!important; }
+#app #serviceDialog[data-page=chat] { width:min(600px,calc(100vw - 12px)); }
+#serviceDialog[data-page=chat] :is(#serviceTabs,#serviceBack[hidden]) { display:none!important; }
+#serviceDialog[data-page=chat] .service-toolbar { margin-block:3px; }
+.chat-panel { display:grid;gap:7px;min-width:0; }
+.chat-channels { display:grid;grid-template-columns:1fr 1fr;gap:5px; }
+.chat-channels button { min-height:42px; }
+.chat-channels button[aria-pressed=true] { background:#51694f;color:#fff1cf; }
+.chat-channel-count { margin-inline-start:5px; }
+.chat-notes small { display:block;color:#68503f;font-size:12px;line-height:1.35; }
+.chat-notes small:empty { display:none; }
+.chat-feed { height:min(44dvh,420px);min-height:120px;padding:0 6px;overscroll-behavior:contain; }
+.chat-feed .release-chat-line>div { flex:1;min-width:0; }
+.chat-feed .release-chat-line header { display:flex;gap:8px;align-items:baseline;flex-wrap:wrap; }
+.chat-feed .release-chat-line p { white-space:pre-wrap;overflow-wrap:anywhere; }
+.chat-feed .release-chat-line details[open] { display:flex;gap:4px;flex-wrap:wrap;align-items:center; }
+.chat-feed .release-chat-line details button { min-height:32px; }
+.chat-composer,.chat-muted>div { display:flex;gap:6px; }
+.chat-composer input,.chat-muted select { flex:1;min-width:0;min-height:42px;font-size:16px; }
+.chat-composer button { min-height:42px;flex:none; }
+.chat-latest { justify-self:center;min-height:34px; }
+@media(max-width:700px),(orientation:portrait) {
+ #app #quickNav button { flex:1 1 0; }
+ #app #quickNav #chatUnread { top:0; }
+}
