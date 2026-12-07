@@ -3,7 +3,9 @@ import type {Cell,Room} from './building';
 import {architectureDetails} from './architecture-detail';
 import {CITY_STOP,transitWingRoom} from './facilities';
 export const SHELL_UNIT=128;
+export const STREET_WING_OFFSET=32;
 export const SHELL_PADDING={left:18,right:24,top:70,bottom:12} as const;
+export const streetWingOffset=(room:Room)=>transitWingRoom(room)?STREET_WING_OFFSET:0;
 export function streetFacilityInset(room:Room){
  if(!transitWingRoom(room))return {x:0,y:0};
  const inset=room.type===CITY_STOP?34:12;

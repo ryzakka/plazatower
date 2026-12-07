@@ -18,6 +18,12 @@ let homeIntent:HomeIntent|undefined;
 let authBusy=false;
 let view:Projection|null=null,busy=false,enabled=false,timer:ReturnType<typeof setInterval>|undefined;
 let channel:ReturnType<NonNullable<typeof client>['channel']>|undefined;let live=false,signalPending=false,signalTimer:ReturnType<typeof setTimeout>|undefined;
+let browseDistrict:number|undefined;
+export function setOnlineBrowseDistrict(next:number|undefined){
+ if(browseDistrict===next)return;
+ browseDistrict=next;
+ if(enabled&&!busy)void remote({action:'snapshot'},true);
+}
 let apply:(v:Projection)=>void=()=>{}, notify:(s:string,error?:boolean)=>void=()=>{};
 const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
 const node=(tag:string,text?:string)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
@@ -55,16 +61,16 @@ export async function remote(op:Record<string,unknown>,quiet=false){
  const mutation=op.action!=='snapshot';
  if(!client||!enabled){if(!quiet)notify('Mode online belum aktif.',true);return false;}
  if(busy){if(!quiet){status('Sinkronisasi sedang berlangsung. Coba kembali.');notify('Sinkronisasi sedang berlangsung. Coba kembali.',true);}return false;}
- busy=true;const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),20000);
+ busy=true;const requestedDistrict=browseDistrict;const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),20000);
  try{
   const {data}=await client.auth.getSession();if(!data.session)throw new OnlineFailure('Sesi berakhir. Keluar akun lalu masuk kembali.');
-  const response=await fetch(url+'/functions/v1/plaza-world',{method:'POST',headers:{'Content-Type':'application/json',apikey:key,Authorization:'Bearer '+data.session.access_token},body:JSON.stringify({...op,historyAfter:view?.competition?.history?.at(-1)?.at,requestId:crypto.randomUUID()}),signal:controller.signal});
+  const response=await fetch(url+'/functions/v1/plaza-world',{method:'POST',headers:{'Content-Type':'application/json',apikey:key,Authorization:'Bearer '+data.session.access_token},body:JSON.stringify({...op,browseDistrict:requestedDistrict,historyAfter:view?.competition?.history?.at(-1)?.at,requestId:crypto.randomUUID()}),signal:controller.signal});
   const dataOut=readEnvelope(response.status,await response.text());
   if(dataOut.view&&typeof dataOut.view==='object'&&Array.isArray((dataOut.view as Projection).districts))applyView(dataOut.view as Projection);
   else if(dataOut.ok)throw new OnlineFailure('Snapshot server tidak lengkap.',true);
   if(!dataOut.ok){const reason=typeof dataOut.reason==='string'?dataOut.reason:'Permintaan gagal';status(reason);if(!quiet){notify(reason,true);if(serviceDialog().open&&dataOut.view)renderService();}return false;}
   status('Tersinkron dengan server.');finishHomeEntry();if(!quiet){notify(mutation?'Tindakan diterima server.':'Data berhasil diperbarui.');if(dialog().open)render();if(serviceDialog().open)renderService();}return true;
- }catch(e){const msg=describeFailure(e,mutation);status(msg);if(!quiet)notify(msg,true);return false;}finally{clearTimeout(timeout);busy=false;}
+ }catch(e){const msg=describeFailure(e,mutation);status(msg);if(!quiet)notify(msg,true);return false;}finally{clearTimeout(timeout);busy=false;if(enabled&&requestedDistrict!==browseDistrict)queueMicrotask(()=>void remote({action:'snapshot'},true));}
 }
 function startPolling(){if(timer)clearInterval(timer);timer=setInterval(()=>{if(enabled&&!document.hidden)void remote({action:'snapshot'},true);},view?.liveSalesEnabled?10000:live?30000:15000);}
 function signalRefresh(){signalPending=true;if(signalTimer||!enabled||document.hidden)return;signalTimer=setTimeout(()=>{signalTimer=undefined;if(!enabled||document.hidden)return;if(busy){signalRefresh();return;}if(signalPending){signalPending=false;void remote({action:'snapshot'},true);}},900);}
