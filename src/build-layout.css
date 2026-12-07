@@ -113,7 +113,7 @@
  display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 }
 #app .panel .panel-head .build-resize-caption { font-size:inherit; }
-@media(max-width:600px) {
+@media(max-width:600px),(max-height:520px) {
  #app.building-open.catalog-open .build-pages,
  #app.building-open.catalog-open .panel .modes { display:none; }
  #app.building-open.catalog-open #buildPane { padding-top:.35rem; }
