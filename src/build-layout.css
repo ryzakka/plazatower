@@ -46,7 +46,9 @@
  position:static;width:auto;margin-top:.25rem;box-shadow:none;
 }
 #app .build-filters { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
-#app .build-filter-more { grid-column:1/-1; }
+#app .build-filter-more[open] { grid-column:1/-1; }
+#app .build-filters .catalog-label { align-self:center;margin:0 .2rem; }
+#app .build-filters:has(.build-filter-more[open]) .catalog-label { grid-column:1/-1; }
 #app .build-filter-more summary { width:fit-content;min-height:34px; }
 #app .build-filter-more > div { display:flex;align-items:center;gap:.5rem;flex-wrap:wrap; }
 #app .build-filter-more > div > * { flex:1 1 110px; }
@@ -122,3 +124,23 @@
  #app .panel .panel-head .build-resize-caption { display:none; }
  #app .panel .panel-head #buildResize { min-width:40px; }
 }
+#app .hud #cashStat { cursor:pointer;font-weight:inherit; }
+#app .hud #cashStat:hover { color:#fff;box-shadow:inset 0 -2px #edc179; }
+#app .hud #cashStat:focus-visible { outline:2px solid #ffe4a0;outline-offset:-2px; }
+#demolitionTools { margin:.5rem 0 .35rem; }
+#demolitionTools h3 { margin:.15rem 0 .35rem;font-size:.9rem; }
+.demolition-tools { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem; }
+#app .demolition-tools button {
+ display:grid;grid-template-rows:28px auto 1fr;justify-items:start;gap:.15rem;
+ min-width:0;min-height:90px;padding:.4rem;text-align:start;color:#533532;
+ background:#fbe9d8;border:1px solid #bd977e;border-radius:6px;box-shadow:none;
+}
+#app .demolition-tools button[aria-pressed=true] { background:#efd3ba;border-color:#8f584b;box-shadow:inset 0 0 0 1px #8f584b; }
+.demolition-tools img { width:28px;height:28px;object-fit:contain; }
+.demolition-tools strong { font-size:.79rem;line-height:1.16; }
+.demolition-tools small { font-size:.67rem;font-weight:500;line-height:1.16; }
+#app #demolitionDialog .demolition-body { padding:.3rem .75rem .75rem; }
+#demolitionChoice:not([hidden]) { display:grid;gap:.35rem; }
+#demolitionSegment { width:100%;min-height:42px;background:#fff4d8;color:#483531;border:1px solid #b79069;border-radius:5px; }
+#demolitionTarget { font-weight:700; }
+#app #demolitionConfirm { color:#fff2dd;background:#894d48;border-color:#693b36; }
