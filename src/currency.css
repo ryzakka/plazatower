@@ -15,33 +15,95 @@
 .currency-wallet.global { border-image:url('/assets/currency/panel/global-card.png') 12 fill stretch; }
 .currency-converter { display:grid;gap:.45rem;color:#47372d;border:9px solid transparent;padding:.55rem;
  border-image:url('/assets/currency/panel/exchange-panel.png') 12 fill stretch; }
-.currency-converter .exchange-form { margin:0; }
-.currency-converter .exchange-form label { display:grid;gap:.25rem; }
-.currency-fee { font-size:.82rem; }
+.currency-wallet-use { margin:0;font-size:.78rem;line-height:1.4;color:#f6e5ca; }
+.currency-converter .exchange-form {
+ display:grid;
+ grid-template-columns:minmax(0,1fr) auto;
+ align-items:end;
+ gap:.4rem;
+ margin:0;
+}
+.currency-converter .exchange-form > :first-child,
+.currency-transfer-quote,
+.currency-converter .exchange-form button[type=submit],
+.currency-quote-feedback { grid-column:1/-1; }
+.currency-exchange label { display:grid;gap:.25rem;min-width:0; }
+.currency-exchange :is(input,select,button) { min-height:44px; }
+.currency-exchange :is(input,select) {
+ width:100%;
+ min-width:0;
+ padding:.42rem;
+ background:#fff3d9;
+ color:#392c22;
+ border:1px solid #b59262;
+ border-radius:5px;
+ font:inherit;
+}
+.currency-exchange :focus-visible { outline:2px solid #695640;outline-offset:2px; }
+.currency-current-rate { display:flex;align-items:center;gap:.4rem; }
+.currency-current-rate img { width:32px;height:32px;object-fit:contain; }
+.currency-transfer-quote,.currency-comparison-result {
+ display:block;
+ padding:.45rem .6rem;
+ border-radius:5px;
+ background:#e8d8b5;
+ color:#392c22;
+ font-weight:700;
+ font-variant-numeric:tabular-nums;
+ overflow-wrap:anywhere;
+}
+.currency-quote-feedback:empty { display:none; }
+.currency-quote-feedback,.currency-fee { font-size:.82rem; }
+.currency-rates {
+ min-width:0;
+ padding:.55rem;
+ border:1px solid #bfa579;
+ border-radius:5px;
+}
+.currency-rates .currency-rate-note { font-size:.83rem;line-height:1.4;margin:.4rem 0; }
+.currency-rate-table {
+ width:100%;
+ table-layout:fixed;
+ border-collapse:collapse;
+ font-size:.83rem;
+ color:#483b31;
+ font-variant-numeric:tabular-nums;
+}
+.currency-rate-table caption { padding:0 0 .3rem;text-align:start;font-weight:700; }
+.currency-rate-table :is(th,td) { border-bottom:1px solid #dac6a2;padding:.35rem .3rem;overflow-wrap:anywhere; }
+.currency-rate-table thead th { background:#ebdcbe; }
+.currency-rate-table th:first-child { width:42%;text-align:start; }
+.currency-rate-table :is(th:not(:first-child),td) { text-align:right; }
+.currency-rate-name { min-width:0;align-items:flex-start; }
+.currency-rate-name small { display:block;font-size:.76rem;font-weight:400; }
+.currency-rate-name .currency-rate-own { font-weight:700; }
+.currency-rate-current { background:#ede2c5; }
+.currency-comparison { margin-top:.7rem; }
+.currency-comparison h4 { margin:0 0 .35rem;font-size:.96rem; }
+.currency-comparison-form {
+ display:grid;
+ grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+ align-items:end;
+ gap:.35rem;
+}
+.currency-comparison-form > :first-child,
+.currency-comparison-result { grid-column:1/-1; }
+.currency-comparison-form button { min-width:44px; }
+.currency-rate-index { margin-top:.65rem; }
+.currency-rate-index summary { padding:.3rem 0;cursor:pointer; }
 .currency-rate-index dl { display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.3rem .65rem;margin:.45rem 0; }
 .currency-rate-index dd { margin:0; }
-
-.currency-direction-visual { display:flex;align-items:center;gap:.4rem; }
-.currency-direction-visual img { width:32px;height:32px; }
-.currency-rates { border:1px solid #bfa579;border-radius:5px;min-width:0; }
-.currency-rates h3 { padding:.55rem .65rem;border-bottom:1px solid #bfa579; }
-.currency-rates .currency-rate-note { font-size:.76rem;margin:0;padding:.45rem .65rem;border-bottom:1px solid #dac6a2; }
-.currency-rate-row { display:flex;align-items:center;justify-content:space-between;gap:.45rem;padding:.45rem .65rem; }
-.currency-rate-row + .currency-rate-row { border-top:1px solid #dac6a2; }
-.currency-rate-row strong { text-align:right;white-space:nowrap;font-size:.85rem; }
-.currency-rate-name small { display:block;opacity:.85; }
+.currency-to-top-up { justify-self:start; }
 @media(min-width:860px) {
- .currency-exchange:has(.currency-rates) { grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start; }
- .currency-wallets,.currency-rate-index { grid-column:1/-1; }
-}
-@media(max-width:540px) {
- .currency-converter .exchange-form label { grid-column:1/-1; }
+ .currency-exchange { grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);align-items:start; }
+ .currency-exchange > :is(.currency-wallets,.debt-notice),.currency-to-top-up { grid-column:1/-1; }
 }
 @media(max-width:420px) {
  .currency-wallet { padding:.35rem; }
  .currency-wallet strong { font-size:.97rem; }
- .currency-wallet small { font-size:.7rem; }
- .currency-rate-row { padding-inline:.45rem;font-size:.85rem; }
+ .currency-wallet small { font-size:.76rem; }
+ .currency-rate-table { font-size:.76rem; }
+ .currency-rate-table :is(th,td) { padding-inline:.25rem; }
 }
 .money-amount { display:inline-flex;align-items:center;gap:.23em;white-space:nowrap;vertical-align:baseline;font-variant-numeric:tabular-nums; }
 .money-amount .currency-icon { width:1em;height:1em;object-fit:contain;flex:none;image-rendering:pixelated; }

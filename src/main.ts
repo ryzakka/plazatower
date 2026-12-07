@@ -2,7 +2,7 @@ import {classifyFacility,FACILITY_CATEGORIES,BUSINESS_CATEGORIES,OPERATION_CATEG
 import {renderFinance} from './finance-ui';
 import {renderTopUp} from './currency-top-up-ui';
 import {districtCurrency,formatCurrency,GLOBAL_CURRENCY,LOCAL_CURRENCY} from './currency';
-import {renderCurrencyExchange,renderWallet} from './currency-exchange-ui';
+import {renderCurrencyExchange,renderWallet,type ComparisonDraft} from './currency-exchange-ui';
 import {currencyArt,localMoney,ownCurrency,saleIndicator,setCurrencyDistrict,setHudMoney,setMoneyText} from './currency-ui';
 import {renderBuildingStatistics,renderComparisonStatistics,renderDistrictStatistics,renderUnitUtilities} from './statistics-ui';
 import {peopleCommand,peopleView} from './people';
@@ -51,7 +51,7 @@ import {unlocked,type Projection} from './world';
 import {initExperience,playCue} from './experience';
 import Phaser from 'phaser';
 import {LEGACY_DAY} from './day-clock';
-import {newEconomy,decodeEconomy,advance,exchange,price,priceBounds,setPrice,pruneEconomy,liveStore,liveQueue,LABELS,profile,INSOLVENCY,type Direction} from './economy';
+import {newEconomy,decodeEconomy,advance,exchange,exchangeQuote,price,priceBounds,setPrice,pruneEconomy,liveStore,liveQueue,LABELS,profile,INSOLVENCY,type Direction} from './economy';
 import {type Target,type DemolitionTarget,checkDemolition,demolish,checkTransportBuild,liftShaft,structureRange,planStructureBatch,commitStructureBatch,newGame,decodeGame,settle,quote as modelQuote,checkStart,checkTransitUnlock,unlockTransit,start,cancel,buyLand,landQuote,availableWorkers,maxWorkers,footprint,RULES,targetsConflict} from './construction';
 import './style.css';
 import './feature-skins.css';
@@ -1343,7 +1343,8 @@ const economyDialog=$<HTMLDialogElement>('economyDialog');
 let economyPage:EconomyPage='market';
 let topUpParent:'wallet'|'exchange'='wallet';
 let topUpPackage:number|undefined;
-let exchangeDraft:{amount?:string;direction?:string}={};
+let exchangeDraft:{amount?:string;direction?:string;comparison?:ComparisonDraft}={};
+let updateExchange:ReturnType<typeof renderCurrencyExchange>|undefined;
 const economyScroll:Partial<Record<EconomyPage,number>>={};
 
 function openEconomy(page:EconomyPage,restore?:string){
@@ -1372,30 +1373,45 @@ function backEconomy(){
  return true;
 }
 
-function convertCurrency(direction:Direction,amount:number,expectedRate:number,expectedOutput:number){
+async function convertCurrency(direction:Direction,amount:number,expectedRate:number,expectedOutput:number){
  tick();
  if(onlineMode()){
   const currency=ownCurrency(),from=direction==='LG'?currency:GLOBAL_CURRENCY,to=direction==='LG'?GLOBAL_CURRENCY:currency;
-  if(confirm(`Tukar ${formatCurrency(amount,from)} menjadi ${formatCurrency(expectedOutput,to)}?`))
-   void remote({action:'exchange',direction,amount,expectedRate,expectedOutput});
-  return;
+  if(!confirm(`Tukar ${formatCurrency(amount,from)} menjadi ${formatCurrency(expectedOutput,to)}?`))return;
+  if(!await remote({action:'exchange',direction,amount,expectedRate,expectedOutput}))
+   return $('onlineStatus').textContent||'Penukaran belum berhasil. Periksa kurs dan saldo.';
+ }else{
+  if(economy.rate!==expectedRate||exchangeQuote(economy,direction,amount)!==expectedOutput)
+   return 'Kurs telah berubah. Periksa hasil penukaran terbaru.';
+  const result=exchange(game,economy,direction,amount,Date.now());
+  if(!result.ok)return result.reason;
+  changed('Konversi selesai.');
  }
- const result=exchange(game,economy,direction,amount,Date.now());
- if(!result.ok)return result.reason;
- changed('Konversi selesai.');
-}
-function exchangeRatesSignature(view:Projection|null){
- return JSON.stringify(view?.competition?.skyline.map(({district,rate})=>[district,rate])??[]);
+ return 'Penukaran selesai.';
 }
 function renderEconomy(force=false){
  const root=$('economyBody'),footer=$('topUpFooter');
  const currency=ownCurrency().code;
+ const view=onlineView(),online=onlineMode(),report=economy.report;
+ const exchangeState={economy,localBalance:game.local,view:view??undefined,disabled:blocked||economy.bankrupt};
  const samePage=economyDialog.dataset.page===economyPage;
+ if(!force&&samePage&&economyPage==='exchange'&&root.dataset.currency===currency&&updateExchange){
+  updateExchange(exchangeState);
+  return;
+ }
  const focused=document.activeElement instanceof HTMLElement&&root.contains(document.activeElement)?document.activeElement:null;
  if(!force&&samePage&&root.dataset.currency===currency&&focused?.matches('input, select, textarea'))return;
  if(!force&&samePage&&economyPage==='topUp')return;
  const exchangeInput=root.querySelector<HTMLInputElement>('.exchange-form input');
- if(exchangeInput)exchangeDraft={amount:exchangeInput.value,direction:root.querySelector<HTMLSelectElement>('.exchange-form select')?.value};
+ if(exchangeInput){
+  const comparison=root.querySelector<HTMLFormElement>('.currency-comparison-form');
+  const fields=comparison?new FormData(comparison):null;
+  exchangeDraft={
+   amount:exchangeInput.value,
+   direction:root.querySelector<HTMLSelectElement>('.exchange-form select')?.value,
+   comparison:fields?{amount:String(fields.get('comparisonAmount')),from:String(fields.get('comparisonSource')),to:String(fields.get('comparisonTarget'))}:undefined,
+  };
+ }
  const selectedPackage=root.querySelector<HTMLInputElement>('input[name=topUpAmount]:checked');
  if(selectedPackage)topUpPackage=Number(selectedPackage.value);
  const activeTab=economyPage==='competition'?'market':economyPage==='exchange'||economyPage==='topUp'?'wallet':economyPage;
@@ -1408,7 +1424,7 @@ function renderEconomy(force=false){
  footer.hidden=economyPage!=='topUp';
  root.dataset.currency=currency;
  document.querySelectorAll<HTMLButtonElement>('[data-economy]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.economy===activeTab)));
- const view=onlineView(),online=onlineMode(),report=economy.report;
+ updateExchange=undefined;
  if(economyPage==='finance'){
   renderFinance(root,economy);
   return;
@@ -1433,13 +1449,13 @@ function renderEconomy(force=false){
   renderDistrictMarket(root,online?view?.districtMarket??null:localDistrictMarket(report,'local',{name:'Gedung uji',color:'#849b75',emblem:'◆'},DEFAULT_PLAYER),online?view?.me?.id??'':'local',online);
   return;
  }
- if(economy.bankrupt)root.append(el('p','Gedung bangkrut. Seluruh aktivitas dan proyek dihentikan. Buka Pengaturan → Mode uji untuk memulai kembali.','debt-notice'));
- else if(economy.negativeSince!==null)root.append(el('p','Saldo negatif. Konstruksi, perluasan dan peningkatan diblokir. Pulihkan saldo sebelum 24 jam waktu nyata.','debt-notice'));
  if(economyPage==='exchange'){
-  root.dataset.exchangeRates=exchangeRatesSignature(view);
-  renderCurrencyExchange(root,{economy,localBalance:game.local,view:online?view??undefined:undefined,previousAmount:exchangeDraft.amount,previousDirection:exchangeDraft.direction,disabled:blocked||economy.bankrupt,convert:convertCurrency,topUp:()=>openEconomy('topUp')});
+  updateExchange=renderCurrencyExchange(root,{...exchangeState,previousAmount:exchangeDraft.amount,previousDirection:exchangeDraft.direction,previousComparison:exchangeDraft.comparison,
+   convert:convertCurrency,topUp:()=>openEconomy('topUp')});
   return;
  }
+ if(economy.bankrupt)root.append(el('p','Gedung bangkrut. Seluruh aktivitas dan proyek dihentikan. Buka Pengaturan → Mode uji untuk memulai kembali.','debt-notice'));
+ else if(economy.negativeSince!==null)root.append(el('p','Saldo negatif. Konstruksi, perluasan dan peningkatan diblokir. Pulihkan saldo sebelum 24 jam waktu nyata.','debt-notice'));
  root.prepend(el('p',online?'Ekonomi online · permintaan dan pekerjaan dibagi oleh seluruh gedung dalam distrik.':'Ekonomi uji lokal · seluruh permintaan berasal dari penghuni gedung ini. Belum terhubung ke pasar distrik.','manage-note'));
  if(economy.skippedMs)root.append(el('p',`Jeda offline melebihi 7 hari: ${Math.round(economy.skippedMs/3600000)} jam tidak disimulasikan. Batas ini hanya untuk mode uji lokal.`,'manage-note'));
  const competition=document.createElement('button');
@@ -1604,7 +1620,7 @@ const hud=document.querySelector<HTMLElement>('.hud')!;new ResizeObserver(()=>do
 window.setInterval(tick,1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick();});
 
 let serverFingerprint='',serverScope='';
-function applyOnline(v:Projection){const p=v.me;if(visitor){const next=findVisitableTower(v,visitor);if(p?.status!=='active'){leaveVisitor();openDistrict(0);}else if(!next){returnToDistrict(visitor);}else if(refreshVisitor(next)){world?.draw();}}if(!p||p.status!=='active')return;setCurrencyDistrict(p.district);refreshNoticeScope('online:'+p.id);const first=!serverFingerprint||serverScope!==p.id;serverScope=p.id;if(first){$('dailyRecapShortcut').hidden=true;setDailyNotice(false);$('salePulse').hidden=true;}const fingerprint=JSON.stringify([p.district,p.game,p.management,p.economy,p.achievements,p.research,p.researchJob,v.workers,v.rate,v.economicPolicy,v.people]);if(!first&&serverFingerprint===fingerprint){if(economyPage==='exchange'&&$<HTMLDialogElement>('economyDialog').open&&$('economyBody').dataset.exchangeRates!==exchangeRatesSignature(v))renderEconomy();refreshWorld();renderStatistics();return;}serverFingerprint=fingerprint;const old=inspected,previousDay=first?p.economy.day:economy.day,previousAt=first?undefined:economy.liveDay?.at,previousCredit=first?0:economy.liveDay?.credited??0;game=p.game;b=game.building;management=p.management;economy=p.economy;economy.rate=v.rate;blocked=false;saveWarning='';inspected=old?(exactRoom(b,old.x,old.f,old.type)??(old.type===BUS_TERMINAL?exactRoom(b,old.x,old.f,LARGE_TERMINAL):undefined)):undefined;document.querySelector('.devtag')!.textContent='ONLINE · '+p.identity.name;$('reset').hidden=true;if(first){world?.home();setMode('view');}if(catalogResearchSignature!==JSON.stringify([p.research,currentPolicy().constructionCost,!!management.resources,ownCurrency().code]))renderCatalog();renderContext();refreshManagement();world?.draw();stats();dailyFeedback(previousDay,previousAt,previousCredit);refreshWorld();if($<HTMLDialogElement>('achievementDialog').open)showAchievements();}
+function applyOnline(v:Projection){const p=v.me;if(visitor){const next=findVisitableTower(v,visitor);if(p?.status!=='active'){leaveVisitor();openDistrict(0);}else if(!next){returnToDistrict(visitor);}else if(refreshVisitor(next)){world?.draw();}}if(!p||p.status!=='active')return;setCurrencyDistrict(p.district);refreshNoticeScope('online:'+p.id);const first=!serverFingerprint||serverScope!==p.id;serverScope=p.id;if(first){$('dailyRecapShortcut').hidden=true;setDailyNotice(false);$('salePulse').hidden=true;}const fingerprint=JSON.stringify([p.district,p.game,p.management,p.economy,p.achievements,p.research,p.researchJob,v.workers,v.rate,v.economicPolicy,v.people]);if(!first&&serverFingerprint===fingerprint){if(economyPage==='exchange'&&$<HTMLDialogElement>('economyDialog').open)renderEconomy();refreshWorld();renderStatistics();return;}serverFingerprint=fingerprint;const old=inspected,previousDay=first?p.economy.day:economy.day,previousAt=first?undefined:economy.liveDay?.at,previousCredit=first?0:economy.liveDay?.credited??0;game=p.game;b=game.building;management=p.management;economy=p.economy;economy.rate=v.rate;blocked=false;saveWarning='';inspected=old?(exactRoom(b,old.x,old.f,old.type)??(old.type===BUS_TERMINAL?exactRoom(b,old.x,old.f,LARGE_TERMINAL):undefined)):undefined;document.querySelector('.devtag')!.textContent='ONLINE · '+p.identity.name;$('reset').hidden=true;if(first){world?.home();setMode('view');}if(catalogResearchSignature!==JSON.stringify([p.research,currentPolicy().constructionCost,!!management.resources,ownCurrency().code]))renderCatalog();renderContext();refreshManagement();world?.draw();stats();dailyFeedback(previousDay,previousAt,previousCredit);refreshWorld();if($<HTMLDialogElement>('achievementDialog').open)showAchievements();}
 initOnline(applyOnline,message);
 function localTower():PublicTower{const p=onlineView()?.me;return {id:p?.id??'local',slot:p?.slot??0,identity:p?.identity??{name:'Gedung uji',emblem:'◆',color:'#849b75'},land:b.land,cells:b.cells,rooms:b.rooms.map(r=>{const d=economy.report?.rooms[roomKey(r)],t=roomType(r.type)!;return {...r,customerQueue:liveQueue(economy,roomKey(r)),stockout:ownStockout(roomKey(r)),stockLive:!!economy.liveDay,stock:liveStore(economy,roomKey(r))?{remaining:liveStore(economy,roomKey(r))!.remaining,direct:liveStore(economy,roomKey(r))!.direct,reserve:liveStore(economy,roomKey(r))!.availableReserve??0}:undefined,active:!!snapshot.rooms.get(roomKey(r))?.active&&!economy.bankrupt,level:setting(management,r).level,price:['business','housing'].includes(t.kind)?price(economy,management,r):null,capacity:d?.capacity??0,activity:d?.sold??0,occupants:d?.occupants??0,productivity:d?.productivity??0};}),population:economy.bankrupt?0:economy.report?.population??0,height:Math.max(0,...b.cells.map(c=>c.f+1))};}
 initWorldview(onlineView,localTower,()=>world?.resumeView(),enterVisitor,()=>{

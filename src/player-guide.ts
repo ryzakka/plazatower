@@ -58,7 +58,8 @@ export const GUIDE_TOPICS = {
    'Bandingkan permintaan dengan kapasitas di Ekonomi → Pasar. Permintaan tinggi dengan penjualan rendah bisa terjadi karena akses, listrik, air, stok, tenaga kerja, atau persaingan.',
    'Di Detail ruangan, cek status, kenyamanan, sewa atau harga, dan laporan transaksi. Relaksasi membantu ruangan di sekitarnya. Tema lantai memberi bonus pada kategori yang dominan.',
    'Buka Ekonomi → Keuangan setelah pergantian hari. Laba bersih adalah pendapatan setelah biaya dan pajak. Satu hari virtual biasanya berlangsung lima menit nyata.',
-   'Gunakan mata uang distrik untuk operasi dan konstruksi, serta G untuk proyek distrik dan pekerja internasional. Bursa di Ekonomi → Dompet mengenakan biaya konversi 7%. Saldo negatif menghambat pembangunan. Pulihkan dalam 24 jam nyata untuk menghindari kebangkrutan.',
+   'Gunakan mata uang lokal untuk operasi, konstruksi, dan urun daya distrik. Global (G) dipakai untuk pekerja internasional dan percepatan riset. Buka Ekonomi → Dompet → Bursa untuk membandingkan kurs distrik atau menukar saldo lokal distrik sendiri dengan G. Biaya penukaran 7% per arah.',
+   'Saldo negatif menghambat pembangunan. Pulihkan dalam 24 jam nyata untuk menghindari kebangkrutan.',
   ],
  },
  world: {
