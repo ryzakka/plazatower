@@ -15,3 +15,11 @@ const legacy=createWorld(t);delete legacy.competitiveHistory;ok(publicHistory(le
 const next=createWorld(t);ensureCompetition(next,t);recordCompetition(next,t);const pending=advanceWorld(next,t+7*86400000);ok(recordCompetition(next,t+7*86400000,pending),'new season after settled call');
 
 const full=projection(w,'p0',t+379*H).competition!;const cursor=full.history.at(-2)!.at;const delta=projection(w,'p0',t+379*H,cursor).competition!;ok(delta.historyAfter===cursor&&delta.history.length===1,'incremental sync');ok(JSON.stringify(mergeHistory(full.history.slice(0,-1),delta.history,delta.historyAfter,t+379*H))===JSON.stringify(full.history),'client merge');const reset=projection(w,'p0',t+379*H,t-1).competition!;ok(reset.historyAfter===null&&reset.history.length===full.history.length,'unknown cursor full response');ok(mergeHistory(full.history,[],null,t+379*H).length===0,'reset cache replacement');ok(projection(w,'visitor',t+379*H,cursor).competition===null,'incremental privacy');
+
+
+const seasonBefore={...a,districts:a.districts.map(r=>({...r,seasonal:r.district===0?9:2}))};
+const seasonAfter={...b,districts:b.districts.map(r=>({...r,seasonal:r.district===1?8:3}))};
+ok(rankMovement([seasonBefore,seasonAfter],1,'seasonal')?.delta===1,'season movement ranks by growth');
+ok(rivalryEvents([seasonBefore,seasonAfter],6,'seasonal').some(e=>e.winner===1&&e.loser===0),'season overtake uses season score');
+const seasonReset={...seasonAfter,season:seasonBefore.season+1};
+ok(rankMovement([seasonBefore,seasonReset],1,'seasonal')===null&&!rivalryEvents([seasonBefore,seasonReset],6,'seasonal').length,'season reset does not generate movement');
