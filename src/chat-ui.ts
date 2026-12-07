@@ -40,7 +40,7 @@ export function updateChatBadge(v:Projection|null){
  const badge=document.getElementById('chatUnread')!;
  badge.textContent=countLabel(count);
  badge.hidden=!count;
- document.getElementById('chatOpen')!.setAttribute('aria-label',count?`Chat · ${count} pesan belum dibaca`:'Chat');
+ document.getElementById('servicesOpen')!.setAttribute('aria-label',count?`Layanan Distrik · ${count} pesan belum dibaca`:'Layanan Distrik');
 }
 
 function markRead(v:Projection,messages:readonly ChatMessage[],owner:string){

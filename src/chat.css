@@ -1,4 +1,4 @@
-#app #quickNav #chatOpen { position:relative; }
+#app #quickNav #servicesOpen { position:relative; }
 #chatUnread,.chat-channel-count {
  display:inline-grid;
  place-items:center;
@@ -17,7 +17,6 @@
 #chatUnread { position:absolute;top:1px;left:calc(50% + 7px); }
 #chatUnread[hidden],.chat-panel [hidden] { display:none!important; }
 #app #serviceDialog[data-page=chat] { width:min(600px,calc(100vw - 12px)); }
-#serviceDialog[data-page=chat] :is(#serviceTabs,#serviceBack[hidden]) { display:none!important; }
 #serviceDialog[data-page=chat] .service-toolbar { margin-block:3px; }
 .chat-panel { display:grid;gap:7px;min-width:0; }
 .chat-channels { display:grid;grid-template-columns:1fr 1fr;gap:5px; }

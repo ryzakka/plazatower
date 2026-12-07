@@ -29,7 +29,7 @@ export const GUIDE_TOPICS = {
   steps:[
    'Ketuk ruangan → Detail untuk membaca statusnya. Cek jalur dari lobi terlebih dulu. Lift dan eskalator membutuhkan listrik.',
    'Pilih fungsi jalur saat membangun atau lewat Detail. Jalur Umum menghubungkan toko dan hunian ke lobi. Jalur Servis khusus petugas operasional. Perubahan fungsi lift berlaku untuk satu rangkaian yang tersambung.',
-   'Bangun Ruang kelistrikan dari Bangun → Ruangan → Utilitas dan hubungkan ke lobi. Setiap level aktif menyediakan 2 slot operator dan 1 slot teknisi. Tempatkan operator di Kelola → Listrik untuk genset dan Kelola → Perairan untuk pompa. Pompa juga membutuhkan listrik.',
+   'Bangun Ruang kelistrikan dari Bangun → Fasilitas → Utilitas dan hubungkan ke lobi. Setiap level aktif menyediakan 2 slot operator dan 1 slot teknisi. Tempatkan operator di Kelola → Operasional → Utilitas untuk genset dan pompa. Pompa juga membutuhkan listrik.',
    'Kapasitas adalah pasokan yang tersedia. Permintaan adalah kebutuhan ruangan yang terjangkau. Jika listrik atau air kurang, lihat prioritas distribusi di Kelola dan kapasitas fasilitas aktif.',
    'Hanya genset dan pompa yang aus. Pilih Perbaiki untuk menugaskan teknisi, atau aktifkan Perbaikan otomatis agar teknisi berangkat saat kondisi 80% atau lebih rendah jika teknisi dan saldo tersedia.',
    'Di Kebersihan dan Keamanan, tentukan lantai awal dan akhir. Pilih lantai yang sama untuk fokus di satu lantai.',
@@ -39,7 +39,7 @@ export const GUIDE_TOPICS = {
   title:'Mengisi stok toko yang habis',
   steps:[
    'Stok awal toko hanya tersedia sekali. Setelah habis, toko hanya dapat menjual jika masih ada barang yang cocok di rak atau gudang aktif.',
-   'Aktifkan loading dock di L1 dan minimal satu gudang. Di Kelola → Stok → Stok habis, pilih Pesan semua dan periksa total barang, biaya, serta jumlah truk. Setiap truk mengangkut hingga 20 unit.',
+   'Aktifkan loading dock di L1 dan minimal satu gudang. Di Kelola → Operasional → Stok & gudang → Stok habis, pilih Pesan semua dan periksa total barang, biaya, serta jumlah truk. Setiap truk mengangkut hingga 20 unit.',
    'Truk membawa barang ke gudang. Jika gudang atau loading dock berhenti beroperasi, pesanan dapat menunggu bongkar. Toko mengambil barang yang cocok secara otomatis dan menampilkan pemberitahuan pengisian.',
   ],
  },
@@ -47,7 +47,7 @@ export const GUIDE_TOPICS = {
   title:'Mengumpulkan dan mengolah sampah',
   steps:[
    'Hunian dan transaksi menghasilkan sampah di lantainya. Tempatkan petugas kebersihan pada lantai itu dan sediakan depo aktif dengan ruang yang cukup.',
-   'Di Kelola → Sampah dan daur ulang, jadwalkan truk ketika depo berisi sampah. Insinerator dan pusat daur ulang mengolah sampah dari depo saat aktif.',
+   'Di Kelola → Operasional → Pengelolaan → Sampah, jadwalkan truk ketika depo berisi sampah. Insinerator dan pusat daur ulang mengolah sampah dari depo saat aktif.',
    'Jual hasil daur ulang dari depo. Hasil daur ulang juga bisa mengurangi biaya perbaikan genset dan pompa saat depo aktif.',
   ],
  },
@@ -55,18 +55,18 @@ export const GUIDE_TOPICS = {
   title:'Membaca pasar dan hasil usaha',
   steps:[
    'Hunian menarik penghuni secara bertahap. Penghuni menyewa, bekerja, dan membeli kebutuhan. Di dunia online, pasar dan pekerjaan dibagi dalam satu distrik.',
-   'Bandingkan permintaan dengan kapasitas di Pasar. Permintaan tinggi dengan penjualan rendah bisa terjadi karena akses, listrik, air, stok, tenaga kerja, atau persaingan.',
+   'Bandingkan permintaan dengan kapasitas di Ekonomi → Pasar. Permintaan tinggi dengan penjualan rendah bisa terjadi karena akses, listrik, air, stok, tenaga kerja, atau persaingan.',
    'Di Detail ruangan, cek status, kenyamanan, sewa atau harga, dan laporan transaksi. Relaksasi membantu ruangan di sekitarnya. Tema lantai memberi bonus pada kategori yang dominan.',
-   'Cek Profil & statistik setelah pergantian hari. Laba bersih adalah pendapatan setelah biaya dan pajak. Satu hari virtual biasanya berlangsung lima menit nyata.',
-   'Gunakan mata uang distrik untuk operasi dan konstruksi, serta G untuk proyek distrik dan pekerja internasional. Bursa mengenakan biaya konversi 7%. Saldo negatif menghambat pembangunan. Pulihkan dalam 24 jam nyata untuk menghindari kebangkrutan.',
+   'Buka Ekonomi → Keuangan setelah pergantian hari. Laba bersih adalah pendapatan setelah biaya dan pajak. Satu hari virtual biasanya berlangsung lima menit nyata.',
+   'Gunakan mata uang distrik untuk operasi dan konstruksi, serta G untuk proyek distrik dan pekerja internasional. Bursa di Ekonomi → Dompet mengenakan biaya konversi 7%. Saldo negatif menghambat pembangunan. Pulihkan dalam 24 jam nyata untuk menghindari kebangkrutan.',
   ],
  },
  world: {
   title:'Distrik, penelitian, dan progres',
   steps:[
-   'Gedung untuk pengelolaan sendiri, Distrik untuk melihat tetangga dan pasar bersama, Globe untuk kompetisi antardistrik.',
-   'Di Pusat, buka Penelitian untuk meningkatkan teknologi atau membuka ruangan. Di Proyek distrik, pemain menyumbang untuk proyek bersama.',
-   'Simpanan online tersimpan di server. Simpanan uji lokal berada di browser. Di mode online, buka ikon notifikasi di bagian atas atau Pusat → Notifikasi untuk melihat peringatan gedungmu.',
+   'Gedung untuk pengelolaan sendiri, Distrik untuk melihat tetangga dan pasar bersama, Dunia untuk kompetisi antardistrik.',
+   'Di Layanan Distrik, buka Penelitian untuk meningkatkan teknologi atau membuka ruangan. Di Proyek distrik, pemain menyumbang untuk proyek bersama.',
+   'Simpanan online tersimpan di server. Simpanan uji lokal berada di browser. Buka ikon notifikasi di bilah atas untuk melihat peringatan gedungmu.',
    'Gedung online menjadi dorman setelah tujuh hari tanpa aktivitas. Jika distrik masih memiliki slot, kamu dapat mengaktifkannya kembali dalam tiga hari setelah itu.',
   ],
  },
@@ -75,7 +75,7 @@ export const GUIDE_TOPICS = {
   steps:[
    'Seret untuk menggeser kamera. Cubit untuk zoom di ponsel atau gunakan tombol + dan −. Tombol L1 kembali ke dasar.',
    'Buka Lantai untuk langsung menuju tingkat tertentu. Dalam mode Lihat, ketuk ruangan dan buka Detail untuk memeriksa status dan fungsinya.',
-   'Ketika tangga menutupi ruangan, gunakan pengaturan layer untuk menyembunyikan tampilan tangga. Pilih layer transportasi untuk memeriksa atau membongkar segmennya.',
+   'Ketika tangga menutupi ruangan, gunakan pengaturan layer untuk menyembunyikan tampilan tangga. Pilih lapis transportasi untuk memeriksa segmennya. Alat bongkar ada di Bangun → Bongkar.',
   ],
  },
 } as const;
@@ -84,7 +84,7 @@ export type GuideTopic=keyof typeof GUIDE_TOPICS;
 
 const roomEffects:Readonly<Record<string,string>>={
  entry:'Menghubungkan ruang dan lorong gedung ke pintu masuk. Bangun lobi di L1.',
- power:'Memasok listrik ke gedung. Setelah selesai, tempatkan operator di Kelola → Listrik dan petugas.',
+ power:'Memasok listrik ke gedung. Setelah selesai, tempatkan operator di Kelola → Operasional → Utilitas → Listrik.',
  [ELECTRICAL]:'Menyediakan operator untuk genset dan pompa. Teknisi dipakai saat Anda memulai perbaikan unit.',
  water:'Memasok air. Pompa memerlukan operator dan pasokan listrik dari genset.',
  clean:'Melayani kebersihan dan mengumpulkan sampah pada lantai yang ditugaskan di Kelola.',

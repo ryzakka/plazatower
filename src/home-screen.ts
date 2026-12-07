@@ -7,12 +7,18 @@ export function initHome(startWorld:()=>void){
  const show=()=>{document.title='Plaza Tower — Beranda';if(!home.open)home.showModal();$('homeResume').hidden=!played;void refresh();};
  const play=()=>{try{startWorld();}catch{$('homeSession').textContent='Gim gagal dimuat. Coba muat ulang halaman.';return;}played=true;if(home.open)home.close();document.title='Plaza Tower — Gedung';};
  const sub=(id:string)=>{if(!dialog(id).open)dialog(id).showModal();};
- $('menuOpen').onclick=show;
+ const settings=()=>{
+  $('reset').hidden=onlineMode()||!played;
+  $('homeTest').hidden=played&&!onlineMode();
+  sub('homeOptionsDialog');
+ };
+ $('playerHome').onclick=()=>{dialog('playerMenu').close();show();};
+ $('playerSettings').onclick=settings;
  $('homeLocal').onclick=()=>void openOnlineFromHome('start');
  $('homeOnline').onclick=()=>void openOnlineFromHome('login');
  $('homeSignup').onclick=()=>void openOnlineFromHome('signup');
  $('homeResume').onclick=()=>{if(!onlineMode()||onlineView()?.me?.status==='active')play();};
- $('homeOptions').onclick=()=>sub('homeOptionsDialog');
+ $('homeOptions').onclick=settings;
  $('homeOptionsClose').onclick=()=>dialog('homeOptionsDialog').close();
  $('homeGuide').onclick=()=>sub('guideDialog');
  $('homeAbout').onclick=()=>sub('homeAboutDialog');

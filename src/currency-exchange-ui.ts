@@ -19,6 +19,31 @@ function wallet(currency:Currency,value:number,kind:'local'|'global'){
  return card;
 }
 
+function wallets(localBalance:number,globalBalance:number){
+ const cards=node('div',undefined,'currency-wallets');
+ cards.append(wallet(ownCurrency(),localBalance,'local'),wallet(GLOBAL_CURRENCY,globalBalance,'global'));
+ return cards;
+}
+
+export function renderWallet(root:HTMLElement,localBalance:number,globalBalance:number,actions:{
+ exchange:()=>void;transfer:()=>void;topUp:()=>void;transferStatus:string;
+}){
+ const buttons=node('div',undefined,'wallet-actions');
+ for(const [id,label,description,activate] of [
+  ['exchange','Bursa mata uang','Konversi saldo lokal dan Global',actions.exchange],
+  ['transfer','Transfer Lokal',actions.transferStatus,actions.transfer],
+  ['topUp','Top Up','Lihat paket isi saldo',actions.topUp],
+ ] as const){
+  const control=node('button');
+  control.type='button';
+  control.dataset.walletAction=id;
+  control.append(node('strong',label),node('small',description));
+  control.onclick=activate;
+  buttons.append(control);
+ }
+ root.replaceChildren(wallets(localBalance,globalBalance),buttons);
+}
+
 function rateBoard(view:Projection){
  const rates=node('section',undefined,'currency-rates');
  const heading=node('h3',undefined,'currency-exchange-heading');
@@ -71,11 +96,9 @@ export function renderCurrencyExchange(root:HTMLElement,options:ExchangeOptions)
  const {economy,view}=options;
  const local=ownCurrency(),global=GLOBAL_CURRENCY;
  const page=node('div',undefined,'currency-exchange');
- const wallets=node('div',undefined,'currency-wallets');
- const localWallet=wallet(local,options.localBalance,'local');
- const topUp=node('button','Top Up','currency-to-top-up');topUp.type='button';topUp.onclick=options.topUp;
- localWallet.append(topUp);
- wallets.append(localWallet,wallet(global,economy.global,'global'));
+ const balances=wallets(options.localBalance,economy.global);
+ const topUp=node('button','Lihat Top Up','currency-to-top-up');
+ topUp.type='button';topUp.onclick=options.topUp;
  const converter=node('section',undefined,'currency-converter');
  const heading=node('h3',undefined,'currency-exchange-heading');
  heading.append(moneyIcon('currency/finance/calculator.png'),'Konversi mata uang');
@@ -129,9 +152,10 @@ export function renderCurrencyExchange(root:HTMLElement,options:ExchangeOptions)
  const fee=node('p',undefined,'currency-fee');
  fee.append(moneyIcon('currency/exchange/biaya_transaksi.png'),'Biaya 7% setiap arah. Hasil konversi dibulatkan ke bawah.');
  converter.append(heading,directionVisual,form,fee);
- page.append(wallets,converter);
+ page.append(balances,converter);
  if(view)page.append(rateBoard(view));
  if(view?.rateIndex)page.append(rateFactors(view.rateIndex));
+ page.append(topUp);
  root.append(page);
  updateQuote();
 }
