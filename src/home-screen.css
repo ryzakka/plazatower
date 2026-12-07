@@ -1,13 +1,159 @@
-/* Full-viewport title screen; existing Plaza Tower artwork, no card stack. */
-#app #homeDialog.title-screen{position:fixed;inset:0;margin:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;border:0!important;border-radius:0;border-image:none!important;padding:0!important;box-sizing:border-box;background:#272038;color:#fff4da;box-shadow:none;overflow:auto;overscroll-behavior:contain;isolation:isolate;scrollbar-width:thin}
-#app #homeDialog.title-screen[open]{display:flex;flex-direction:column;min-width:0}
-#homeDialog::backdrop{background:#272038;backdrop-filter:none}
-.title-landscape{position:fixed;inset:0;z-index:-2;background:#6c819e url('/assets/player/background/avatarbg-02.webp') center 47%/cover no-repeat;pointer-events:none}
-.title-landscape::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#2421399c 0%,#27203832 46%,#211b32d9 100%),linear-gradient(0deg,#211a32bc,transparent 30%,transparent 80%,#2a254b94)}
-.title-top,.title-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px clamp(16px,4vw,52px);font-size:11px;letter-spacing:.08em;color:#fff4da;text-shadow:0 1px 3px #23152d;flex-shrink:0}
-.title-top{padding-top:max(16px,env(safe-area-inset-top,0px))}.title-footer{padding-bottom:max(16px,env(safe-area-inset-bottom,0px))}.title-world-label{font-weight:800}.title-top #homeSession{font-size:12px;letter-spacing:0;text-align:right}.title-layout{flex:1;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(260px,.85fr);align-items:center;gap:clamp(24px,5vw,72px);width:min(1040px,100%);box-sizing:border-box;margin:auto;padding:24px clamp(22px,5vw,58px)}
-.title-brand{text-align:center;min-width:0;text-shadow:0 2px 7px #281a32}.title-logo{display:block;width:min(350px,100%);height:auto;max-height:43dvh;object-fit:contain;margin:0 auto;filter:drop-shadow(0 5px 7px #33233994)}.title-brand h1{font-family:Georgia,serif;font-size:clamp(23px,3.3vw,42px);line-height:1.1;margin:0 0 10px;color:#fff4d9}.title-brand p{max-width:380px;margin:0 auto;line-height:1.45;font-size:14px;color:#fff4e4}
-.title-actions{display:flex;flex-direction:column;gap:12px;align-items:stretch;min-width:0;width:100%;max-width:370px;justify-self:center}.title-actions button{box-sizing:border-box;margin:0;color:#fff2d3;font-family:inherit;font-weight:700;min-height:48px;border:1px solid #e0bb77;border-radius:5px;box-shadow:0 3px 0 #291c33, inset 0 1px #ffffff32;background:linear-gradient(#61506a,#3d314d);text-shadow:0 1px 2px #2b2039;cursor:pointer}.title-actions button:hover{filter:brightness(1.13)}.title-actions button:focus-visible{outline:3px solid #fff1b2;outline-offset:3px}.title-actions .title-start{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:82px;border:2px solid #fff0a3;background:linear-gradient(#e7b95b,#c08b37);color:#3b2830;text-shadow:0 1px #f9dc91;box-shadow:0 4px 0 #82522a,0 7px 18px #241b3566,inset 0 0 0 3px #f9d87f;font-size:25px;line-height:1.15}.title-start small{font-size:11px;font-weight:600;margin-top:5px}.title-auth{display:flex;gap:10px}.title-auth button{flex:1;min-width:0}.title-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-top:6px;border-top:1px solid #e7c68b66}.title-links button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:65px;font-size:12px;border:0;background:#2821377c;box-shadow:none}.title-links img{width:30px;height:30px;object-fit:contain}.title-actions [hidden]{display:none!important}.title-subdialog .title-options{display:grid;gap:8px}.title-options h3,.title-about h3{margin:12px 0 3px}.title-about>img{display:block;width:min(230px,90%);max-height:100px;object-fit:contain;margin:10px auto}.title-about p{line-height:1.5}.auth-screen .title-auth-form button{grid-column:1/-1;min-height:44px}.auth-screen .title-auth-form input{min-width:0}.title-subdialog{overscroll-behavior:contain}
-@media(max-width:700px),(orientation:portrait){.title-layout{grid-template-columns:minmax(0,1fr);align-content:center;gap:24px;padding:12px 26px;width:min(480px,100%)}.title-landscape{background-position:50% center}.title-landscape::after{background:linear-gradient(180deg,#29223b50 0%,#29223b29 30%,#29223bbd 59%,#251b32e8 100%)}.title-logo{width:min(255px,80%);max-height:33dvh}.title-brand h1{font-size:26px}.title-brand p{font-size:13px}.title-top,.title-footer{font-size:9px;padding-inline:14px;letter-spacing:.03em}.title-top #homeSession{font-size:10px}.title-actions{gap:9px}.title-actions .title-start{min-height:70px;font-size:22px}.title-links button{min-height:57px}}
-@media(max-height:530px) and (orientation:landscape){.title-layout{grid-template-columns:minmax(0,1fr) minmax(230px,1fr);gap:22px;padding:8px 26px}.title-logo{max-height:37dvh;width:min(210px,90%)}.title-brand h1{font-size:23px}.title-brand p{font-size:12px}.title-actions{gap:7px;max-width:290px}.title-actions .title-start{min-height:54px;font-size:20px}.title-actions button{min-height:42px}.title-links button{min-height:48px}.title-links img{width:24px;height:24px}.title-top,.title-footer{padding-block:7px;font-size:9px}}
-@media(max-width:360px){.title-layout{gap:13px;padding:8px 18px}.title-brand h1{font-size:22px}.title-logo{max-height:30dvh}.title-brand p{font-size:12px}.title-top,.title-footer{padding-block:9px}.title-actions .title-start{min-height:62px}}
+#app #homeDialog.title-screen {
+ position:fixed;
+ inset:0;
+ margin:0;
+ width:100%;
+ height:100dvh;
+ max-width:none;
+ max-height:none;
+ border:0!important;
+ border-radius:0;
+ padding:0!important;
+ box-sizing:border-box;
+ background:#272038;
+ color:#fff4da;
+ box-shadow:none;
+ overflow:auto;
+ overscroll-behavior:contain;
+ isolation:isolate;
+}
+#app #homeDialog.title-screen[open] { display:flex;flex-direction:column; }
+#homeDialog::backdrop { background:#272038;backdrop-filter:none; }
+.title-landscape {
+ position:fixed;
+ inset:0;
+ z-index:-1;
+ background:#6c819e url('/assets/player/background/avatarbg-02.webp') center/cover no-repeat;
+ pointer-events:none;
+}
+.title-landscape::after {
+ content:'';
+ position:absolute;
+ inset:0;
+ background:linear-gradient(90deg,#231f38a1,#24213a32 46%,#211b329c),linear-gradient(0deg,#231c38a8,transparent 45%);
+}
+.title-layout {
+ display:grid;
+ grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);
+ align-items:center;
+ gap:clamp(1rem,5vw,4.5rem);
+ width:min(990px,100%);
+ margin:auto;
+ padding:max(1rem,env(safe-area-inset-top)) max(1rem,env(safe-area-inset-right),4vw) max(1rem,env(safe-area-inset-bottom)) max(1rem,env(safe-area-inset-left),4vw);
+ box-sizing:border-box;
+}
+.title-brand {
+ min-width:0;
+ text-align:center;
+ text-shadow:0 2px 8px #21182f,0 1px 3px #21182f;
+}
+.title-brand h1 { margin:0 0 .8rem; }
+.title-logo {
+ display:block;
+ width:min(325px,100%);
+ max-height:43dvh;
+ margin:auto;
+ object-fit:contain;
+ filter:drop-shadow(0 4px 6px #23172f8a);
+}
+.title-brand p { max-width:31ch;margin:auto;color:#fff4e4;line-height:1.45; }
+.title-actions {
+ display:grid;
+ gap:.7rem;
+ justify-self:center;
+ width:min(100%,355px);
+ min-width:0;
+ padding:clamp(.65rem,2vw,1.25rem);
+ box-sizing:border-box;
+ border:1px solid #e0bb7769;
+ border-radius:10px;
+ background:#2d253cf5;
+ box-shadow:0 8px 24px #21172a66;
+}
+.title-actions [hidden],.title-options [hidden] { display:none!important; }
+#homeSession { margin:0;font-size:.875rem;line-height:1.35;color:#f5e4c4; }
+.title-entry,.title-auth { display:grid;gap:.5rem; }
+.title-auth { grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr)); }
+.title-actions button {
+ margin:0;
+ min-height:44px;
+ min-width:0;
+ padding:.4rem .55rem;
+ border:1px solid #9e8468;
+ border-radius:5px;
+ background:#493c57;
+ color:#fff2d3;
+ box-shadow:none;
+ font:inherit;
+ font-weight:700;
+ overflow-wrap:anywhere;
+}
+.title-actions button:hover { filter:brightness(1.15); }
+.title-actions button:focus-visible { outline:3px solid #fff1b2;outline-offset:2px; }
+.title-actions .title-start {
+ min-height:56px;
+ border-color:#fff0a3;
+ background:linear-gradient(#f6d68c,#d9a95d);
+ color:#392b32;
+ font-size:clamp(1rem,2vw,1.2rem);
+}
+.title-links {
+ display:grid;
+ grid-template-columns:repeat(3,minmax(0,1fr));
+ gap:.2rem;
+ padding-top:.4rem;
+ border-top:1px solid #e7c68b66;
+}
+.title-links button {
+ display:grid;
+ justify-items:center;
+ align-content:center;
+ gap:.15rem;
+ min-height:51px;
+ padding:.3rem .05rem;
+ border-color:transparent;
+ background:transparent;
+ font-size:.76rem;
+}
+.title-links img { width:20px;height:20px;object-fit:contain; }
+.title-options {
+ display:grid;
+ gap:.75rem;
+}
+.title-options section+section { border-top:1px solid #b99b71;padding-top:.65rem; }
+.title-options h3 { margin:0 0 .45rem; }
+.title-option-actions { display:flex;flex-wrap:wrap;gap:.45rem; }
+#app :is(#homeOptionsDialog,#homeAboutDialog) { max-height:calc(100dvh - 1rem);overscroll-behavior:contain; }
+#app :is(#homeOptionsDialog,#homeAboutDialog) button { min-height:44px; }
+.title-about p { line-height:1.45; }
+.auth-screen .title-auth-form button { grid-column:1/-1;min-height:44px; }
+.auth-screen .title-auth-form input { min-width:0; }
+#app .online-account-summary {
+ display:grid;
+ grid-template-columns:minmax(54px,24%) minmax(0,1fr);
+ align-items:center;
+ gap:.75rem;
+ padding:.4rem 0;
+}
+#app .online-account-summary .account-district-logo { width:100%;max-height:80px;object-fit:contain;margin:0; }
+.online-account-summary h3,.online-account-summary p { margin:.25rem 0;overflow-wrap:anywhere; }
+.online-account-actions { display:flex;flex-wrap:wrap;gap:.35rem;margin-block:.6rem; }
+#app .online-account-actions button { flex:1 1 7rem;min-height:44px; }
+.online-account-membership {
+ border-top:1px solid #b99b71;
+ padding-top:.35rem;
+}
+.online-account-membership summary { display:list-item;min-height:44px;cursor:pointer;align-content:center;font-weight:700; }
+#app .online-account-membership button { min-height:44px; }
+@media (max-width:700px) and (orientation:portrait) {
+ .title-layout { grid-template-columns:minmax(0,1fr);max-width:430px;gap:1rem; }
+ .title-logo { width:min(235px,76%);max-height:31dvh; }
+ .title-brand p { font-size:.875rem; }
+ .title-landscape::after { background:linear-gradient(180deg,#29223b48,#28223b66 42%,#251b32d6); }
+}
+@media (max-height:500px) and (orientation:landscape) {
+ .title-layout { gap:1rem; }
+ .title-logo { width:min(205px,80%);max-height:37dvh; }
+ .title-actions { gap:.45rem; }
+ .title-actions .title-start { min-height:48px; }
+}

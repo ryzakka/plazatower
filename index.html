@@ -165,13 +165,63 @@
  </nav>
  <div id="economyBody"></div>
  <footer id="topUpFooter" hidden></footer>
-</dialog><dialog id="onlineDialog" class="manage-dialog online-dialog"><header class="dialog-head"><h2>Plaza Tower Online</h2><button id="onlineClose" aria-label="Tutup">×</button></header><p id="onlineStatus" role="status"></p><div id="onlineBody"></div><button id="localMode" class="secondary">Kembali ke mode uji lokal</button></dialog><dialog id="homeDialog" class="home-dialog title-screen" aria-labelledby="titleName"><div class="title-landscape" aria-hidden="true"></div><div class="title-top"><span class="title-world-label">PLAZA TOWER · DUNIA ONLINE</span><span id="homeSession" role="status">Memeriksa akun…</span></div><div class="title-layout"><section class="title-brand"><img src="/assets/icon/icon-textvertical.png" alt="Plaza Tower" class="title-logo"><h1 id="titleName">Bangun kisah kotamu.</h1><p>Kelola gedung, hidupkan kota, dan tumbuhkan distrik bersama.</p></section><nav class="title-actions" aria-label="Menu beranda"><button id="homeLocal" class="title-start" type="button"><span>Mulai Gim</span><small id="homeStartHint">Start Game</small></button><div class="title-auth"><button id="homeOnline" type="button">Masuk</button><button id="homeSignup" type="button">Daftar</button></div><div class="title-links"><button id="homeProfile" hidden>Profil pemain</button><button id="homeOptions" type="button"><img src="/assets/paket_ui_apartemen_36/navigasi/pengaturan.png" alt="">Opsi</button><button id="homeGuide" type="button"><img src="/assets/paket_ui_apartemen_jilid4/ikon/beranda.png" alt="">Panduan</button><button id="homeAbout" type="button"><img src="/assets/icon/icon-app.png" alt="">Tentang</button></div><button id="homeResume" type="button" hidden>Kembali ke permainan</button></nav></div><footer class="title-footer"><span>Bangun · Kelola · Berkembang</span><span>Versi beta · v0.1.0</span></footer></dialog>
-<dialog id="homeOptionsDialog" class="manage-dialog title-subdialog"><header class="dialog-head"><h2>Opsi permainan</h2><button id="homeOptionsClose" aria-label="Tutup opsi">×</button></header><div class="title-options"><h3>Audio</h3><button id="soundToggle" aria-pressed="false" class="secondary">Efek suara: mati</button><button id="musicToggle" aria-pressed="false" class="secondary">Musik latar: mati</button><h3>Mode pengujian</h3><p class="manage-note">Mode uji lokal terpisah dari dunia online. Progresnya disimpan di browser dan tidak diimpor ke akun.</p><button id="homeTest" class="secondary">Masuk mode uji lokal</button><button type="button" id="reset" class="secondary" hidden>Reset gedung uji</button></div></dialog>
-<dialog id="homeAboutDialog" class="manage-dialog title-subdialog"><header class="dialog-head"><h2>Tentang Plaza Tower</h2><button id="homeAboutClose" aria-label="Tutup tentang">×</button></header><div class="title-about"><img src="/assets/icon/icon-texthorizontal.png" alt="Plaza Tower"><h3>Bangun · Kelola · Berkembang</h3><p>Plaza Tower adalah gim simulasi pembangunan dan pengelolaan gedung multiplayer. Bangun fasilitas, penuhi kebutuhan warga, kembangkan ekonomi, dan bersaing bersama lima distrik.</p><h3>Tentang pengembang</h3><p>Plaza Tower merupakan proyek gim independen yang dikembangkan secara bertahap.</p><h3>Versi beta · v0.1.0</h3><p>Teknologi: Phaser, TypeScript, Vite, dan Supabase. Seluruh mata uang permainan bersifat virtual.</p></div></dialog><dialog id="guideDialog" class="manage-dialog guide-dialog"><header class="dialog-head"><h2>Panduan Plaza Tower</h2><button id="guideClose" aria-label="Tutup">×</button></header><div id="guideBody"></div></dialog><dialog id="achievementDialog" class="manage-dialog"><header class="dialog-head"><h2>Pencapaian gedung</h2><button id="achievementClose" aria-label="Tutup">×</button></header><div id="achievementBody"></div></dialog><dialog id="playerMenu" class="manage-dialog interface-hub" aria-labelledby="playerMenuTitle">
+</dialog><dialog id="onlineDialog" class="manage-dialog online-dialog"><header class="dialog-head"><h2>Plaza Tower Online</h2><button id="onlineClose" aria-label="Tutup">×</button></header><p id="onlineStatus" role="status"></p><div id="onlineBody"></div><button id="localMode" class="secondary">Kembali ke mode uji lokal</button></dialog><dialog id="homeDialog" class="home-dialog title-screen" aria-labelledby="titleName">
+ <div class="title-landscape" aria-hidden="true"></div>
+ <div class="title-layout">
+  <section class="title-brand">
+   <h1 id="titleName" tabindex="-1"><img src="/assets/icon/icon-textvertical.png" alt="Plaza Tower" class="title-logo"></h1>
+   <p>Bangun gedung, kelola usaha, dan kembangkan distrik bersama pemain lain.</p>
+  </section>
+  <div class="title-actions">
+   <p id="homeSession" role="status">Memeriksa sesi…</p>
+   <nav class="title-entry" aria-label="Mulai permainan">
+    <button id="homeResume" class="title-start" type="button" hidden>Kembali ke permainan</button>
+    <button id="homeStartOnline" class="title-start" type="button" hidden>Main online</button>
+    <button id="homeLocalPlay" type="button">Main lokal</button>
+   </nav>
+   <nav id="homeAuth" class="title-auth" aria-label="Akun Plaza Tower" hidden>
+    <button id="homeSignup" type="button" hidden>Daftar akun</button>
+    <button id="homeProfile" type="button" hidden>Profil saya</button>
+    <button id="homeOnline" type="button" hidden>Akun online</button>
+   </nav>
+   <nav class="title-links" aria-label="Bantuan dan pengaturan">
+    <button id="homeOptions" type="button"><img src="/assets/paket_ui_apartemen_36/navigasi/pengaturan.png" alt="">Pengaturan</button>
+    <button id="homeGuide" type="button"><img src="/assets/paket_ui_apartemen_jilid2_HUD/ikon/informasi.png" alt="">Panduan</button>
+    <button id="homeAbout" type="button"><img src="/assets/icon/icon-app.png" alt="">Tentang</button>
+   </nav>
+  </div>
+ </div>
+</dialog>
+<dialog id="homeOptionsDialog" class="manage-dialog title-subdialog" aria-labelledby="homeOptionsTitle">
+ <header class="dialog-head"><h2 id="homeOptionsTitle">Pengaturan</h2><button type="button" id="homeOptionsClose" aria-label="Tutup pengaturan">×</button></header>
+ <div class="title-options">
+  <section aria-labelledby="homeAudioTitle">
+   <h3 id="homeAudioTitle">Audio</h3>
+   <div class="title-option-actions">
+    <button type="button" id="soundToggle" aria-pressed="false" class="secondary">Efek suara: mati</button>
+    <button type="button" id="musicToggle" aria-pressed="false" class="secondary">Musik latar: mati</button>
+   </div>
+  </section>
+  <section aria-labelledby="homeTestTitle">
+   <h3 id="homeTestTitle">Mode uji lokal</h3>
+   <p class="manage-note">Progres lokal tersimpan di peramban ini, terpisah dari progres akun online.</p>
+   <button type="button" id="homeTest" class="secondary">Masuk mode uji lokal</button>
+   <button type="button" id="reset" class="secondary" hidden>Reset gedung uji</button>
+  </section>
+ </div>
+</dialog>
+<dialog id="homeAboutDialog" class="manage-dialog title-subdialog" aria-labelledby="homeAboutTitle">
+ <header class="dialog-head"><h2 id="homeAboutTitle">Tentang Plaza Tower</h2><button type="button" id="homeAboutClose" aria-label="Tutup tentang">×</button></header>
+ <div class="title-about">
+  <p>Plaza Tower adalah gim simulasi pembangunan gedung. Penuhi kebutuhan warga, kembangkan usaha, dan bersaing bersama lima distrik.</p>
+  <p>Gim independen · Beta v0.1.0</p>
+ </div>
+</dialog><dialog id="guideDialog" class="manage-dialog guide-dialog"><header class="dialog-head"><h2>Panduan Plaza Tower</h2><button id="guideClose" aria-label="Tutup">×</button></header><div id="guideBody"></div></dialog><dialog id="achievementDialog" class="manage-dialog"><header class="dialog-head"><h2>Pencapaian gedung</h2><button id="achievementClose" aria-label="Tutup">×</button></header><div id="achievementBody"></div></dialog><dialog id="playerMenu" class="manage-dialog interface-hub" aria-labelledby="playerMenuTitle">
  <header class="dialog-head"><h2 id="playerMenuTitle">Menu pemain</h2><button type="button" id="playerMenuClose" aria-label="Tutup menu pemain">×</button></header>
  <div id="playerMenuIdentity" class="hub-identity"></div>
  <nav class="hub-grid" aria-label="Profil dan pengaturan">
-  <button id="playerAccount" class="hub-card" type="button"><img src="/assets/paket_ui_apartemen_jilid4/ikon/teman.png" alt="">Profil &amp; akun</button>
+  <button id="playerProfileAction" class="hub-card" type="button"><img src="/assets/paket_ui_apartemen_jilid4/ikon/teman.png" alt="">Profil saya</button>
+  <button id="playerAccount" class="hub-card" type="button"><img src="/assets/paket_ui_apartemen_jilid4/ikon/distrik.png" alt="">Akun online</button>
   <button id="achievementOpen" class="hub-card" type="button"><img src="/assets/paket_ui_apartemen_jilid2_HUD/ikon/piala.png" alt="">Prestasi</button>
   <button id="playerSettings" class="hub-card" type="button"><img src="/assets/paket_ui_apartemen_36/navigasi/pengaturan.png" alt="">Pengaturan</button>
   <button id="playerGuide" class="hub-card" type="button"><img src="/assets/paket_ui_apartemen_jilid2_HUD/ikon/informasi.png" alt="">Panduan bermain</button>

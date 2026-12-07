@@ -1,0 +1,126 @@
+.player-profile-dialog {
+ width:min(550px,calc(100vw - 1rem));
+ max-height:calc(100dvh - 1rem);
+ box-sizing:border-box;
+ padding:0;
+ overflow:hidden;
+ background:#f8eed7;
+ color:#493642;
+ border:1px solid #aa895e;
+ border-radius:9px;
+ box-shadow:0 8px 30px #241a3250;
+}
+.player-profile-dialog.editing-avatar { width:min(790px,calc(100vw - 1rem)); }
+.player-profile-dialog[open] { display:flex;flex-direction:column; }
+.player-profile-dialog [hidden] { display:none!important; }
+.player-profile-dialog::backdrop { background:#211a3280; }
+.player-profile-dialog > header,
+.player-profile-dialog > footer {
+ display:flex;
+ flex:none;
+ align-items:center;
+ gap:.4rem;
+ padding:.6rem clamp(.55rem,2vw,1rem);
+}
+.player-profile-dialog > header {
+ justify-content:space-between;
+ border-bottom:1px solid #bda681;
+}
+.player-profile-dialog > footer {
+ flex-wrap:wrap;
+ justify-content:flex-end;
+ border-top:1px solid #bda681;
+}
+.player-profile-dialog h2 { margin:0;font-size:1.15rem; }
+.player-profile-dialog button { min-height:44px; }
+.player-profile-dialog header button { min-width:44px; }
+.player-profile-dialog :focus-visible { outline:2px solid #467c8a;outline-offset:2px; }
+.player-profile-body {
+ min-height:0;
+ overflow:auto;
+ overscroll-behavior:contain;
+ padding:clamp(.55rem,2vw,1rem);
+ scrollbar-gutter:stable;
+}
+.player-profile-hero {
+ display:grid;
+ grid-template-columns:minmax(64px,33%) minmax(0,1fr);
+ align-items:center;
+ gap:clamp(.5rem,2vw,1rem);
+}
+.player-profile-hero h3 { margin:0 0 .35rem;overflow-wrap:anywhere; }
+.player-profile-hero .avatar-large {
+ width:100%;
+ background:#a5b4c5;
+ border:1px solid #a28b6e;
+ border-radius:7px;
+}
+.player-profile-facts { display:grid;gap:.2rem;margin:0;padding:0;list-style:none;font-size:.875rem;overflow-wrap:anywhere; }
+.player-profile-editor { margin-top:1rem; }
+.player-profile-tabs {
+ display:grid;
+ grid-template-columns:1fr 1fr;
+ gap:.3rem;
+ margin-bottom:.85rem;
+ border-bottom:1px solid #bda681;
+}
+.player-profile-tabs button {
+ border:0;
+ box-shadow:none;
+ background:transparent;
+ color:inherit;
+}
+.player-profile-tabs button[aria-pressed=true] {
+ background:#ebd8b0;
+ box-shadow:inset 0 -3px #936a3d;
+ border-radius:4px 4px 0 0;
+}
+.player-profile-options { min-width:0;margin:0;padding:0;border:0; }
+.player-profile-options legend { margin-bottom:.35rem;font-size:.875rem;font-weight:700; }
+.player-profile-choices {
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,6.3rem),1fr));
+ gap:.4rem;
+}
+.player-profile-choices label {
+ position:relative;
+ display:grid;
+ grid-template-rows:auto 1fr;
+ gap:.25rem;
+ min-width:0;
+ padding:.3rem;
+ background:#f4e6c9;
+ border:2px solid #decaad;
+ border-radius:5px;
+ font-size:.76rem;
+ text-align:center;
+ line-height:1.25;
+ cursor:pointer;
+ overflow-wrap:anywhere;
+}
+.player-profile-choices label:has(:checked) { border-color:#846231;background:#e4d6ae;font-weight:700; }
+.player-profile-choices label:has(:focus-visible) { outline:2px solid #467c8a;outline-offset:1px; }
+.player-profile-choices label:has(:disabled) { cursor:wait; }
+.player-profile-choices input { position:absolute;inset:.35rem auto auto .25rem;accent-color:#77582f; }
+.player-profile-choices img {
+ width:100%;
+ height:clamp(48px,11dvh,86px);
+ object-fit:contain;
+}
+.player-profile-feedback { flex:1 1 12rem;margin:0;font-size:.875rem; }
+.player-profile-feedback:empty { display:none; }
+@media(min-width:600px) and (orientation:landscape) {
+ .editing-avatar .player-profile-body {
+  display:grid;
+  grid-template-columns:minmax(125px,.38fr) minmax(0,1fr);
+  align-items:start;
+  gap:.75rem;
+ }
+ .editing-avatar .player-profile-hero { display:block;position:sticky;top:0; }
+ .editing-avatar .player-profile-portrait { width:min(100%,190px);margin-bottom:.55rem; }
+ .editing-avatar .player-profile-choices { grid-template-columns:repeat(5,minmax(0,1fr)); }
+ .editing-avatar .player-profile-editor { margin:0; }
+}
+@media(max-height:550px) and (orientation:landscape) {
+ .editing-avatar .player-profile-portrait { max-width:124px; }
+}

@@ -1,31 +1,104 @@
 import {homeAccountStatus,openOnlineFromHome,onlineMode,onlineView} from './online';
+
 const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
 const dialog=(id:string)=>$<HTMLDialogElement>(id);
+
 export function initHome(startWorld:()=>void){
- const home=dialog('homeDialog');let played=false,request=0;
- const refresh=async()=>{$('homeProfile').hidden=!onlineView()?.me;const id=++request;const state=await homeAccountStatus();if(id!==request)return;const signed=state==='signed-in';$('homeSession').textContent=signed?'Akun tersambung':state==='unconfigured'?'Online belum dikonfigurasi':state==='unknown'?'Sesi belum dapat diperiksa':'Belum masuk';$('homeOnline').textContent=signed?'Akun':'Masuk';$('homeSignup').hidden=signed;$('homeStartHint').textContent=signed?'Lanjutkan dunia online':'Masuk untuk bermain online';};
- const show=()=>{document.title='Plaza Tower — Beranda';if(!home.open)home.showModal();$('homeResume').hidden=!played;void refresh();};
- const play=()=>{try{startWorld();}catch{$('homeSession').textContent='Gim gagal dimuat. Coba muat ulang halaman.';return;}played=true;if(home.open)home.close();document.title='Plaza Tower — Gedung';};
- const sub=(id:string)=>{if(!dialog(id).open)dialog(id).showModal();};
- const settings=()=>{
+ const home=dialog('homeDialog');
+ const resume=$<HTMLButtonElement>('homeResume');
+ const online=$<HTMLButtonElement>('homeStartOnline');
+ const local=$<HTMLButtonElement>('homeLocalPlay');
+ let played=false;
+ let request=0;
+ let session:Awaited<ReturnType<typeof homeAccountStatus>>|'checking'='checking';
+
+ const resumable=()=>played&&(!onlineMode()||onlineView()?.me?.status==='active');
+ function renderHome(){
+  const canResume=resumable();
+  const signed=session==='signed-in';
+  const checking=session==='checking';
+  const offline=session==='unconfigured';
+  resume.hidden=!canResume;
+  online.hidden=checking||offline||(canResume&&onlineMode());
+  online.textContent=signed?'Main online':'Masuk untuk main online';
+  local.hidden=canResume&&!onlineMode();
+  const primary=[resume,online,local].find(button=>!button.hidden);
+  for(const button of [resume,online,local])button.classList.toggle('title-start',button===primary);
+  $('homeProfile').hidden=!onlineView();
+  $('homeOnline').hidden=!signed||(canResume&&!onlineMode());
+  $('homeSignup').hidden=session!=='signed-out';
+  $('homeAuth').hidden=$('homeSignup').hidden&&$('homeProfile').hidden&&$('homeOnline').hidden;
+  $('homeSession').textContent=canResume&&!onlineMode()?'Mode uji lokal sedang berjalan.'
+   :signed?'Akun online tersambung.'
+   :offline?'Mode uji lokal tersedia.'
+   :checking?'Memeriksa sesi…'
+   :session==='unknown'?'Sesi akun belum dapat diperiksa.'
+   :'Masuk untuk menyimpan progres dan bermain bersama.';
+ }
+ async function refresh(){
+  const id=++request;
+  const state=await homeAccountStatus();
+  if(id!==request)return;
+  session=state;
+  renderHome();
+ }
+ function show(){
+  document.title='Plaza Tower — Beranda';
+  renderHome();
+  if(!home.open){
+   home.showModal();
+   $('titleName').focus({preventScroll:true});
+  }
+  void refresh();
+ }
+ function play(){
+  try{startWorld();}
+  catch{$('homeSession').textContent='Gim gagal dimuat. Coba muat ulang halaman.';return;}
+  played=true;
+  if(home.open)home.close();
+  document.title='Plaza Tower — Gedung';
+ }
+ function playLocal(confirmMode=false){
+  if((confirmMode||onlineMode())&&!confirm('Masuk mode uji lokal? Progres online tetap tersimpan.'))return;
+  if(dialog('homeOptionsDialog').open)dialog('homeOptionsDialog').close();
+  if(onlineMode()){
+   sessionStorage.removeItem('plaza-online');
+   sessionStorage.setItem('plaza-start-local','yes');
+   location.reload();
+  }else play();
+ }
+ function open(id:string){
+  if(!dialog(id).open)dialog(id).showModal();
+ }
+ function settings(){
   $('reset').hidden=onlineMode()||!played;
   $('homeTest').hidden=played&&!onlineMode();
-  sub('homeOptionsDialog');
- };
+  open('homeOptionsDialog');
+ }
  $('playerHome').onclick=()=>{dialog('playerMenu').close();show();};
  $('playerSettings').onclick=settings;
- $('homeLocal').onclick=()=>void openOnlineFromHome('start');
+ online.onclick=()=>void openOnlineFromHome('start');
+ local.onclick=()=>playLocal();
+ resume.onclick=()=>{if(resumable())play();};
  $('homeOnline').onclick=()=>void openOnlineFromHome('login');
  $('homeSignup').onclick=()=>void openOnlineFromHome('signup');
- $('homeResume').onclick=()=>{if(!onlineMode()||onlineView()?.me?.status==='active')play();};
  $('homeOptions').onclick=settings;
  $('homeOptionsClose').onclick=()=>dialog('homeOptionsDialog').close();
- $('homeGuide').onclick=()=>sub('guideDialog');
- $('homeAbout').onclick=()=>sub('homeAboutDialog');
+ $('homeGuide').onclick=()=>open('guideDialog');
+ $('homeAbout').onclick=()=>open('homeAboutDialog');
  $('homeAboutClose').onclick=()=>dialog('homeAboutDialog').close();
- $('homeTest').onclick=()=>{if(!confirm('Masuk mode uji lokal? Progres online tidak diubah.'))return;dialog('homeOptionsDialog').close();if(onlineMode()){sessionStorage.removeItem('plaza-online');sessionStorage.setItem('plaza-start-local','yes');location.reload();}else play();};
- home.addEventListener('cancel',e=>{e.preventDefault();if(played&&(!onlineMode()||onlineView()?.me?.status==='active'))play();});
+ $('homeTest').onclick=()=>playLocal(true);
+ home.addEventListener('cancel',event=>{
+  event.preventDefault();
+  if(resumable())play();
+ });
  document.addEventListener('plaza:home-session',()=>void refresh());
- document.addEventListener('plaza:home-ready',e=>{void refresh();if((e as CustomEvent<{start:boolean}>).detail.start)play();});
- if(sessionStorage.getItem('plaza-start-local')==='yes'){sessionStorage.removeItem('plaza-start-local');play();}else show();
+ document.addEventListener('plaza:home-ready',event=>{
+  void refresh();
+  if((event as CustomEvent<{start:boolean}>).detail.start)play();
+ });
+ if(sessionStorage.getItem('plaza-start-local')==='yes'){
+  sessionStorage.removeItem('plaza-start-local');
+  play();
+ }else show();
 }

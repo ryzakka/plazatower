@@ -1,16 +1,207 @@
 import {PORTRAITS,BACKGROUNDS,playerIdentity,portraitPath,backgroundPath,type PlayerIdentity} from './player-identity';
-const asset=(p:string)=>import.meta.env.BASE_URL+'assets/'+p;
-function img(path:string){path=path.replace('player/','player/display/');const el=document.createElement('img');el.src=asset(path);el.alt='';el.decoding='async';el.loading='lazy';return el;}
-export function avatar(value:unknown,size='small'){const p=playerIdentity(value);const el=document.createElement('span');el.className=`player-avatar avatar-${size}`;el.append(img(backgroundPath(p.avatarBackgroundId)),img(portraitPath(p.avatarId)));el.setAttribute('aria-hidden','true');return el;}
-const labels=['Arsitek pria','Arsitek wanita','Dokter pria','Dokter wanita','Koki pria','Koki wanita','Petugas keamanan pria','Petugas keamanan wanita','Profesor pria','Profesor wanita'];
-const backgrounds=['Boulevard kota','Pintu masuk plaza','Taman kota','Gerbang bunga','Hutan','Tepi danau','Teras plaza','Pustaka','Jalan pertokoan','Plaza senja'];
-export function editPlayerProfile(value:unknown,summary:string,save:(p:PlayerIdentity)=>Promise<boolean>){
- const old=document.getElementById('playerProfileDialog');if(old)return;const d=document.createElement('dialog');d.id='playerProfileDialog';d.className='player-profile-dialog';let draft=playerIdentity(value);let saving=false;
- const header=document.createElement('header');const h=document.createElement('h2');h.textContent='Foto profil pemain';const close=document.createElement('button');close.textContent='×';close.setAttribute('aria-label','Tutup');close.onclick=()=>{if(!saving)d.close();};header.append(h,close);d.append(header);
- const hero=document.createElement('div');hero.className='player-profile-hero';const title=document.createElement('p');title.textContent=summary;d.append(hero,title);const tabs=document.createElement('div');tabs.className='player-profile-tabs';const choices=document.createElement('div');choices.className='player-profile-choices';let tab:'portrait'|'background'='portrait';
- const a=document.createElement('button'),b=document.createElement('button');a.textContent='Karakter';b.textContent='Latar';tabs.append(a,b);d.append(tabs,choices);
- function draw(){hero.replaceChildren(avatar(draft,'large'));a.setAttribute('aria-pressed',String(tab==='portrait'));b.setAttribute('aria-pressed',String(tab==='background'));choices.replaceChildren();const ids=tab==='portrait'?PORTRAITS:BACKGROUNDS;ids.forEach((id,i)=>{const x=document.createElement('button');const label=tab==='portrait'?labels[i]:backgrounds[i];x.title=label;x.setAttribute('aria-label',label);x.setAttribute('aria-pressed',String(id===(tab==='portrait'?draft.avatarId:draft.avatarBackgroundId)));x.append(img(tab==='portrait'?portraitPath(id as PlayerIdentity['avatarId']):backgroundPath(id as PlayerIdentity['avatarBackgroundId'])));x.onclick=()=>{if(saving)return;draft=tab==='portrait'?{...draft,avatarId:id as PlayerIdentity['avatarId']}:{...draft,avatarBackgroundId:id as PlayerIdentity['avatarBackgroundId']};draw();};choices.append(x);});}
- a.onclick=()=>{tab='portrait';draw();};b.onclick=()=>{tab='background';draw();};const msg=document.createElement('p');msg.className='player-profile-feedback';msg.setAttribute('role','status');const submit=document.createElement('button');submit.className='player-profile-save';submit.textContent='Simpan foto profil';submit.onclick=async()=>{if(saving)return;saving=true;submit.disabled=close.disabled=true;msg.textContent='Menyimpan…';try{if(await save({...draft}))d.close();else msg.textContent='Belum tersimpan. Periksa koneksi atau pembaruan server, lalu coba lagi.';}catch{msg.textContent='Gagal menyimpan. Coba lagi.';}finally{saving=false;submit.disabled=close.disabled=false;}};d.append(msg,submit);d.addEventListener('cancel',e=>{if(saving)e.preventDefault();});d.addEventListener('close',()=>d.remove());document.body.append(d);draw();d.showModal();
+import './player-profile.css';
+
+const asset=(path:string)=>import.meta.env.BASE_URL+'assets/'+path;
+
+function img(path:string){
+ const element=document.createElement('img');
+ element.src=asset(path.replace('player/','player/display/'));
+ element.alt='';
+ element.decoding='async';
+ element.loading='lazy';
+ return element;
 }
 
-export function showPublicProfile(value:unknown,name:string,stats:string){const d=document.createElement('dialog');d.className='player-profile-dialog';const h=document.createElement('header'),title=document.createElement('h2'),close=document.createElement('button');title.textContent='Profil pemain';close.textContent='×';close.setAttribute('aria-label','Tutup');close.onclick=()=>d.close();h.append(title,close);const hero=document.createElement('div');hero.className='player-profile-hero';hero.append(avatar(value,'large'));const n=document.createElement('h3');n.textContent=name;n.style.textAlign='center';const p=document.createElement('p');p.textContent=stats;d.append(h,hero,n,p);d.addEventListener('close',()=>d.remove());document.body.append(d);d.showModal();}
+export function avatar(value:unknown,size='small'){
+ const profile=playerIdentity(value);
+ const portrait=document.createElement('span');
+ portrait.className=`player-avatar avatar-${size}`;
+ portrait.append(img(backgroundPath(profile.avatarBackgroundId)),img(portraitPath(profile.avatarId)));
+ portrait.setAttribute('aria-hidden','true');
+ return portrait;
+}
+
+const portraitLabels=['Arsitek pria','Arsitek wanita','Dokter pria','Dokter wanita','Koki pria','Koki wanita','Petugas keamanan pria','Petugas keamanan wanita','Profesor pria','Profesor wanita'];
+const backgroundLabels=['Boulevard kota','Pintu masuk plaza','Taman kota','Gerbang bunga','Hutan','Tepi danau','Teras plaza','Pustaka','Jalan pertokoan','Plaza senja'];
+
+function profileButton(label:string,activate:()=>void){
+ const button=document.createElement('button');
+ button.type='button';
+ button.textContent=label;
+ button.onclick=activate;
+ return button;
+}
+
+function openProfile(value:unknown,name:string,stats:string,self:boolean,save?:(profile:PlayerIdentity)=>Promise<boolean>){
+ if(document.getElementById('playerProfileDialog'))return;
+ const opener=document.activeElement instanceof HTMLElement?document.activeElement:null;
+ const dialog=document.createElement('dialog');
+ dialog.id='playerProfileDialog';
+ dialog.className='player-profile-dialog';
+ dialog.setAttribute('aria-labelledby','playerProfileTitle');
+ let profile=playerIdentity(value);
+ let saving=false;
+
+ const header=document.createElement('header');
+ const title=document.createElement('h2');
+ title.id='playerProfileTitle';
+ title.tabIndex=-1;
+ title.textContent=self?'Profil saya':'Profil pemain';
+ const close=profileButton('×',()=>{if(!saving)dialog.close();});
+ close.setAttribute('aria-label','Tutup profil');
+ header.append(title,close);
+
+ const body=document.createElement('div');
+ body.className='player-profile-body';
+ const hero=document.createElement('section');
+ hero.className='player-profile-hero';
+ const portrait=document.createElement('div');
+ portrait.className='player-profile-portrait';
+ const identity=document.createElement('div');
+ const heading=document.createElement('h3');
+ heading.textContent=name;
+ const facts=document.createElement('ul');
+ facts.className='player-profile-facts';
+ for(const fact of stats.split(' · ').filter(Boolean)){
+  const item=document.createElement('li');
+  item.textContent=fact;
+  facts.append(item);
+ }
+ identity.append(heading,facts);
+ hero.append(portrait,identity);
+ body.append(hero);
+ dialog.append(header,body);
+ const preview=(current:PlayerIdentity)=>portrait.replaceChildren(avatar(current,'large'));
+ preview(profile);
+
+ if(save){
+  let draft={...profile};
+  let tab:'portrait'|'background'='portrait';
+  const editor=document.createElement('section');
+  editor.className='player-profile-editor';
+  const tabs=document.createElement('nav');
+  tabs.className='player-profile-tabs';
+  tabs.setAttribute('aria-label','Bagian avatar');
+  const fieldset=document.createElement('fieldset');
+  fieldset.className='player-profile-options';
+  fieldset.id='playerProfileChoices';
+  const legend=document.createElement('legend');
+  const choices=document.createElement('div');
+  choices.className='player-profile-choices';
+  fieldset.append(legend,choices);
+  const controls={
+   portrait:profileButton('Karakter',()=>selectTab('portrait')),
+   background:profileButton('Latar',()=>selectTab('background')),
+  };
+  for(const control of Object.values(controls))control.setAttribute('aria-controls',fieldset.id);
+  tabs.append(controls.portrait,controls.background);
+  editor.hidden=true;
+  editor.append(tabs,fieldset);
+  body.append(editor);
+
+  const status=document.createElement('p');
+  status.className='player-profile-feedback';
+  status.setAttribute('role','status');
+  const footer=document.createElement('footer');
+  footer.append(status);
+  const edit=profileButton('Ubah avatar',()=>{
+   draft={...profile};
+   status.textContent='';
+   setEditing(true);
+   selectTab('portrait');
+   controls.portrait.focus({preventScroll:true});
+  });
+  const back=profileButton('Batal',()=>{
+   preview(profile);
+   status.textContent='';
+   setEditing(false);
+   edit.focus({preventScroll:true});
+  });
+  back.className='secondary';
+  const submit=profileButton('Simpan avatar',async()=>{
+   if(saving||submit.disabled)return;
+   saving=true;
+   updateControls();
+   status.textContent='Menyimpan avatar…';
+   try{
+    if(await save({...draft})){
+     profile={...draft};
+     setEditing(false);
+     status.textContent='Avatar tersimpan.';
+     edit.focus({preventScroll:true});
+    }else status.textContent='Avatar belum tersimpan. Coba lagi.';
+   }catch{
+    status.textContent='Avatar belum tersimpan. Coba lagi.';
+   }finally{
+    saving=false;
+    updateControls();
+   }
+  });
+  footer.append(edit,back,submit);
+  dialog.append(footer);
+  setEditing(false);
+
+  function setEditing(editing:boolean){
+   dialog.classList.toggle('editing-avatar',editing);
+   title.textContent=editing?'Ubah avatar':'Profil saya';
+   editor.hidden=back.hidden=submit.hidden=!editing;
+   edit.hidden=editing;
+  }
+  function updateControls(){
+   close.disabled=back.disabled=fieldset.disabled=saving;
+   for(const control of Object.values(controls))control.disabled=saving;
+   submit.disabled=saving||(draft.avatarId===profile.avatarId&&draft.avatarBackgroundId===profile.avatarBackgroundId);
+  }
+  function selectTab(next:typeof tab){
+   tab=next;
+   const character=tab==='portrait';
+   controls.portrait.setAttribute('aria-pressed',String(character));
+   controls.background.setAttribute('aria-pressed',String(!character));
+   legend.textContent=character?'Pilih karakter':'Pilih latar';
+   choices.replaceChildren();
+   if(character){
+    PORTRAITS.forEach((id,index)=>appendChoice(portraitLabels[index],portraitPath(id),draft.avatarId===id,()=>{
+     draft.avatarId=id;
+    }));
+   }else{
+    BACKGROUNDS.forEach((id,index)=>appendChoice(backgroundLabels[index],backgroundPath(id),draft.avatarBackgroundId===id,()=>{
+     draft.avatarBackgroundId=id;
+    }));
+   }
+   updateControls();
+  }
+  function appendChoice(label:string,path:string,checked:boolean,select:()=>void){
+   const option=document.createElement('label');
+   const radio=document.createElement('input');
+   radio.type='radio';radio.name='profileAvatarChoice';radio.checked=checked;
+   const caption=document.createElement('span');
+   caption.textContent=label;
+   radio.onchange=()=>{
+    select();
+    preview(draft);
+    status.textContent='';
+    updateControls();
+   };
+   option.append(radio,img(path),caption);
+   choices.append(option);
+  }
+ }
+
+ dialog.addEventListener('cancel',event=>{if(saving)event.preventDefault();});
+ dialog.addEventListener('close',()=>{
+  dialog.remove();
+  if(opener?.isConnected)opener.focus({preventScroll:true});
+  else if(opener?.id)document.getElementById(opener.id)?.focus({preventScroll:true});
+ });
+ document.body.append(dialog);
+ dialog.showModal();
+ title.focus({preventScroll:true});
+}
+
+export function showOwnProfile(value:unknown,name:string,stats:string,save?:(profile:PlayerIdentity)=>Promise<boolean>){
+ openProfile(value,name,stats,true,save);
+}
+
+export function showPublicProfile(value:unknown,name:string,stats:string){
+ openProfile(value,name,stats,false);
+}
