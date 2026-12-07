@@ -18,6 +18,10 @@ export function districtCompetition(comp:PublicCompetition,home:number,now:numbe
  const root=make('section',undefined,'district-competition');
  root.setAttribute('aria-label','Persaingan antardistrik');
  const leaderboard=make('section',undefined,'district-leaderboard'),heading=make('h2','Peringkat distrik');
+ const top=make('div',undefined,'district-leaderboard-top');
+ const jump=make('button','Lihat grafik ↓');
+ jump.dataset.globeControl='jump-chart';
+ top.append(heading,jump);
  const filters=make('div',undefined,'district-rank-filters'),list=make('ol');
  const position=make('p',undefined,'district-position');
  const controls=make('div',undefined,'district-rank-actions');
@@ -29,8 +33,12 @@ export function districtCompetition(comp:PublicCompetition,home:number,now:numbe
  for(const [id,d] of DISTRICTS.entries())if(id!==home)rivals.add(new Option(d.name,String(id)));
  rivals.onchange=()=>onSelect(Number(rivals.value));
  controls.append(compare,rivals,details);
- leaderboard.append(heading,filters,list,position,controls);
+ leaderboard.append(top,filters,list,position,controls);
  const history=competitiveHistoryPanel(comp.history??[],comp.season,now,onSelect);
+ jump.onclick=()=>{
+  history.section.scrollIntoView({block:'start'});
+  history.section.querySelector<HTMLElement>('.history-tabs [aria-pressed="true"]')?.focus({preventScroll:true});
+ };
  const comparison=make('div',undefined,'district-comparison-table');
  const analytics=make('div',undefined,'district-analytics');
  analytics.append(history.section,comparison);root.append(leaderboard,analytics);

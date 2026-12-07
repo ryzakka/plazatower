@@ -19,7 +19,9 @@
  min-width:0;
 }
 #app .district-leaderboard { align-self:start; }
-#app .district-leaderboard h2 { margin:0 0 8px;font-size:19px; }
+#app .district-leaderboard h2 { margin:0;font-size:19px; }
+.district-leaderboard-top { display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px; }
+#app .district-leaderboard-top button { display:none; }
 #app .district-rank-filters { display:flex;gap:5px; }
 #app .district-rank-filters button { min-height:38px;flex:1; }
 #app .district-leaderboard ol { margin:8px 0;padding:0;list-style:none; }
@@ -66,6 +68,18 @@
 .district-comparison-table :is(th,td):first-child { width:42%; }
 .district-comparison-table small { display:block;margin-top:7px;font-size:11px; }
 @media(max-width:735px) {
+ #app .district-leaderboard-top button {
+  display:block;
+  min-height:36px;
+  background:none;
+  border:0;
+  box-shadow:none;
+  color:#62493a;
+  text-decoration:underline;
+  white-space:nowrap;
+  font-size:12px;
+  padding:2px 4px;
+ }
  #app .district-competition { grid-template-columns:minmax(0,1fr);gap:8px;padding:8px; }
  #app .district-competition :is(.district-leaderboard,.competitive-history,.district-comparison-table:not(:empty)) { padding:9px; }
 }
