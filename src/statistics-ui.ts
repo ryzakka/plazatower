@@ -1,5 +1,5 @@
 import {districtCurrency,formatCurrency} from './currency';
-import {localMoney,moneyIcon} from './currency-ui';
+import {localMoney,moneyIcon,setMoneyText} from './currency-ui';
 import {projectDesign,projectTarget} from './district-projects';
 import {floorName,type Building,type Room} from './building';
 import {roomType} from './catalog';
@@ -14,7 +14,7 @@ import './statistics.css';
 
 const node=<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string,classes?:string)=>{
  const el=document.createElement(tag);
- if(text!==undefined)el.textContent=text;
+ if(text!==undefined)setMoneyText(el,text);
  if(classes)el.className=classes;
  return el;
 };

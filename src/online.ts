@@ -1,4 +1,4 @@
-import {localMoney,ownCurrency,setCurrencyDistrict} from './currency-ui';
+import {localMoney,ownCurrency,setCurrencyDistrict,setMoneyText} from './currency-ui';
 import {renderDistrictProjects,renderProjectShortcuts,selectDistrictProject,updateProjectCountdowns} from './district-projects-ui';
 import type {ProjectKind} from './district-projects';
 import {mountChat,updateChatBadge} from './chat-ui';
@@ -30,15 +30,15 @@ export function setOnlineBrowseDistrict(next:number|undefined){
 }
 let apply:(v:Projection)=>void=()=>{}, notify:(s:string,error?:boolean)=>void=()=>{};
 const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
-const node=(tag:string,text?:string)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
-const btn=(label:string,fn:()=>void,disabled=false)=>{const b=document.createElement('button');b.textContent=label;b.disabled=disabled;b.onclick=fn;return b;};
+const node=(tag:string,text?:string)=>{const e=document.createElement(tag);if(text!==undefined)setMoneyText(e,text);return e;};
+const btn=(label:string,fn:()=>void,disabled=false)=>{const b=document.createElement('button');setMoneyText(b,label);b.disabled=disabled;b.onclick=fn;return b;};
 const input=(type:string,placeholder:string)=>{const x=document.createElement('input');x.type=type;x.placeholder=placeholder;x.setAttribute('aria-label',placeholder);return x;};
 const select=(options:{value:string;label:string}[])=>{const x=document.createElement('select');for(const o of options){const opt=document.createElement('option');opt.value=o.value;opt.textContent=o.label;x.append(opt);}return x;};
 const fmt=(n:number)=>n.toLocaleString('id-ID');
 export const onlineView=()=>enabled?view:null;
 export const onlineBusy=()=>busy;
 export const onlineMode=()=>enabled;
-function status(s:string){$('onlineStatus').textContent=s;$('serviceStatus').textContent=s;}
+function status(s:string){setMoneyText($('onlineStatus'),s);setMoneyText($('serviceStatus'),s);}
 function dialog(){return $<HTMLDialogElement>('onlineDialog');}
 function open(){dialog().classList.toggle('entry-screen',$<HTMLDialogElement>('homeDialog').open); $('localMode').textContent=$<HTMLDialogElement>('homeDialog').open?'Kembali ke beranda':'Kembali ke mode uji lokal';if(serviceDialog().open)serviceDialog().close();if(!dialog().open)dialog().showModal();}
 type ServicePage='research'|'projects'|'neighbors'|'transfer'|'chat';

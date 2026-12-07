@@ -33,11 +33,6 @@
 .finance-chart-track { height:10px;background:#b69a643b;border-radius:4px;overflow:hidden; }
 .finance-chart-track span { height:100%;display:block;background:#64824f url('/assets/currency/panel/positive-bar.png') center/100% 100%; }
 .finance-chart-track .negative { background:#af5457 url('/assets/currency/panel/negative-bar.png') center/100% 100%; }
-.finance-unit-scroll { overflow-x:auto;margin-top:.45rem; }
-.finance-unit-scroll table { border-collapse:collapse;width:100%;font-size:.84rem; }
-.finance-unit-scroll :is(td,th) { text-align:right;padding:.35rem;border-bottom:1px solid #bc9e6b6b;white-space:nowrap; }
-.finance-unit-scroll th:first-child { text-align:left;white-space:normal;min-width:7rem; }
-.finance-unit-scroll small { display:block;font-weight:400; }
 .top-up-status {
  display:grid;gap:.35rem;border:10px solid transparent;padding:.55rem;
  border-image:url('/assets/currency/panel/exchange-panel.png') 12 fill stretch;color:#47372d;
@@ -85,3 +80,29 @@
 }
 
 .currency-rate-index summary .currency-icon { vertical-align:middle;margin-inline-end:.3rem; }
+.finance-unit-controls { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.85fr);gap:.4rem;margin:.55rem 0; }
+.finance-unit-controls :is(input,select) {
+ min-width:0;min-height:40px;width:100%;font:inherit;padding:.35rem;
+ border:1px solid #b59262;border-radius:5px;background:#fff3d9;color:#392c22;
+}
+.finance-unit-list { display:grid;gap:.4rem;margin:.45rem 0 .7rem; }
+.finance-unit {
+ border:1px solid #c4a778;border-radius:5px;background:#fff3da;
+ padding:.42rem .5rem;
+}
+.finance-unit summary {
+ display:grid;grid-template-columns:minmax(110px,1fr) auto;gap:.45rem;align-items:center;
+}
+.finance-unit-name { display:grid; }
+.finance-unit-name small,.finance-unit-figures small { color:#6b5941;font-weight:500; }
+.finance-unit-name strong { text-decoration:underline;text-decoration-color:#b58b61;text-underline-offset:.15em; }
+.finance-unit-figures { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;text-align:right; }
+.finance-unit-figures > span { display:grid; }
+.finance-unit[open] .finance-ledger { border-top:1px solid #b58b6160;margin-top:.4rem; }
+.finance-shared { margin-top:.7rem; }
+@media(max-width:420px) {
+ .finance-unit summary { grid-template-columns:1fr; }
+ .finance-unit-figures { text-align:left; }
+ .finance-unit-controls { grid-template-columns:1fr; }
+ .finance-unit .finance-row { align-items:start;font-size:.84rem; }
+}

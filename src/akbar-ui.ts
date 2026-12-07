@@ -1,10 +1,10 @@
-import {ownCurrency} from './currency-ui';
+import {ownCurrency,setMoneyText} from './currency-ui';
 import {diagnoseRoom,marketGap,trendBounds,dailySummary} from './diagnostics';
 import {GROUPS,LABELS,profile,type Economy} from './economy';
 import type {RoomType} from './catalog';
 import type {RoomStatus} from './management';
 import type {RoomDay} from './economy';
-const node=(tag:string,text?:string,cls?:string)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
+const node=(tag:string,text?:string,cls?:string)=>{const e=document.createElement(tag);if(text!==undefined)setMoneyText(e,text);if(cls)e.className=cls;return e;};
 const fmt=(v:number)=>v.toLocaleString('id-ID',{maximumFractionDigits:1});
 export function roomAdvice(root:HTMLElement,t:RoomType,status:RoomStatus|undefined,day:RoomDay|undefined,e:Economy){const box=node('section',undefined,'ak-advice');box.append(node('h3','Analisis operasional'));for(const d of diagnoseRoom(status,day,t.kind,t.kind==='business'?e.report?.market[profile(t).group]:undefined))box.append(node('p',d.text,'ak-diagnostic '+d.tone));root.append(box);}
 export function economyOverview(root:HTMLElement,e:Economy){const r=e.report;if(!r)return;const box=node('section',undefined,'ak-economy');const stats=dailySummary(r);box.append(node('h3','Peluang pasar'),node('p',`Margin bersih: ${stats.margin===null?'—':stats.margin+'%'} · Pekerjaan terisi: ${stats.employment===null?'—':stats.employment+'%'}`,'manage-note'));for(const k of GROUPS){const m=r.market[k],gap=marketGap(m);const line=node('div',undefined,'ak-market-line');const header=node('div',undefined,'ak-market-label');header.append(node('strong',LABELS[k]),node('small',`${fmt(m.sold)} / ${fmt(m.capacity)} terjual`));const bars=node('div',undefined,'ak-market-bars');const max=Math.max(1,m.capacity,m.demand);for(const [val,cls,label] of [[m.demand,'demand','Permintaan'],[m.capacity,'capacity','Kapasitas'],[m.sold,'sold','Terpenuhi']] as const){const track=node('div',undefined,'ak-track');const fill=node('span',undefined,cls);fill.style.width=`${val/max*100}%`;track.title=`${label}: ${fmt(val)}`;track.append(fill);bars.append(track);}line.append(header,bars,node('small',`Permintaan ${fmt(m.demand)} · Kurang ${fmt(gap.unmet)} · Surplus kapasitas ${fmt(gap.excess)}`));box.append(line);}box.append(node('p','Urutan bar: permintaan (emas), kapasitas (biru), transaksi terpenuhi (hijau).','manage-note'));

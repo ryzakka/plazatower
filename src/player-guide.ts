@@ -58,7 +58,7 @@ export const GUIDE_TOPICS = {
    'Bandingkan permintaan dengan kapasitas di Pasar. Permintaan tinggi dengan penjualan rendah bisa terjadi karena akses, listrik, air, stok, tenaga kerja, atau persaingan.',
    'Di Detail ruangan, cek status, kenyamanan, sewa atau harga, dan laporan transaksi. Relaksasi membantu ruangan di sekitarnya. Tema lantai memberi bonus pada kategori yang dominan.',
    'Cek Profil & statistik setelah pergantian hari. Laba bersih adalah pendapatan setelah biaya dan pajak. Satu hari virtual biasanya berlangsung lima menit nyata.',
-   'Gunakan L untuk operasi dan konstruksi, serta G untuk proyek distrik dan pekerja internasional. Bursa mengenakan biaya konversi 7%. Saldo negatif menghambat pembangunan. Pulihkan dalam 24 jam nyata untuk menghindari kebangkrutan.',
+   'Gunakan mata uang distrik untuk operasi dan konstruksi, serta G untuk proyek distrik dan pekerja internasional. Bursa mengenakan biaya konversi 7%. Saldo negatif menghambat pembangunan. Pulihkan dalam 24 jam nyata untuk menghindari kebangkrutan.',
   ],
  },
  world: {

@@ -1,3 +1,4 @@
+import {setMoneyText} from './currency-ui';
 import {gameIcon,type GameIcon} from './building-ui';
 import {GROUPS,LABELS,type Group,type Report} from './economy';
 
@@ -8,7 +9,7 @@ const categoryIcons:Record<Group,GameIcon>={
 function node<K extends keyof HTMLElementTagNameMap>(tag:K,cls?:string,text?:string){
  const el=document.createElement(tag);
  if(cls)el.className=cls;
- if(text!==undefined)el.textContent=text;
+ if(text!==undefined)setMoneyText(el,text);
  return el;
 }
 export function economyTile(icon:GameIcon,label:string,value:string,note?:string){

@@ -1,5 +1,5 @@
 import {districtCurrency,formatCurrency} from './currency';
-import {currencyIcon} from './currency-ui';
+import {currencyIcon,setMoneyText} from './currency-ui';
 import {landmarkImage} from './district-projects-ui';
 import {describeDesign,projectDesign} from './district-projects';
 import {gameIcon} from './building-ui';
@@ -27,7 +27,7 @@ import {transportRole} from './transport-role';
 import type {Building,Room} from './building';
 import {floorName} from './building';
 const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
-const make=(tag:string,text?:string,cls?:string)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
+const make=(tag:string,text?:string,cls?:string)=>{const e=document.createElement(tag);if(text!==undefined)setMoneyText(e,text);if(cls)e.className=cls;return e;};
 const button=(text:string,fn:()=>void)=>{const e=document.createElement('button');e.textContent=text;e.onclick=fn;return e;};
 const asset=(p:string)=>`${import.meta.env.BASE_URL}assets/${p}`;
 const fmt=(n:number)=>n.toLocaleString('id-ID',{maximumFractionDigits:1});

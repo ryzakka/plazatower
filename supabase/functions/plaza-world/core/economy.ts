@@ -22,7 +22,7 @@ const TIER:Record<Group,0|1|2>={food:0,daily:0,health:0,services:1,leisure:1,sho
 const FREQUENCY:Record<Group,number>={food:1.4,daily:.65,health:.12,services:.23,leisure:.3,shopping:.26,luxury:.12};
 export type Classes=[number,number,number];
 export interface MarketLine {demand:number;capacity:number;sold:number;spent:number}
-export interface RoomDay {occupants:number;classes:Classes;staff:number;jobs:number;capacity:number;sold:number;revenue:number;expense:number;fixedExpense?:number;activity:number;productivity:number;externalSales?:number;saleClasses?:Classes;customerQueue?:QueueStats}
+export interface RoomDay {occupants:number;classes:Classes;staff:number;jobs:number;capacity:number;sold:number;revenue:number;expense:number;fixedExpense?:number;utilityExpense?:number;activity:number;productivity:number;externalSales?:number;saleClasses?:Classes;customerQueue?:QueueStats}
 export interface MarketParticipation {outlets:number;capacity:number;sold:number;priceWeight:number;classSales:Classes}
 export type MarketParticipationMap=Record<Group,MarketParticipation>;
 export const emptyParticipation=():MarketParticipationMap=>Object.fromEntries(GROUPS.map(k=>[k,{outlets:0,capacity:0,sold:0,priceWeight:0,classSales:[0,0,0]}])) as MarketParticipationMap;
@@ -179,13 +179,34 @@ export function settleDistrict(members:DistrictMember[],at:number,policy:Readonl
  if(manual)manual.stock=inventoryCount(m.resources!,resourceLayout(b,m,st).storage);
  if(!capture)settleResources(b,m,st,rooms);
  // Reserve utility capacity from previous actual load; bill active rooms' actual load, capped by reserved usage. Newly rising demand is reflected on the next day.
- let utility=0;const utilityCosts={power:0,water:0,clean:0,security:0};
- for(const r of ordered){const t=roomType(r.type)!;const k=roomKey(r);const s=st.rooms.get(k)!;const d=rooms[k];if(t.kind==='relaxation')d.activity=s.active?clamp(population/(t.width*20),0,1):0;if(t.kind==='utility'&&!source(t))d.activity=s.active?clamp(population/(t.width*25),0,1):0;if(!s.active)continue;const support=facility(t);if(support)d.expense=support.daily;if(supply&&support?.kind==='storage'){const w=supply.report.warehouses[k];d.activity=w?.capacity?stockTotalForRoom(w.stock)/w.capacity:0;}else if(supply&&support?.kind==='loading')d.activity=supply.report.loadingBonus?Math.min(1,supply.report.loadingUsed/Math.max(1,supply.report.loadingBonus)):0;const a=d.activity;const actual=utilityLoad(t,a,s.capacityFactor);const isTransport=['lift','escalator'].includes(t.kind);for(const u of UTILITIES){
-  const fee=Math.min(s.used[u],isTransport?s.used[u]:actual[u])*BALANCE.tariff[u]*(t.kind==='business'?profile(t).hours/24:1);
-  utility+=fee;utilityCosts[u]+=fee;
- }
- }
  const bill=(amount:number)=>Math.round(Math.round(amount)*policy.operatingCost);
+ let utility=0;
+ const utilityCosts={power:0,water:0,clean:0,security:0};
+ for(const r of ordered){
+  const t=roomType(r.type)!,k=roomKey(r),s=st.rooms.get(k)!,d=rooms[k];
+  if(t.kind==='relaxation')d.activity=s.active?clamp(population/(t.width*20),0,1):0;
+  if(t.kind==='utility'&&!source(t))d.activity=s.active?clamp(population/(t.width*25),0,1):0;
+  if(!s.active)continue;
+  const support=facility(t);
+  if(support)d.expense=support.daily;
+  if(supply&&support?.kind==='storage'){
+   const warehouse=supply.report.warehouses[k];
+   d.activity=warehouse?.capacity?stockTotalForRoom(warehouse.stock)/warehouse.capacity:0;
+  }else if(supply&&support?.kind==='loading'){
+   d.activity=supply.report.loadingBonus?Math.min(1,supply.report.loadingUsed/Math.max(1,supply.report.loadingBonus)):0;
+  }
+  const actual=utilityLoad(t,d.activity,s.capacityFactor);
+  const isTransport=t.kind==='lift'||t.kind==='escalator';
+  const hours=t.kind==='business'?profile(t).hours/24:1;
+  const before=bill(utility);
+  for(const kind of UTILITIES){
+   const fee=Math.min(s.used[kind],isTransport?s.used[kind]:actual[kind])*BALANCE.tariff[kind]*hours;
+   utility+=fee;
+   utilityCosts[kind]+=fee;
+  }
+  // Allocate the rounded bill in room order so the unit charges sum to the exact bill.
+  d.utilityExpense=bill(utility)-before;
+ }
  let subtotal=0,billed=0;
  for(const [i,kind] of UTILITIES.entries()){
   subtotal+=utilityCosts[kind];

@@ -4,7 +4,7 @@ import {DAY,closeLiveDistrict,advanceLiveSales,decodeEconomy,exchangeQuote,newEc
 import {addRoom,addStructure} from '../src/building';
 import {newGame} from '../src/construction';
 import {newManagement} from '../src/management';
-import {reportFinance} from '../src/finance';
+import {reportFinance,reportUnits,UNIT_HISTORY_DAYS} from '../src/finance';
 
 function check(value:unknown,label:string){
  if(!value)throw Error(label);
@@ -50,8 +50,14 @@ for(const tower of [member,live]){
  check(Object.values(data.revenue).reduce((a,b)=>a+b,0)===report.income,'revenues reconcile');
  check(Object.values(data.utilityCosts!).reduce((a,b)=>a+b,0)===report.utility,'utility components reconcile');
  check(data.fixed+data.variable+data.housing+data.support+data.directOther+data.utilities+data.relaxation+report.tax===report.income-report.net,'expenses plus tax reconcile');
+ const units=Object.values(reportUnits(report));
+ check(units.reduce((sum,row)=>sum+(row[2]??0),0)===report.utility,'per-unit utility adds up to billed utility');
+ check(units.reduce((sum,row)=>sum+row[1]+(row[2]??0),0)+report.relaxation+report.tax===report.income-report.net,'unit and shared costs reconcile');
+ check(units.reduce((sum,row)=>sum+row[0],0)===report.income,'unit incomes reconcile');
+ check(tower.economy.history.filter(day=>day.units).length===UNIT_HISTORY_DAYS&&!tower.economy.history[0].units,'unit ledger retains seven days only');
  check(validExchangeRate(report.rate),'indexed rates are at the new scale');
  const restored=decodeEconomy(structuredClone(tower.economy));
+ check(restored.history.at(-2)?.units?.['0:14:grocery']?.[0]!>0,'previous day retains a named shop after loading');
  check(restored.history.at(-1)?.finance?.revenue.rent===data.revenue.rent,'report details survive saving');
 }
 console.log('Base rates, saved game migration and batch/live financial reconciliation passed');

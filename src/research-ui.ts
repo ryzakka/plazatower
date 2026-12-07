@@ -1,8 +1,9 @@
+import {setMoneyText} from './currency-ui';
 import {districtCurrency,formatCurrency} from './currency';
 import {CATALOG,roomType} from './catalog';
 import {RESEARCH,starter,researchQuote,researchRequirement,type Member,type District,projectEffects} from './world';
 import {profile} from './economy';
-const el=(tag:string,txt?:string,cls?:string)=>{const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;if(cls)n.className=cls;return n;};
+const el=(tag:string,txt?:string,cls?:string)=>{const n=document.createElement(tag);if(txt!==undefined)setMoneyText(n,txt);if(cls)n.className=cls;return n;};
 const icon=(path:string)=>{const img=document.createElement('img');img.src=import.meta.env.BASE_URL+'assets/'+path;img.alt='';return img;};
 export function renderResearch(root:HTMLElement,p:Pick<Member,'research'|'researchJob'|'economy'|'game'|'district'>,now:number,remote:(op:Record<string,unknown>)=>Promise<boolean>,district?:Pick<District,'projects'>){
  const currency=districtCurrency(p.district);

@@ -1,15 +1,15 @@
 import {type Economy,GROUPS,LABELS} from './economy';
-import {reportFinance,type DayLedger,type FinanceBreakdown} from './finance';
+import {reportFinance,reportUnits,UNIT_HISTORY_DAYS,type DayLedger,type FinanceBreakdown,type UnitLedger} from './finance';
 import {floorName} from './building';
 import {roomType} from './catalog';
 import {gameIcon,utilityLabels} from './building-ui';
-import {localMoney,moneyIcon} from './currency-ui';
+import {localMoney,moneyIcon,setMoneyText} from './currency-ui';
 import {UTILITIES} from './management';
 import './finance.css';
 
 function node<K extends keyof HTMLElementTagNameMap>(tag:K,label?:string,className?:string){
  const element=document.createElement(tag);
- if(label)element.textContent=label;
+ if(label)setMoneyText(element,label);
  if(className)element.className=className;
  return element;
 }
@@ -77,31 +77,70 @@ function expenseLedger(amounts:FinanceBreakdown,tax:number){
  const section=node('section',undefined,'finance-section');section.append(heading('Rincian pengeluaran',icon('expense')),list);
  return section;
 }
-function unitLedger(report:NonNullable<Economy['report']>){
- const details=node('details',undefined,'finance-section finance-units');
- details.append(node('summary','Pendapatan dan biaya langsung per unit'));
- const table=node('table');
- const head=node('thead');
- const labels=node('tr');
- for(const label of ['Unit','Pendapatan','Biaya','Selisih'])labels.append(node('th',label));
- head.append(labels);
- const body=node('tbody');
- const entries=Object.entries(report.rooms).filter(([,r])=>r.revenue||r.expense).sort(([,a],[,b])=>b.revenue+b.expense-a.revenue-a.expense);
- for(const [key,room] of entries){
-  const [floor,x,type]=key.split(':');
-  const row=node('tr');
-  const name=node('th',roomType(type)?.name??type);name.scope='row';name.append(node('small',`${floorName(Number(floor))} · Blok ${Number(x)+1}`));
-  row.append(name,node('td',localMoney(room.revenue)),node('td',localMoney(room.expense)),node('td',localMoney(room.revenue-room.expense)));
-  body.append(row);
+function unitLedger(units:UnitLedger|undefined,totals:FinanceBreakdown,tax:number){
+ const section=node('section',undefined,'finance-section finance-units');
+ section.append(heading('Rincian per unit',icon('ledger')));
+ if(!units){
+  section.append(node('p',`Rincian unit tersimpan untuk ${UNIT_HISTORY_DAYS} hari virtual terakhir sejak pembaruan ini.`,'finance-note'));
+  return section;
  }
- if(!entries.length){
-  details.append(node('p','Belum ada aktivitas keuangan per unit.','finance-note'));
+ const entries=Object.entries(units).map(([key,[income,direct,utility,fixed]])=>{
+  const [floor,block,...type]=key.split(':');
+  const id=type.join(':');
+  const label=roomType(id)?.name??id;
+  return {label,income,direct,utility,fixed,cost:direct+(utility??0),floor:Number(floor),block:Number(block)};
+ });
+ const unitUtilities=entries.reduce((sum,entry)=>sum+(entry.utility??0),0);
+ const shared=node('div',undefined,'finance-shared');
+ const common=node('dl',undefined,'finance-ledger');
+ const unallocated=totals.utilities-unitUtilities;
+ if(unallocated)common.append(ledgerRow('Utilitas tanpa rincian per unit',unallocated,gameIcon('power')));
+ if(totals.relaxation)common.append(ledgerRow('Relaksasi bersama',totals.relaxation,gameIcon('relax')));
+ common.append(ledgerRow('Pajak gedung',tax,gameIcon('tax')));
+ shared.append(heading('Biaya bersama',icon('invoice')),common);
+ const list=node('div',undefined,'finance-unit-list');
+ const search=node('input');search.type='search';search.placeholder='Cari toko, hunian, atau lantai';
+ search.setAttribute('aria-label','Cari unit');
+ const sort=node('select');sort.setAttribute('aria-label','Urutkan laporan unit');
+ for(const [value,label] of [['cost','Pengeluaran tertinggi'],['income','Pendapatan tertinggi'],['floor','Urut lantai']]){
+  const option=node('option',label);option.value=value;sort.append(option);
+ }
+ const controls=node('div',undefined,'finance-unit-controls');
+ controls.append(search,sort);
+ const count=node('p',undefined,'finance-note');count.setAttribute('role','status');
+ const unitCard=(entry:typeof entries[number])=>{
+  const details=node('details',undefined,'finance-unit');
+  const summary=node('summary');
+  const name=node('span',undefined,'finance-unit-name');
+  const location=`${floorName(entry.floor)} · Blok ${entry.block+1}`;
+  name.append(node('strong',entry.label),node('small',location));
+  const figures=node('span',undefined,'finance-unit-figures');
+  const income=node('span',undefined,'finance-unit-in');
+  income.append(node('small','Masuk'),node('strong',localMoney(entry.income)));
+  const expense=node('span',undefined,'finance-unit-out');
+  expense.append(node('small','Keluar'),node('strong',localMoney(entry.cost)));
+  figures.append(income,expense);
+  summary.append(name,figures);
+  const amounts=node('dl',undefined,'finance-ledger');
+  if(typeof entry.fixed==='number'){
+   amounts.append(ledgerRow('Biaya tetap usaha',entry.fixed),ledgerRow('Biaya variabel',entry.direct-entry.fixed));
+  }else amounts.append(ledgerRow('Biaya langsung',entry.direct));
+  if(typeof entry.utility==='number')amounts.append(ledgerRow('Beban utilitas unit',entry.utility));
+  amounts.append(ledgerRow('Hasil unit sebelum biaya bersama',entry.income-entry.cost));
+  details.append(summary,amounts);
   return details;
- }
- table.append(head,body);
- const scroll=node('div',undefined,'finance-unit-scroll');
- scroll.tabIndex=0;scroll.setAttribute('aria-label','Tabel keuangan per unit');scroll.append(table);details.append(scroll);
- return details;
+ };
+ const render=()=>{
+  const query=search.value.trim().toLocaleLowerCase('id-ID');
+  const visible=entries.filter(e=>`${e.label} ${floorName(e.floor)} blok ${e.block+1}`.toLocaleLowerCase('id-ID').includes(query));
+  visible.sort((a,b)=>sort.value==='cost'?b.cost-a.cost:sort.value==='income'?b.income-a.income:b.floor-a.floor||a.block-b.block);
+  list.replaceChildren(...visible.map(unitCard));
+  count.textContent=visible.length?`${visible.length} unit`:query?'Unit tidak ditemukan.':'Belum ada transaksi atau biaya per unit.';
+ };
+ search.oninput=sort.onchange=render;
+ render();
+ section.append(controls,count,list,shared);
+ return section;
 }
 export function renderFinance(root:HTMLElement,economy:Economy){
  const report=economy.report;
@@ -145,7 +184,7 @@ export function renderFinance(root:HTMLElement,economy:Economy){
    closing.append(ledgerRow('Saldo setelah penutupan',day.balance,gameIcon('money')));
    body.append(closing);
   }
-  if(current)body.append(unitLedger(current));
+  body.append(unitLedger(day.units??(current?reportUnits(current):undefined),amounts,day.tax));
  };
  select.value=String(history.some(d=>d.day===selectedDay)?selectedDay:latest.day);
  select.onchange=renderDay;renderDay();
