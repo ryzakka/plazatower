@@ -229,3 +229,36 @@
 .unit-operations .resource-state { margin: 0; }
 .resource-repair-warning { accent-color: #a04e29 !important; }
 #repairDialog .economy-tiles { grid-template-columns: repeat(auto-fit,minmax(min(100%, 116px),1fr)); }
+
+.warehouse-inventory h4,.resource-stock h4 { margin:.25rem 0 .5rem; }
+.inventory-items {
+ list-style:none;
+ margin:.45rem 0;
+ padding:0;
+ border-block-start:1px solid #c9ad88;
+}
+.inventory-items li {
+ display:grid;
+ grid-template-columns:minmax(0,1fr) auto auto;
+ align-items:center;
+ gap:.4rem;
+ padding:.42rem 0;
+ border-block-end:1px solid #c9ad8870;
+ font-size:.86rem;
+}
+.inventory-items li :is(span,strong,small) { overflow-wrap:anywhere; }
+.inventory-items li>strong { font-variant-numeric:tabular-nums; }
+.inventory-items button { min-height:36px; }
+.stock-compatibility li {
+ grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);
+ align-items:start;
+}
+.stock-compatibility small,.resource-empty-shops :is(small,span) { display:block; }
+.stock-compatibility small,.resource-empty-shops small { color:#6e5545; }
+.resource-empty-shops li { padding-block:.35rem; }
+.resource-empty-shops li button { margin-top:.3rem; }
+#app .inventory-discard { width:min(420px,calc(100vw - 16px)); }
+.inventory-discard h2 { margin:0 0 .6rem;overflow-wrap:anywhere; }
+.inventory-discard label { display:grid;gap:.25rem;justify-items:start; }
+.inventory-discard input { max-width:7rem;min-height:40px;font-size:16px; }
+.inventory-discard .resource-actions button { min-height:40px; }
