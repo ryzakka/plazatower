@@ -29,6 +29,10 @@
 .currency-rate-row + .currency-rate-row { border-top:1px solid #dac6a2; }
 .currency-rate-row strong { text-align:right;white-space:nowrap;font-size:.85rem; }
 .currency-rate-name small { display:block;opacity:.85; }
+@media(min-width:860px) {
+ .currency-exchange:has(.currency-rates) { grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start; }
+ .currency-wallets,.currency-rate-index { grid-column:1/-1; }
+}
 @media(max-width:540px) {
  .currency-converter .exchange-form label { grid-column:1/-1; }
 }
