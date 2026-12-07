@@ -21,3 +21,38 @@ for(let slot=0;slot<10;slot++)for(let d=0;d<5;d++){const id=`test-${d}-${slot}`;
 for(let i=1;i<=144;i++)if(advanceWorld(many,now+i*DAY))throw Error('unexpected catch-up');
 ok(many.members.length===50&&many.members.every(p=>p.economy.report?.taxRate===config.taxRate&&Number.isSafeInteger(p.game.local)),'configured 50 player 144 day simulation');
 for(let d=0;d<5;d++){const m=many.members.filter(p=>p.district===d);const market=many.districts[d].market;for(const k of Object.keys(market))if(market[k].sold>market[k].capacity||market[k].sold>market[k].demand)throw Error('market conservation');ok(m.every(p=>p.economy.report!.net===p.economy.report!.income-p.economy.report!.expenses-p.economy.report!.tax),'district ledger '+d);}
+
+const scheduled=createWorld(now);
+const previous={...DEFAULT_POLICY,taxRate:.06};
+const next={...DEFAULT_POLICY,taxRate:.18,constructionCost:.85};
+const settings={policy:next,updatedAt:now+DAY/2};
+scheduled.economicPolicy=previous;
+scheduled.liveSalesEnabled=true;
+ok(command(scheduled,'settings',{action:'join',district:0,slot:0,name:'Settings tower',color:'#b57c78',emblem:'☀'},now).ok,'settings transition fixture');
+const registered=scheduled.members[0];
+Object.assign(registered,layout());
+
+advanceWorld(scheduled,settings.updatedAt,24,settings);
+scheduled.economicPolicy=next;
+const duringDay=projection(scheduled,registered.id,settings.updatedAt).economicPolicy;
+ok(duringDay.taxRate===previous.taxRate&&duringDay.constructionCost===next.constructionCost,'construction quotes update while the current virtual day keeps its tax');
+advanceWorld(scheduled,now+DAY,24,settings);
+ok(registered.economy.report?.taxRate===previous.taxRate,'settling the day in progress uses the prior tax policy');
+ok(registered.economy.liveDay?.report.taxRate===next.taxRate,'the next virtual day is prepared with the updated tax policy');
+ok(projection(scheduled,registered.id,now+DAY).economicPolicy.taxRate===next.taxRate,'projection publishes the active daily policy');
+const latest={policy:{...next,taxRate:.22},updatedAt:now+DAY+1};
+advanceWorld(scheduled,now+2*DAY,24,latest);
+ok(registered.economy.report?.taxRate===next.taxRate,'closing an open live day preserves its planned policy');
+ok(registered.economy.liveDay?.report.taxRate===latest.policy.taxRate,'first request after a boundary applies the latest setting to the new day');
+
+const delayed=createWorld(now);
+delayed.economicPolicy=previous;
+ok(command(delayed,'delayed',{action:'join',district:0,slot:0,name:'Delayed tower',color:'#b57c78',emblem:'☀'},now).ok,'settings catch-up fixture');
+const participant=delayed.members[0];
+const delayedSettings={policy:next,updatedAt:now+DAY+1};
+ok(advanceWorld(delayed,now+2*DAY,1,delayedSettings),'policy change leaves earlier catch-up bounded');
+ok(participant.economy.report?.taxRate===previous.taxRate,'the first missed day keeps the previous tax');
+advanceWorld(delayed,now+2*DAY,1,delayedSettings);
+ok(participant.economy.report?.taxRate===previous.taxRate,'the missed day that started before the change keeps the previous tax');
+advanceWorld(delayed,now+3*DAY,1,delayedSettings);
+ok(participant.economy.report?.taxRate===next.taxRate,'the first day that started after the change settles with the new tax');
