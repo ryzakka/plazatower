@@ -120,3 +120,23 @@
  .starter-checklist summary { min-height: 39px; }
  .starter-checklist li button { min-height: 38px; }
 }
+
+.transport-role-control {
+ display: grid;
+ gap: .45rem;
+ margin-block: .65rem;
+ padding: .65rem .75rem;
+ border: 1px solid #b68e63;
+ border-radius: 8px;
+ background: #fff0d6;
+ color: #4d373b;
+}
+.transport-role-control[hidden] { display: none; }
+.transport-role-control label { font-weight: 700; }
+.transport-role-control select,
+.transport-role-control button { min-height: 42px; }
+.transport-role-control p,
+.transport-role-control ul { margin: 0; }
+.transport-role-control button { justify-self: start; }
+.transport-impact:empty { display: none; }
+.transport-impact ul { padding-inline-start: 1.3rem; }

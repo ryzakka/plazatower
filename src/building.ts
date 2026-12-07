@@ -1,8 +1,9 @@
 import {roomType} from './catalog';
+import {validTransportRole,type TransportRole} from './transport-role';
 import {LARGE_TERMINAL,transitWingRoom,transitWingSlot} from './facilities';
 export const MIN_FLOOR=-5, MAX_FLOOR=49, INITIAL_LAND=6, MAX_LAND=20;
 export interface Cell {x:number; f:number;}
-export interface Room extends Cell {type:string;}
+export interface Room extends Cell {type:string;role?:TransportRole;}
 export interface Building {version:1; land:number; cells:Cell[]; rooms:Room[];}
 export type Result={ok:true}|{ok:false;reason:string};
 const yes:Result={ok:true};
@@ -49,7 +50,12 @@ export function checkRoom(b:Building,type:string,x:number,f:number,legacyPlaceme
  if(isFrontTransport(type)&&b.rooms.some(r=>isFrontTransport(r.type)&&transportConflict(r,{type,x,f})))return no('Jalur transportasi bertabrakan pada bentang lantai yang sama.');
  return yes;
 }
-export function addRoom(b:Building,type:string,x:number,f:number,legacyPlacement=false):Result {const r=checkRoom(b,type,x,f,legacyPlacement);if(r.ok)b.rooms.push({type,x,f});return r;}
+export function addRoom(b:Building,type:string,x:number,f:number,legacyPlacement=false,role?:TransportRole):Result {
+ if(role!==undefined&&!validTransportRole(type,role))return no('Fungsi transportasi tidak tersedia.');
+ const r=checkRoom(b,type,x,f,legacyPlacement);
+ if(r.ok)b.rooms.push(role&&role!=='public'?{type,x,f,role}:{type,x,f});
+ return r;
+}
 export function removeRoom(b:Building,x:number,f:number,type?:string):Result {const r=type===undefined?roomAt(b,x,f):exactRoom(b,x,f,type);if(!r)return no('Tidak ada ruangan untuk dibongkar. Struktur permanen.');b.rooms.splice(b.rooms.indexOf(r),1);return yes;}
 export function expand(b:Building):Result {if(b.land>=MAX_LAND)return no('Lebar maksimum 20 blok.');b.land++;return yes;}
 // Incremental reachability for the monotonic power-allocation pass. Activating a
@@ -75,6 +81,6 @@ export function decodeBuilding(raw:string):Building {
  const b=emptyBuilding();b.land=v.land;
  const cells=v.cells.slice().sort((a:Cell,c:Cell)=>Math.abs(a.f)-Math.abs(c.f));
  for(const c of cells)if(!c||!addStructure(b,c.x,c.f).ok)throw new Error('Struktur tidak valid');
- for(const r of v.rooms)if(!r||!addRoom(b,r.type,r.x,r.f,true).ok)throw new Error('Ruangan tidak valid');
+ for(const r of v.rooms)if(!r||!addRoom(b,r.type,r.x,r.f,true,r.role).ok)throw new Error('Ruangan tidak valid');
  return b;
 }
