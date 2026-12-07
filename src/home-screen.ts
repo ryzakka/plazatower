@@ -3,7 +3,7 @@ const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(
 const dialog=(id:string)=>$<HTMLDialogElement>(id);
 export function initHome(startWorld:()=>void){
  const home=dialog('homeDialog');let played=false,request=0;
- const refresh=async()=>{const id=++request;const state=await homeAccountStatus();if(id!==request)return;const signed=state==='signed-in';$('homeSession').textContent=signed?'Akun tersambung':state==='unconfigured'?'Online belum dikonfigurasi':state==='unknown'?'Sesi belum dapat diperiksa':'Belum masuk';$('homeOnline').textContent=signed?'Akun':'Masuk';$('homeSignup').hidden=signed;$('homeStartHint').textContent=signed?'Lanjutkan dunia online':'Masuk untuk bermain online';};
+ const refresh=async()=>{$('homeProfile').hidden=!onlineView()?.me;const id=++request;const state=await homeAccountStatus();if(id!==request)return;const signed=state==='signed-in';$('homeSession').textContent=signed?'Akun tersambung':state==='unconfigured'?'Online belum dikonfigurasi':state==='unknown'?'Sesi belum dapat diperiksa':'Belum masuk';$('homeOnline').textContent=signed?'Akun':'Masuk';$('homeSignup').hidden=signed;$('homeStartHint').textContent=signed?'Lanjutkan dunia online':'Masuk untuk bermain online';};
  const show=()=>{document.title='Plaza Tower — Beranda';if(!home.open)home.showModal();$('homeResume').hidden=!played;void refresh();};
  const play=()=>{try{startWorld();}catch{$('homeSession').textContent='Gim gagal dimuat. Coba muat ulang halaman.';return;}played=true;if(home.open)home.close();document.title='Plaza Tower — Gedung';};
  const sub=(id:string)=>{if(!dialog(id).open)dialog(id).showModal();};

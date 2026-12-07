@@ -763,6 +763,22 @@ export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon)
  selectedPanel=requested??selectedPanel;
  const current=panels.find(panel=>panel.id===selectedPanel)??panels[0];
  selectedPanel=current.id;
+ const groups=[
+  {label:'Utilitas',ids:['power','water','clean','security']},
+  {label:'Stok & gudang',ids:['stock']},
+  {label:'Penduduk & pegawai',ids:['housing']},
+  {label:'Operasional',ids:['overview','waste','settings']},
+ ];
+ const group=groups.find(item=>item.ids.includes(current.id))!;
+ const groupTabs=element('nav',undefined,'resource-groups');
+ groupTabs.setAttribute('aria-label','Bagian Kelola');
+ for(const item of groups){
+  const available=panels.filter(p=>item.ids.includes(p.id));
+  const control=button(item.label,()=>{if(available[0])select(available[0].id);},!available.length);
+  control.setAttribute('aria-pressed',String(item===group));
+  groupTabs.append(control);
+ }
+ const visiblePanels=panels.filter(p=>group.ids.includes(p.id));
  const tabs=element('div',undefined,'resource-tabs');
  tabs.setAttribute('role','tablist');
  tabs.setAttribute('aria-label','Manajemen gedung');
@@ -771,7 +787,7 @@ export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon)
  panel.dataset.panel=current.id;
  panel.setAttribute('role','tabpanel');
  panel.setAttribute('aria-labelledby',`resource-tab-${current.id}`);
- for(const [index,tab] of panels.entries()){
+ for(const [index,tab] of visiblePanels.entries()){
   const control=button('',()=>select(tab.id,true));
   control.id=`resource-tab-${tab.id}`;
   control.dataset.focusKey=control.id;
@@ -781,16 +797,17 @@ export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon)
   control.tabIndex=tab.id===current.id?0:-1;
   control.append(gameIcon(tab.id),element('span',tab.label));
   control.onkeydown=e=>{
-   const next=e.key==='ArrowRight'?(index+1)%panels.length:e.key==='ArrowLeft'?(index+panels.length-1)%panels.length
-    :e.key==='Home'?0:e.key==='End'?panels.length-1:undefined;
+   const next=e.key==='ArrowRight'?(index+1)%visiblePanels.length:e.key==='ArrowLeft'?(index+visiblePanels.length-1)%visiblePanels.length
+    :e.key==='Home'?0:e.key==='End'?visiblePanels.length-1:undefined;
    if(next===undefined)return;
-   e.preventDefault();select(panels[next].id,true);
+   e.preventDefault();select(visiblePanels[next].id,true);
   };
   tabs.append(control);
  }
  current.draw(panel);
  for(const details of panel.querySelectorAll<HTMLDetailsElement>('details[data-disclosure]'))details.open=open.has(disclosureKey(details));
- root.replaceChildren(tabs,panel);
+ root.replaceChildren(groupTabs,tabs,panel);
+ tabs.hidden=visiblePanels.length<2;
  panel.scrollTop=!requested&&previous?.dataset.panel===current.id?oldScroll:0;
  tabs.scrollLeft=tabsScroll;
  const activeTab=tabs.querySelector<HTMLElement>('[aria-selected=true]');

@@ -6,23 +6,7 @@
 #app .campaign-shortcuts[hidden],#app.visiting .campaign-shortcuts { display:none; }
 #app .campaign-shortcuts button { display:flex;align-items:center;gap:.22rem;min-height:34px;padding:3px 6px;font-size:.72rem; }
 #app .campaign-shortcuts .game-icon { width:18px;height:18px; }
-#app:not(.visiting):has(.campaign-shortcuts:not([hidden])) {
- --project-shortcut-space:52px;
-}
-#app:not(.visiting):has(.campaign-shortcuts:not([hidden])) #layerTools {
- top:calc(var(--hud-height,46px) + var(--world-nav-height,44px) + 53px)!important;
-}
-#app.world-expanded:has(.campaign-shortcuts:not([hidden])) #worldOverlay { padding-top:calc(46px + var(--project-shortcut-space,0px)); }
-#app[data-scale=district]:has(.campaign-shortcuts:not([hidden])) .district-strip.district-scene {
- --district-offset:calc(51px + var(--project-shortcut-space,0px));
- height:max(205px,calc(100dvh - var(--open-top) - var(--open-bottom) - var(--district-offset)));
-}
 #app .campaign-shortcuts .campaign-voting { border-bottom-color:#8c854a; }
-@media(max-width:510px) {
- #app[data-scale=district]:has(.campaign-shortcuts:not([hidden])) .district-strip.district-scene {
-  --district-offset:calc(95px + var(--project-shortcut-space,0px));
- }
-}
 .campaign-nav { display:flex;flex-wrap:wrap;gap:.32rem;margin-bottom:.55rem; }
 .campaign-nav button { display:inline-flex;align-items:center;gap:.25rem;min-height:38px; }
 .campaign-body { display:grid;gap:.42rem;padding:.65rem;border:1px solid #cbb089;border-radius:6px;background:#fff2d8; }
