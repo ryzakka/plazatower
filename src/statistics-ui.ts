@@ -1,3 +1,4 @@
+import {projectDesign,projectTarget} from './district-projects';
 import {floorName,type Building,type Room} from './building';
 import {roomType} from './catalog';
 import {displayRoomDemand,providerCapacity,roomKey,UTILITIES,type Management,type RoomStatus,type simulate,type Utility} from './management';
@@ -197,7 +198,10 @@ export function renderDistrictStatistics(root:HTMLElement,v:Projection|null,dist
  const states=own?v.projects:v.visitDistrict?.id===district?v.visitDistrict.projects:[];
  for(const def of PROJECTS){
   const state=states.find(x=>x.id===def.id);
-  projects.append(pair(def.name,state?.complete||skyline?.completed.includes(def.id)?'Selesai':state?.ends?'Dibangun':state?`${fmt(state.funded)} / ${fmt(def.target)} G`:'Belum selesai'));
+  const design=projectDesign(def.id,state?.variant);
+  const status=state?.complete||skyline?.completed.includes(def.id)?'Selesai':state?.ends?'Sedang dibangun':
+   design?`L ${fmt(state?.fundedLocal??0)} / ${fmt(projectTarget(def.id))}`:state?.voteEnds?'Voting':'Belum dimulai';
+  projects.append(pair(design?.name??def.name,status));
  }
  summary.append(projects);
  const workforce=section('Penduduk dan tenaga kerja','Saat ini','operator');

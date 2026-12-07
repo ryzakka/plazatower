@@ -9,7 +9,7 @@ import './district-transit.css';
 const asset=(file:string)=>`${import.meta.env.BASE_URL}assets/district-transit/${file}.webp`;
 const platformModules=[
  'peron-kiri','peron-tiket','peron-jam','peron-bangku','peron-jadwal',
- 'peron-tunggu','peron-bunga','peron-bangku','peron-tiket','peron-kanan',
+ 'peron-tunggu','peron-bunga','peron-bangku','peron-jadwal','peron-tunggu','peron-bunga','peron-tiket','peron-kanan',
 ];
 const cycleMs=42_000;
 const arrival=5_000;

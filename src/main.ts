@@ -1205,6 +1205,8 @@ function closeViewTools(){viewTools.hidden=true;viewToolsToggle.setAttribute('ar
 viewToolsToggle.onclick=()=>{viewTools.hidden=!viewTools.hidden;viewToolsToggle.setAttribute('aria-expanded',String(!viewTools.hidden));};
 for(const nav of document.querySelectorAll<HTMLButtonElement>('[data-scale]'))nav.addEventListener('click',closeViewTools);
 $('world').addEventListener('pointerdown',closeViewTools);
+const worldNav=document.querySelector<HTMLElement>('.world-nav')!;
+new ResizeObserver(()=>document.documentElement.style.setProperty('--world-nav-height',`${Math.ceil(worldNav.getBoundingClientRect().height)}px`)).observe(worldNav);
 const hud=document.querySelector<HTMLElement>('.hud')!;new ResizeObserver(()=>document.documentElement.style.setProperty('--hud-height',`${Math.ceil(hud.getBoundingClientRect().height)}px`)).observe(hud);
 window.setInterval(tick,1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick();});
 

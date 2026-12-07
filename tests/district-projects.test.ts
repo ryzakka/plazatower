@@ -1,0 +1,53 @@
+import {createWorld,command,projection,advanceWorld,projectEffects,researchQuote} from '../src/world';
+import {PROJECTS,PROJECT_DESIGNS,PROJECT_VOTE_MS,projectTarget} from '../src/district-projects';
+function ok(value:unknown,label:string){if(!value)throw Error(label);console.log('OK projects '+label);}
+const now=100_000_000,world=createWorld(now);
+world.openDistricts=[0];
+for(const id of ['a','b','c']){
+ ok(command(world,id,{action:'join',district:0,slot:world.members.length,name:'Gedung '+id,emblem:'☀',color:'#b57c78'},now).ok,'join '+id);
+}
+world.openDistricts=[1];
+ok(command(world,'foreign',{action:'join',district:1,slot:0,name:'Gedung luar',emblem:'☀',color:'#b57c78'},now).ok,'join other district');
+const a=world.members[0],b=world.members[1],p=world.districts[0].projects.find(x=>x.id==='monument')!;
+const [green,earth,,water]=PROJECT_DESIGNS.monument;
+const cmd=(who:string,action:string,variant:string,at=now,amount?:number)=>command(world,who,{action,id:'monument',variant,amount},at);
+ok(!cmd('a','contributeLocalProject',earth.id,now,25).ok&&!cmd('a','voteProject',earth.id).ok,'idle projects cannot receive money or votes');
+ok(!cmd('a','openProjectVote','missing').ok,'validate variant and project category');
+p.funded=25;
+ok(cmd('a','openProjectVote',earth.id).ok&&!cmd('b','openProjectVote',green.id).ok,'only one session and opening player votes');
+ok(p.campaign?.fundedLocal===2500,'convert existing pool credit at the established project scale');
+ok(!cmd('foreign','voteProject',water.id).ok&&!cmd('foreign','contributeLocalProject',earth.id,now,25).ok,'other districts cannot affect the pool');
+ok(cmd('b','voteProject',green.id).ok&&cmd('b','voteProject',water.id).ok&&cmd('c','voteProject',water.id).ok,'one replaceable vote per player');
+const voting=projection(world,'b',now).projects.find(x=>x.id==='monument')!;
+ok(voting.ownVote===water.id&&voting.tally[water.id]===2&&!voting.tally[green.id]&&!('campaign' in voting),'expose totals and only the viewer’s choice');
+const foreign=projection(world,'foreign',now,undefined,0).visitDistrict!.projects.find(x=>x.id==='monument')!;
+ok(!foreign.ownVote&&!Object.keys(foreign.tally).length,'visited districts do not see ballots');
+ok(!cmd('b','contributeLocalProject',water.id,now+1,100).ok,'no contribution during voting');
+const closed=now+PROJECT_VOTE_MS;
+ok(!cmd('a','voteProject',earth.id,closed).ok&&p.campaign?.variant===water.id,'server deadline closes voting and picks the majority');
+const initial=a.game.local,global=a.economy.global;
+ok(!cmd('a','contributeLocalProject',earth.id,closed,3000).ok,'cannot charge against the wrong design');
+ok(!cmd('a','contributeLocalProject',water.id,closed,initial+1).ok,'cannot spend beyond local balance');
+ok(cmd('a','contributeLocalProject',water.id,closed,3000).ok&&a.game.local===initial-3000&&a.economy.global===global,'one local charge, global wallet unchanged');
+b.game.local=projectTarget('monument');
+const remaining=projectTarget('monument')-5500;
+ok(!cmd('b','contributeLocalProject',water.id,closed,remaining+1).ok,'cannot overfund');
+ok(cmd('b','contributeLocalProject',water.id,closed,remaining).ok&&p.ends!==null&&!p.complete,'exact funding starts construction once');
+ok(!cmd('b','contributeLocalProject',water.id,closed+1,1).ok&&projectEffects(world.districts[0]).satisfaction===0,'construction closes funding and postpones effects');
+const done=structuredClone(world);
+advanceWorld(done,p.ends!-1);
+ok(!done.districts[0].projects.find(x=>x.id==='monument')?.complete,'no early unveiling');
+advanceWorld(done,p.ends!);
+ok(projection(done,'a',p.ends!).projects.find(x=>x.id==='monument')?.variant===water.id,'completion retains chosen asset');
+ok(projectEffects(done.districts[0]).satisfaction===4&&projectEffects(done.districts[0]).quality===1,'winner effects activate for the district');
+ok(projectEffects(done.districts[1]).satisfaction===0,'no bonus outside district');
+const legacy=done.districts[0].projects.find(x=>x.id==='library')!;
+legacy.complete=true;
+ok(projectEffects(done.districts[0]).researchFactor===.9,'preserve an existing completed building’s effects');
+ok(researchQuote(done.members[0],'technology',done.districts[0])!.seconds===162,'completed effects reach research quotes');
+
+const tie=structuredClone(world),park=PROJECTS[0].id,[classic,flower]=PROJECT_DESIGNS.park;
+ok(command(tie,'a',{action:'openProjectVote',id:park,variant:flower.id},closed).ok,'different project may open independently');
+ok(command(tie,'b',{action:'voteProject',id:park,variant:classic.id},closed).ok,'tie has two options');
+advanceWorld(tie,closed+PROJECT_VOTE_MS);
+ok(tie.districts[0].projects[0].campaign?.variant===classic.id,'tie follows catalog order deterministically');

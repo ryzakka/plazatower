@@ -1,3 +1,5 @@
+import {renderDistrictProjects,renderProjectShortcuts,selectDistrictProject,updateProjectCountdowns} from './district-projects-ui';
+import type {ProjectKind} from './district-projects';
 import {mountChat,updateChatBadge} from './chat-ui';
 import {renderJourney,resetJourney} from './first-journey';
 import {mergeHistory} from './competitive-history';
@@ -6,7 +8,7 @@ import './final-release.css';
 import {avatar,editPlayerProfile,showPublicProfile} from './player-identity-ui';
 import {districtImage} from './immersion-ui';
 import {createClient} from '@supabase/supabase-js';
-import {PROJECTS,RESEARCH,researchQuote,researchRequirement,starter,type Projection} from './world';
+import {RESEARCH,researchQuote,researchRequirement,starter,type Projection} from './world';
 import {CATALOG,roomType} from './catalog';
 import {renderResearch} from './research-ui';
 import {readEnvelope,describeFailure,OnlineFailure} from './network';
@@ -39,7 +41,7 @@ function status(s:string){$('onlineStatus').textContent=s;$('serviceStatus').tex
 function dialog(){return $<HTMLDialogElement>('onlineDialog');}
 function open(){dialog().classList.toggle('entry-screen',$<HTMLDialogElement>('homeDialog').open); $('localMode').textContent=$<HTMLDialogElement>('homeDialog').open?'Kembali ke beranda':'Kembali ke mode uji lokal';if(serviceDialog().open)serviceDialog().close();if(!dialog().open)dialog().showModal();}
 type ServicePage='research'|'projects'|'neighbors'|'transfer'|'chat';
-let servicePage:ServicePage='research';let chat:ReturnType<typeof mountChat>|undefined;let pendingService:ServicePage|undefined;
+let servicePage:ServicePage='research';let campaignSignature='';let chat:ReturnType<typeof mountChat>|undefined;let pendingService:ServicePage|undefined;
 const serviceDialog=()=>$<HTMLDialogElement>('serviceDialog');
 export function openService(page:ServicePage){servicePage=page;if(view?.me?.status!=='active'||!enabled){pendingService=page;$('onlineOpen').click();return;}pendingService=undefined;if(dialog().open)dialog().close();renderService();if(!serviceDialog().open){serviceDialog().showModal();chat?.scrollLatest();}}
 function renderService(){const root=$('serviceBody'),p=view?.me;if(!p||p.status!=='active'||!view){if(serviceDialog().open)serviceDialog().close();return;}const scroll=serviceDialog().scrollTop;const oldSearch=root.querySelector<HTMLInputElement>('input[type=search]')?.value??'',oldGroup=root.querySelector<HTMLSelectElement>('[aria-label="Kelompok penelitian"]')?.value??'all',oldComplete=root.querySelector<HTMLInputElement>('input[type=checkbox]')?.checked??false;if(servicePage==='chat'){
@@ -60,13 +62,31 @@ if(servicePage==='transfer'){ const transfer=section('Transfer Lokal');const to=
 }
 if(servicePage==='research'){ const research=section('Penelitian');renderResearch(research,p,view.now,remote,{projects:view.projects});const search=research.querySelector<HTMLInputElement>('input[type=search]'),group=research.querySelector<HTMLSelectElement>('[aria-label="Kelompok penelitian"]'),done=research.querySelector<HTMLInputElement>('input[type=checkbox]');if(search&&group&&done){search.value=oldSearch;group.value=oldGroup;done.checked=oldComplete;search.dispatchEvent(new Event('input'));}
 }
-if(servicePage==='projects'){ const projects=section('Proyek bersama');projects.append(node('p','Manfaat proyek berlaku sama untuk seluruh anggota aktif, termasuk pendatang baru. Parameter awal, dapat diseimbangkan.'));for(const proj of view.projects){const def=PROJECTS.find(x=>x.id===proj.id)!;const box=node('div');box.className='project-card';const art=node('div');art.className='landmark-art '+proj.id;art.setAttribute('aria-hidden','true');box.append(art);const n=input('number','Kontribusi G');n.min='1';box.append(node('strong',def.name),node('p',def.description),node('p',`${proj.funded}/${def.target} G · ${proj.complete?'Selesai':proj.ends?'Dibangun':'Penggalangan dana'}`));const progress=document.createElement('progress');progress.max=def.target;progress.value=proj.funded;progress.setAttribute('aria-label',def.name);box.append(progress);if(!proj.ends)box.append(n,btn('Kontribusi',()=>{if(confirm('Kontribusi tidak dapat ditarik kembali.'))void remote({action:'contribute',id:proj.id,amount:Number(n.value)});}));const contributions=node('details');contributions.append(node('summary','Kontributor · sejak pembaruan ini'));for(const c of proj.contributors??[]){const line=node('div');line.className='release-contributor';line.append(avatar(c.playerProfile),node('span',c.name),node('strong',`${fmt(c.amount)} G`));contributions.append(line);}box.append(contributions);projects.append(box);}
-}
+if(servicePage==='projects'){campaignSignature=JSON.stringify(view.projects);renderDistrictProjects(root,view,remote);}
 
  serviceDialog().scrollTop=scroll;
 }
 
-function applyView(v:Projection){const hud=$("playerProfileOpen");hud.replaceChildren(avatar(v.playerProfile));hud.hidden=false;const before=view?.me?.status??'none';const first=!view;if(v.competition&&Array.isArray(v.competition.history)){const previous=view?.me?.id===v.me?.id?view?.competition?.history??[]:[];v.competition.history=mergeHistory(previous,v.competition.history,v.competition.historyAfter,v.now);}view=v;updateChatBadge(v);refreshServerNotices();if(v.me?.status==='active')apply(v);else open();if(dialog().open&&(first||before!==(v.me?.status??'none')))render();if(serviceDialog().open&&servicePage==='chat')renderService();if(v.me?.status==='active'&&pendingService&&dialog().open){const page=pendingService;pendingService=undefined;queueMicrotask(()=>openService(page));}}
+export function openDistrictProject(kind?:ProjectKind){
+ selectDistrictProject(kind);
+ openService('projects');
+}
+function updateCampaignView(v:Projection|null){
+ renderProjectShortcuts($('districtProjectShortcuts'),v,openDistrictProject);
+ if(!v||!serviceDialog().open||servicePage!=='projects')return;
+ const signature=JSON.stringify(v.projects);
+ const old=campaignSignature;
+ if(signature===old)return;
+ campaignSignature=signature;
+ const root=$('serviceBody'),amount=root.querySelector<HTMLInputElement>('.campaign-form input')?.value;
+ const expanded=root.querySelector<HTMLDetailsElement>('.campaign-contributors')?.open;
+ renderService();
+ const input=root.querySelector<HTMLInputElement>('.campaign-form input');
+ if(input&&amount){input.value=String(Math.max(Number(input.min),Math.min(Number(input.max),Number(amount))));}
+ const list=root.querySelector<HTMLDetailsElement>('.campaign-contributors');
+ if(list&&expanded)list.open=true;
+}
+function applyView(v:Projection){const hud=$("playerProfileOpen");hud.replaceChildren(avatar(v.playerProfile));hud.hidden=false;const before=view?.me?.status??'none';const first=!view;if(v.competition&&Array.isArray(v.competition.history)){const previous=view?.me?.id===v.me?.id?view?.competition?.history??[]:[];v.competition.history=mergeHistory(previous,v.competition.history,v.competition.historyAfter,v.now);}view=v;updateCampaignView(v);updateChatBadge(v);refreshServerNotices();if(v.me?.status==='active')apply(v);else open();if(dialog().open&&(first||before!==(v.me?.status??'none')))render();if(serviceDialog().open&&servicePage==='chat')renderService();if(v.me?.status==='active'&&pendingService&&dialog().open){const page=pendingService;pendingService=undefined;queueMicrotask(()=>openService(page));}}
 export async function remote(op:Record<string,unknown>,quiet=false){
  const mutation=op.action!=='snapshot';
  if(!client||!enabled){if(!quiet)notify('Mode online belum aktif.',true);return false;}
@@ -78,14 +98,14 @@ export async function remote(op:Record<string,unknown>,quiet=false){
   const dataOut=readEnvelope(response.status,await response.text());
   if(dataOut.view&&typeof dataOut.view==='object'&&Array.isArray((dataOut.view as Projection).districts))applyView(dataOut.view as Projection);
   else if(dataOut.ok)throw new OnlineFailure('Snapshot server tidak lengkap.',true);
-  if(!dataOut.ok){const reason=typeof dataOut.reason==='string'?dataOut.reason:'Permintaan gagal';status(reason);if(!quiet){notify(reason,true);if(serviceDialog().open&&dataOut.view)renderService();}return false;}
-  status('Tersinkron dengan server.');finishHomeEntry();if(!quiet){notify(mutation?'Tindakan diterima server.':'Data berhasil diperbarui.');if(dialog().open)render();if(serviceDialog().open)renderService();}return true;
+  if(!dataOut.ok){const reason=typeof dataOut.reason==='string'?dataOut.reason:'Permintaan gagal';status(reason);if(!quiet){notify(reason,true);if(serviceDialog().open&&dataOut.view&&servicePage!=='projects')renderService();}return false;}
+  status('Tersinkron dengan server.');finishHomeEntry();if(!quiet){notify(mutation?'Tindakan diterima server.':'Data berhasil diperbarui.');if(dialog().open)render();if(serviceDialog().open&&servicePage!=='projects')renderService();}return true;
  }catch(e){const msg=describeFailure(e,mutation);status(msg);if(!quiet)notify(msg,true);return false;}finally{clearTimeout(timeout);busy=false;if(enabled&&requestedDistrict!==browseDistrict)queueMicrotask(()=>void remote({action:'snapshot'},true));}
 }
 function startPolling(){if(timer)clearInterval(timer);timer=setInterval(()=>{if(enabled&&!document.hidden)void remote({action:'snapshot'},true);},view?.liveSalesEnabled?10000:live?30000:15000);}
 function signalRefresh(){signalPending=true;if(signalTimer||!enabled||document.hidden)return;signalTimer=setTimeout(()=>{signalTimer=undefined;if(!enabled||document.hidden)return;if(busy){signalRefresh();return;}if(signalPending){signalPending=false;void remote({action:'snapshot'},true);}},900);}
 function startLive(){if(!client||channel)return;channel=client.channel('plaza-revision-v1').on('postgres_changes',{event:'UPDATE',schema:'public',table:'plaza_signal_v1'},()=>signalRefresh()).subscribe((status:string)=>{live=status==='SUBSCRIBED';if(enabled)startPolling();});}
-function stopLive(){enabled=false;live=false;signalPending=false;if(timer)clearInterval(timer);if(signalTimer)clearTimeout(signalTimer);timer=undefined;signalTimer=undefined;if(client&&channel)void client.removeChannel(channel);channel=undefined;}
+function stopLive(){enabled=false;updateCampaignView(null);live=false;signalPending=false;if(timer)clearInterval(timer);if(signalTimer)clearTimeout(signalTimer);timer=undefined;signalTimer=undefined;if(client&&channel)void client.removeChannel(channel);channel=undefined;}
 
 function finishHomeEntry(){if(!homeIntent||view?.me?.status!=='active')return;const intent=homeIntent;homeIntent=undefined;if(dialog().open)dialog().close();document.dispatchEvent(new CustomEvent('plaza:home-ready',{detail:{start:intent==='start'}}));}
 export async function homeAccountStatus():Promise<'signed-in'|'signed-out'|'unconfigured'|'unknown'>{if(!client)return 'unconfigured';try{const {data}=await client.auth.getSession();return data.session?'signed-in':'signed-out';}catch{return 'unknown';}}
@@ -106,5 +126,6 @@ function render(){const root=$('onlineBody');root.classList.remove('auth-screen'
 }
 async function logout(){resetJourney();stopLive();if(client)await client.auth.signOut();sessionStorage.removeItem('plaza-online');location.reload();}
 document.addEventListener('visibilitychange',()=>{if(enabled&&!document.hidden){signalRefresh();chat?.acknowledge();}});
+window.setInterval(()=>updateProjectCountdowns(Date.now()),1000);
 export function initOnline(onView:(v:Projection)=>void,onMessage:(s:string,error?:boolean)=>void){apply=onView;notify=onMessage;$('playerProfileOpen').onclick=openPlayerProfile;$('chatOpen').onclick=()=>openService('chat');
  $('serviceClose').onclick=()=>serviceDialog().close();$('serviceRefresh').onclick=()=>void remote({action:'snapshot'});document.querySelectorAll<HTMLButtonElement>('[data-service]').forEach(b=>b.onclick=()=>openService(b.dataset.service as ServicePage));$('onlineOpen').onclick=async()=>{open();if(!client){render();return;}const {data}=await client.auth.getSession();if(data.session&&!enabled)await enter();else render();};$('onlineClose').onclick=()=>{if(closeOnlineFromHome())return;pendingService=undefined;if(enabled&&!view?.me){sessionStorage.removeItem('plaza-online');location.reload();}else if(!enabled||view?.me?.status==='active')dialog().close();else status('Pulihkan atau lepaskan gedung dahulu, atau pilih mode lokal.');};$('localMode').onclick=()=>{if(closeOnlineFromHome())return;sessionStorage.removeItem('plaza-online');location.reload();};dialog().addEventListener('cancel',e=>{if($<HTMLDialogElement>('homeDialog').open){e.preventDefault();closeOnlineFromHome();}else if(enabled&&view?.me?.status!=='active')e.preventDefault();});}
