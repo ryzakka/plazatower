@@ -16,13 +16,13 @@
  </div>
 </header>
 <nav class="world-nav" aria-label="Peta dan tampilan">
- <button data-scale="tower" aria-pressed="true">Gedung</button><button data-scale="district">Distrik</button><button data-scale="globe">Dunia</button>
+ <button type="button" data-scale="tower" aria-pressed="true">Gedung saya</button><button type="button" data-scale="district" aria-pressed="false">Distrik saya</button><button type="button" data-scale="globe" aria-pressed="false">Dunia</button>
  <div class="map-activities">
   <nav id="districtProjectShortcuts" class="campaign-shortcuts" aria-label="Urun daya distrik aktif" hidden></nav>
   <button id="projectOpen" type="button" aria-label="Proyek konstruksi" hidden><img src="/assets/paket_ui_apartemen_jilid5/ikon/helm.png" alt=""><span id="projectCount">0</span></button>
   <button id="viewToolsToggle" type="button" aria-controls="layerTools" aria-expanded="false">Tampilan</button>
  </div>
-</nav><aside id="visitorBar" aria-label="Kunjungan gedung" hidden><div id="visitorBuilding"></div><div id="visitorLove"></div><nav class="visitor-actions" aria-label="Navigasi kunjungan"><button id="visitorReturn">Kembali ke distrik</button><button id="visitorHome">Gedung saya</button></nav></aside><section id="worldOverlay" hidden><div id="worldContent"></div></section><dialog id="visitDialog" class="manage-dialog"><header class="dialog-head"><h2 id="visitTitle"></h2><button id="visitClose" aria-label="Tutup kunjungan">×</button></header><div id="visitBody"></div></dialog><nav class="camera" aria-label="Kontrol kamera"><button id="zoomIn" aria-label="Perbesar">+</button><button id="zoomOut" aria-label="Perkecil">−</button><button id="home" title="Kembali ke lantai 1">L1</button><button id="floorJump" aria-label="Pilih lantai" title="Pilih lantai"><img src="/assets/paket_ui_apartemen_jilid5/ikon/tambah_lantai.png" alt="">Lantai</button><button id="up" aria-label="Naik lantai">↑</button><button id="down" aria-label="Turun lantai">↓</button></nav>
+</nav><aside id="visitorBar" aria-label="Kunjungan gedung" hidden><div id="visitorBuilding"></div><div id="visitorLove"></div><nav class="visitor-actions" aria-label="Navigasi kunjungan"><button id="visitorReturn" type="button">Kembali ke distrik</button><button id="visitorHome" type="button">Gedung saya</button></nav></aside><section id="worldOverlay" aria-label="Jelajah dunia" hidden><div id="worldContent"></div></section><nav class="camera" aria-label="Kontrol kamera"><button id="zoomIn" aria-label="Perbesar">+</button><button id="zoomOut" aria-label="Perkecil">−</button><button id="home" title="Kembali ke lantai 1">L1</button><button id="floorJump" aria-label="Pilih lantai" title="Pilih lantai"><img src="/assets/paket_ui_apartemen_jilid5/ikon/tambah_lantai.png" alt="">Lantai</button><button id="up" aria-label="Naik lantai">↑</button><button id="down" aria-label="Turun lantai">↓</button></nav>
 <aside class="tower-view-controls" aria-label="Panduan gedung sendiri">
   <div id="tutorialDock" hidden><details id="starterChecklist" class="starter-checklist" hidden>
     <summary><span id="tutorialTitle">Selamat datang</span><span id="tutorialStep"></span></summary>

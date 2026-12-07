@@ -64,7 +64,8 @@ export const GUIDE_TOPICS = {
  world: {
   title:'Distrik, penelitian, dan progres',
   steps:[
-   'Gedung untuk pengelolaan sendiri, Distrik untuk melihat tetangga dan pasar bersama, Dunia untuk kompetisi antardistrik.',
+   'Gedung saya membuka gedungmu. Distrik saya membuka peta distrik tempatmu bermain. Di Dunia, pilih distrik lain untuk melihat ringkasan, pemain, atau persaingan.',
+   'Pilih Kunjungi distrik untuk membuka petanya. Pilih Kunjungi pada gedung pemain untuk melihat ruangannya. Gunakan Kembali ke nama distrik untuk meneruskan jelajah dari tempat semula.',
    'Di Layanan Distrik, buka Penelitian untuk meningkatkan teknologi atau membuka ruangan. Di Proyek distrik, pemain menyumbang untuk proyek bersama.',
    'Simpanan online tersimpan di server. Simpanan uji lokal berada di browser. Buka ikon notifikasi di bilah atas untuk melihat peringatan gedungmu.',
    'Gedung online menjadi dorman setelah tujuh hari tanpa aktivitas. Jika distrik masih memiliki slot, kamu dapat mengaktifkannya kembali dalam tiga hari setelah itu.',
