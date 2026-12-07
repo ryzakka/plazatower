@@ -1,0 +1,66 @@
+#app .statistics-dialog {
+ width:min(1040px,calc(100vw - 18px));max-height:min(92dvh,920px);padding:0;
+ background:#f4e6ca;color:#4c392b;overflow:hidden;
+}
+#app .statistics-dialog[open] { display:flex;flex-direction:column; }
+#app .statistics-dialog>.dialog-head { position:static;display:flex;justify-content:space-between;gap:.6rem;padding:.65rem .9rem;margin:0;background:#503b46;color:#fff1d5; }
+#app .statistics-dialog h2 { font-size:1.1rem; }
+#app .statistics-dialog .page-tabs { display:flex;flex-wrap:wrap;gap:.3rem;padding:.45rem .65rem;margin:0;background:#e7d3ac; }
+.statistics-dialog .page-tabs button { display:inline-flex;align-items:center;gap:.28rem;min-height:40px; }
+.statistics-dialog .page-tabs button[aria-pressed=true] { background:#5d7650;color:#fff8df; }
+#statisticsScroll { overflow:auto;overscroll-behavior:contain;min-height:0;padding:.65rem; }
+#statisticsBody { display:grid;gap:.65rem; }
+#statisticsFlows:not([hidden]) { margin-top:.65rem; }
+.statistics-columns { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:.65rem; }
+.statistics-card { display:grid;min-width:0;gap:.42rem;padding:.7rem;border:1px solid #ccb48e;border-radius:7px;background:#fff4dd; }
+.statistics-card :is(h2,h3,p) { margin:0; }
+.statistics-heading { display:flex;align-items:center;gap:.42rem;margin:0; }
+.statistics-heading img { width:22px;height:22px;object-fit:contain; }
+.statistics-period { color:#715b43;font-size:.76rem; }
+.statistics-row { margin:0;gap:.55rem; }
+.statistics-row>span,.statistics-detail>summary { display:flex;align-items:center;gap:.35rem; }
+.statistics-row>strong { text-align:right;overflow-wrap:anywhere; }
+.statistics-metrics { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.45rem; }
+.statistics-metric { display:grid;align-content:start;gap:.3rem;min-width:0;background:#f3e5c8;border:1px solid #d2bd98;border-radius:5px;padding:.5rem; }
+.statistics-metric h3,.statistics-card h3 { font-size:.92rem; }
+.statistics-metric>strong { font-variant-numeric:tabular-nums; }
+.statistics-metric progress { width:100%;height:.55rem;accent-color:#597957; }
+.statistics-card button { font-size:.8rem;white-space:normal; }
+.statistics-card>button,.statistics-metric>button { justify-self:start;min-height:34px; }
+.statistics-detail>summary { cursor:pointer;min-height:36px;font-weight:700; }
+.statistics-detail>summary::before { content:'›'; }
+.statistics-detail[open]>summary::before { transform:rotate(90deg); }
+.statistics-detail>button { display:block;margin:.2rem 0;text-align:left; }
+.statistics-tower { display:grid;gap:.2rem;padding:.4rem 0;border-bottom:1px solid #ddc8a5; }
+.unit-utilities { margin:.6rem 0; }
+.utility-shortage { color:#8c4b2e; }
+.utility-preview { display:flex;align-items:center;gap:.25rem;flex-wrap:wrap; }
+.utility-preview-chip { display:inline-flex;align-items:center;gap:.15rem;padding:.08rem .3rem;border-radius:3px;background:#f5e5c4;color:#503b27;line-height:1.2; }
+.utility-preview-chip .game-icon { width:15px;height:15px; }
+#catalog button .utility-preview { justify-content:center;margin:.15rem 0; }
+#catalog button .utility-preview-chip { font-size:.72rem; }
+#catalog button .utility-preview-chip .game-icon { width:14px;height:14px; }
+.unit-upgrade { margin:.45rem 0; }
+.unit-upgrade summary { cursor:pointer;font-weight:700; }
+.unit-upgrade .utility-preview { margin:.35rem 0; }
+#districtStatisticsOpen,.rival-globe-head>button { display:inline-flex;align-items:center;gap:.28rem; }
+@media(max-width:700px) {
+ .statistics-columns { grid-template-columns:minmax(0,1fr); }
+ .statistics-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ #app .statistics-dialog { max-height:94dvh; }
+}
+#statisticsTitle { display:flex;align-items:center;gap:.45rem; }
+#statisticsTitle img,#districtStatisticsOpen img,.rival-globe-head>button img { width:17px;height:17px;object-fit:contain; }
+#app #statisticsFlows .traffic-panel:not([data-mode=normal]) { border:1px solid #c9b28b;border-radius:0 0 7px 7px; }
+#app #statisticsFlows .traffic-tools { border:1px solid #c9b28b;border-radius:7px 7px 0 0; }
+#app[data-scale=district] .district-toolbar-actions { flex-wrap:wrap;justify-content:flex-end; }
+@media(max-width:510px) {
+ #app .district-toolbar { flex-wrap:wrap; }
+ #app .district-toolbar-actions { width:100%;justify-content:flex-start; }
+ #app[data-scale=district] .district-strip.district-scene { height:max(205px,calc(100dvh - var(--open-top) - var(--open-bottom) - 95px)); }
+}
+#app #statisticsTitle { color:#fff1d5;margin:0; }
+#app #statisticsClose {
+ display:grid;place-items:center;min-width:38px;min-height:38px;padding:0;
+ color:#503b46;background:#f4e4bf;border:1px solid #c6ab7e;border-radius:5px;box-shadow:none;
+}

@@ -1,6 +1,6 @@
 import type {RoomType} from './catalog';
 import {externalCapacity,externalRate,TICKET_OFFICE,facility,facilityUnits} from './facilities';
-import {BALANCE,providerCapacity} from './management';
+import {BALANCE,providerCapacity,roomUtilityDemand,UTILITIES,source,type Utility} from './management';
 import {BURNER,DEPOT,ELECTRICAL,RECYCLER} from './resources';
 import {roomProfile} from './room-profile';
 import {warehouseCapacity} from './supply-chain';
@@ -26,6 +26,8 @@ const icons={
  truck:hud+'jam.png',
  recycle:hud+'daur_ulang.png',
  money:hud+'mata_uang_lokal.png',
+ district:'paket_ui_apartemen_jilid4/ikon/distrik.png',
+ globe:'paket_ui_apartemen_jilid4/ikon/globe.png',
 };
 export type GameIcon=keyof typeof icons;
 export function gameImage(path:string,className:string){
@@ -91,7 +93,7 @@ export function managementTab(t:RoomType):GameIcon|undefined{
  const support=facility(t);
  if(support?.kind==='storage'||support?.kind==='loading')return 'stock';
 }
-export function buildingEffects(t:RoomType,level=1,central=true){
+export function buildingEffects(t:RoomType,level=1,central=true,includeSupply=true){
  const identity=buildingIdentity(t,level,central);
  const block=document.createElement('span');
  block.className='building-effects';
@@ -102,6 +104,7 @@ export function buildingEffects(t:RoomType,level=1,central=true){
  const effects=document.createElement('span');
  effects.className='building-benefits';
  for(const delta of identity.benefits){
+  if(!includeSupply&&delta.icon===source(t,central))continue;
   const item=document.createElement('span');
   item.className='building-benefit';
   item.title=delta.label;
@@ -113,5 +116,25 @@ export function buildingEffects(t:RoomType,level=1,central=true){
   effects.append(item);
  }
  if(effects.childElementCount)block.append(effects);
+ return block;
+}
+
+export const utilityLabels:Record<Utility,string>={power:'Listrik',water:'Air',clean:'Kebersihan',security:'Keamanan'};
+export function utilityPreview(t:RoomType,level:number,central:boolean,all=false){
+ const demand=roomUtilityDemand(t,central,1,level);
+ const provider=source(t,central);
+ const entries=UTILITIES.filter(k=>demand[k]&&(all||k==='power'||k==='water'));
+ const block=document.createElement('span');block.className='utility-preview';
+ const add=(k:Utility,value:string,label:string)=>{
+  const chip=document.createElement('span');chip.className='utility-preview-chip';
+  chip.title=label;chip.setAttribute('aria-label',label);
+  const text=document.createElement('strong');text.textContent=value;
+  chip.append(gameIcon(k),text);block.append(chip);
+ };
+ for(const k of entries)add(k,String(demand[k]),`${utilityLabels[k]} diperlukan saat beban penuh · ${demand[k]} unit`);
+ if(provider){
+  const capacity=providerCapacity(t,provider,level);
+  add(provider,`+${capacity}`,`${utilityLabels[provider]} kapasitas maksimum · ${capacity} unit`);
+ }
  return block;
 }

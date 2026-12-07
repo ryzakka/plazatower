@@ -11,7 +11,7 @@ const create=<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string,cls?:str
 const fmt=(n:number,digits=1)=>n.toLocaleString('id-ID',{maximumFractionDigits:digits});
 const stamp=(t:number)=>new Date(t).toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 export const districtChartColors=['#9b641d','#267a9e','#417b4c','#a04438','#7452a3'];
-const metrics:Record<HistoryMetric,string>={seasonal:'Skor musim',overall:'Keseluruhan',rank:'Peringkat',local:'Kurs'};
+const metrics:Record<HistoryMetric,string>={seasonal:'Skor musim',overall:'Keseluruhan',rank:'Peringkat',local:'Kurs',population:'Populasi',economy:'Transaksi',development:'Perkembangan'};
 const ranges=[['day','24 jam'],['season','Musim ini'],['fortnight','14 hari']] as const;
 let metric:HistoryMetric='seasonal',range:typeof ranges[number][0]='season';
 let inspectedAt:number|undefined;
@@ -158,6 +158,7 @@ export function competitiveHistoryPanel(history:readonly Observation[],season:nu
   }
   slider.oninput=()=>read(Number(slider.value));
   if(picture)chartWrap.append(picture.svg);
+  else chartWrap.append(create('p','Belum ada catatan untuk ukuran ini.','history-note'));
   summary.append(time,legend);
   const note=metric==='local'?'Nilai 100 L dalam G sebelum biaya. Angka lebih tinggi berarti Lokal lebih kuat.'
    :metric==='rank'?'Peringkat keseluruhan, dengan #1 di atas.':`${samples.length} catatan · waktu perangkat`;

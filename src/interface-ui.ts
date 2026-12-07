@@ -22,7 +22,7 @@ function renderHub(){if(!options)return;const o=options,identity=o.identity(),he
 {name:'Penelitian',desc:'Teknologi, ekonomi & ruangan',icon:ui5+'cetak_biru.png',go:()=>o.openService('research'),online:true},
 {name:'Proyek distrik',desc:'Pendanaan landmark',icon:ui5+'gulungan_rencana.png',go:()=>o.openService('projects'),online:true},
 {name:'Bursa',desc:'Tukar Lokal dan Global',icon:ui4+'tukar_mata_uang.png',go:()=>o.openEconomy('exchange')},
-{name:'Profil & statistik',desc:'Kinerja gedung dan keuangan',icon:ui4+'apartemen.png',go:()=>o.openEconomy('statistics')},
+{name:'Statistik',desc:'Sumber daya, penduduk dan distrik',icon:'paket_ui_apartemen_36/kontrol/statistik.png',go:()=>o.openEconomy('statistics')},
 {name:'Pasar',desc:'Permintaan & kapasitas',icon:ui4+'keranjang.png',go:()=>o.openEconomy('market')},
 {name:'Transfer Lokal',desc:'Kirim L dalam distrik',icon:ui4+'mata_uang_lokal.png',go:()=>o.openService('transfer'),online:true},
 {name:'Tetangga',desc:'Anggota dan blokir pemain',icon:ui4+'teman.png',go:()=>o.openService('neighbors'),online:true},
