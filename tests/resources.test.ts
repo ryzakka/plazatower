@@ -4,7 +4,7 @@ import {DAY,newEconomy,prepareLiveDistrict,advance,advanceLiveSales,closeLiveDis
 import {decodeManagement,newManagement,roomKey,simulate,toggle} from '../src/management';
 import {
  advanceResources,autoRepairOn,BURNER,conditionOf,DELIVERY_MS,DEPOT,ELECTRICAL,enableResources,finishRepairs,repairOf,repairQuote,techniciansBusy,
- RECYCLED_PRICE,RECYCLER,reserveLeft,resourceCommand,resourceLayout,sellFromStock,settleResources,shipmentCargo,shipmentQuantity,starterLeft,stockOrderPlan,
+ RECYCLED_PRICE,RECYCLER,reserveLeft,resourceCommand,resourceLayout,sellFromStock,settleResources,shipmentCargo,shipmentQuantity,shopStockDetail,starterLeft,stockOrderPlan,
 } from '../src/resources';
 import {advanceWorld,command,createWorld} from '../src/world';
 
@@ -194,3 +194,32 @@ check(command(world,'owner',{action:'setAutoRepair',key:roomKey(ownerPower),enab
 owner.management.resources!.condition[roomKey(ownerPower)]=76;
 advanceWorld(world,now+1);
 check(!!repairOf(owner.management.resources!,ownerPower),'online world tick dispatches an automatic repair');
+
+const warehouseKey=roomKey(warehouse),shopKey=roomKey(store);
+state.starter[shopKey]=0;
+state.shelf[shopKey]=0;
+state.inventory[warehouseKey]={ponsel:12,apel:0};
+state.orders=[];
+const detail=()=>shopStockDetail(b,m,snapshot(),store)!;
+check(detail().available===0&&detail().incompatible===12&&detail().shortage===detail().target,'a full-looking warehouse can have no usable items for the shop');
+check(detail().items.some(item=>item.sku==='apel'&&item.available===0),'diagnosis names compatible products at zero stock');
+check(stockOrderPlan(b,m,snapshot(),game.local).needs.some(need=>need.room===store&&need.sku==='apel'&&need.missing===detail().target),'bulk plan exposes actionable demand per shop');
+const discard=(quantity:number,expectedCount:unknown=12,sku='ponsel',key=warehouseKey)=>
+ edit({action:'discardStock',key,sku,quantity,expectedCount});
+const previousBalance=game.local;
+check(!discard(4,11).ok&&!discard(13).ok&&!discard(1,0,'__proto__').ok&&!discard(1,12,'ponsel',shopKey).ok,'reject stale, excessive, unknown and non-warehouse discards');
+check(discard(4).ok&&state.inventory[warehouseKey].ponsel===8&&game.local===previousBalance,'partial discard removes only confirmed units');
+check(!discard(4).ok&&state.inventory[warehouseKey].ponsel===8,'retry with the old inventory count cannot discard twice');
+check(discard(8,8).ok&&!Object.hasOwn(state.inventory[warehouseKey],'ponsel'),'discarding remaining stock removes the empty entry');
+state.inventory[warehouseKey].apel=4;
+state.inventory[warehouseKey].legacy_food=2;
+const legacyLine=detail().items.find(item=>item.sku==='legacy_food');
+check(detail().items.some(item=>item.sku==='apel'&&item.available===4)&&(!legacyLine||legacyLine.available===2),'warehouse diagnostics use the same SKU compatibility as sales');
+toggle(m,warehouse);
+check(detail().available===0&&detail().items.some(item=>item.sku==='apel'&&item.unavailable===4),'stock from inactive warehouses is visible but unavailable');
+check(discard(1,4,'apel').ok&&detail().items.some(item=>item.sku==='apel'&&item.unavailable===3),'discard works in an inactive warehouse');
+toggle(m,warehouse);
+state.orders=[{id:999,sku:'pisang',quantity:2,cost:3,arrives:now+DELIVERY_MS}];
+check(detail().items.some(item=>item.sku==='pisang'&&item.incoming===2&&item.available===0),'incoming stock is visible without counting toward available goods');
+const onlineInventory=owner.management.resources!.inventory[warehouseKey]={apel:3};
+check(command(world,'owner',{action:'discardStock',key:warehouseKey,sku:'apel',quantity:1,expectedCount:3},now+1).ok&&onlineInventory.apel===2,'online world dispatch persists confirmed discard');
