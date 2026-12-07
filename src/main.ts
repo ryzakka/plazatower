@@ -14,6 +14,7 @@ import {openGuide,roomEffect} from './player-guide';
 import './player-guide.css';
 import {canRepair,conditionOf,crewCapacity,isPlant,REPAIR_WARNING,repairOf,repairQuote,techniciansBusy,enableResources,inventoryWarehouses,reserveLeft,merchandise,resourceLayout,starterLeft,resourceCommand,ELECTRICAL} from './resources';
 import {automaticRepairAction,maintenanceStatus,operatorAction,repairAction,renderResources,renderManagedStock,selectStockPage} from './resources-ui';
+import {mountManagerCatalog} from './manager-catalog-ui';
 import {initBuildResize} from './build-panel';
 import './resources.css';
 import {queueCorridor,type QueueStats} from './customer-queue';
@@ -1336,20 +1337,27 @@ function showVisitorRoom(r:Room){if(!visitor)return;const x=visitRoom(visitor,r)
 $('visitorRoomClose').onclick=()=>$<HTMLDialogElement>('visitorRoomDialog').close();
 function showRoom(r:Room){if(visitor)return;inspected=r;renderRoom(r);$<HTMLDialogElement>('roomInfo').showModal();}
 $('buildGuide').onclick=()=>openGuide('build');$('manageGuide').onclick=()=>openGuide('utilities');$('marketGuide').onclick=()=>openGuide('economy');
-function openManagement(tab?:GameIcon){
+function openManagement(tab?:GameIcon|'managers'){
  const dialog=$<HTMLDialogElement>('manage');
- const operations=tab!==undefined;
- $('manageOverview').hidden=operations;
+ const operations=tab!==undefined&&tab!=='managers';
+ const managers=tab==='managers';
+ const catalog=$('managerCatalog');
+ $('manageOverview').hidden=operations||managers;
  $('manageBody').hidden=!operations;
- $('manageSummary').setAttribute('aria-pressed',String(!operations));
+ catalog.hidden=!managers;
+ $('manageGuide').hidden=managers;
+ $('manageSummary').setAttribute('aria-pressed',String(!operations&&!managers));
  $('manageOperations').setAttribute('aria-pressed',String(operations));
+ $('manageManagers').setAttribute('aria-pressed',String(managers));
  resourceFeedback('');
- if(operations)renderManagement(tab);
+ if(managers){if(!catalog.childElementCount)mountManagerCatalog(catalog);}
+ else if(operations)renderManagement(tab);
  if(!dialog.open)dialog.showModal();
 }
 $('manageOpen').onclick=()=>openManagement();
 $('manageSummary').onclick=()=>openManagement();
 $('manageOperations').onclick=()=>openManagement('overview');
+$('manageManagers').onclick=()=>openManagement('managers');
 $('manageStatistics').onclick=()=>openStatistics();
 $('manageClose').onclick=()=>$<HTMLDialogElement>('manage').close();
 $('roomClose').onclick=()=>$<HTMLDialogElement>('roomInfo').close();
