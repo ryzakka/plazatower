@@ -734,7 +734,7 @@ export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon)
   add('waste','Sampah',waste,'Depo, angkut, dan daur ulang',body=>appendWaste(body,waste,c));
  }else if(logistics.length)panels.push({id:'stock',label:'Stok',summary:'Pasokan harian',note:'Ringkasan pasokan berjalan',draw:c.legacyStock});
  const operational=[...panels];
- panels.unshift({id:'overview',label:'Ringkasan',draw:body=>{
+ panels.unshift({id:'overview',label:'Ikhtisar operasional',draw:body=>{
   if(electric.length&&state)body.append(crewMetrics(c));
   if(state&&!electric.length)body.append(crewHelp());
   const grid=element('div',undefined,'resource-overview');
@@ -749,7 +749,7 @@ export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon)
   }
   body.append(grid);
  }});
- panels.push({id:'settings',label:'Pengaturan',draw:c.editLayout});
+ panels.push({id:'settings',label:'Prioritas & lantai',draw:c.editLayout});
  const select=(id:GameIcon,focus=false)=>{
   renderResources(root,c,id);
   if(focus)root.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus();
@@ -767,11 +767,11 @@ export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon)
   {label:'Utilitas',ids:['power','water','clean','security']},
   {label:'Stok & gudang',ids:['stock']},
   {label:'Penduduk & pegawai',ids:['housing']},
-  {label:'Operasional',ids:['overview','waste','settings']},
+  {label:'Pengelolaan',ids:['overview','waste','settings']},
  ];
  const group=groups.find(item=>item.ids.includes(current.id))!;
  const groupTabs=element('nav',undefined,'resource-groups');
- groupTabs.setAttribute('aria-label','Bagian Kelola');
+ groupTabs.setAttribute('aria-label','Bagian operasional');
  for(const item of groups){
   const available=panels.filter(p=>item.ids.includes(p.id));
   const control=button(item.label,()=>{if(available[0])select(available[0].id);},!available.length);

@@ -1,0 +1,156 @@
+#app :is(#economyDialog,#serviceDialog,#manage,#playerMenu) [hidden],
+#app #statisticsBack[hidden],
+#app #statisticsTabs[hidden],
+#app #demolitionTools[hidden],
+#app #contextDetail[hidden] {
+ display:none!important;
+}
+
+#app #quickNav > button {
+ flex:1 1 0;
+ width:auto;
+ max-width:9rem;
+ min-width:0;
+ min-height:44px;
+ padding-inline:.25rem;
+ white-space:normal;
+}
+
+#app .hud .stats { min-width:0;overflow-x:auto; }
+#app .hud .stats > button,
+#app .hud-actions > button { min-height:44px; }
+#app .hud .hud-actions > button { min-width:44px; }
+#app .hud .hud-actions #menuOpen { min-width:44px;min-height:44px; }
+#app :is(#economyDialog,#manage,#serviceDialog,#playerMenu,#statisticsDialog) :focus-visible,
+#app :is(.hud,#quickNav,.world-nav,.build-pages) :focus-visible {
+ outline:2px solid currentColor;
+ outline-offset:-3px;
+}
+
+#app :is(#economyDialog,#manage,#serviceDialog,#playerMenu,#statisticsDialog) {
+ max-height:calc(100dvh - max(1rem,env(safe-area-inset-top)) - max(1rem,env(safe-area-inset-bottom)));
+}
+#app :is(#economyDialog,#manage,#serviceDialog,#statisticsDialog) :is(.dialog-head,.resource-top) {
+ flex:none;
+ position:static;
+ gap:.45rem;
+}
+#app :is(#economyDialog,#serviceDialog,#statisticsDialog) .interface-back {
+ flex:0 0 auto;
+ width:auto;
+ min-width:44px;
+ min-height:44px;
+ padding-inline:.5rem;
+ background-image:none!important;
+}
+#app :is(#economyDialog,#serviceDialog,#playerMenu,#statisticsDialog,#manage) :is(.dialog-head,.resource-top) > button {
+ min-height:44px;
+}
+#app :is(#economyTabs,#manageTabs,#serviceTabs,#statisticsTabs) {
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));
+ gap:.35rem;
+ flex:none;
+ overflow:visible;
+}
+#app :is(#economyTabs,#manageTabs,#serviceTabs,#statisticsTabs) button {
+ min-width:0;
+ min-height:44px;
+ white-space:normal;
+}
+#app #manageTabs { padding:.4rem 0; }
+#app #manageTabs button[aria-pressed=true] {
+ background:#4e6b54;
+ color:#fff4db;
+}
+#app #manageOverview { min-height:0;overflow:auto; }
+#app #manageOverview .summary-stats { grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr)); }
+#app #serviceDialog[open] { display:flex;flex-direction:column;overflow:hidden; }
+#app #serviceDialog .service-toolbar { flex:none;min-width:0; }
+#app #serviceDialog #serviceBody { min-height:0;overflow:auto;overscroll-behavior:contain; }
+#app #serviceDialog[data-page=transfer] { width:min(570px,calc(100vw - 1rem)); }
+#app #playerMenu { width:min(510px,calc(100vw - 1rem));overflow:auto; }
+#app #playerMenu .hub-card { display:flex;min-height:48px; padding:.45rem; }
+#app #playerMenu .hub-card img { width:25px;height:25px;object-fit:contain;flex:none; }
+#app #noticeBody .notice-line button { min-height:44px;text-align:start; }
+
+.wallet-actions {
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));
+ gap:.45rem;
+ margin-block-start:.7rem;
+}
+.wallet-actions button {
+ display:grid;
+ align-content:start;
+ gap:.2rem;
+ min-height:56px;
+ text-align:start;
+}
+.wallet-actions button small { font-weight:normal; }
+
+#app #topUpFooter {
+ flex:none;
+ border-top:1px solid #b99b71;
+ padding-block-start:.5rem;
+}
+#app #topUpFooter .top-up-selection {
+ border:0;
+ padding:.2rem 0 0;
+}
+.top-up-summary {
+ display:flex;
+ align-items:center;
+ gap:.4rem;
+ margin:0;
+ min-width:0;
+}
+#app #topUpFooter .top-up-selection button:disabled {
+ min-height:44px;
+ background:#e2d2af;
+ color:#503b36;
+ border:1px solid #a98c66;
+}
+#app .top-up-package:has(:focus-visible) { outline:2px solid #513448;outline-offset:2px; }
+#app #economyDialog .top-up-status {
+ padding:0;
+ border:0;
+}
+#app #economyBody,#app #serviceBody { overflow-wrap:anywhere; }
+#app #demolitionTools { margin-block:.35rem; }
+#app .build-pages button { min-width:0;min-height:44px;padding-inline:.35rem; }
+#app .demolition-tools { grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr)); }
+
+@media (max-width:600px) {
+ #app :is(#manage,#economyDialog,#serviceDialog,#playerMenu,#statisticsDialog) {
+  width:calc(100% - .75rem);
+  max-width:none;
+  padding:.45rem .6rem;
+ }
+ #app :is(#economyTabs,#manageTabs) { grid-template-columns:repeat(3,minmax(0,1fr)); }
+ #app :is(#serviceTabs,#statisticsTabs) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ #app :is(#economyTabs,#manageTabs,#serviceTabs,#statisticsTabs) button { padding-inline:.35rem; }
+}
+@media (max-width:360px) {
+ #app #quickNav > button { font-size:.74rem; }
+ #app #topUpFooter .top-up-selection { gap:.2rem; }
+ #app .build-pages button { font-size:.77rem; }
+}
+@media (max-height:520px) and (orientation:landscape) {
+ :root { --open-bottom:calc(52px + env(safe-area-inset-bottom,0px)); }
+ #app #economyDialog[data-page=topUp][open] {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(10rem,28%);
+  grid-template-rows:auto minmax(0,1fr);
+  column-gap:.7rem;
+ }
+ #app #economyDialog[data-page=topUp] .dialog-head { grid-column:1/-1; }
+ #app #economyDialog[data-page=topUp] #topUpFooter {
+  align-self:start;
+  border-top:0;
+  border-inline-start:1px solid #b99b71;
+  padding:0 0 0 .7rem;
+ }
+ #app #topUpFooter .top-up-selection button:disabled { width:100%; }
+ #app .top-up-package { min-height:84px; }
+}

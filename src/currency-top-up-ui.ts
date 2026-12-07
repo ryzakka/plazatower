@@ -28,27 +28,27 @@ function shine(currency:Currency){
  sprite.animate(Array.from({length:12},(_,i)=>({backgroundPosition:`${-38*(i%4)}px ${-38*Math.floor(i/4)}px`})),{duration:1000,easing:'steps(1,end)'});
  return sprite;
 }
-export function renderTopUp(root:HTMLElement,balance:number,selectedAmount:number|undefined){
+export function renderTopUp(root:HTMLElement,footer:HTMLElement,balance:number,selectedAmount:number|undefined){
  const currency=ownCurrency();
  const page=element('section',undefined,'top-up');
  const status=element('header',undefined,'top-up-status');
- const heading=element('h3',undefined,'currency-exchange-heading');
- heading.append(moneyIcon('currency/finance/bank.png'),`Isi saldo ${currency.name}`);
  const wallet=element('strong',formatCurrency(balance,currency));
- const balanceLabel=element('p');
- balanceLabel.append(currencyIcon(currency),'Saldo saat ini ',wallet);
- status.append(heading,balanceLabel,element('p','Katalog pratinjau · pembayaran belum tersedia.','top-up-note'));
+ const balanceLabel=element('p');balanceLabel.className='top-up-balance';
+ balanceLabel.append(currencyIcon(currency),`Saldo ${currency.name} `,wallet);
+ status.append(balanceLabel);
  const list=element('fieldset',undefined,'top-up-packages');
  list.append(element('legend','Pilih paket mata uang lokal'));
  const cards=element('div',undefined,'top-up-grid');
- const selection=element('section',undefined,'top-up-selection');
+ const selection=element('div',undefined,'top-up-selection');
  const selected=element('strong');
  selected.setAttribute('aria-live','polite');
  const button=element('button','Pembayaran belum tersedia');
  button.type='button';button.disabled=true;
  const summaryArt=element('span',undefined,'top-up-selection-art');
  summaryArt.append(moneyIcon('currency/finance/vault.png'));
- selection.append(summaryArt,selected,button);
+ const summary=element('p',undefined,'top-up-summary');
+ summary.append(summaryArt,selected);
+ selection.append(summary,button);
  packages.forEach(({coins,rupiah},index)=>{
   const card=element('label',undefined,'top-up-package');
   const radio=element('input');
@@ -66,6 +66,7 @@ export function renderTopUp(root:HTMLElement,balance:number,selectedAmount:numbe
   cards.append(card);
  });
  list.append(cards);
- page.append(status,list,selection);
+ page.append(status,list);
+ footer.replaceChildren(selection);
  root.append(page);
 }

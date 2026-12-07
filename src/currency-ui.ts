@@ -16,8 +16,8 @@ export function moneyIcon(path:string,className='currency-icon'){
 export function currencyIcon(currency:Currency){return moneyIcon(currencyArt(currency));}
 export function setHudMoney(node:HTMLElement,value:number,currency:Currency){
  node.textContent=formatCurrency(value,currency);
- node.title=node.id==='cashStat'?currency.name+' · Top Up':currency.name;
- if(node.id==='cashStat')node.setAttribute('aria-label',node.textContent+' · Buka Top Up');
+ node.title=currency.name+' · Dompet';
+ node.setAttribute('aria-label',node.textContent+' · Buka Dompet');
  node.style.setProperty('--wallet-coin',`url("${assets+currencyArt(currency)}")`);
 }
 export function conversionImage(currency:Currency,direction:'LG'|'GL'){
