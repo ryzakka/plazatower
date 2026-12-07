@@ -25,6 +25,7 @@ type Controls=View&{
  upgradeRoom:(r:Room)=>void;
  toggleRoom:(r:Room)=>void;
  editLayout:(root:HTMLElement)=>void;
+ drawPeople:(root:HTMLElement)=>void;
  legacyStock:(root:HTMLElement)=>void;
  openRepair:(r:Room)=>void;
 };
@@ -583,7 +584,7 @@ export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon)
  const logistics=rooms.filter(r=>merchandise(r.type)||['storage','loading'].includes(facility(roomType(r.type)!)?.kind??''));
  const waste=rooms.filter(r=>WASTE_FACILITIES.includes(r.type));
  const refresh=()=>renderResources(root,c);
- const panels:Panel[]=[];
+ const panels:Panel[]=[{id:'housing',label:'Penduduk & Pegawai',note:'Penghuni, tenaga kerja distrik, dan penempatan pegawai',draw:c.drawPeople}];
  const add=(id:GameIcon,label:string,group:Room[],note:string,draw:Panel['draw'])=>{
   if(!group.length)return;
   const active=group.filter(r=>roomActive(c.snapshot,r)).length;
@@ -613,13 +614,13 @@ export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon)
  panels.unshift({id:'overview',label:'Ringkasan',draw:body=>{
   if(electric.length&&state)body.append(crewMetrics(c));
   if(state&&!electric.length)body.append(crewHelp());
-  if(!operational.length){body.append(element('p','Fasilitas dan toko muncul di pusat kendali setelah selesai dibangun.','resource-empty'));return;}
   const grid=element('div',undefined,'resource-overview');
   for(const panel of operational){
    const control=button('',()=>select(panel.id));
    control.className='resource-overview-card';
    const text=element('span');
-   text.append(element('strong',panel.label),element('small',panel.note),element('span',panel.summary,'resource-overview-count'));
+   text.append(element('strong',panel.label),element('small',panel.note));
+   if(panel.summary)text.append(element('span',panel.summary,'resource-overview-count'));
    control.append(gameIcon(panel.id),text,element('span','›','resource-chevron'));
    grid.append(control);
   }
@@ -641,7 +642,7 @@ export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon)
  selectedPanel=current.id;
  const tabs=element('div',undefined,'resource-tabs');
  tabs.setAttribute('role','tablist');
- tabs.setAttribute('aria-label','Manajemen sumber daya');
+ tabs.setAttribute('aria-label','Manajemen gedung');
  const panel=element('section',undefined,'resource-section-body');
  panel.id='resource-panel';
  panel.dataset.panel=current.id;

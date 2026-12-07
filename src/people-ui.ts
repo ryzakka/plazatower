@@ -1,0 +1,262 @@
+import {roomKey} from './management';
+import {floorName,type Room} from './building';
+import {roomType} from './catalog';
+import {npcBackgroundPosition,NPC_ASSET,residentNpc} from './npc';
+import {residentName,type PeopleView} from './people';
+import './people.css';
+
+const pages=[['residents','Penduduk gedung'],['district','Tenaga kerja distrik'],['shops','Pegawai per toko']] as const;
+type Page=typeof pages[number][0];
+type Person=PeopleView['shops'][number]['staff'][number];
+type Shop=PeopleView['shops'][number];
+type Controls={
+ view:PeopleView;viewer:string;online:boolean;editable:boolean;
+ locate:(building:string,room:Room|string)=>void;
+ edit:(room:Room,action:string,resident?:string)=>Promise<boolean>;
+ operations:{label:string;status:string;room:Room}[];
+};
+let page:Page='residents',shopKey='',focusUnit='',scope='';
+const fmt=(n:number)=>n.toLocaleString('id-ID');
+const node=<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string,cls?:string)=>{
+ const el=document.createElement(tag);
+ if(text)el.textContent=text;
+ if(cls)el.className=cls;
+ return el;
+};
+function button(text:string,run:()=>void){
+ const control=node('button',text,'secondary');
+ control.type='button';
+ control.onclick=run;
+ return control;
+}
+const roomTitle=(r:Room)=>roomType(r.type)?.name??'Ruangan';
+const roomLocation=(r:Room)=>`${floorName(r.f)} · Blok ${r.x+1}`;
+function avatar(id:string){
+ const icon=node('span',undefined,'people-avatar');
+ icon.style.backgroundImage=`url("${import.meta.env.BASE_URL}assets/${NPC_ASSET}")`;
+ icon.style.backgroundPosition=npcBackgroundPosition(residentNpc(id),'front',48);
+ icon.setAttribute('aria-hidden','true');
+ return icon;
+}
+function personRow(person:Person,description:string,open:()=>void){
+ const control=button('',open);
+ control.className='people-person';
+ const text=node('span');
+ text.append(node('strong',residentName(person.id)),node('small',description));
+ control.append(avatar(person.id),text);
+ return control;
+}
+function popup(title:string,fill:(body:HTMLElement,close:()=>void)=>void){
+ const dialog=node('dialog',undefined,'manage-dialog people-popup');
+ dialog.setAttribute('aria-label',title);
+ const header=node('header',undefined,'dialog-head');
+ const close=()=>dialog.close();
+ const dismiss=button('×',close);
+ dismiss.setAttribute('aria-label','Tutup '+title.toLowerCase());
+ header.append(node('h2',title),dismiss);
+ const body=node('div',undefined,'people-popup-body');
+ fill(body,close);
+ dialog.append(header,body);
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ document.body.append(dialog);
+ dialog.showModal();
+}
+function origin(c:Controls,person:Person){
+ if(person.building!==c.viewer)return c.view.district.find(site=>site.id===person.building)?.name??'Gedung distrik';
+ const home=c.view.homes.find(r=>roomKey(r)===person.home);
+ return home?`${floorName(home.f)} · Unit ${home.x+1} · Gedung sendiri`:'Gedung sendiri';
+}
+function profile(c:Controls,p:Person,shop?:Shop){
+ const own=c.view.residents.find(person=>person.id===p.id);
+ const job=own?.job??(shop?{building:c.viewer,room:shop.room}:undefined);
+ const destination=job&&c.view.district.find(site=>site.id===job.building)?.name;
+ popup('Profil penduduk',(body,close)=>{
+  const header=node('div',undefined,'people-profile');
+  header.append(avatar(p.id),node('h3',residentName(p.id)));
+  body.append(header,node('h4','Tempat tinggal'),node('p',origin(c,p)));
+  if(p.building===c.viewer)body.append(button('Lihat unit hunian',()=>{close();c.locate(p.building,p.home);}));
+  body.append(node('h4','Pekerjaan'));
+  if(job){
+   body.append(node('p',`${roomTitle(job.room)} · ${roomLocation(job.room)} · ${destination??'Gedung sendiri'}`),
+    button('Lihat tempat kerja',()=>{close();c.locate(job.building,job.room);}));
+  }else{
+   const reserved=own?.pending||c.view.shops.some(s=>s.manual.some(person=>person.id===p.id));
+   body.append(node('p',reserved?'Dijadwalkan mulai hari virtual berikutnya':own&&!own.eligible?'Di luar tenaga kerja aktif':'Tersedia bekerja'));
+  }
+ });
+}
+function renderResidents(root:HTMLElement,c:Controls){
+ const groups=new Map<string,PeopleView['residents']>();
+ for(const person of c.view.residents){
+  const rows=groups.get(person.home)??[];
+  rows.push(person);groups.set(person.home,rows);
+ }
+ const own=c.view.district.find(site=>site.id===c.viewer);
+ root.append(node('h3',`${fmt(c.view.residents.length)} penduduk`),
+  node('p',`${fmt(own?.employed??0)} bekerja · ${fmt(own?.available??0)} tersedia bekerja`,'manage-note'));
+ for(const room of c.view.homes){
+  const key=roomKey(room),residents=groups.get(key)??[];
+  const unit=node('details',undefined,'people-card');
+  unit.dataset.disclosure='residents:'+key;
+  const summary=node('summary',undefined,'people-unit-summary');
+  summary.append(node('strong',`Unit ${room.x+1} · ${floorName(room.f)}`),node('span',`${residents.length} penghuni`));
+  unit.append(summary);
+  const contents=node('div',undefined,'people-unit');
+  unit.append(contents);
+  unit.ontoggle=()=>{
+   if(!unit.open||contents.childElementCount)return;
+   contents.append(node('p',roomTitle(room),'manage-note'));
+   for(const person of residents){
+    const job=person.job;
+    contents.append(personRow(person,job?`Bekerja di ${roomTitle(job.room)}`:person.pending?'Penempatan dijadwalkan':person.eligible?'Tersedia bekerja':'Di luar tenaga kerja aktif',()=>profile(c,person)));
+   }
+   contents.append(button('Lihat unit',()=>c.locate(c.viewer,room)));
+  };
+  root.append(unit);
+ }
+ if(!c.view.homes.length)root.append(node('p','Hunian yang selesai dibangun akan muncul di sini.','resource-empty'));
+ if(focusUnit){
+  const target=[...root.querySelectorAll('details')].find(el=>el.dataset.disclosure==='residents:'+focusUnit);
+  if(target)requestAnimationFrame(()=>{target.open=true;target.scrollIntoView({block:'nearest'});});
+  focusUnit='';
+ }
+}
+function renderDistrict(root:HTMLElement,c:Controls){
+ const totals=c.view.district.reduce((total,site)=>({population:total.population+site.population,available:total.available+site.available}),{population:0,available:0});
+ root.append(node('h3',`${fmt(totals.available)} tersedia bekerja`),
+  node('p',c.online?`Dari ${fmt(totals.population)} penduduk di ${c.view.district.length} gedung aktif.`:'Mode uji lokal memakai tenaga kerja dari hunian gedung ini.','manage-note'));
+ const list=node('ul',undefined,'people-sites');
+ for(const site of [...c.view.district].sort((a,b)=>Number(b.id===c.viewer)-Number(a.id===c.viewer)||b.available-a.available||a.name.localeCompare(b.name))){
+  const entry=node('li',undefined,'people-card people-site');
+  const name=node('div');
+  name.append(node('strong',site.name),node('small',`${fmt(site.population)} penduduk · ${fmt(site.employed)} bekerja`));
+  if(site.id===c.viewer)name.append(node('small','Gedung sendiri'));
+  entry.append(name,node('span',`${fmt(site.available)} tersedia`,'people-available'));
+  list.append(entry);
+ }
+ root.append(list);
+}
+function chooseResident(c:Controls,shop:Shop){
+ popup('Pilih pegawai',(body,close)=>{
+  const search=node('input');
+  search.type='search';
+  search.placeholder='Cari nama atau gedung';
+  search.setAttribute('aria-label','Cari nama atau gedung');
+  search.autofocus=true;
+  const feedback=node('p',undefined,'manage-note');
+  feedback.setAttribute('role','status');
+  const list=node('div',undefined,'people-candidates');
+  let shown=20,pending=false;
+  const render=()=>{
+   const query=search.value.trim().toLocaleLowerCase('id-ID');
+   const matches=c.view.candidates.filter(p=>(residentName(p.id)+' '+origin(c,p)).toLocaleLowerCase('id-ID').includes(query));
+   const visible=matches.slice(0,shown);
+   list.replaceChildren();
+   for(const p of visible)list.append(personRow(p,origin(c,p),async()=>{
+    if(pending)return;
+    pending=true;
+    try{
+     if(await c.edit(shop.room,'assignShopStaff',p.id))close();
+     else feedback.textContent='Pilihan belum tersimpan. Periksa ketersediaan terbaru sebelum mencoba lagi.';
+    }finally{pending=false;}
+   }));
+   if(matches.length>shown)list.append(button('Tampilkan lebih banyak',()=>{shown+=20;render();}));
+   if(!matches.length)list.append(node('p','Tidak ada calon yang cocok.','resource-empty'));
+  };
+  search.addEventListener('input',()=>{shown=20;render();});
+  body.append(node('p',`${roomTitle(shop.room)} · ${roomLocation(shop.room)}`),
+   node('p',shop.staff.length>=shop.need?'Jika posisi terisi, pilihan manual menggantikan satu penempatan otomatis mulai hari virtual berikutnya.':'Pilihan diprioritaskan mulai hari virtual berikutnya.','manage-note'),
+   search,feedback,list);
+  render();
+ });
+}
+function renderShopDetail(root:HTMLElement,c:Controls,shop:Shop){
+ const staff=new Set(shop.staff.map(p=>p.id));
+ const manual=new Set(shop.manual.map(p=>p.id));
+ const needed=Math.max(0,shop.need-shop.staff.length);
+ root.append(node('h3',roomTitle(shop.room)),node('p',`${roomLocation(shop.room)} · ${shop.staff.length}/${shop.need} pegawai`,'manage-note'),
+  node('p',!shop.active?shop.reason:needed?`${needed} posisi belum terisi`:'Semua posisi terisi',shop.active&&needed?'people-vacancy':'manage-note'));
+ for(const person of [...shop.staff,...shop.manual.filter(p=>!staff.has(p.id))]){
+  const line=node('div',undefined,'people-staff');
+  const pinned=manual.has(person.id);
+  const status=pinned?(staff.has(person.id)?'Pilihan manual':shop.active?'Dijadwalkan':'Prioritas tersimpan'):'Otomatis';
+  line.append(personRow(person,`${origin(c,person)} · ${status}`,()=>profile(c,person,staff.has(person.id)?shop:undefined)));
+  if(c.editable&&shop.active)line.append(button(pinned?'Lepas pilihan':'Tetapkan',
+   ()=>void c.edit(shop.room,pinned?'releaseShopStaff':'assignShopStaff',person.id)));
+  root.append(line);
+ }
+ const actions=node('div',undefined,'people-actions');
+ actions.append(button('Lihat toko',()=>c.locate(c.viewer,shop.room)));
+ if(c.editable&&shop.active&&shop.manual.length<shop.need){
+  if(c.view.candidates.length)actions.append(button('Pilih pegawai',()=>chooseResident(c,shop)));
+  else root.append(node('p','Belum ada calon pegawai yang tersedia.','manage-note'));
+ }
+ if(c.editable&&shop.manual.length)actions.append(button('Kembalikan ke otomatis',()=>void c.edit(shop.room,'resetShopStaff')));
+ root.append(actions);
+}
+function renderShops(root:HTMLElement,c:Controls){
+ const active=c.view.shops.filter(s=>s.active);
+ root.append(node('h3','Kepegawaian toko'),
+  node('p','Sistem mengisi posisi secara otomatis. Pilihan manual diprioritaskan mulai hari virtual berikutnya.','manage-note'),
+  node('p',`${active.reduce((n,s)=>n+s.staff.length,0)} pegawai · ${active.reduce((n,s)=>n+s.need-s.staff.length,0)} posisi kosong di toko aktif`,'people-vacancy'));
+ const layout=node('div',undefined,'people-shops');
+ const list=node('div',undefined,'people-shop-list');
+ const detail=node('section',undefined,'people-card people-shop-detail');
+ const selected=c.view.shops.find(s=>s.key===shopKey)??active[0]??c.view.shops[0];
+ function select(shop:Shop,move=false){
+  shopKey=shop.key;
+  for(const control of list.querySelectorAll('button'))control.setAttribute('aria-pressed',String(control.dataset.shop===shop.key));
+  detail.replaceChildren();
+  renderShopDetail(detail,c,shop);
+  if(move){
+   detail.tabIndex=-1;
+   detail.focus({preventScroll:true});
+   detail.scrollIntoView({block:'nearest'});
+  }
+ }
+ for(const shop of c.view.shops){
+  const control=button('',()=>select(shop,true));
+  control.dataset.shop=shop.key;
+  control.dataset.focusKey='people-shop:'+shop.key;
+  control.append(node('strong',roomTitle(shop.room)),node('small',roomLocation(shop.room)),
+   node('span',shop.active?`${shop.staff.length}/${shop.need} pegawai`:'Nonaktif'));
+  list.append(control);
+ }
+ if(selected){layout.append(list,detail);root.append(layout);select(selected);}
+ else root.append(node('p','Daftar akan terisi saat toko pertama selesai dibangun.','resource-empty'));
+ const operations=node('details',undefined,'people-card people-operations');
+ operations.dataset.disclosure='building-operations';
+ operations.append(node('summary','Operasional gedung'),node('p','Pos dan tugas utilitas dikelola dari panel fasilitas masing-masing.','manage-note'));
+ for(const {label,status,room} of c.operations){
+  const post=button('',()=>c.locate(c.viewer,room));
+  post.append(node('strong',label),node('small',`${roomTitle(room)} · ${roomLocation(room)} · ${status}`));
+  operations.append(post);
+ }
+ if(!c.operations.length)operations.append(node('p','Belum ada tugas utilitas atau patroli.','manage-note'));
+ root.append(operations);
+}
+export function openPeoplePage(viewer:string,tab:Page,room?:Room){
+ scope=viewer;page=tab;
+ if(room&&tab==='residents')focusUnit=roomKey(room);
+ if(room&&tab==='shops')shopKey=roomKey(room);
+}
+export function renderPeople(root:HTMLElement,c:Controls){
+ if(scope!==c.viewer){scope=c.viewer;page='residents';shopKey='';focusUnit='';}
+ root.classList.add('people-panel');
+ const nav=node('nav',undefined,'resource-subnav people-nav');
+ nav.setAttribute('aria-label','Penduduk dan pegawai');
+ const content=node('section',undefined,'people-content');
+ const show=()=>{
+  for(const control of nav.querySelectorAll('button'))control.setAttribute('aria-pressed',String(control.dataset.page===page));
+  content.replaceChildren();
+  if(page==='residents')renderResidents(content,c);
+  else if(page==='district')renderDistrict(content,c);
+  else renderShops(content,c);
+ };
+ for(const [id,label] of pages){
+  const control=button(label,()=>{page=id;show();});
+  control.dataset.page=id;control.dataset.focusKey='people-tab:'+id;
+  nav.append(control);
+ }
+ root.append(nav,content);show();
+}
