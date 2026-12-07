@@ -14,6 +14,7 @@ export const emptyBuilding=():Building=>({version:1,land:INITIAL_LAND,cells:[],r
 export function hasCell(b:Building,x:number,f:number):boolean {return b.cells.some(c=>c.x===x&&c.f===f);}
 // Keep the original rooms array for save compatibility; occupancy is layer-specific.
 export const isFrontTransport=(type:string)=>['stairs','escalator'].includes(roomType(type)?.kind??'');
+export const isTransportLayer=(type:string)=>isFrontTransport(type)||roomType(type)?.kind==='lift';
 export const containsRoom=(r:Room,x:number,f:number)=>f>=r.f&&f<r.f+(roomType(r.type)?.height??1)&&x>=r.x&&x<r.x+(roomType(r.type)?.width??0);
 export function roomAt(b:Building,x:number,f:number):Room|undefined {return b.rooms.find(r=>!isFrontTransport(r.type)&&containsRoom(r,x,f));}
 export function transportAt(b:Building,x:number,f:number):Room[]{return b.rooms.filter(r=>isFrontTransport(r.type)&&containsRoom(r,x,f));}
@@ -56,7 +57,13 @@ export function addRoom(b:Building,type:string,x:number,f:number,legacyPlacement
  if(r.ok)b.rooms.push(role&&role!=='public'?{type,x,f,role}:{type,x,f});
  return r;
 }
-export function removeRoom(b:Building,x:number,f:number,type?:string):Result {const r=type===undefined?roomAt(b,x,f):exactRoom(b,x,f,type);if(!r)return no('Tidak ada ruangan untuk dibongkar. Struktur permanen.');b.rooms.splice(b.rooms.indexOf(r),1);return yes;}
+export function removeRoom(b:Building,x:number,f:number,type?:string):Result {const r=type===undefined?roomAt(b,x,f):exactRoom(b,x,f,type);if(!r)return no('Tidak ada objek untuk dibongkar di petak ini.');b.rooms.splice(b.rooms.indexOf(r),1);return yes;}
+export function checkRemoveStructure(b:Building,x:number,f:number):Result{
+ if(!hasCell(b,x,f))return no('Belum ada struktur di petak ini.');
+ if(b.rooms.some(r=>containsRoom(r,x,f)))return no('Bongkar ruang atau lapis yang memakai petak ini dahulu.');
+ if((f>=0&&hasCell(b,x,f+1))||(f<=0&&hasCell(b,x,f-1)))return no('Petak ini masih menopang struktur lain. Bongkar dari ujung kolom dahulu.');
+ return yes;
+}
 export function expand(b:Building):Result {if(b.land>=MAX_LAND)return no('Lebar maksimum 20 blok.');b.land++;return yes;}
 // Incremental reachability for the monotonic power-allocation pass. Activating a
 // segment only explores newly reachable cells; existing reachability never shrinks.

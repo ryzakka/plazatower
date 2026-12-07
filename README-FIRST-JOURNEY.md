@@ -9,7 +9,7 @@ Patch kumulatif berdasarkan Title Screen. Tidak ada perubahan aset sumber, atura
 
 ## Alur pemain baru
 - Masuk/Daftar sekarang menjadi layar penuh ketika dibuka dari beranda. Pendaftaran tetap menggunakan konfirmasi email yang diatur di Supabase.
-- Pilih distrik dari lima logo resmi. Hanya distrik dengan anggota aktif paling sedikit dan belum penuh yang dapat dipilih. Hanya jumlah anggota dan ketersediaan yang ditampilkan.
+- Pilih distrik dari lima logo resmi. Semua distrik yang pendaftarannya dibuka dan masih memiliki lahan kosong bisa dipilih. Kartu distrik menampilkan mata uang, jumlah lahan terisi, dan status pendaftaran.
 - Pilih satu dari sepuluh lahan: lahan terisi tidak dapat dipilih. Tidak ada reservasi sebelum konfirmasi.
 - Tentukan nama, warna dan lambang gedung; ada pratinjau. Nama 3–32 karakter dan validasi keunikan tetap dilakukan server. Identitas gedung permanen selama gedung dimiliki.
 - Pilih 10 karakter dan 10 latar foto profil; pratinjau dua lapis, bisa kembali tanpa kehilangan pilihan selama proses yang sama. Foto profil tetap dapat diubah setelah masuk.

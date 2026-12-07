@@ -1,7 +1,7 @@
 import {localWorkerFee} from './economic-policy';
 import {facility,transitPlot,transitWingRoom} from './facilities';
 import {roomProfile} from './room-profile';
-import { type Building, type Result, type Cell, emptyBuilding, decodeBuilding, checkStructure, checkRoom, addStructure, addRoom, expand, key, MAX_LAND,MIN_FLOOR,MAX_FLOOR,isFrontTransport,transportConflict } from './building';
+import { type Building, type Result, type Cell, emptyBuilding, decodeBuilding, checkStructure, checkRoom, checkRemoveStructure, exactRoom, isTransportLayer, removeRoom, addStructure, addRoom, expand, key, MAX_LAND,MIN_FLOOR,MAX_FLOOR,isFrontTransport,transportConflict } from './building';
 import {roomType} from './catalog';
 import {transportRole,validTransportRole,type TransportRole} from './transport-role';
 // Provisional balancing values; local prototype, not authoritative multiplayer data.
@@ -72,6 +72,31 @@ export function unlockTransit(g:Game,type:unknown,expectedCost:unknown):Result{
  const result=addRoom(g.building,plot.type,plot.x,plot.f);
  if(result.ok)g.local-=plot.cost;
  return result;
+}
+export type DemolitionTarget=({kind:'structure'}&Cell)|({kind:'room'|'layer';type:string}&Cell);
+export function checkDemolition(g:Game,target:DemolitionTarget):Result{
+ const {kind,x,f}=target;
+ if(kind!=='structure'){
+  const room=exactRoom(g.building,x,f,target.type);
+  if(!room||isTransportLayer(room.type)!==(kind==='layer'))return no('Objek pada lapis pilihan sudah tidak tersedia.');
+  return yes;
+ }
+ const check=checkRemoveStructure(g.building,x,f);
+ if(!check.ok)return check;
+ if(g.jobs.some(({target:job})=>job.kind==='room'
+  ?footprint(job).some(cell=>cell.x===x&&cell.f===f)
+  :job.x===x&&((f>=0&&job.f===f+1)||(f<=0&&job.f===f-1))))
+  return no('Struktur masih dipakai proyek konstruksi aktif. Selesaikan atau batalkan proyek dahulu.');
+ return yes;
+}
+export function demolish(g:Game,target:DemolitionTarget):Result{
+ const check=checkDemolition(g,target);
+ if(!check.ok)return check;
+ const {kind,x,f}=target;
+ if(kind!=='structure')return removeRoom(g.building,x,f,target.type);
+ const cells=g.building.cells;
+ cells.splice(cells.findIndex(cell=>cell.x===x&&cell.f===f),1);
+ return yes;
 }
 export function cancel(g:Game,id:number):Result{const i=g.jobs.findIndex(j=>j.id===id);if(i<0)return no('Proyek tidak ditemukan.');g.jobs.splice(i,1);return yes;}
 export function settle(g:Game,now:number):{finished:number;failed:number}{let finished=0,failed=0;for(const j of g.jobs.slice().sort((a,b)=>a.ends-b.ends||a.id-b.id)){if(j.ends>now)continue;const t=j.target;const r=t.kind==='structure'?addStructure(g.building,t.x,t.f):addRoom(g.building,t.type,t.x,t.f,true,t.role);if(r.ok)finished++;else failed++;g.jobs.splice(g.jobs.indexOf(j),1);}return {finished,failed};}

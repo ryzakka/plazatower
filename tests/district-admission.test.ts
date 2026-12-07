@@ -25,4 +25,6 @@ const p=w.members.find(x=>x.id==='p0')!;p.status='dormant';p.frozenAt=now;
 ok(command(w,'p0',{action:'resume'},now).ok,'dormant member may recover original district');
 const b=createWorld(now);b.openDistricts=parseOpenDistricts('embun,nirmala');
 const j=(id:string,district:number,slot:number)=>command(b,id,{action:'join',district,slot,name:'Tower '+id,color:'#b57c78',emblem:'☀'},now);
-ok(j('a',1,0).ok&&!j('b',1,1).ok&&j('b',2,0).ok,'balance among open districts only');
+ok(j('a',1,0).ok&&j('b',1,1).ok,'join an open district even while another is empty');
+ok(!j('late',1,1).ok&&j('late',1,2).ok,'a claimed slot rejects a second join and another plot stays available');
+ok(j('c',2,0).ok,'other open district still available');

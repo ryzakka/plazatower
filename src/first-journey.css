@@ -22,3 +22,15 @@
 #app #onlineDialog.entry-screen #onlineBody .journey-primary,#app #onlineDialog.entry-screen #onlineBody .auth-screen button[type=submit],#app #onlineDialog.entry-screen #onlineBody.auth-screen button[type=submit]{background:linear-gradient(#edc477,#bb8839)!important;color:#302235!important;border-color:#ffe7a9!important;box-shadow:0 3px #795328;font-size:16px;min-height:46px}
 #app #onlineDialog .journey-district:disabled{opacity:.7}#app #onlineDialog .journey-district:disabled img{opacity:.65}#app #onlineDialog .journey-district strong{font-size:13px;color:#fff0d5}#app #onlineDialog.entry-screen .title-auth-form label{grid-column:1/-1;display:grid;gap:3px;font-size:13px;color:#ffedc8;text-align:left;font-weight:600}#app #onlineDialog.entry-screen .title-auth-form label input{margin:0 0 4px}#app #onlineDialog.entry-screen .title-auth-form button[type=submit]{background:linear-gradient(#edc477,#bb8839)!important;color:#302235!important;border-color:#ffe7a9!important}
 @keyframes entry-arrive{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}#app #onlineDialog.entry-screen[open] .journey-intro,#app #onlineDialog.entry-screen[open] .auth-screen,#app #loadingScreen:not([hidden]) .loading-card{animation:entry-arrive .22s ease-out both}@media(prefers-reduced-motion:reduce){#app #onlineDialog.entry-screen[open] .journey-intro,#app #onlineDialog.entry-screen[open] .auth-screen,#app #loadingScreen:not([hidden]) .loading-card{animation:none}}
+#app .journey-district .journey-currency {
+ display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:.22rem;
+ color:#ffedc7;line-height:1.18;
+}
+#app .journey-district .journey-currency img { width:15px;height:15px;object-fit:contain; }
+#app .journey-district .journey-district-status { margin-top:.15rem;color:#e8d4b5; }
+#app .journey-district:not(:disabled) .journey-district-status { color:#bde1b4; }
+@media(max-width:400px) {
+ #app .journey-districts { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ #app .journey-district > img { height:45px; }
+ #app .journey-districts .journey-district { gap:.2rem; }
+}
