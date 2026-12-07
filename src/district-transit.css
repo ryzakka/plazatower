@@ -1,5 +1,5 @@
 #app .district-scene .district-plaza {
-  width: calc(clamp(518px, 69vw, 690px) * var(--district-scale));
+  width: calc(clamp(620px, 75vw, 860px) * var(--district-scale));
   min-width: 0;
   box-sizing: border-box;
   border-inline: 1px solid #859c70;
@@ -56,10 +56,10 @@
 #app .district-plaza .district-square {
   position: relative;
   z-index: 3;
-  width: 72%;
+  width: 82%;
   box-sizing: border-box;
   padding: 0 8px 8px;
-  margin: 12px 0 0 8px;
+  margin: 12px auto 0;
   border-radius: 3px;
   background: url('/assets/immersion/paving.png') left bottom / 112px 16px repeat-x;
 }
@@ -89,50 +89,18 @@
   font-weight: 700;
 }
 #app .district-plaza .district-project-row {
-  display: grid;
-  grid-template-columns: repeat(3,minmax(0,1fr));
-  align-items: stretch;
-  gap: clamp(5px, 1vw, 13px);
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;
+ min-height:calc(78px * var(--district-scale));gap:6px;
 }
-#app .district-plaza .district-project {
-  display: grid;
-  grid-template-rows: minmax(50px,auto) 1fr auto;
-  gap: 3px;
-  align-items: center;
-  min-width: 0;
-  box-sizing: border-box;
-  padding: 0 3px 5px;
-  border: 1px solid #9b9c72;
-  border-radius: 4px;
-  background: #f1ead2;
-  color: #374534;
-  line-height: 1.2;
+.district-standing-landmark { display:grid;justify-items:center;align-self:end;margin:0;min-width:0;text-align:center; }
+.district-standing-landmark[data-kind=park] { grid-column:1; }
+.district-standing-landmark[data-kind=monument] { grid-column:2; }
+.district-standing-landmark[data-kind=library] { grid-column:3; }
+.district-standing-landmark img,.district-standing-landmark .landmark-scene {
+ display:block;width:min(100%,calc(121px * var(--district-scale)));height:auto;
+ max-height:calc(135px * var(--district-scale));object-fit:contain;object-position:center bottom;
 }
-#app .district-plaza .landmark-scene {
-  width: 100%;
-  max-width: 155px;
-  height: auto;
-  image-rendering: pixelated;
-}
-#app .district-plaza .district-project strong {
-  color: #374534;
-  overflow-wrap: anywhere;
-}
-#app .district-plaza .district-project-status {
-  color: #5e5743;
-  padding: 2px 4px;
-  border-radius: 3px;
-  background: #e8dec4;
-  text-align: center;
-}
-#app .district-plaza [data-state='complete'] .district-project-status {
-  background: #dce7cb;
-  color: #38513a;
-}
-#app .district-plaza [data-state='building'] .district-project-status {
-  background: #f1daab;
-  color: #63491e;
-}
+.district-standing-landmark figcaption { padding:2px 5px;border-radius:3px;background:#f5e8c9;color:#473b35;font-size:11px; }
 #app .district-scene .district-plot {
   z-index: 2;
 }
@@ -205,7 +173,7 @@
 
 @media(max-width:560px) {
   #app .district-plaza .district-square {
-    --square-width: min(65%, calc(100vw - 30px));
+    --square-width: min(78%, calc(100vw + 45px));
     --square-offset: clamp(9px, calc((100vw - 270px) * .16), 22px);
     width: var(--square-width);
     margin-inline-start: calc((100% - var(--square-width)) / 2 - var(--square-offset));

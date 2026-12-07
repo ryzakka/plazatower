@@ -1,3 +1,5 @@
+import {landmarkImage} from './district-projects-ui';
+import {describeDesign,projectDesign} from './district-projects';
 import {gameIcon} from './building-ui';
 import {transitWingRoom} from './facilities';
 import {focusDistrictFlows,mountDistrictTraffic} from './district-traffic';
@@ -15,7 +17,7 @@ import {immersionPath,regionKey} from './immersion';
 import {districtImage} from './immersion-ui';
 import {streetFacilityInset,streetWingOffset,STREET_WING_OFFSET,paintBuildingShell,SHELL_PADDING,SHELL_UNIT,roofBanner} from './building-shell';
 import {DISTRICTS,PROJECTS,type Projection} from './world';
-import {WORLD_REGIONS,cosmeticStage,projectArtState,drawStreetProp,drawLandmark,drawSkyline,drawWorldMap} from './world-art';
+import {WORLD_REGIONS,cosmeticStage,drawStreetProp,drawLandmark,drawSkyline,drawWorldMap} from './world-art';
 import {METRICS,type Metric,type RankRow,type PublicTower} from './competition';
 import {roomType,STRUCTURE_ASSET} from './catalog';
 import {transportAsset} from './transport-style';
@@ -27,7 +29,7 @@ const make=(tag:string,text?:string,cls?:string)=>{const e=document.createElemen
 const button=(text:string,fn:()=>void)=>{const e=document.createElement('button');e.textContent=text;e.onclick=fn;return e;};
 const asset=(p:string)=>`${import.meta.env.BASE_URL}assets/${p}`;
 const fmt=(n:number)=>n.toLocaleString('id-ID',{maximumFractionDigits:1});
-const labels:Record<Metric,string>={height:'Ketinggian',population:'Populasi',economy:'Transaksi harian',development:'Pengembangan',prestige:'Proyek selesai',tax:'Pajak (ekuiv. G)',research:'Penelitian',contribution:'Kontribusi G'};
+const labels:Record<Metric,string>={height:'Ketinggian',population:'Populasi',economy:'Transaksi harian',development:'Pengembangan',prestige:'Proyek selesai',tax:'Pajak (ekuiv. G)',research:'Penelitian',contribution:'Kontribusi (ekuiv. G)'};
 export type Scale='tower'|'district'|'globe';
 let districtFocusPending=true, districtScope='',districtScroll={x:0,y:0};
 let stopDistrictTransit:(()=>void)|undefined;
@@ -249,11 +251,14 @@ function district(root:HTMLElement,v:Projection|null){
  const row=make('div',undefined,'district-project-row');
  for(const def of PROJECTS){
   const project=(home?v?.projects:visit?.projects)?.find(p=>p.id===def.id);
-  const state=projectArtState(project);
-  const tile=make('div',undefined,'district-project');
-  tile.dataset.state=state;
-  const status=state==='complete'?'Selesai':state==='building'?'Sedang dibangun':state==='funding'?`${fmt(project!.funded)} / ${fmt(def.target)} G`:'Belum dibangun';
-  tile.append(artCanvas(160,100,c=>drawLandmark(c,def.id,state,selectedDistrict),'landmark-scene'),make('strong',def.name),make('small',status,'district-project-status'));
+  if(!project?.complete)continue;
+  const design=projectDesign(def.id,project.variant);
+  const tile=make('figure',undefined,'district-standing-landmark');
+  tile.dataset.kind=def.id;
+  tile.append(design?landmarkImage(def.id,design.id):artCanvas(160,100,c=>drawLandmark(c,def.id,'complete',selectedDistrict),'landmark-scene'));
+  const caption=make('figcaption',design?.name??def.name);
+  caption.title=design?describeDesign(design):def.description;
+  tile.append(caption);
   row.append(tile);
  }
  square.append(squareHeading,row);
