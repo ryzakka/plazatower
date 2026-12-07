@@ -46,6 +46,11 @@
  position:static;width:auto;margin-top:.25rem;box-shadow:none;
 }
 #app .build-filters { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+#app #catalogNarrowing {
+ grid-column:1/-1;display:flex;gap:.35rem;
+}
+#app #catalogNarrowing > select { flex:1 1 0; }
+#app #catalogNarrowing[hidden],#app #catalogNarrowing > select[hidden] { display:none; }
 #app .build-filter-more[open] { grid-column:1/-1; }
 #app .build-filters .catalog-label { align-self:center;margin:0 .2rem; }
 #app .build-filters:has(.build-filter-more[open]) .catalog-label { grid-column:1/-1; }
@@ -54,6 +59,7 @@
 #app .build-filter-more > div > * { flex:1 1 110px; }
 #app #catalog > button[data-room] .catalog-sprite { height:48px; }
 #app #catalog > button[data-room] .catalog-room-name { font-size:.83rem;line-height:1.2; }
+#app #catalog .catalog-room-category { color:#66504e;font-weight:500;line-height:1.25; }
 #app #catalog > button[data-room] .catalog-price { display:flex;flex-wrap:wrap;gap:.25rem;align-items:center; }
 #app #buildStatusSlot #status {
  position:static;transform:none;max-width:none;margin:.25rem 0;

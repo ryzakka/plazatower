@@ -76,7 +76,22 @@
           </div>
         </section>
       <div id="catalogWrap" hidden>
-        <div class="build-filters"><input id="search" type="search" placeholder="Cari ruangan…" aria-label="Cari ruangan"><select id="category" aria-label="Kategori fasilitas"></select><select id="subcategory" aria-label="Subkategori fasilitas" hidden></select><details class="build-filter-more"><summary>Filter</summary><div><select id="widthFilter" aria-label="Lebar ruangan"><option value="all">Semua ukuran</option><option value="1">1 blok</option><option value="2">2 blok</option><option value="3">3 blok</option><option value="4">4 blok</option></select><label class="catalog-unlocked"><input type="checkbox" id="onlyUnlocked"> Hanya ruangan yang sudah terbuka</label></div></details><div class="catalog-label"><span id="catalogCount" role="status"></span></div></div>
+        <div class="build-filters">
+          <input id="search" type="search" placeholder="Cari ruangan…" aria-label="Cari ruangan">
+          <select id="category" aria-label="Kategori fasilitas"></select>
+          <div id="catalogNarrowing" hidden>
+            <select id="facilityGroup" aria-label="Kelompok fasilitas" hidden></select>
+            <select id="subcategory" aria-label="Subkategori fasilitas" hidden></select>
+          </div>
+          <details class="build-filter-more">
+            <summary>Filter tambahan</summary>
+            <div>
+              <select id="widthFilter" aria-label="Lebar ruangan"><option value="all">Semua ukuran</option><option value="1">1 blok</option><option value="2">2 blok</option><option value="3">3 blok</option><option value="4">4 blok</option></select>
+              <label class="catalog-unlocked"><input type="checkbox" id="onlyUnlocked"> Hanya ruangan yang sudah terbuka</label>
+            </div>
+          </details>
+          <div class="catalog-label"><span id="catalogCount" role="status"></span></div>
+        </div>
         <div id="catalog" class="catalog"></div>
       </div>
     </div>
