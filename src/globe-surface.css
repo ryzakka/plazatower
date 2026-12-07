@@ -1,0 +1,211 @@
+#app[data-scale=globe] .globe-viewport {
+ position:relative;
+ isolation:isolate;
+ width:100%;
+ height:clamp(250px,52dvh,498px);
+ overflow:hidden;
+ touch-action:none;
+ cursor:grab;
+ user-select:none;
+ background:
+  radial-gradient(1px 1px at 11% 18%,#fff3c7,transparent),
+  radial-gradient(1px 1px at 27% 70%,#7fbcd0,transparent),
+  radial-gradient(1px 1px at 78% 20%,#f4ddba,transparent),
+  radial-gradient(1px 1px at 91% 75%,#a6d2dd,transparent),
+  radial-gradient(ellipse at 45% 56%,#244865,#14253f 64%,#101c32);
+}
+#app[data-scale=globe] .globe-viewport:active {cursor:grabbing}
+#app[data-scale=globe] .globe-viewport:focus-visible {outline:2px solid #ffe29c;outline-offset:-3px}
+#app[data-scale=globe] .globe-viewport canvas,
+#app[data-scale=globe] .globe-markers {
+ position:absolute;
+ inset:0;
+ width:100%;
+ height:100%;
+ pointer-events:none;
+}
+#app[data-scale=globe] .globe-viewport canvas {image-rendering:pixelated}
+#app[data-scale=globe] .globe-markers button {
+ position:absolute;
+ transform:translate(-50%,-50%);
+ pointer-events:auto;
+}
+#app[data-scale=globe] .globe-markers button[hidden] {display:none}
+#app[data-scale=globe] button.globe-district-marker {
+ display:grid;
+ justify-items:center;
+ gap:2px;
+ min-width:66px;
+ min-height:43px;
+ padding:4px 8px;
+ border:1px solid var(--island-color);
+ border-radius:5px;
+ background:#1b2c45f2;
+ color:#fff1cf;
+ box-shadow:0 2px 0 #10172480;
+ white-space:nowrap;
+ font-size:clamp(10px,1.2vw,13px);
+ line-height:1;
+}
+#app[data-scale=globe] .globe-district-marker small {
+ font:600 10px system-ui,sans-serif;
+ color:#d4e5ec;
+}
+#app[data-scale=globe] .globe-district-marker[aria-pressed=true] {
+ border-color:#ffdd8c;
+ color:#ffdd8c;
+ z-index:1;
+}
+#app[data-scale=globe] button.globe-player-marker {
+ display:grid;
+ place-items:center;
+ width:44px;
+ height:44px;
+ min-width:44px;
+ min-height:44px;
+ padding:1px;
+ border:2px solid #f6deb2;
+ border-radius:50%;
+ background:#282846;
+ box-shadow:0 2px 5px #142137b0;
+}
+#app[data-scale=globe] .globe-player-marker[aria-pressed=true] {
+ border-color:#ffe186;
+ box-shadow:0 0 0 2px #3b3550,0 2px 10px #19314d;
+ z-index:2;
+}
+#app[data-scale=globe] .globe-player-marker .player-avatar {
+ display:block;
+ width:100%;
+ height:100%;
+ max-width:100%;
+ border-radius:50%;
+ border:0;
+}
+#app[data-scale=globe] .globe-slot-number {
+ position:absolute;
+ bottom:-4px;
+ right:-2px;
+ min-width:16px;
+ padding:1px 2px;
+ border:1px solid #f6deb2;
+ border-radius:5px;
+ background:#272642;
+ color:#fff0cb;
+ font:700 9px/1.2 system-ui,sans-serif;
+}
+#app[data-scale=globe] .globe-toolbar {
+ display:flex;
+ align-items:center;
+ gap:4px;
+ width:100%;
+ min-width:0;
+ padding:.35rem .55rem;
+ background:#192c47;
+ border-top:1px solid #57718a;
+}
+#app[data-scale=globe] .globe-focus-label {
+ margin-inline-end:auto;
+ color:#d9e8f1;
+ font:500 .76rem/1.2 system-ui,sans-serif;
+}
+#app[data-scale=globe] .globe-toolbar button {
+ min-width:38px;
+ min-height:38px;
+ padding:.35rem .45rem;
+ background:#2d4461;
+ color:#fff0ca;
+ border:1px solid #8293a2;
+ border-radius:5px;
+ box-shadow:none;
+ font-size:.78rem;
+}
+#app[data-scale=globe] .globe-toolbar button:disabled {opacity:.5}
+#app[data-scale=globe] .globe-district-picker {
+ display:grid;
+ width:100%;
+ grid-template-columns:repeat(5,minmax(0,1fr));
+ background:#202e48;
+}
+#app[data-scale=globe] .globe-district-picker button {
+ display:grid;
+ justify-items:center;
+ gap:2px;
+ min-width:0;
+ min-height:61px;
+ padding:5px 2px 6px;
+ background:#273d59;
+ border:1px solid #455d76;
+ border-radius:0;
+ box-shadow:none;
+ color:#fff2d1;
+ font:700 clamp(.63rem,1.3vw,.82rem)/1.2 system-ui,sans-serif;
+ overflow-wrap:anywhere;
+}
+#app[data-scale=globe] .globe-district-picker button[aria-pressed=true] {
+ background:#4e4558;
+ box-shadow:inset 0 -2px #f4cf7b;
+}
+#app[data-scale=globe] .globe-district-picker img {
+ width:23px;
+ height:23px;
+ object-fit:contain;
+ image-rendering:pixelated;
+}
+#app[data-scale=globe] .globe-district-picker small {color:#e2d4bf;font-size:.64rem}
+#app[data-scale=globe] .globe-player-card {
+ display:flex;
+ align-items:center;
+ gap:.55rem;
+ width:100%;
+ padding:.5rem .65rem;
+ background:#f5e6c6;
+ color:#4f3852;
+ border-block-end:1px solid #c9aa74;
+}
+#app[data-scale=globe] .globe-player-card[hidden],
+#app[data-scale=globe] .globe-player-message[hidden] {display:none}
+#app[data-scale=globe] .globe-player-identity {
+ flex:1;
+ min-width:0;
+ display:grid;
+ overflow-wrap:anywhere;
+ font-size:.85rem;
+}
+#app[data-scale=globe] .globe-player-identity small {color:#664d3c}
+#app[data-scale=globe] .globe-player-card button {min-height:40px;padding-inline:.45rem}
+#app[data-scale=globe] .globe-player-message {
+ width:100%;
+ margin:0;
+ padding:.5rem .65rem;
+ background:#243954;
+ color:#fff0cc;
+ text-align:center;
+ font-size:.84rem;
+}
+@media(max-width:700px){
+ #app[data-scale=globe] .rival-world {grid-template-columns:minmax(0,1fr)}
+ #app[data-scale=globe] .globe-viewport {height:clamp(245px,83vw,43dvh)}
+ #app[data-scale=globe] .globe-toolbar button {min-height:42px}
+ #app[data-scale=globe] .globe-player-card button {font-size:.74rem}
+}
+@media(max-height:520px) and (min-width:701px){
+ #app[data-scale=globe] .globe-viewport {height:clamp(220px,67dvh,335px)}
+}
+@media(max-width:700px){
+ #app[data-scale=globe] .rival-globe-head .world-ranking-actions {
+  flex-basis:100%;
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+ }
+ #app[data-scale=globe] .rival-globe-head .world-ranking-actions button {
+  width:100%;
+  min-width:0;
+  padding:.35rem .28rem;
+  font-size:.78rem;
+ }
+ #app[data-scale=globe] .rival-globe-head .world-ranking-actions button img {
+  width:16px;
+  height:16px;
+ }
+}

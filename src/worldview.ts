@@ -15,12 +15,13 @@ import './district-view.css';
 import {avatar,showPublicProfile} from './player-identity-ui';
 import {setOnlineBrowseDistrict,remote,openDistrictProject} from './online';
 import {buildingSign,loveBoard} from './building-sign';
-import {globeComposition,globeOcean,miniatureLayout} from './immersion-globe';
+import {DISTRICT_POINTS,HOME_CAMERA,PLOT_ZOOM,plotPoint,type GlobePoint} from './globe-geometry';
+import {mountGlobe,type GlobeMotion} from './globe-surface';
 import {immersionPath,regionKey} from './immersion';
 import {districtImage} from './immersion-ui';
 import {streetFacilityInset,streetWingOffset,STREET_WING_OFFSET,paintBuildingShell,SHELL_PADDING,SHELL_UNIT,roofBanner} from './building-shell';
 import {DISTRICTS,PROJECTS,type Projection} from './world';
-import {WORLD_REGIONS,cosmeticStage,drawStreetProp,drawLandmark,drawSkyline,drawWorldMap} from './world-art';
+import {WORLD_REGIONS,cosmeticStage,drawStreetProp,drawLandmark,drawSkyline} from './world-art';
 import {METRICS,type Metric,type RankRow,type PublicTower} from './competition';
 import {roomType,STRUCTURE_ASSET} from './catalog';
 import {transportAsset} from './transport-style';
@@ -47,6 +48,14 @@ let onVisit:(t:PublicTower)=>void=()=>{},onLeaveTower=()=>{},onOwnTower=()=>{};
 let districtTarget:string|undefined;
 let districtRetryFailed=false;
 let globeSection:'summary'|'players'|'rivals'='summary';
+const globeMotion:GlobeMotion={camera:{...HOME_CAMERA}};
+const globeCamera=globeMotion.camera;
+let globeFocus:number|undefined,globePlayer:string|undefined,failedGlobeDistrict:number|undefined;
+let globeSurface:ReturnType<typeof mountGlobe>|undefined;
+function globeTowers(view:Projection|null,district:number):ProfileTower[]|undefined{
+ if(view?.me?.district===district)return view.competition?.towers;
+ if(view?.visitDistrict?.id===district)return view.visitDistrict.towers;
+}
 const ownDistrict=()=>getView()?.me?.district??0;
 export const districtName=(id:number)=>DISTRICTS[id]?.name??'Distrik';
 
@@ -67,17 +76,25 @@ function syncDistrictScope(){
  districtRetryFailed=false;
  districtScroll={x:0,y:0,page:0};
  globeSection='summary';
+ globeFocus=globePlayer=failedGlobeDistrict=undefined;
+ globeMotion.transition=undefined;
+ Object.assign(globeCamera,HOME_CAMERA);
  setOnlineBrowseDistrict(undefined);
 }
 export function changeScale(next:Scale){
  const prev=current;
  if(prev===next)return;
  if(prev==='tower')onLeaveTower();
+ if(prev==='globe'){globeSurface?.stop();globeSurface=undefined;globeMotion.transition=undefined;}
  const overlay=$('worldOverlay'),strip=overlay.querySelector('.district-strip');
  if(prev==='district'){
   stopDistrictTransit?.();stopDistrictTransit=undefined;
   if(strip)districtScroll={x:strip.scrollLeft,y:strip.scrollTop,page:overlay.scrollTop};
-  if(next==='globe'&&selectedDistrict!==ownDistrict())globeSelected=selectedDistrict;
+  if(next==='globe'){
+   if(globeFocus!==selectedDistrict)globePlayer=undefined;
+   globeSelected=globeFocus=selectedDistrict;
+   Object.assign(globeCamera,{...DISTRICT_POINTS[selectedDistrict],zoom:2.8});
+  }
  }
  current=next;
  overlay.hidden=next==='tower';
@@ -142,7 +159,7 @@ export function returnToDistrict(tower:PublicTower){
 }
 function returnToWorld(){
  changeScale('globe');
- focusWorldControl('island-'+globeSelected)?.scrollIntoView({block:'nearest',inline:'nearest'});
+ focusWorldControl('globe-district-'+globeSelected)?.scrollIntoView({block:'nearest',inline:'nearest'});
 }
 export function openDistrictFlows(){
  const id=getView()?.me?.district??0;
@@ -404,22 +421,139 @@ function globe(root:HTMLElement,v:Projection|null){
  const banner=make('header',undefined,'rival-globe-head');
  const title=make('div',undefined,'rival-globe-title');
  title.append(emblemImage(ICON_ROOT+'globe.png'),make('h2','Peta Dunia'));
- banner.append(title);const secondary=make('div',undefined,'world-ranking-actions');
- banner.append(secondary);
- if(comp){const season=make('span',`Musim ${comp.season} · berakhir ${new Date(comp.ends).toLocaleDateString('id-ID',{day:'numeric',month:'short'})}`,'rival-season');secondary.append(season,seasonButton(comp));}root.append(banner);
- const layout=make('div',undefined,'planet-layout rival-world'),stage=make('div',undefined,'rival-map-stage'),map=make('div',undefined,'planet-map');
- const composition=globeComposition(window.innerWidth<701&&window.innerHeight>window.innerWidth);const {w:mapW,h:mapH,positions,extent}=composition;map.style.setProperty('--globe-ratio',String(mapW/mapH));map.style.aspectRatio=`${mapW}/${mapH}`;const canvas=artCanvas(mapW*2,mapH*2,c=>{c.scale(2,2);globeOcean(c,mapW,mapH);c.resetTransform();},'planet-art');map.append(canvas);const shine=make('div',undefined,'planet-water-shine');shine.setAttribute('aria-hidden','true');map.append(shine);
- const info=make('section',undefined,'planet-profile rival-details');info.id='rivalDetail';const buttons:HTMLButtonElement[]=[], nodes:HTMLElement[]=[];
+ banner.append(title);
+ const secondary=make('div',undefined,'world-ranking-actions');
+ if(comp){
+  banner.append(make('span',`Musim ${comp.season} · berakhir ${new Date(comp.ends).toLocaleDateString('id-ID',{day:'numeric',month:'short'})}`,'rival-season'),secondary);
+  secondary.append(seasonButton(comp));
+ }
+ root.append(banner);
+ const layout=make('div',undefined,'planet-layout rival-world');
+ const stage=make('div',undefined,'rival-map-stage');
+ const viewport=worldControl(make('div',undefined,'globe-viewport'),'globe-viewport');
+ viewport.tabIndex=0;
+ viewport.setAttribute('role','region');
+ viewport.setAttribute('aria-label','Globe interaktif. Seret atau gunakan tombol panah untuk memutar.');
+ const markerLayer=make('div',undefined,'globe-markers');
+ const islandsLayer=make('div'),playersLayer=make('div');
+ markerLayer.append(islandsLayer,playersLayer);viewport.append(markerLayer);
+ const picker=make('nav',undefined,'globe-district-picker');
+ picker.setAttribute('aria-label','Pilih distrik di globe');
+ const toolbar=make('div',undefined,'globe-toolbar');
+ const focusLabel=make('span',undefined,'globe-focus-label');
+ const playerCard=make('section',undefined,'globe-player-card');
+ playerCard.hidden=true;
+ const playerMessage=make('p',undefined,'globe-player-message');
+ playerMessage.setAttribute('role','status');
+ playerMessage.hidden=true;
+ const info=make('section',undefined,'planet-profile rival-details');
+ info.id='rivalDetail';
+ const districtButtons:HTMLButtonElement[]=[];
+ const mapMarkers:{point:GlobePoint;element:HTMLElement;close?:boolean;hideWhenNear?:boolean}[]=[];
  const statistics=button('Peringkat antardistrik',()=>document.dispatchEvent(new CustomEvent('plaza:statistics',{detail:{page:'compare',district:globeSelected}})));
  statistics.prepend(gameIcon('overview'));
  if(comp)secondary.append(worldControl(statistics,'world-rankings'));
- const islands=Promise.all(DISTRICTS.map((_,i)=>imageFor(immersionPath('island',i))));
- function repaint(){const ctx=canvas.getContext('2d');if(!ctx)return;ctx.setTransform(2,0,0,2,0,0);globeOcean(ctx,mapW,mapH);ctx.resetTransform();void islands.then(images=>{if(!canvas.isConnected)return;ctx.setTransform(2,0,0,2,0,0);for(const [i,pos] of positions.entries()){const im=images[i];const r={x:pos[0],y:pos[1]};const w=extent,h=w*120/144;const x=r.x-w/2,y=r.y-h*.49;if(im)ctx.drawImage(im,x,y,w,h);else{ctx.fillStyle=WORLD_REGIONS[i].grass;ctx.beginPath();ctx.ellipse(r.x,r.y,w*.44,h*.29,0,0,Math.PI*2);ctx.fill();}const s=comp?.skyline.find(k=>k.district===i);const towers=s?.buildings.filter(b=>b.height>0&&b.land>0)??[];const width=Math.min(55,w*.43),ground=r.y+extent*.155;for(const t of miniatureLayout(towers,width)){const tx=r.x-width/2+t.x,bw=t.w,bh=t.h,top=ground-bh;ctx.fillStyle='#685447';ctx.fillRect(Math.round(tx),Math.round(top),bw,bh);ctx.fillStyle='#d5bd96';ctx.fillRect(Math.round(tx)+1,Math.round(top)+1,Math.max(1,bw-2),Math.max(1,bh-1));ctx.fillStyle='#e6d3ad';ctx.fillRect(Math.round(tx)-1,Math.round(top)-1,bw+2,1);ctx.fillStyle='#fbe7ae';for(let yy=top+3;yy<ground-1;yy+=Math.max(2,t.floorStep))for(let xx=tx+2;xx<tx+bw-1;xx+=3)ctx.fillRect(xx,yy,1,1);}if(s?.completed.length){for(const [j,id] of s.completed.entries()){ctx.save();ctx.translate(r.x-w*.16+j*13,r.y-9);ctx.scale(.079,.079);drawLandmark(ctx,id,'complete',i);ctx.restore();}}}ctx.resetTransform();});}
+
+ const zoomOut=worldControl(button('−',()=>surface.zoom(globeCamera.zoom/1.26)),'globe-zoom-out');
+ zoomOut.setAttribute('aria-label','Perkecil globe');
+ const zoomIn=worldControl(button('+',()=>surface.zoom(globeCamera.zoom*1.26)),'globe-zoom-in');
+ zoomIn.setAttribute('aria-label','Perbesar globe');
+ const reset=worldControl(button('Tampilan dunia',()=>{
+  globeFocus=undefined;globePlayer=undefined;
+  renderPlayers();
+  setOnlineBrowseDistrict(undefined);
+  surface.moveTo({...HOME_CAMERA});
+ }),'globe-reset');
+ toolbar.append(focusLabel,reset,zoomOut,zoomIn);
+ stage.append(viewport,toolbar,picker,playerCard,playerMessage);
+
+ const surface=mountGlobe(viewport,globeMotion,DISTRICTS.map((_,i)=>imageFor(immersionPath('island',i))),zoom=>{
+  zoomOut.disabled=zoom<=1;
+  zoomIn.disabled=zoom>=3.5;
+  const near=zoom>=PLOT_ZOOM;
+  const caption=near&&globeFocus!==undefined?districtName(globeFocus):'Seret untuk memutar';
+  if(focusLabel.textContent!==caption)focusLabel.textContent=caption;
+  playerMessage.hidden=!near||!playerMessage.textContent;
+ },()=>refreshWorld());
+ globeSurface=surface;
+
+ function status(i:number){
+  const district=v?.districts.find(row=>row.id===i);
+  const count=district?.count??0;
+  const text=!district?'Uji lokal':district.registrationOpen===false?'Ditutup':count>=10?'Penuh':'Terbuka';
+  return {count,text};
+ }
+ function renderPlayers(){
+  const markers:typeof mapMarkers=mapMarkers.map((marker,i)=>({...marker,hideWhenNear:i===globeFocus}));
+  playersLayer.replaceChildren();
+  playerCard.replaceChildren();
+  playerCard.hidden=true;
+  playerMessage.textContent='';
+  const id=globeFocus;
+  if(id===undefined||v?.me?.status!=='active'){surface.markers(markers);return;}
+  const towers=globeTowers(v,id);
+  if(!towers){
+   playerMessage.textContent=failedGlobeDistrict===id?'Pemain distrik belum dapat dimuat.':'Memuat pemain distrik…';
+  }else if(!towers.length){
+   playerMessage.textContent='Belum ada gedung pemain di distrik ini.';
+  }
+  for(const tower of towers??[]){
+   const key='globe-player-'+tower.id;
+   const label=tower.identity.name;
+   const control=worldControl(button('',()=>{
+    globePlayer=tower.id;
+    // Keep the avatar attached to its plot so keyboard focus remains on this control.
+    showGlobePlayer(tower,id,key,true);
+   }),key);
+   control.className='globe-player-marker';
+   control.dataset.globeSlot=String(tower.slot);
+   control.setAttribute('aria-label',label+', lahan '+(tower.slot+1));
+   control.setAttribute('aria-pressed',String(tower.id===globePlayer));
+   control.append(avatar(tower.playerProfile),make('span',String(tower.slot+1),'globe-slot-number'));
+   playersLayer.append(control);
+   markers.push({point:plotPoint(DISTRICT_POINTS[id],tower.slot),element:control,close:true});
+   if(tower.id===globePlayer)showGlobePlayer(tower,id,key,false);
+  }
+  surface.markers(markers);
+ }
+ function showGlobePlayer(tower:ProfileTower,district:number,key:string,userAction:boolean){
+  playerCard.replaceChildren();
+  const heading=make('strong',tower.identity.name);
+  heading.tabIndex=-1;
+  worldControl(heading,'globe-player-heading');
+  const detail=make('div',undefined,'globe-player-identity');
+  detail.append(heading,make('small',districtName(district)+' · Lahan '+(tower.slot+1)));
+  const own=tower.id===v?.me?.id;
+  const visit=worldControl(button(own?'Gedung saya':'Kunjungi gedung',()=>{
+   if(own){onOwnTower();changeScale('tower');}
+   else inspect(tower);
+  }),'globe-visit-player');
+  const close=worldControl(button('×',()=>{
+   globePlayer=undefined;
+   playerCard.hidden=true;
+   playersLayer.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed','false');
+   focusWorldControl(key);
+  }),'globe-close-player');
+  close.setAttribute('aria-label','Tutup kartu pemain');
+  playerCard.append(avatar(tower.playerProfile),detail,visit,close);
+  playerCard.hidden=false;
+  for(const marker of playersLayer.querySelectorAll('button'))marker.setAttribute('aria-pressed',String(marker.dataset.worldControl===key));
+  if(userAction){heading.focus({preventScroll:true});playerCard.scrollIntoView({block:'nearest'});}
+ }
+ function focusIsland(i:number){
+  if(globeFocus!==i)globePlayer=undefined;
+  globeFocus=i;
+  failedGlobeDistrict=undefined;
+  select(i);
+  renderPlayers();
+  if(v?.me?.status==='active')setOnlineBrowseDistrict(i===v.me.district?undefined:i);
+  surface.moveTo({...DISTRICT_POINTS[i],zoom:2.8});
+ }
 
  function openMember(player:RankRow,i:number,percent:number|null){showPublicProfile(player.playerProfile,player.name,`${DISTRICTS[i].name} · ${player.values.height} lantai · ${fmt(player.values.population)} jiwa · Skor ${fmt(player.overall)} · Musim ${signed(player.seasonal)} · Kontribusi anggota ${pct(percent)}`);}
- function select(i:number,rebuild=false){if(!rebuild&&i!==globeSelected)globeSection='summary';globeSelected=i;buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));nodes.forEach((n,j)=>n.classList.toggle('is-selected',i===j));info.replaceChildren();info.scrollTop=0;const d=DISTRICTS[i],s=comp?.skyline.find(x=>x.district===i),rank=ranks.find(x=>x.row.district===i);info.style.setProperty('--district-color',d.color);
+ function select(i:number,rebuild=false){if(!rebuild&&i!==globeSelected)globeSection='summary';globeSelected=i;for(const control of districtButtons)control.setAttribute('aria-pressed',String(Number(control.dataset.district)===i));info.replaceChildren();info.scrollTop=0;const d=DISTRICTS[i],s=comp?.skyline.find(x=>x.district===i),rank=ranks.find(x=>x.row.district===i);info.style.setProperty('--district-color',d.color);
  more.textContent='Rincian '+d.name;
- const header=make('header',undefined,'rival-detail-title');const logo=districtImage('icon',i);const heading=make('div');heading.append(worldControl(make('h3',d.name),'world-district-heading'),make('small',rank?`Peringkat #${rank.rank} · ${v?.me?.district===i?'Distrik saya':'Distrik lain'}`:'Rincian distrik'));heading.querySelector('h3')!.tabIndex=-1;header.append(logo,heading);if(districtWon(comp?.lastAward,i)){const trophy=emblemImage(ICON_ROOT+'piala.png');trophy.title='Pemenang musim terakhir';header.append(trophy);}info.append(header);
+ const header=make('header',undefined,'rival-detail-title');const logo=districtImage('icon',i);const heading=make('div');heading.append(worldControl(make('h3',d.name),'world-district-heading'),make('small',`${status(i).text} · ${status(i).count}/10 lahan terisi${rank?` · Peringkat #${rank.rank}`:''}`));heading.querySelector('h3')!.tabIndex=-1;header.append(logo,heading);if(districtWon(comp?.lastAward,i)){const trophy=emblemImage(ICON_ROOT+'piala.png');trophy.title='Pemenang musim terakhir';header.append(trophy);}info.append(header);
  if(v?.me?.status==='active'){const visit=iconButton(v.me.district===i?'Masuk distrik saya':'Kunjungi distrik '+d.name,'distrik',()=>openDistrict(i));visit.classList.add('district-visit-action');info.append(worldControl(visit,'world-visit'));}
  if(!s||!rank){info.append(make('p','Statistik dan anggota tersedia setelah bergabung ke dunia online.','world-note'));return;}
  const r=rank.row, stats=make('div',undefined,'rival-stat-grid');for(const [l,val] of [['Skor distrik',fmt(r.overall)],['Skor musim',signed(r.seasonal)],['Anggota',`${players(i).length}/10`],['Peringkat musim',`#${seasonal.find(x=>x.row.district===i)?.rank??'—'}`]]){const b=make('div');b.append(make('small',l),make('strong',val));stats.append(b);}const nav=make('nav',undefined,'rival-detail-nav');
@@ -462,7 +596,7 @@ function globe(root:HTMLElement,v:Projection|null){
  }else rates.append(make('p','Kurs belum tersedia dari server.'));
  sections.summary.append(rates);
  const rival=make('section',undefined,'rival-comparison');rival.append(make('h4','Persaingan distrik'));const near=ranks.filter(x=>x.row.district!==i).sort((a,b)=>Math.abs(a.row.overall-r.overall)-Math.abs(b.row.overall-r.overall)||a.rank-b.rank);const ownRival=near.find(x=>x.row.district===v?.me?.district);const others=ownRival?[ownRival,...near.filter(x=>x!==ownRival).slice(0,1)]:near.slice(0,2);
- for(const other of others){const delta=r.overall-other.row.overall,b=button('',()=>{select(other.row.district);focusWorldControl('world-district-heading');});b.className='rival-compare-row';const desc=make('span');desc.append(make('strong',DISTRICTS[other.row.district].name),make('small',`#${other.rank} · ${fmt(other.row.overall)} poin${other.row.district===v?.me?.district?' · Anda':''}`));const gap=make('span',Math.abs(delta)<1e-8?'Setara':`${delta>0?'Unggul':'Tertinggal'} ${fmt(Math.abs(delta))}`);gap.className=delta>0?'rival-positive':delta<0?'rival-negative':'';b.append(districtImage('icon',other.row.district),desc,gap);rival.append(b);}
+ for(const other of others){const delta=r.overall-other.row.overall,b=button('',()=>{focusIsland(other.row.district);focusWorldControl('world-district-heading');});b.className='rival-compare-row';const desc=make('span');desc.append(make('strong',DISTRICTS[other.row.district].name),make('small',`#${other.rank} · ${fmt(other.row.overall)} poin${other.row.district===v?.me?.district?' · Anda':''}`));const gap=make('span',Math.abs(delta)<1e-8?'Setara':`${delta>0?'Unggul':'Tertinggal'} ${fmt(Math.abs(delta))}`);gap.className=delta>0?'rival-positive':delta<0?'rival-negative':'';b.append(districtImage('icon',other.row.district),desc,gap);rival.append(b);}
  const roster=make('section',undefined,'rival-roster'),members=players(i);roster.append(make('h4',`Pemain aktif · ${members.length}/10`));
  if(members.length)roster.append(make('p','Persentase menunjukkan bagian skor yang dihasilkan pemain. Prestise proyek distrik dihitung terpisah.','rival-explain'));
  const bar=make('div',undefined,'rival-share-bar');const palette=['#d29d49','#6899bc','#80a56e','#a57eb8','#c88578','#83bcb0','#b9a06e','#7890bd','#b982a0','#98a66a'];for(const [j,m] of members.entries()){if(m.percent===null||m.percent<=0)continue;const part=make('span');part.style.width=`${m.percent}%`;part.style.background=palette[j%palette.length];part.title=`${m.player.name}: ${pct(m.percent)}`;bar.append(part);}if(bar.childElementCount){bar.setAttribute('aria-label','Distribusi kontribusi pemain');roster.append(bar);}
@@ -476,17 +610,25 @@ function globe(root:HTMLElement,v:Projection|null){
  roster.append(row);}if(!members.length)roster.append(make('p','Belum ada anggota aktif.'));else if(members.every(m=>m.percent===null))roster.append(make('p','Belum ada aktivitas yang menghasilkan kontribusi.'));sections.players.append(roster);sections.rivals.append(rival);
  const details=make('details',undefined,'rival-more');details.append(make('summary','Statistik & landmark'),artCanvas(280,126,c=>drawSkyline(c,s.buildings,i,s.completed),'public-skyline'));const stats2=make('div',undefined,'rival-stat-grid');for(const [l,val] of [['Penduduk',fmt(r.values.population)],['Tinggi total',`${fmt(r.values.height)} lt.`],['Transaksi harian',fmt(r.values.economy)],['Prestise',`${s.completed.length}/3`]]){const box=make('div');box.append(make('small',l),make('strong',val));stats2.append(box);}details.append(stats2);const projects=make('div',undefined,'planet-projects');for(const def of PROJECTS)if(s.completed.includes(def.id)){const item=make('span',undefined,'globe-landmark');item.append(artCanvas(160,100,c=>drawLandmark(c,def.id,'complete',i),'landmark-scene'),make('small',def.name));projects.append(item);}if(!projects.childElementCount)projects.append(make('span','Belum ada landmark selesai'));details.append(projects);sections.summary.append(details);
  }
- for(const [i,d] of DISTRICTS.entries()){const pos=positions[i],node=make('div',undefined,'rival-island-node');node.style.left=`${pos[0]/mapW*100}%`;node.style.top=`${pos[1]/mapH*100}%`;node.style.setProperty('--district-color',d.color);nodes.push(node);if(v?.me?.district===i)node.classList.add('is-own');
- const control=worldControl(button('',()=>select(i)),'island-'+i);
- control.className='rival-island-label';
- control.setAttribute('aria-label',`Pilih distrik ${d.name}`);
- const ranking=ranks.find(x=>x.row.district===i);
- const line=make('span',undefined,'rival-island-name');
- line.append(districtImage('icon',i),make('strong',d.name));
- if(ranking)line.append(make('span',`#${ranking.rank}`,'rival-island-rank'));
- control.append(line);node.append(control);buttons.push(control);map.append(node);
+ for(const [i,d] of DISTRICTS.entries()){
+  const {count,text}=status(i);
+  const label=`${d.name}, ${count} dari 10 lahan terisi, ${text}`;
+  const marker=worldControl(button(d.name,()=>focusIsland(i)),'island-'+i);
+  marker.className='globe-district-marker';
+  marker.dataset.district=String(i);
+  marker.style.setProperty('--island-color',d.color);
+  marker.setAttribute('aria-label',label);
+  marker.append(make('small',`${count}/10`));
+  districtButtons.push(marker);
+  islandsLayer.append(marker);
+  mapMarkers.push({point:DISTRICT_POINTS[i],element:marker});
+  const choice=worldControl(button('',()=>focusIsland(i)),'globe-district-'+i);
+  choice.dataset.district=String(i);
+  choice.setAttribute('aria-label',label);
+  choice.append(districtImage('icon',i),make('strong',d.name),make('small',text));
+  districtButtons.push(choice);
+  picker.append(choice);
  }
- stage.append(map);
  const more=worldControl(button('Lihat rincian distrik',()=>{
   const heading=focusWorldControl('world-district-heading');
   heading?.scrollIntoView({block:'start'});
@@ -494,16 +636,17 @@ function globe(root:HTMLElement,v:Projection|null){
  more.setAttribute('aria-controls',info.id);
  more.className='rival-mobile-detail';
  stage.append(more);layout.append(stage,info);root.append(layout);
- repaint();select(globeSelected,true);
+ select(globeSelected,true);renderPlayers();
 }
 
 export function renderWorldRanks(root:HTMLElement,v:Projection|null){root.replaceChildren();const c=v?.competition;root.append(make('h2','Kompetisi & peringkat'));if(!c){root.append(make('p','Peringkat hanya tersedia dalam dunia online dengan backend Paket 05.'));return;}root.append(make('p',`Musim ${c.season} · berakhir ${new Date(c.ends).toLocaleString('id-ID')} · baseline ${new Date(c.baselineAt).toLocaleString('id-ID')}`,'world-note'));root.append(seasonButton(c));const filters=make('div',undefined,'rank-filters');const select=(opts:[string,string][],value:string,fn:(v:string)=>void)=>{const e=document.createElement('select');for(const [v,l] of opts){const o=document.createElement('option');o.value=v;o.textContent=l;e.append(o);}e.value=value;e.onchange=()=>fn(e.value);return e;};filters.append(select([['district','Antardistrik'],['local','Gedung satu distrik'],['global','Gedung global']],rankScope,x=>{rankScope=x;rankMetric='overall';renderWorldRanks(root,v);}),select([['overall','Permanen'],['seasonal','Pertumbuhan musim']],rankPeriod,x=>{rankPeriod=x;renderWorldRanks(root,v);}),select([['overall','Gabungan'],...METRICS.filter(k=>rankScope==='district'?['height','population','economy','development','prestige'].includes(k):k!=='prestige').map(k=>[k,labels[k]] as [string,string])],rankMetric,x=>{rankMetric=x;renderWorldRanks(root,v);}));root.append(filters);const rows=(rankScope==='district'?c.districts:c.players.filter(r=>rankScope==='global'||r.district===v?.me?.district)).slice();const val=(r:RankRow)=>rankMetric==='overall'?(rankPeriod==='overall'?r.overall:r.seasonal):((rankPeriod==='overall'?r.values:r.growth)[rankMetric as Metric]??0);rows.sort((a,b)=>val(b)-val(a)||a.name.localeCompare(b.name));const table=document.createElement('table');table.className='market-table';const tr=table.createTHead().insertRow();for(const h of ['#','Nama','Nilai']){const e=document.createElement('th');e.textContent=h;tr.append(e);}const body=table.createTBody();for(const [i,r] of rows.entries()){const tr=body.insertRow();tr.className=i<3?'rank-medal rank-'+(i+1):'rank-regular';tr.insertCell().textContent=String(i+1);const nameCell=tr.insertCell();if(rankScope!=='district'&&r.playerProfile){const b=button('',()=>showPublicProfile(r.playerProfile,r.name,`${DISTRICTS[r.district].name} · ${r.values.height} lantai · ${r.values.population} jiwa`));b.className='profile-link';b.setAttribute('aria-label','Lihat profil '+r.name);b.append(avatar(r.playerProfile));nameCell.append(b);}nameCell.append(document.createTextNode(rankScope==='district'?DISTRICTS[r.district].name:r.name));tr.insertCell().textContent=fmt(val(r));}root.append(table,make('p','Skor gabungan dan baseline musim adalah parameter beta; penghargaan hanya prestise, tanpa bonus uang.','world-note'));}
 export function refreshWorld(force=false){
- if(current==='tower')return;
+ if(current==='tower'||current==='globe'&&!force&&globeSurface?.interacting())return;
  syncDistrictScope();
  const view=getView(),competition=view?.competition;
  const signature=JSON.stringify(current==='globe'
-  ?[current,competition?.districts,competition?.players,competition?.history,competition?.skyline,competition?.season,competition?.lastAward,competition?.archive,view?.me?.district]
+  ?[current,competition?.districts,competition?.players,competition?.history,competition?.skyline,competition?.season,competition?.lastAward,competition?.archive,view?.me?.district,view?.districts,view?.visitDistrict?.id,
+     globeFocus===undefined?null:globeTowers(view,globeFocus)?.map(t=>[t.id,t.slot,t.identity.name,t.playerProfile])]
   :[current,selectedDistrict,view?.visitDistrict,competition,view?.me?.district,view?.projects,view?.mobility,view?.mobilityPolicy,view?.people?.shops,view?.me?.economy.nextAt,view?.me?.economy.dayLengthMs,getLocal(),districtZoom]);
  if(!force&&lastSignature===signature)return;
  lastSignature=signature;
@@ -517,6 +660,7 @@ export function refreshWorld(force=false){
  const rivalY=oldRival?.scrollTop??0,pageY=overlay.scrollTop;
  const oldMore=oldRival?.querySelector<HTMLDetailsElement>('.rival-more');
  stopDistrictTransit?.();stopDistrictTransit=undefined;
+ globeSurface?.stop();globeSurface=undefined;
  root.replaceChildren();
  if(current==='district'){
   district(root,view);
@@ -545,15 +689,8 @@ export function refreshWorld(force=false){
  if(current==='district')focusDistrictTarget();
 }
 
-let portraitComposition=window.innerWidth<701&&window.innerHeight>window.innerWidth;
 export function initWorldview(view:()=>Projection|null,local:()=>PublicTower,home:()=>void,visit:(t:PublicTower)=>void,leave:()=>void,own:()=>void){
  getView=view;getLocal=local;onTower=home;onVisit=visit;onLeaveTower=leave;onOwnTower=own;
- window.addEventListener('resize',()=>{
-  const next=window.innerWidth<701&&window.innerHeight>window.innerWidth;
-  if(next===portraitComposition)return;
-  portraitComposition=next;
-  if(current==='globe')refreshWorld(true);
- });
  for(const control of document.querySelectorAll<HTMLButtonElement>('.world-nav button[data-scale]')){
   control.onclick=()=>{
    const next=control.dataset.scale as Scale;
@@ -567,6 +704,10 @@ export function initWorldview(view:()=>Projection|null,local:()=>PublicTower,hom
  }
  document.addEventListener('plaza:district-snapshot',event=>{
   const {district,available}=(event as CustomEvent<{district:number;available:boolean}>).detail;
+  if(current==='globe'&&district===globeFocus&&!available&&failedGlobeDistrict!==district){
+   failedGlobeDistrict=district;
+   if(!globeSurface?.interacting())refreshWorld(true);
+  }
   if(available||current!=='district'||district!==selectedDistrict||district===ownDistrict())return;
   districtRetryFailed=true;
   const feedback=$('districtVisitStatus');
