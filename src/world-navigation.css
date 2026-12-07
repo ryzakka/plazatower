@@ -1,0 +1,149 @@
+#app .world-nav > button[data-scale] {
+ width:auto;
+ min-width:0;
+ min-height:44px;
+ padding-inline:.55rem;
+ white-space:nowrap;
+}
+
+#app.world-expanded .world-nav .map-activities { display:none; }
+#app[data-scale='globe'].world-expanded #worldOverlay { background:#203e60; }
+#app[data-scale='district'] #worldOverlay {
+ top:calc(var(--hud-height,46px) + var(--world-nav-height,44px) + 6px);
+ padding-top:0;
+}
+#app[data-scale='district'] .district-toolbar {
+ flex-wrap:wrap;
+ padding:.6rem clamp(.6rem,2vw,1.2rem);
+ gap:.5rem 1rem;
+}
+#app .district-identity h2 { font-size:clamp(1rem,2vw,1.35rem); }
+#app .district-identity .world-emblem { width:36px;height:36px; }
+#app .world-scope { font-weight:700; }
+#app .district-toolbar-actions,
+#app .district-map-places,
+#app .world-ranking-actions {
+ display:flex;
+ align-items:center;
+ flex-wrap:wrap;
+ gap:.3rem;
+}
+#app .district-toolbar button,
+#app .district-map-tools :is(button,summary),
+#app .district-reload {
+ min-height:44px;
+ padding:.35rem .55rem;
+ white-space:normal;
+}
+#app .district-map-tools {
+ position:relative;
+ z-index:5;
+ display:flex;
+ align-items:start;
+ justify-content:space-between;
+ gap:.35rem;
+ padding:.25rem clamp(.6rem,2vw,1.2rem);
+ background:#f3e8ca;
+ color:#4f412e;
+}
+#app .district-map-tools .district-options { flex:none; }
+#app .district-map-tools .district-options-content { width:min(270px,calc(100vw - 20px)); }
+#app .district-map-tools .district-map-navigation {
+ flex-wrap:wrap;
+ justify-content:space-between;
+}
+#app .district-map-navigation button { min-width:44px; }
+#app .district-visit-status:empty { display:none; }
+#app .district-visit-status { margin:.65rem 1rem; padding:0; }
+#app .district-reload { margin:0 1rem 1rem; }
+#app[data-scale='district'] .district-strip.district-scene {
+ height:max(250px,calc(100dvh - var(--open-top) - var(--open-bottom) - 112px));
+}
+#app .district-scene .tower-art-button { cursor:pointer; }
+#app .district-scene .district-building-sign {
+ display:grid;
+ align-content:center;
+ gap:2px;
+}
+#app .district-plot-action {
+ width:100%;
+ font-size:11px;
+ font-weight:700;
+ color:#ffdf9b;
+ text-align:center;
+}
+#app :is(.district-toolbar,.district-map-tools,.rival-world,#visitorBar) :focus-visible {
+ outline:2px solid currentColor;
+ outline-offset:-2px;
+}
+
+#app[data-scale='globe'] .rival-globe-head { flex-wrap:wrap; }
+#app[data-scale='globe'] .rival-globe-title h2 {
+ margin:0;
+ font-size:clamp(1rem,2vw,1.25rem);
+}
+#app[data-scale='globe'] .world-ranking-actions { justify-content:flex-end; }
+#app[data-scale='globe'] :is(.world-ranking-actions button,.district-visit-action,.rival-mobile-detail) { min-height:44px; }
+#app[data-scale='globe'] .rival-island-node { transform:translate(-50%,-50%); }
+#app[data-scale='globe'] .rival-island-label {
+ justify-content:center;
+ min-height:44px;
+}
+#app[data-scale='globe'] .rival-island-name { flex-wrap:wrap;gap:2px 4px; }
+#app[data-scale='globe'] .rival-island-name strong { white-space:normal;overflow-wrap:anywhere; }
+#app[data-scale='globe'] .rival-detail-title h3 { scroll-margin-block-start:.5rem; }
+#app[data-scale='globe'] .rival-detail-nav button {
+ min-height:44px;
+ padding-inline:.15rem!important;
+ white-space:normal;
+}
+#app[data-scale='globe'] .rival-detail-nav button[aria-pressed=true] {
+ background:#e8d4a8!important;
+ box-shadow:inset 0 -2px #785e45!important;
+ font-weight:700;
+}
+#app[data-scale='globe'] .rival-details [hidden] { display:none!important; }
+#app[data-scale='globe'] .rival-details .rival-row {
+ grid-template-columns:minmax(0,1fr) minmax(37px,auto) minmax(48px,auto);
+}
+#app[data-scale='globe'] .rival-details .rival-member { min-height:44px; }
+#app[data-scale='globe'] .world-find-building {
+ grid-column:1/-1;
+ justify-self:start;
+ min-height:44px;
+ margin-block-end:.25rem;
+}
+#app[data-scale='globe'] .rival-compare-row { min-height:44px; }
+
+#app.visiting .world-nav { display:none!important; }
+#app #visitorBar { min-height:0; }
+#app #visitorBar .building-sign-copy > :is(.building-sign-name,.building-sign-scope) {
+ white-space:normal;
+ overflow-wrap:anywhere;
+}
+#app #visitorBar .visitor-actions { align-items:stretch; }
+#app #visitorBar .visitor-actions button {
+ min-height:44px;
+ white-space:normal;
+}
+@media(max-width:700px) and (orientation:portrait) {
+ #app[data-scale='globe'] .rival-world .planet-map {
+  max-width:min(100%,calc(48dvh * var(--globe-ratio)));
+ }
+ #app[data-scale='globe'] .rival-island-node { width:46%; }
+ #app[data-scale='globe'] .rival-island-name img { width:14px;height:14px; }
+ #app[data-scale='globe'] .rival-island-rank { margin-inline-start:0; }
+ #app[data-scale='globe'] .world-ranking-actions { justify-content:flex-start; }
+}
+@media(max-width:560px) {
+ #app .district-toolbar-actions { width:100%; }
+ #app #visitorBar { display:grid;grid-template-columns:minmax(0,1fr) auto; }
+ #app #visitorBuilding { grid-column:1; }
+ #app #visitorLove { grid-column:2; }
+ #app #visitorBar .visitor-actions {
+  grid-column:1/-1;
+  flex-direction:row;
+  margin:0;
+ }
+ #app #visitorBar .visitor-actions > :first-child { flex:1; }
+}

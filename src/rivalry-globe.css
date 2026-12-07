@@ -12,18 +12,12 @@
 #app[data-scale=globe] .rival-island-node{position:absolute;z-index:3;width:25%;transform:translate(-50%,-32%);display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;isolation:isolate}
 #app[data-scale=globe] .rival-island-node.is-selected{z-index:4}
 #app[data-scale=globe] .rival-island-node.is-selected::before{content:'';position:absolute;z-index:-1;width:112%;height:94%;top:-9%;border:2px solid #ffdc8b;border-radius:50%;box-shadow:0 0 12px #ffca75b3,inset 0 0 10px #ffe7a96b;pointer-events:none}
-#app[data-scale=globe] .rival-island-avatars{display:flex;flex-wrap:wrap;justify-content:center;align-content:end;gap:2px;width:100%;min-height:clamp(23px,4.5cqw,39px)}
-#app[data-scale=globe] .rival-avatar-pin{display:grid;place-items:center;width:clamp(18px,4.2cqw,35px);height:clamp(18px,4.2cqw,35px);min-width:0;min-height:0;padding:0!important;border:1.5px solid #fff0c4!important;border-radius:50%!important;background:#3b3554!important;box-shadow:0 2px 4px #152442b0!important;flex:none}
-#app[data-scale=globe] .rival-avatar-pin .player-avatar{width:100%;height:100%;border-radius:50%;pointer-events:none}
-#app[data-scale=globe] .rival-avatar-pin:hover,#app[data-scale=globe] .rival-avatar-pin:focus-visible{outline:2px solid #fff4a6;outline-offset:1px;z-index:5}
 #app[data-scale=globe] .rival-island-label{display:flex;flex-direction:column;width:100%;min-width:0;min-height:0;padding:3px 5px!important;gap:1px;background:#302d49ee!important;color:#fff3cd!important;border:1px solid #d9b575!important;border-radius:4px!important;box-shadow:0 2px 0 #12244077!important;font-size:clamp(10px,2cqw,14px);line-height:1.15;text-shadow:none;white-space:normal}
 #app[data-scale=globe] .rival-island-label[aria-pressed=true]{background:#51405a!important;border-color:#fff2ae!important;box-shadow:0 0 7px #f9db7a!important}
 #app[data-scale=globe] .rival-island-name{display:flex;align-items:center;gap:3px;width:100%;min-width:0;justify-content:center}
 #app[data-scale=globe] .rival-island-name img{height:clamp(15px,3.5cqw,25px);width:clamp(15px,3.5cqw,25px);object-fit:contain;flex:none}
 #app[data-scale=globe] .rival-island-name strong{white-space:nowrap;letter-spacing:-.2px}
 #app[data-scale=globe] .rival-island-rank{color:#ffdb83;margin-left:auto;font-weight:bold;white-space:nowrap}
-#app[data-scale=globe] .rival-island-meta{display:flex;justify-content:space-between;width:100%;gap:3px;color:#f4e7c5;font-size:.86em;font-variant-numeric:tabular-nums}
-#app[data-scale=globe] .rival-island-rate{font-size:.8em;color:#f8dc9e;white-space:nowrap}
 #app[data-scale=globe] .rival-ranking-strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%;border-top:1px solid #c4a26e;border-bottom:1px solid #c4a26e;background:#352f49;gap:0}
 #app[data-scale=globe] .rival-strip-item{min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;line-height:1.2;color:#fce9bf!important;background:none!important;border:0!important;border-right:1px solid #ad90694f!important;box-shadow:none!important;border-radius:0!important;padding:5px 2px!important;white-space:normal}
 #app[data-scale=globe] .rival-strip-item img{width:25px;height:25px;object-fit:contain}
@@ -58,10 +52,8 @@
 #app[data-scale=globe] .rival-world{grid-template-columns:minmax(0,1fr)}
 #app[data-scale=globe] .rival-world .planet-map{max-width: min(100%,460px)}
 #app[data-scale=globe] .rival-island-node{width:43%;transform:translate(-50%,-33%)}
-#app[data-scale=globe] .rival-avatar-pin{width:clamp(20px,6.3cqw,29px);height:clamp(20px,6.3cqw,29px)}
 #app[data-scale=globe] .rival-island-label{font-size:clamp(11px,3.35cqw,14px)}
 #app[data-scale=globe] .rival-island-name img{width:18px;height:18px}
-#app[data-scale=globe] .rival-island-avatars{min-height:22px}
 #app[data-scale=globe] .rival-strip-item{font-size:10px;min-height:48px}
 #app[data-scale=globe] .rival-strip-item img{width:20px;height:20px}
 #app[data-scale=globe] .rival-details{max-height:none;overflow:visible;overscroll-behavior:auto;border-left:0;border-top:2px solid #c6a46b;padding:12px;scroll-margin-top:6px}
@@ -69,10 +61,6 @@
 }
 @media(max-height:520px) and (min-width:701px){#app[data-scale=globe] .rival-world{grid-template-columns:minmax(0,1fr) minmax(260px,310px)}#app[data-scale=globe] .rival-world .planet-map{max-width:min(100%,430px)}#app[data-scale=globe] .rival-details{max-height:none;overflow:visible}#app[data-scale=globe] .rival-globe-head{padding:3px 8px}}
 
-#app[data-scale=globe] .rival-island-season{font-size:.8em;color:#c5e5b8;font-variant-numeric:tabular-nums;white-space:nowrap}
-#app[data-scale=globe] .rival-island-top{font-size:.78em;color:#ffdc8b;white-space:nowrap}
-#app[data-scale=globe] .rival-island-season[data-trend=negative]{color:#ffb4a6}
-#app[data-scale=globe] .rival-island-season[data-trend=neutral]{color:#e5daca}
 #app[data-scale=globe] .rival-island-node.is-own .rival-island-label{border-bottom:2px solid #92cead!important}
 #app[data-scale=globe] .rival-strip-item[aria-pressed=true]{background:#65516a!important;box-shadow:inset 0 -2px #ffd784!important}
 #app[data-scale=globe] .rival-details .rival-rate{padding-top:7px;margin-top:5px}

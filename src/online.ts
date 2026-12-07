@@ -141,7 +141,15 @@ export async function remote(op:Record<string,unknown>,quiet=false){
   else if(dataOut.ok)throw new OnlineFailure('Snapshot server tidak lengkap.',true);
   if(!dataOut.ok){const reason=typeof dataOut.reason==='string'?dataOut.reason:'Permintaan gagal';status(reason);if(!quiet){notify(reason,true);if(serviceDialog().open&&dataOut.view&&servicePage!=='projects')renderService();}return false;}
   status('Tersinkron dengan server.');finishHomeEntry();if(!quiet){notify(mutation?'Tindakan diterima server.':'Data berhasil diperbarui.');if(dialog().open)render();if(serviceDialog().open&&servicePage!=='projects')renderService();}return true;
- }catch(e){const msg=describeFailure(e,mutation);status(msg);if(!quiet)notify(msg,true);return false;}finally{clearTimeout(timeout);busy=false;if(enabled&&requestedDistrict!==browseDistrict)queueMicrotask(()=>void remote({action:'snapshot'},true));}
+ }catch(e){const msg=describeFailure(e,mutation);status(msg);if(!quiet)notify(msg,true);return false;}finally{
+  clearTimeout(timeout);busy=false;
+  if(!mutation&&requestedDistrict!==undefined){
+   document.dispatchEvent(new CustomEvent('plaza:district-snapshot',{
+    detail:{district:requestedDistrict,available:view?.visitDistrict?.id===requestedDistrict},
+   }));
+  }
+  if(enabled&&requestedDistrict!==browseDistrict)queueMicrotask(()=>void remote({action:'snapshot'},true));
+ }
 }
 function startPolling(){if(timer)clearInterval(timer);timer=setInterval(()=>{if(enabled&&!document.hidden)void remote({action:'snapshot'},true);},view?.liveSalesEnabled?10000:live?30000:15000);}
 function signalRefresh(){signalPending=true;if(signalTimer||!enabled||document.hidden)return;signalTimer=setTimeout(()=>{signalTimer=undefined;if(!enabled||document.hidden)return;if(busy){signalRefresh();return;}if(signalPending){signalPending=false;void remote({action:'snapshot'},true);}},900);}
