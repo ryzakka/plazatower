@@ -1,3 +1,4 @@
+import {readTutorial,type TutorialProgress} from './tutorial';
 import {ELECTRICAL,DEPOT,WASTE_FACILITIES,assignedOperators,crewCapacity,conditionOf,canRepair,isPlant,patrolOf,repairOf,pruneResources,resourceKey,type Resources} from './resources';
 import {BUS_TERMINAL,LARGE_TERMINAL,externalCapacity,externalRate,facility,facilityEffects,facilityUnits,goodsFamily,transitWingRoom,transitWingSlot,utilityScale} from './facilities';
 import {transportPenalties} from './transport-comfort';
@@ -11,7 +12,7 @@ export const PRIORITIES=['housing','business','relaxation','utility'] as const;
 export type Priority=typeof PRIORITIES[number];
 export type Vector=Record<Utility,number>;
 export type Setting={level:1|2|3;off:boolean};
-export interface Management {resources?:Resources;version:1;settings:Record<string,Setting>;priority:Priority[];activity:number;floorNames:Record<string,string>}
+export interface Management {tutorial?:TutorialProgress;resources?:Resources;version:1;settings:Record<string,Setting>;priority:Priority[];activity:number;floorNames:Record<string,string>}
 export const BALANCE={capacityPerBlock:{power:40,water:35,clean:30,security:30},capacityMultiplier:[1,1.5,2],tariff:{power:3,water:2,clean:2,security:2},upgradePerBlock:1200,relaxPerBlock:5,radius:[2,4,6],relaxCap:30,synergyThreshold:[.5,.75,1],synergyBonus:[5,10,15],relaxCostPerBlock:8};
 export const newManagement=():Management=>({version:1,settings:{},priority:[...PRIORITIES],activity:50,floorNames:{}});
 export const roomKey=resourceKey;
@@ -139,4 +140,4 @@ export function simulate(b:Building,m:Management,activity?:Record<string,number>
  for(const r of ordered){const st=rooms.get(roomKey(r))!,t=roomType(r.type)!;if(st.active&&['business','housing'].includes(t.kind))st.comfort=Math.min(100,st.comfort+facilities.accessBonus);}
  const dailyFacility=ordered.reduce((sum,r)=>sum+(rooms.get(roomKey(r))!.active?(facility(roomType(r.type)!)?.daily??0):0),0);
  const dailyUtility=UTILITIES.reduce((s,k)=>s+used[k]*BALANCE.tariff[k],0);const dailyRelax=relax.reduce((s,r)=>s+roomType(r.type)!.width*BALANCE.relaxCostPerBlock,0);return {rooms,capacity,requested,used,access,floors,dailyUtility,dailyRelax,facilities,dailyFacility};}
-export function decodeManagement(v:unknown):Management{const m=newManagement();if(!v||typeof v!=='object')throw Error('Data manajemen tidak valid');const p=v as Partial<Management>;if(p.version!==1||!p.settings||!p.floorNames||!Array.isArray(p.priority)||p.priority.length!==4||new Set(p.priority).size!==4||p.priority.some(x=>!PRIORITIES.includes(x))||typeof p.activity!=='number'||!Number.isInteger(p.activity)||p.activity<0||p.activity>100)throw Error('Data manajemen tidak valid');m.resources=p.resources;m.priority=p.priority;m.activity=p.activity;for(const [id,s] of Object.entries(p.settings)){if(!s||![1,2,3].includes(s.level)||typeof s.off!=='boolean')throw Error('Level tidak valid');m.settings[id]=s;}for(const [f,n] of Object.entries(p.floorNames)){if(typeof n==='string'&&n.length<=40&&/^-?\d+$/.test(f))m.floorNames[f]=n;}return m;}
+export function decodeManagement(v:unknown):Management{const m=newManagement();if(!v||typeof v!=='object')throw Error('Data manajemen tidak valid');const p=v as Partial<Management>;if(p.version!==1||!p.settings||!p.floorNames||!Array.isArray(p.priority)||p.priority.length!==4||new Set(p.priority).size!==4||p.priority.some(x=>!PRIORITIES.includes(x))||typeof p.activity!=='number'||!Number.isInteger(p.activity)||p.activity<0||p.activity>100)throw Error('Data manajemen tidak valid');m.resources=p.resources;if(p.tutorial)m.tutorial=readTutorial(p.tutorial);m.priority=p.priority;m.activity=p.activity;for(const [id,s] of Object.entries(p.settings)){if(!s||![1,2,3].includes(s.level)||typeof s.off!=='boolean')throw Error('Level tidak valid');m.settings[id]=s;}for(const [f,n] of Object.entries(p.floorNames)){if(typeof n==='string'&&n.length<=40&&/^-?\d+$/.test(f))m.floorNames[f]=n;}return m;}

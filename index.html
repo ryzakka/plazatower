@@ -7,11 +7,14 @@
     <span><strong>Kaca L1</strong><small id="facadeMode">Rubanah tersembunyi</small></span>
     <span id="facadeSwitchState" aria-hidden="true">ON</span>
   </button>
-<details id="starterChecklist" class="starter-checklist" open hidden>
-  <summary><span>Bangun utilitas dasar</span><span id="starterProgress"></span></summary>
-  <ul id="starterSteps"></ul>
-  <button id="starterCrew" type="button" hidden>Tempatkan operator</button>
-</details>
+  <details id="starterChecklist" class="starter-checklist" open hidden>
+    <summary><span id="tutorialTitle">Selamat datang</span><span id="tutorialStep"></span></summary>
+    <div class="tutorial-body">
+      <p id="tutorialHint"></p>
+      <ul id="starterSteps"></ul>
+      <div id="tutorialActions" class="tutorial-actions"></div>
+    </div>
+  </details>
 </aside>
 <dialog id="transitUnlock" class="manage-dialog" aria-labelledby="transitUnlockTitle">
   <header class="dialog-head"><h2 id="transitUnlockTitle"></h2><button id="transitUnlockClose" type="button" aria-label="Tutup">×</button></header>

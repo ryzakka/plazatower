@@ -4,7 +4,7 @@ import {advanceLiveSales,closeLiveDistrict,DAY,newEconomy,prepareLiveDistrict,se
 import {BUS_TERMINAL,CITY_STOP,LARGE_TERMINAL,TICKET_OFFICE} from '../src/facilities';
 import {externalVisits,hasUpgrade,newManagement,roomKey,setting,simulate,toggle,upgrade} from '../src/management';
 import {advanceQueue,newQueue} from '../src/customer-queue';
-import {pavementWalker} from '../src/tower-transit';
+import {pavementWalker,roadTrip,roadVehicle} from '../src/tower-transit';
 import {command,createWorld} from '../src/world';
 
 function check(condition:unknown,label:string){
@@ -76,3 +76,10 @@ check(roomAt(player.game.building,-4,0)?.type===LARGE_TERMINAL,'online promotion
 
 const sidewalk=pavementWalker(-200,64,.5),door=pavementWalker(-200,64,.9),inside=pavementWalker(-200,64,1);
 check(sidewalk.y===16&&sidewalk.outside&&door.x===64&&door.pose==='back'&&!inside.outside&&inside.y===-9,'NPC walks along the sidewalk and crosses the door at a fixed x');
+
+const road=roadTrip(-1500,-250,3000,190);
+check(roadVehicle(road,road.arrival+1000).parked,'vehicle dwells at the stop for boarding');
+const midway=roadVehicle(road,road.departure+(road.end-road.departure)/2);
+check(midway.alpha===1&&midway.x>1000&&!midway.parked,'vehicle remains visible as it passes the tower');
+check(roadVehicle(road,road.end-250).x>2900&&roadVehicle(road,road.end-250).alpha<1,'vehicle fades at the far end of the road');
+check(roadVehicle(road,road.end).alpha===0&&roadVehicle(road,road.cycle).alpha===0,'route only wraps while the vehicle is invisible');

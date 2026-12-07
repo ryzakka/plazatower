@@ -57,7 +57,19 @@
  font-weight: 700;
 }
 .starter-checklist summary span + span { float: right; color: #4c674f; }
-.starter-checklist ul { list-style: none; margin: 0; padding: 0 .6rem .42rem; }
+.tutorial-body {
+ max-height: min(46dvh, 370px);
+ overflow: auto;
+ overscroll-behavior: contain;
+ scrollbar-width: thin;
+}
+.tutorial-body p {
+ margin: 0;
+ padding: .1rem .6rem .52rem;
+ font-size: .83rem;
+ line-height: 1.42;
+}
+.starter-checklist ul { list-style: none; margin: 0; padding: 0 .6rem; }
 .starter-checklist li { border-top: 1px solid #b997703e; }
 .starter-checklist li > :is(button,span) {
  width: 100%;
@@ -76,7 +88,22 @@
 }
 .starter-checklist .starter-mark { color: #7e674e; min-width: .85rem; text-align: center; }
 .starter-checklist [data-done="true"] .starter-mark { color: #206442; font-weight: 800; }
-#starterCrew { margin: 0 .6rem .55rem; min-height: 32px; font-size: .87rem; }
+.tutorial-actions {
+ display: flex;
+ flex-wrap: wrap;
+ align-items: center;
+ gap: .25rem .38rem;
+ padding: .22rem .6rem .5rem;
+}
+.tutorial-actions button { min-height: 34px; font-size: .82rem; box-shadow: none; }
+.tutorial-actions .tutorial-dismiss {
+ margin-inline-start: auto;
+ color: #684854;
+ border: 1px solid transparent;
+ background: none;
+ font-weight: 600;
+ text-decoration: underline;
+}
 .transit-unlock-body { padding: .4rem .95rem .8rem; }
 .transit-unlock-body .room-preview { image-rendering: pixelated; }
 .transit-unlock-body dl { margin-block: .55rem; }

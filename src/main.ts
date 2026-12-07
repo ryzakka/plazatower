@@ -16,6 +16,7 @@ import {DEFAULT_PLAYER} from './player-identity';
 import {atmosphere,applyAtmosphere,colorMix,hex} from './atmosphere';
 import {sampleEntryJourney} from './entry-motion';
 import {TowerFrontage,streetFleet} from './tower-transit';
+import {advanceTutorial,dismissTutorial,observeTutorial,readTutorial,tutorialStages,utilityTasks} from './tutorial';
 import {civilianNpc,dutyNpc,npcFrame,npcSeed,staffNpc,NPC_ASSET,NPC_FRAME_SIZE,NPC_TEXTURE} from './npc';
 import {IMMERSION_TEXTURES,repeatPositions,immersionPath} from './immersion';
 import {buildingShell,roofBanner,streetFacilityInset} from './building-shell';
@@ -89,7 +90,7 @@ if(visitor&&(!onlineMode()||onlineView()?.me?.status!=='active')){leaveVisitor()
 
 let statusTimer:ReturnType<typeof setTimeout>|undefined;
 function message(text:string,error=false){const status=$('status');status.textContent=text;status.hidden=!text;status.classList.toggle('error',error);clearTimeout(statusTimer);if(text)statusTimer=setTimeout(()=>{status.hidden=true;},error?5000:3200);recordNotice(text,error);if(error)playCue('error');}
-function save(){if(onlineMode())return true;try{if(blocked)return false;observeAchievements({game,management,economy},achievements);localStorage.setItem(STORE,JSON.stringify({version:4,game,management,economy,achievements}));saveWarning='';return true;}catch{message('Simpanan lokal gagal. Progres hanya berada dalam sesi ini.',true);return false;}}
+function save(){if(onlineMode())return true;try{if(blocked)return false;observeTutorial(b,management);observeAchievements({game,management,economy},achievements);localStorage.setItem(STORE,JSON.stringify({version:4,game,management,economy,achievements}));saveWarning='';return true;}catch{message('Simpanan lokal gagal. Progres hanya berada dalam sesi ini.',true);return false;}}
 function stats(){renderStarterChecklist();updateEconomyHud();updateLandShortcut();const ov=onlineView();$('cashStat').textContent=`L ${fmt(game.local)}`;$('workersStat').textContent=ov?`Pekerja ${ov.workers.available}/${ov.workers.capacity}`:`Pekerja ${availableWorkers(game)}/${RULES.localWorkers}`;refreshJobs();$('landCost').textContent=landQuote(game,Number($<HTMLInputElement>('landCount').value))===null?'—':`L ${fmt(landQuote(game,Number($<HTMLInputElement>('landCount').value))!)}`;$('landStat').textContent=`${b.land} / ${MAX_LAND} blok`;$('floorStat').textContent=`${new Set(b.cells.filter(c=>c.f>=0).map(c=>c.f)).size} lantai`;$('roomStat').textContent=`${b.rooms.filter(r=>!isFrontTransport(r.type)).length} ruang`;$<HTMLButtonElement>('expand').disabled=blocked||economy.bankrupt||game.local<0||b.land>=MAX_LAND;}
 type Mode='view'|'structure'|'room'|'remove';let mode:Mode='view';let selected='entry';let transportVisible=true,transportSelect=false;let focusRoom:Room|undefined;let choices:Room[]=[];let quickRemovalPending=false;
 let world:Tower|undefined;
@@ -111,14 +112,15 @@ glassToggle.onclick=()=>{if(!visitor)setGlassView(!glassOn);};
 const floorVisible=(f:number)=>!glassOn||!!visitor||f>=0;
 const roomLocation=(r:Room)=>transitWingRoom(r)?'Sayap kiri · L1':`${floorName(r.f)} · Blok ${r.x+1}`;
 
-const starterRooms=[
- {type:'entry',label:'Bangun lobi'},
- {type:ELECTRICAL,label:'Bangun ruang kelistrikan'},
- {type:'power',label:'Bangun genset'},
- {type:'water',label:'Bangun pompa'},
-] as const;
-let starterSignature='';
-function showStarterPlacement(type?:string){
+const tutorialCopy={
+ welcome:{title:'Selamat datang',hint:'Bangun menara pertamamu. Seret untuk menggeser kamera. Tombol L1 membawamu kembali ke lantai dasar.'},
+ utilities:{title:'Bangun utilitas dasar',hint:'Ketuk langkah yang belum dicentang. Ruang kelistrikan menyediakan operator untuk genset dan pompa.'},
+ business:{title:'Buka usaha pertama',hint:'Hunian mendatangkan pelanggan. Gunakan Pasar untuk melihat kebutuhan mereka, lalu pilih toko dari daftar Ruangan.'},
+ stock:{title:'Kelola stok',hint:'Stok awal bisa habis. Aktifkan gudang dan loading dock, lalu pesan barang di Kelola → Stok.'},
+ district:{title:'Jelajahi distrik',hint:'Lihat gedung tetangga dan Stasiun Induk di Distrik. Panduan lengkap tetap bisa dibuka kapan saja dari Pusat.'},
+} as const;
+let tutorialSignature='',tutorialPending=false;
+function showTutorialBuild(type?:string){
  if(visitor||blocked||economy.bankrupt)return;
  closeViewTools();
  setPanel(true);
@@ -131,35 +133,80 @@ function showStarterPlacement(type?:string){
 }
 function renderStarterChecklist(){
  const panel=$<HTMLDetailsElement>('starterChecklist');
- panel.hidden=blocked||economy.bankrupt||!!visitor||(onlineMode()&&onlineView()?.me?.status!=='active');
- if(panel.hidden)return;
- const rows=[
-  {type:undefined,label:'Bangun struktur L1',built:b.cells.filter(c=>c.f===0).length>=2},
-  ...starterRooms.map(row=>({...row,built:b.rooms.some(r=>r.type===row.type)})),
- ];
- const count=rows.filter(row=>row.built).length;
- const needsCrew=!!management.resources&&b.rooms.some(r=>isPlant(r)&&snapshot.rooms.get(roomKey(r))?.reason==='Butuh operator');
- const signature=JSON.stringify([rows.map(r=>r.built),needsCrew,onlineView()?.me?.id]);
- if(signature===starterSignature)return;
- starterSignature=signature;
- if(count===rows.length&&!needsCrew)panel.open=false;
- $('starterProgress').textContent=`${count}/${rows.length}`;
- const list=$('starterSteps');
- list.replaceChildren();
- for(const step of rows){
-  const li=document.createElement('li');
-  li.dataset.done=String(step.built);
-  const label=step.built?document.createElement('span'):document.createElement('button');
-  const marker=document.createElement('span');
-  marker.className='starter-mark';marker.textContent=step.built?'✓':'○';
-  marker.setAttribute('aria-label',step.built?'Selesai':'Belum dibangun');
-  label.append(marker,step.label);
-  if(label instanceof HTMLButtonElement){label.type='button';label.onclick=()=>showStarterPlacement(step.type);}
-  li.append(label);list.append(li);
+ if(!onlineMode()&&!visitor&&!blocked)observeTutorial(b,management);
+ const state=management.tutorial??readTutorial(undefined);
+ const stage=state.stage;
+ panel.hidden=stage==='done'||blocked||economy.bankrupt||!!visitor||(onlineMode()&&onlineView()?.me?.status!=='active');
+ if(panel.hidden||stage==='done')return;
+ const signature=JSON.stringify([state,onlineView()?.me?.id]);
+ if(signature===tutorialSignature)return;
+ tutorialSignature=signature;
+ $('tutorialTitle').textContent=tutorialCopy[stage].title;
+ $('tutorialHint').textContent=tutorialCopy[stage].hint;
+ $('tutorialStep').textContent=`${tutorialStages.indexOf(stage)+1}/${tutorialStages.length}`;
+ const checklist=$('starterSteps'),actions=$('tutorialActions');
+ checklist.replaceChildren();
+ actions.replaceChildren();
+ checklist.hidden=stage!=='utilities';
+ if(stage==='utilities')for(const task of utilityTasks){
+  const done=state.completed.includes(task.id),item=document.createElement('li');
+  item.dataset.done=String(done);
+  const label=done?document.createElement('span'):document.createElement('button');
+  const mark=el('span',done?'✓':'○','starter-mark');
+  mark.setAttribute('aria-label',done?'Selesai':'Belum selesai');
+  label.append(mark,task.label);
+  if(label instanceof HTMLButtonElement){
+   label.type='button';
+   label.onclick=()=>{
+    if(task.id!=='crew')showTutorialBuild(task.room);
+    else{
+     const hasUnstaffedGenerator=b.rooms.some(r=>r.type==='power'&&!management.resources?.crew[roomKey(r)]?.operator);
+     openManagement(hasUnstaffedGenerator?'power':'water');
+    }
+   };
+  }
+  item.append(label);checklist.append(item);
  }
- $('starterCrew').hidden=!needsCrew;
+ const option=(text:string,click:()=>void)=>{const button=action(text,click);button.className='secondary';actions.append(button);};
+ if(stage==='business')option('Lihat Pasar',()=>openEconomy('market'));
+ if(stage==='stock'){
+  const hasStock=b.rooms.some(r=>merchandise(r.type)||['storage','loading'].includes(facility(roomType(r.type)!)?.kind??''));
+  if(hasStock)option('Buka Kelola Stok',()=>{selectStockPage('orders');openManagement('stock');});
+  else option('Baca panduan stok',()=>openGuide('stock'));
+ }
+ if(stage==='district')option('Lihat Distrik',()=>changeScale('district'));
+ const move=async(skip=false,dismiss=false)=>{
+  if(tutorialPending||visitor||blocked||economy.bankrupt)return;
+  tutorialPending=true;
+  const controls=[...actions.querySelectorAll('button')];
+  controls.forEach(button=>button.disabled=true);
+  try{
+   if(onlineMode())await remote({action:'tutorial',stage,skip,dismiss});
+   else{
+    if(dismiss)dismissTutorial(management);
+    else{
+     const result=advanceTutorial(management,stage,skip);
+     if(!result.ok){message(result.reason,true);return;}
+    }
+    renderStarterChecklist();
+    save();
+   }
+   if(!document.querySelector('dialog[open]')){
+    if(panel.hidden)glassToggle.focus({preventScroll:true});
+    else if((management.tutorial?.stage??'welcome')!==stage)panel.querySelector('summary')?.focus({preventScroll:true});
+   }
+  }finally{
+   tutorialPending=false;
+   controls.forEach(button=>button.disabled=false);
+  }
+ };
+ const incomplete=stage==='utilities'&&state.completed.length<utilityTasks.length;
+ if(!incomplete)actions.append(action(stage==='welcome'?'Mulai':stage==='district'?'Selesai':'Lanjut',()=>void move()));
+ else option('Lewati tahap',()=>void move(true));
+ const dismiss=action('Tutup panduan',()=>void move(false,true));
+ dismiss.className='tutorial-dismiss';
+ actions.append(dismiss);
 }
-$('starterCrew').onclick=()=>openManagement('power');
 let visitor:PublicTower|undefined,visitorData:ReturnType<typeof visitorModel>|undefined,visitorFocus:Room|undefined,visitorSignature='';
 function visualState(){if(visitorData)return {...visitorData,economy:{nextAt:economy.nextAt,dayLengthMs:economy.dayLengthMs,bankrupt:false,report:visitorData.report},focusRoom:visitorFocus};return {b,management,snapshot,game,economy,focusRoom};}
 function npcReport(){return visitor?visitorData?.report:economy.liveDay?.report??economy.report;}
