@@ -44,7 +44,6 @@
 #app #layerTools select { max-width:none;width:100%; }
 #app .build-pages { display:flex!important; }
 #app.catalog-open #buildPane { padding-top:0; }
-#app .build-filters #subcategory:not([hidden]) { grid-column:1/-1; }
 #app #dailyRecapShortcut {
  position:absolute;z-index:8;inset:auto 8px calc(var(--open-bottom) + 103px) auto;
  max-width:calc(100% - 16px);min-height:36px;background:#faf0d2;color:#4d3640;border:1px solid #a78b63;padding:.35rem .6rem;
