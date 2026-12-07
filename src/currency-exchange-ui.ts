@@ -32,7 +32,7 @@ export function renderWallet(root:HTMLElement,localBalance:number,globalBalance:
  for(const [id,label,description,activate] of [
   ['exchange','Bursa mata uang','Konversi saldo lokal dan Global',actions.exchange],
   ['transfer','Transfer Lokal',actions.transferStatus,actions.transfer],
-  ['topUp','Top Up','Lihat paket isi saldo',actions.topUp],
+  ['topUp','Top Up Premium','Pratinjau paket Koin Premium',actions.topUp],
  ] as const){
   const control=node('button');
   control.type='button';
@@ -97,7 +97,7 @@ export function renderCurrencyExchange(root:HTMLElement,options:ExchangeOptions)
  const local=ownCurrency(),global=GLOBAL_CURRENCY;
  const page=node('div',undefined,'currency-exchange');
  const balances=wallets(options.localBalance,economy.global);
- const topUp=node('button','Lihat Top Up','currency-to-top-up');
+ const topUp=node('button','Lihat Top Up Premium','currency-to-top-up');
  topUp.type='button';topUp.onclick=options.topUp;
  const converter=node('section',undefined,'currency-converter');
  const heading=node('h3',undefined,'currency-exchange-heading');

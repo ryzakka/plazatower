@@ -1337,7 +1337,7 @@ function appendRoomEconomy(root:HTMLElement,r:Room){const t=roomType(r.type)!;co
 type EconomyPage='market'|'competition'|'finance'|'wallet'|'exchange'|'topUp';
 const economyTitles:Record<EconomyPage,string>={
  market:'Pasar',competition:'Persaingan usaha',finance:'Keuangan',
- wallet:'Dompet',exchange:'Bursa mata uang',topUp:'Top Up',
+ wallet:'Dompet',exchange:'Bursa mata uang',topUp:'Top Up Premium',
 };
 const economyDialog=$<HTMLDialogElement>('economyDialog');
 let economyPage:EconomyPage='market';
@@ -1393,7 +1393,7 @@ function renderEconomy(force=false){
  const samePage=economyDialog.dataset.page===economyPage;
  const focused=document.activeElement instanceof HTMLElement&&root.contains(document.activeElement)?document.activeElement:null;
  if(!force&&samePage&&root.dataset.currency===currency&&focused?.matches('input, select, textarea'))return;
- if(!force&&samePage&&economyPage==='topUp'&&root.dataset.balance===String(game.local)&&root.dataset.currency===currency)return;
+ if(!force&&samePage&&economyPage==='topUp')return;
  const exchangeInput=root.querySelector<HTMLInputElement>('.exchange-form input');
  if(exchangeInput)exchangeDraft={amount:exchangeInput.value,direction:root.querySelector<HTMLSelectElement>('.exchange-form select')?.value};
  const selectedPackage=root.querySelector<HTMLInputElement>('input[name=topUpAmount]:checked');
@@ -1407,7 +1407,6 @@ function renderEconomy(force=false){
  $('marketGuide').hidden=activeTab!=='market';
  footer.hidden=economyPage!=='topUp';
  root.dataset.currency=currency;
- root.dataset.balance=String(game.local);
  document.querySelectorAll<HTMLButtonElement>('[data-economy]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.economy===activeTab)));
  const view=onlineView(),online=onlineMode(),report=economy.report;
  if(economyPage==='finance'){
@@ -1416,7 +1415,7 @@ function renderEconomy(force=false){
  }
  root.replaceChildren();
  if(economyPage==='topUp'){
-  renderTopUp(root,footer,game.local,topUpPackage);
+  renderTopUp(root,footer,topUpPackage);
   return;
  }
  if(economyPage==='wallet'){

@@ -6,7 +6,7 @@ import {renderJourney,resetJourney} from './first-journey';
 import {mergeHistory} from './competitive-history';
 import {refreshServerNotices} from './interface-ui';
 import './final-release.css';
-import {avatar,editPlayerProfile,showPublicProfile} from './player-identity-ui';
+import {avatar,showOwnProfile,showPublicProfile} from './player-identity-ui';
 import {districtImage} from './immersion-ui';
 import {createClient} from '@supabase/supabase-js';
 import {RESEARCH,researchQuote,researchRequirement,starter,type Projection} from './world';
@@ -158,23 +158,82 @@ function stopLive(){enabled=false;setCurrencyDistrict();updateCampaignView(null)
 
 function finishHomeEntry(){if(!homeIntent||view?.me?.status!=='active')return;const intent=homeIntent;homeIntent=undefined;if(dialog().open)dialog().close();document.dispatchEvent(new CustomEvent('plaza:home-ready',{detail:{start:intent==='start'}}));}
 export async function homeAccountStatus():Promise<'signed-in'|'signed-out'|'unconfigured'|'unknown'>{if(!client)return 'unconfigured';try{const {data}=await client.auth.getSession();return data.session?'signed-in':'signed-out';}catch{return 'unknown';}}
-export async function openOnlineFromHome(intent:HomeIntent){if(authBusy||busy)return;homeIntent=intent;open();$('onlineBody').replaceChildren();status('Memeriksa sesi akun…');if(!client){render();status('Dunia online belum dikonfigurasi.');return;}authBusy=true;try{const {data}=await client.auth.getSession();if(data.session){if(intent==='start'||!enabled||!view)await enter();else{homeIntent=undefined;render();status('Akun tersambung.');}}else{if(enabled){stopLive();view=null;}renderLogin(intent==='signup'?'signup':'login');status('');}}catch{status('Sesi akun tidak dapat diperiksa. Coba kembali.');}finally{authBusy=false;}}
+export async function openOnlineFromHome(intent:HomeIntent){
+ if(authBusy||busy)return;
+ homeIntent=intent;
+ open();
+ $('onlineBody').replaceChildren();
+ status('Memeriksa sesi akun…');
+ if(!client){render();status('Dunia online belum dikonfigurasi.');return;}
+ authBusy=true;
+ try{
+  const {data}=await client.auth.getSession();
+  if(data.session){
+   if(intent==='login'){
+    homeIntent=undefined;
+    if(!enabled||!view)await enter();
+    else{render();status('Akun tersambung.');}
+    document.dispatchEvent(new Event('plaza:home-session'));
+   }else await enter();
+  }else{
+   if(enabled){stopLive();view=null;}
+   renderLogin(intent==='signup'?'signup':'login');
+   status('');
+  }
+ }catch{status('Sesi akun tidak dapat diperiksa. Coba kembali.');}
+ finally{authBusy=false;}
+}
 async function enter(){enabled=true;sessionStorage.setItem('plaza-online','yes');status('Menghubungkan ke server…');await remote({action:'snapshot'},true);render();startPolling();startLive();}
 function closeOnlineFromHome(){if(!$<HTMLDialogElement>('homeDialog').open)return false;if(busy||authBusy){status('Permintaan sedang berlangsung.');return true;}homeIntent=undefined;pendingService=undefined;resetJourney();if(view?.me?.status!=='active'){stopLive();view=null;sessionStorage.removeItem('plaza-online');}dialog().close();document.dispatchEvent(new Event('plaza:home-session'));return true;}
 
-function openPlayerProfile(){if(!enabled||!view){$('onlineOpen').click();return;}const p=view.me;editPlayerProfile(view.playerProfile,p?`${p.identity.name} · ${view.districts[p.district].name} · ${p.economy.report?.population??0} jiwa`:'Profil akun · belum bergabung ke distrik',data=>remote({action:'playerProfile',...data}));}
+function openPlayerProfile(){
+ const p=onlineView()?.me;
+ if(!enabled||!view){
+  showOwnProfile(undefined,'Gedung uji lokal','Mode uji lokal');
+  return;
+ }
+ const summary=p?`${view.districts[p.district].name} · Lahan ${p.slot+1} · ${fmt(p.economy.report?.population??0)} jiwa`:'Belum bergabung ke distrik';
+ showOwnProfile(view.playerProfile,p?.identity.name??'Akun Plaza Tower',summary,data=>remote({action:'playerProfile',...data},true));
+}
 function renderLogin(mode:'login'|'signup'='login',savedEmail=''){const root=$('onlineBody');root.classList.remove('journey-screen');root.classList.add('auth-screen');root.replaceChildren();const isSignup=mode==='signup';const logo=document.createElement('img');logo.className='login-brand';logo.src='/assets/icon/icon-texthorizontal.png';logo.alt='Plaza Tower';const title=node('h3',isSignup?'Buat akun baru':'Masuk ke akun');const email=input('email','Email'),password=input('password','Kata sandi (minimal 8 karakter)');email.value=savedEmail;password.minLength=8;email.autocomplete='email';password.autocomplete=isSignup?'new-password':'current-password';email.required=true;password.required=true;const form=node('form');form.className='title-auth-form';const emailLabel=node('label','Alamat email');emailLabel.append(email);const passwordLabel=node('label','Kata sandi');passwordLabel.append(password);form.append(emailLabel,passwordLabel);const submit=btn(isSignup?'Daftar akun':'Masuk',()=>{});submit.type='submit';const swap=btn(isSignup?'Sudah punya akun? Masuk':'Belum punya akun? Daftar',()=>{status('');renderLogin(isSignup?'login':'signup',email.value);});swap.type='button';form.append(submit,swap);form.onsubmit=async e=>{e.preventDefault();if(!client||authBusy)return;authBusy=true;submit.disabled=swap.disabled=true;try{const credentials={email:email.value.trim(),password:password.value};status(isSignup?'Mendaftarkan akun…':'Memeriksa akun…');const {error}=isSignup?await client.auth.signUp(credentials):await client.auth.signInWithPassword(credentials);if(error){status(error.message);return;}if(isSignup){const {data}=await client.auth.getSession();if(!data.session){renderLogin('login',credentials.email);status('Periksa email untuk konfirmasi akun, kemudian masuk kembali.');return;}}await enter();}catch{status('Tidak dapat terhubung. Coba kembali.');}finally{authBusy=false;submit.disabled=swap.disabled=false;}};root.append(logo,title,form,node('p',isSignup?'Gunakan email yang dapat Anda akses untuk konfirmasi.':'Progres akun online tersimpan di server. Mode uji lokal terpisah.'));}
 function render(){const root=$('onlineBody');root.classList.remove('auth-screen','journey-screen');root.replaceChildren();if(!configured){root.append(node('p','Supabase belum dikonfigurasi. Isi .env.local sesuai README-04.md, lalu mulai ulang Vite. Mode lokal tetap tersedia.'));return;}if(!view){if(enabled){root.append(node('p','Belum ada data server.'),btn('Coba sinkron ulang',()=>void remote({action:'snapshot'})),btn('Keluar akun',logout));}else renderLogin();return;}const p=view.me;
  if(!p){renderJourney(root,()=>view,async(op,profile)=>{if(!await remote({action:'playerProfile',...profile},true))return false;if($<HTMLDialogElement>('homeDialog').open)homeIntent='start';return remote(op);},logout);return;}
- resetJourney();root.append(btn('Ubah foto profil pemain',openPlayerProfile));
- if(p.status!=='active'){root.append(node('h3',p.status==='dormant'?'Gedung dorman':'Gedung bangkrut'),node('p',p.status==='dormant'?'Kembali selama masa pemulihan jika distrik masih memiliki slot.':'Mulai ulang dari nol untuk bergabung kembali.'));if(p.status==='dormant')root.append(btn('Pulihkan gedung',()=>void remote({action:'resume'})));root.append(btn('Lepas gedung dan mulai ulang',()=>{if(confirm('Seluruh progres gedung online akan hilang. Lanjut?'))void remote({action:'resign'});}),btn('Keluar akun',logout));return;}
- const districtLogo=districtImage('logo',p.district);districtLogo.classList.add('account-district-logo');root.append(districtLogo,node('h3',`${p.identity.emblem} ${p.identity.name}`),node('p',live?'Kanal Realtime tersambung · polling cadangan 30 detik':'Sinkronisasi berkala · 15 detik'),node('p',`${view.districts[p.district].name} · Lahan ${p.slot+1} · ${ownCurrency().code} ${fmt(p.game.local)} · G ${fmt(p.economy.global)}`),btn($<HTMLDialogElement>('homeDialog').open?'Kembali ke beranda':'Kembali ke gedung',()=>dialog().close()),btn('Segarkan data',()=>void remote({action:'snapshot'})));
- root.append(btn('Mengundurkan diri',()=>{if(confirm('Seluruh progres gedung online akan hilang secara permanen. Lanjut?'))void remote({action:'resign'}).then(ok=>{if(ok)location.reload();});}),btn('Keluar akun',logout));
+ resetJourney();
+ const profile=btn('Lihat profil saya',openPlayerProfile);
+ profile.id='accountProfile';
+ if(p.status!=='active'){
+  root.append(node('h3',p.status==='dormant'?'Gedung dorman':'Gedung bangkrut'),
+   node('p',p.status==='dormant'?'Kembali selama masa pemulihan jika distrik masih memiliki slot.':'Mulai ulang dari nol untuk bergabung kembali.'),profile);
+  if(p.status==='dormant')root.append(btn('Pulihkan gedung',()=>void remote({action:'resume'})));
+  root.append(btn('Lepas gedung dan mulai ulang',()=>{
+   if(confirm('Seluruh progres gedung online akan hilang. Lanjut?'))void remote({action:'resign'});
+  }),btn('Keluar akun',logout));
+  return;
+ }
+ const summary=node('section');
+ summary.className='online-account-summary';
+ const districtLogo=districtImage('logo',p.district);
+ districtLogo.classList.add('account-district-logo');
+ const details=node('div');
+ details.append(node('h3',p.identity.name),node('p',`${view.districts[p.district].name} · Lahan ${p.slot+1}`),
+  node('p',live?'Sinkronisasi langsung aktif.':'Sinkronisasi berkala aktif.'));
+ summary.append(districtLogo,details);
+ const actions=node('div');
+ actions.className='online-account-actions';
+ actions.append(profile,btn('Segarkan data',()=>void remote({action:'snapshot'})),btn('Keluar akun',logout));
+ const membership=node('details');
+ membership.className='online-account-membership';
+ membership.append(node('summary','Keanggotaan distrik'),
+  node('p','Mengundurkan diri akan menghapus progres gedung online secara permanen.'),
+  btn('Mengundurkan diri',()=>{
+   if(confirm('Seluruh progres gedung online akan hilang secara permanen. Lanjut?'))void remote({action:'resign'}).then(ok=>{if(ok)location.reload();});
+  }));
+ root.append(summary,actions,membership);
 }
 async function logout(){resetJourney();stopLive();if(client)await client.auth.signOut();sessionStorage.removeItem('plaza-online');location.reload();}
 document.addEventListener('visibilitychange',()=>{if(enabled&&!document.hidden){signalRefresh();chat?.acknowledge();}});
 window.setInterval(()=>updateProjectCountdowns(Date.now()),1000);
-export function initOnline(onView:(v:Projection)=>void,onMessage:(s:string,error?:boolean)=>void){apply=onView;notify=onMessage;$('homeProfile').onclick=openPlayerProfile;$('servicesOpen').onclick=()=>openService(servicePage==='transfer'?'research':servicePage);
+export function initOnline(onView:(v:Projection)=>void,onMessage:(s:string,error?:boolean)=>void){apply=onView;notify=onMessage;$('homeProfile').onclick=$('playerProfileAction').onclick=openPlayerProfile;$('servicesOpen').onclick=()=>openService(servicePage==='transfer'?'research':servicePage);
  const backToWallet=()=>{
   serviceDialog().close();
   walletDialog().querySelector<HTMLButtonElement>('[data-wallet-action="transfer"]')?.focus({preventScroll:true});

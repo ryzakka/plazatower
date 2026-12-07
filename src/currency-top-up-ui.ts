@@ -1,72 +1,67 @@
-import {formatCurrency,type Currency} from './currency';
-import {currencyIcon,moneyIcon,ownCurrency} from './currency-ui';
+import {moneyIcon} from './currency-ui';
 
 const packages=[
- {coins:1000,rupiah:3000},
- {coins:2000,rupiah:5000},
- {coins:5000,rupiah:8000},
- {coins:10000,rupiah:12500},
- {coins:50000,rupiah:50000},
- {coins:500000,rupiah:250000},
+ {coins:1000,rupiah:3000,art:'currency/premium/tier-1.webp'},
+ {coins:2000,rupiah:5000,art:'currency/premium/tier-2.webp'},
+ {coins:5000,rupiah:8000,art:'currency/premium/tier-3.webp'},
+ {coins:10000,rupiah:12500,art:'currency/premium/tier-4.webp'},
+ {coins:50000,rupiah:50000,art:'currency/premium/tier-5.webp'},
+ {coins:500000,rupiah:250000,art:'currency/premium/tier-6.webp'},
 ] as const;
 const rupiah=new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0});
-const money=(value:number)=>rupiah.format(value);
+const amount=new Intl.NumberFormat('id-ID');
+
 function element<K extends keyof HTMLElementTagNameMap>(tag:K,label?:string,className?:string){
  const node=document.createElement(tag);
  if(label)node.textContent=label;
  if(className)node.className=className;
  return node;
 }
-function packageArt(currency:Currency,index:number){
- return currency.art&&index>0?moneyIcon(`currency/top-up/${currency.art}/${index+1}.png`,'top-up-art'):currencyIcon(currency);
+
+function coinArt(path:string,className:string,size:number){
+ const image=moneyIcon(path,className);
+ image.width=size;
+ image.height=size;
+ return image;
 }
-function shine(currency:Currency){
- const sprite=element('span',undefined,'top-up-shine');
- sprite.setAttribute('aria-hidden','true');
- if(!currency.art||matchMedia('(prefers-reduced-motion: reduce)').matches)return sprite;
- sprite.style.backgroundImage=`url("${import.meta.env.BASE_URL}assets/currency/animation/${currency.art}-shine.png")`;
- sprite.animate(Array.from({length:12},(_,i)=>({backgroundPosition:`${-38*(i%4)}px ${-38*Math.floor(i/4)}px`})),{duration:1000,easing:'steps(1,end)'});
- return sprite;
-}
-export function renderTopUp(root:HTMLElement,footer:HTMLElement,balance:number,selectedAmount:number|undefined){
- const currency=ownCurrency();
+
+export function renderTopUp(root:HTMLElement,footer:HTMLElement,selectedAmount:number|undefined){
  const page=element('section',undefined,'top-up');
- const status=element('header',undefined,'top-up-status');
- const wallet=element('strong',formatCurrency(balance,currency));
- const balanceLabel=element('p');balanceLabel.className='top-up-balance';
- balanceLabel.append(currencyIcon(currency),`Saldo ${currency.name} `,wallet);
- status.append(balanceLabel);
  const list=element('fieldset',undefined,'top-up-packages');
- list.append(element('legend','Pilih paket mata uang lokal'));
+ list.append(element('legend','Pilih paket Koin Premium'));
  const cards=element('div',undefined,'top-up-grid');
  const selection=element('div',undefined,'top-up-selection');
  const selected=element('strong');
  selected.setAttribute('aria-live','polite');
  const button=element('button','Pembayaran belum tersedia');
- button.type='button';button.disabled=true;
+ button.type='button';
+ button.disabled=true;
  const summaryArt=element('span',undefined,'top-up-selection-art');
- summaryArt.append(moneyIcon('currency/finance/vault.png'));
  const summary=element('p',undefined,'top-up-summary');
  summary.append(summaryArt,selected);
  selection.append(summary,button);
- packages.forEach(({coins,rupiah},index)=>{
+
+ const initial=packages.find(pack=>pack.coins===selectedAmount)??packages[0];
+ for(const pack of packages){
+  const quantity=`${amount.format(pack.coins)} Koin Premium`;
+  const price=rupiah.format(pack.rupiah);
   const card=element('label',undefined,'top-up-package');
   const radio=element('input');
-  radio.type='radio';radio.name='topUpAmount';radio.value=String(coins);
-  const image=packageArt(currency,index);image.classList.add('top-up-art');image.width=48;image.height=48;
-  const select=(animate:boolean)=>{
-   selected.textContent=`${formatCurrency(coins,currency)} · ${money(rupiah)}`;
-   summaryArt.replaceChildren(moneyIcon('currency/finance/vault.png'));
-   if(animate)summaryArt.append(shine(currency));
-  };
-  radio.checked=coins===(selectedAmount??packages[0].coins);
-  radio.onchange=()=>select(true);
-  if(radio.checked)select(false);
-  card.append(radio,image,element('strong',formatCurrency(coins,currency)),element('span',money(rupiah)));
+  radio.type='radio';
+  radio.name='topUpAmount';
+  radio.value=String(pack.coins);
+  function select(){
+   selected.textContent=`${quantity} · ${price}`;
+   summaryArt.replaceChildren(coinArt(pack.art,'top-up-summary-coin',32));
+  }
+  radio.checked=pack===initial;
+  radio.onchange=select;
+  if(radio.checked)select();
+  card.append(radio,coinArt(pack.art,'top-up-art',68),element('strong',quantity),element('span',price));
   cards.append(card);
- });
+ }
  list.append(cards);
- page.append(status,list);
+ page.append(list);
  footer.replaceChildren(selection);
  root.append(page);
 }

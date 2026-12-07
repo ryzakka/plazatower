@@ -43,6 +43,13 @@
  padding-inline:.5rem;
  background-image:none!important;
 }
+#app #economyDialog .dialog-head > #economyBack {
+ flex:0 0 auto;
+ width:max-content;
+ font-size:.85rem;
+ white-space:nowrap;
+}
+#app #economyDialog .dialog-head > #economyTitle { overflow-wrap:anywhere; }
 #app :is(#economyDialog,#serviceDialog,#playerMenu,#statisticsDialog,#manage) :is(.dialog-head,.resource-top) > button {
  min-height:44px;
 }
@@ -112,10 +119,6 @@
  border:1px solid #a98c66;
 }
 #app .top-up-package:has(:focus-visible) { outline:2px solid #513448;outline-offset:2px; }
-#app #economyDialog .top-up-status {
- padding:0;
- border:0;
-}
 #app #economyBody,#app #serviceBody { overflow-wrap:anywhere; }
 #app #demolitionTools { margin-block:.35rem; }
 #app .build-pages button { min-width:0;min-height:44px;padding-inline:.35rem; }
