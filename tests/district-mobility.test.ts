@@ -1,4 +1,4 @@
-import {DEFAULT_MOBILITY,readMobilityPolicy,splitVisits,mobilityRecorder,keepMobility,visibleMobility} from '../src/district-mobility';
+import {DEFAULT_MOBILITY,readMobilityPolicy,splitVisits,filterMobilityRoutes,mobilityRecorder,keepMobility,visibleMobility} from '../src/district-mobility';
 import {newGame} from '../src/construction';
 import {addRoom,addStructure} from '../src/building';
 import {newManagement} from '../src/management';
@@ -25,3 +25,18 @@ for(let i=1;i<=30;i++){const at=now+i*DAY,off=settleDistrict(a,at,undefined,fals
 ok(cross,'cross tower trips arise from real district activity');ok(true,'30 days, exact per-group sale volume and money, jobs and unchanged economy');
 const w=createWorld(now);w.openDistricts=[0,1];for(const [id,d,kind] of [['A',0,'home'],['B',1,'mixed'],['C',0,'business']] as const){ok(command(w,id,{action:'join',district:d,slot:id==='C'?1:0,name:'Tower '+id,color:'#b57c78',emblem:'☀'},now).ok,'join '+id);const {game,management,economy}=layout(id,kind);Object.assign(w.members.find(p=>p.id===id)!,{game,management,economy});}
 ok(!advanceWorld(w,now+DAY),'world tick');ok(!!w.districts[0].mobility?.length,'world history stored');ok(projection(w,'A',now+DAY).mobility.every(day=>day.routes.every(r=>r.from!=='B'&&r.to!=='B')),'cross district projection isolation');ok(projection(w,'unknown',now+DAY).mobility.length===0,'unregistered player no mobility');w.mobilityPolicy={...DEFAULT_MOBILITY,enabled:false};ok(projection(w,'A',now+DAY).mobility.length===0,'feature flag hides mobility');const old=JSON.stringify(w.districts[0].mobility);advanceWorld(w,now+2*DAY);ok(JSON.stringify(w.districts[0].mobility)===old,'disabled flag stops new records');
+
+const rooms=mobilityRecorder([{id:'A',population:12,budgets:[1,0,0]},{id:'B',population:2,budgets:[0,0,0]}],now);
+rooms.work('B',{type:'grocery',f:0,x:4},3,['A','A','A']);
+rooms.work('B',{type:'drink',f:1,x:2},2,['A','A']);
+rooms.sale('B','daily',{type:'grocery',f:0,x:4},10,4,0);
+rooms.sale('B','daily',{type:'grocery',f:1,x:4},7,5,0);
+rooms.sale('A','food',{type:'drink',f:0,x:6},3,3,0);
+const routes=rooms.finish().routes;
+const work=filterMobilityRoutes(routes,{tower:'B',direction:'incoming',activity:'work'});
+ok(work.length===1&&work[0].count===5&&work[0].estimatedWork===undefined&&work[0].destinations?.length===2,'incoming work combines exact employee origins with room counts');
+const shopping=filterMobilityRoutes(routes,{tower:'A',direction:'outgoing',activity:'shopping',category:'daily'});
+ok(shopping.length===1&&shopping[0].destinations?.reduce((n,r)=>n+r.count,0)===17&&shopping[0].destinations?.reduce((n,r)=>n+r.value,0)===75,'outgoing shopping filters by category and conserves per-room counts and sales');
+ok(filterMobilityRoutes(routes,{tower:null,direction:'internal',activity:'shopping'}).every(r=>r.from===r.to),'district internal view omits cross-building routes');
+ok(filterMobilityRoutes(routes,{tower:null,direction:'cross',activity:'shopping'}).length===1,'district cross-building view omits internal transactions');
+ok(visibleMobility([{at:now,routes:[{...shopping[0],destinations:undefined}]}],new Set(['A','B']),now,7)[0].routes[0].count===17,'older summary-only routes remain readable');

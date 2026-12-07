@@ -9,3 +9,57 @@
 /* A selected NPC stays visible alongside the street, including on small screens. */
 #app .traffic-info:not([hidden]){position:fixed;right:12px;bottom:calc(var(--open-bottom,48px) + 10px);width:min(350px,calc(100vw - 24px));max-height:42dvh;overflow:auto;box-sizing:border-box;padding:9px 12px;z-index:12;background:#fff0d6f5;border:1px solid #aa936a;border-radius:5px;box-shadow:0 3px 12px #263c3b42;color:#473f30}
 @media(max-width:700px){#app .traffic-info:not([hidden]){right:6px;bottom:calc(var(--open-bottom,48px) + 6px);width:min(330px,calc(100vw - 12px));max-height:34dvh;font-size:11px;padding:7px 9px}}
+
+#app .traffic-panel[hidden] { display:none; }
+#app .traffic-panel:not([data-mode=normal]) {
+ display:grid;gap:.7rem;padding:clamp(.65rem,2vw,1rem);
+}
+#app .traffic-panel :is(h2,h3,h4) { margin:0; }
+#app .traffic-panel h2 { font-size:1.1rem; }
+#app .traffic-panel h3 { font-size:.96rem; }
+#app .traffic-panel h4 { font-size:.87rem; }
+#app .traffic-filters { display:flex;align-items:center;flex-wrap:wrap;gap:.5rem; }
+#app .traffic-filter-buttons { display:flex;flex-wrap:wrap;gap:.2rem; }
+#app .traffic-filter-buttons button {
+ display:inline-flex;align-items:center;min-height:36px;padding:.3rem .65rem;box-shadow:none;
+ color:#56472e;background:#fff1d3;border:1px solid #c7b18b;border-radius:5px;font-size:.8rem;
+}
+#app .traffic-filter-buttons button[aria-pressed=true] { background:#5d7650;color:#fff7df;border-color:#475e3e; }
+#app .traffic-filters select { min-height:36px; }
+#app .traffic-trend,#app .traffic-route-side,#app .traffic-info {
+ background:#fff4dc;border:1px solid #c9b28b;border-radius:7px;padding:.6rem;
+}
+#app .traffic-chart { display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.25rem;margin-top:.5rem; }
+#app .traffic-chart .traffic-day {
+ display:grid;justify-items:center;gap:.15rem;align-items:end;min-width:0;padding:.2rem .04rem;box-shadow:none;
+ border:1px solid transparent;border-radius:4px;background:#f6e8ca;color:#56472e;font-size:clamp(.59rem,1.8vw,.8rem);
+ overflow-wrap:anywhere;
+}
+#app .traffic-chart .traffic-day[aria-pressed=true] { background:#e5ead3;border-color:#839773; }
+#app .traffic-day-track { display:flex;align-items:end;width:min(44px,75%);height:38px;background:#e8dbba;border-radius:3px;overflow:hidden; }
+#app .traffic-day-track>span { display:block;width:100%;background:#688357; }
+#app .traffic-result { display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:.65rem; }
+#app .traffic-result .traffic-route-list { max-height:17rem; }
+#app .traffic-route-list .traffic-route {
+ display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.65rem;min-height:42px;
+ border-radius:4px;padding:.4rem .5rem;
+ background:linear-gradient(90deg,#e5e8d0 var(--route-progress),#fff3d8 var(--route-progress));
+}
+#app .traffic-route-list .traffic-route[aria-pressed=true] { border-color:#577451;outline:1px solid #577451;outline-offset:-2px; }
+#app .traffic-route :is(strong,small) { display:block;overflow-wrap:anywhere; }
+#app .traffic-panel:not([data-mode=normal]) .traffic-info:not([hidden]) { position:static;width:auto;max-height:none;box-shadow:none;font-size:inherit; }
+#app .traffic-info-actions { flex-wrap:wrap; }
+#app .traffic-info-actions button { min-height:36px; }
+#app .traffic-destinations { list-style:none;margin:.35rem 0 .6rem;padding:0; }
+#app .traffic-destinations li { display:grid;gap:.12rem;border-bottom:1px solid #d9c4a3;padding:.35rem 0; }
+#app [data-slot].traffic-highlight { box-shadow:inset 0 0 0 3px #f4d17d; background:#f2d47b42; }
+@media(min-width:800px) {
+ #app .traffic-panel.has-route .traffic-result { grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); }
+}
+@media(max-width:700px) {
+ #app .traffic-filters select { font-size:16px; }
+ #app .traffic-info-actions button,#app .traffic-filter-buttons button { min-height:40px; }
+}
+@media(max-width:700px) {
+ #app .traffic-panel,#app .traffic-info,#app .district-strip { scroll-margin-block:3rem .6rem; }
+}
