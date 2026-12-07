@@ -13,6 +13,7 @@ type Controls={
  view:PeopleView;viewer:string;online:boolean;editable:boolean;
  locate:(building:string,room:Room|string)=>void;
  edit:(room:Room,action:string,resident?:string)=>Promise<boolean>;
+ openFlows?:()=>void;
  operations:{label:string;status:string;room:Room}[];
 };
 let page:Page='residents',shopKey='',focusUnit='',scope='';
@@ -135,6 +136,7 @@ function renderDistrict(root:HTMLElement,c:Controls){
   list.append(entry);
  }
  root.append(list);
+ if(c.openFlows)root.append(button('Lihat Arus NPC',c.openFlows));
 }
 function chooseResident(c:Controls,shop:Shop){
  popup('Pilih pegawai',(body,close)=>{

@@ -1,9 +1,10 @@
-import {DEFAULT_MOBILITY,type MobilityDay,type MobilityRoute,type MobilityPolicy,type MobilityGroup} from './district-mobility';
+import {DEFAULT_MOBILITY,filterMobilityRoutes,type MobilityDirection,type MobilityFilter,type MobilityRoom,type MobilityDay,type MobilityRoute,type MobilityPolicy,type MobilityGroup} from './district-mobility';
 import {roomType} from './catalog';
 import {profile,DAY} from './economy';
 import {hourAt} from './life';
 import type {PublicTower} from './competition';
 import {floorName} from './building';
+import {residentName,type PeopleView} from './people';
 import {civilianNpc,npcBackgroundPosition,npcSeed,staffNpc} from './npc';
 import './district-traffic.css';
 
@@ -13,7 +14,12 @@ const fmt=(n:number)=>n.toLocaleString('id-ID');
 const make=<K extends keyof HTMLElementTagNameMap>(tag:K,cls='',text='')=>{const e=document.createElement(tag);e.className=cls;e.textContent=text;return e;};
 const btn=(text:string,action:()=>void,cls='')=>{const b=make('button',cls,text);b.type='button';b.onclick=action;return b;};
 const key=(r:MobilityRoute)=>JSON.stringify([r.from,r.to,r.group]);
-let preference:{scope:string;mode:Mode;day:number|null;tower:string;selected:string|null;expanded:boolean;follow:boolean}={scope:'',mode:'normal',day:null,tower:'',selected:null,expanded:false,follow:false};
+function freshPreferences(scope:string,own:string,mode:Mode='normal'){
+ return {scope,mode,day:null as number|null,tower:own,selected:null as string|null,follow:false,
+  activity:'work' as MobilityFilter['activity'],direction:'incoming' as MobilityDirection,category:undefined as MobilityFilter['category']};
+}
+let preference=freshPreferences('','');
+export function focusDistrictFlows(scope:string,own:string){preference=freshPreferences(scope,own,'flow');}
 export function sampleRoutes(routes:MobilityRoute[],limit:number):MobilityRoute[]{
  const cross=routes.filter(r=>r.from!==r.to&&r.count>0);if(!cross.length||limit<=0)return [];
  const sorted=[...cross].sort((a,b)=>b.count-a.count||key(a).localeCompare(key(b)));const selected=sorted.slice(0,limit),samples=[...selected],shown=selected.map(()=>1);
@@ -21,36 +27,252 @@ export function sampleRoutes(routes:MobilityRoute[],limit:number):MobilityRoute[
  while(samples.length<limit){let best=-1,score=-1;for(let i=0;i<selected.length;i++){if(shown[i]>=selected[i].count)continue;const w=Math.sqrt(selected[i].count)/(shown[i]+1);if(w>score){best=i;score=w;}}if(best<0)break;shown[best]++;samples.push(selected[best]);}return samples;
 }
 interface Point{x:number;y:number}
-interface TrafficInput{root:HTMLElement;scene:HTMLElement;street:HTMLElement;strip:HTMLElement;tools:HTMLElement;spriteSize:number;towers:PublicTower[];history:MobilityDay[];policy?:MobilityPolicy;own:string;scope:string;now:number;nextAt?:number;dayLengthMs?:number;door:(t:PublicTower)=>Point|null;inspect:(t:PublicTower)=>void;online:boolean}
+interface TrafficInput{root:HTMLElement;scene:HTMLElement;street:HTMLElement;strip:HTMLElement;tools:HTMLElement;spriteSize:number;towers:PublicTower[];history:MobilityDay[];policy?:MobilityPolicy;own:string;scope:string;now:number;nextAt?:number;dayLengthMs?:number;door:(t:PublicTower)=>Point|null;inspect:(t:PublicTower)=>void;online:boolean;people?:PeopleView}
 export function mountDistrictTraffic(input:TrafficInput){
  const {root,scene,street,strip,tools,spriteSize,towers,history,own,scope,door,inspect,online}=input,policy=input.policy??DEFAULT_MOBILITY;
- if(preference.scope!==scope)preference={scope,mode:'normal',day:null,tower:own,selected:null,expanded:false,follow:false};
- const pref=preference;const towerMap=new Map(towers.map(t=>[t.id,t]));if(!towerMap.has(pref.tower))pref.tower=own;
- const controls=make('div','traffic-tools');const panel=make('section','traffic-panel');const layer=make('div','traffic-layer');scene.append(layer);tools.append(controls);root.append(panel);
+ if(preference.scope!==scope)preference=freshPreferences(scope,own);
+ const pref=preference;const towerMap=new Map(towers.map(t=>[t.id,t]));if(pref.tower&&!towerMap.has(pref.tower)){pref.tower=own;pref.direction='incoming';}
+ const controls=make('div','traffic-tools');const panel=make('section','traffic-panel');panel.id='districtTrafficPanel';const layer=make('div','traffic-layer');scene.append(layer);tools.append(controls);root.append(panel);
  const activeHistory=policy.enabled?history:[];
  controls.hidden=!online||!policy.enabled;
  const current=activeHistory.at(-1);let day=activeHistory.find(d=>d.at===pref.day)??current;const modeButtons:HTMLButtonElement[]=[];
- const select=make('select','traffic-select');select.setAttribute('aria-label','Periode mobilitas');if(current){for(const d of [...activeHistory].reverse()){const opt=make('option','',''+(d===current?'Hari virtual terakhir':`${Math.round((current.at-d.at)/DAY)} hari virtual lalu`));opt.value=String(d.at);select.append(opt);}select.value=String(day!.at);select.onchange=()=>{pref.day=Number(select.value)===current.at?null:Number(select.value);day=activeHistory.find(d=>d.at===Number(select.value));pref.selected=null;pref.follow=false;render();};}else{const o=make('option','','Belum ada data');select.append(o);select.disabled=true;}
- const modes=make('div','traffic-modes');for(const [id,label] of [['normal','Normal'],['flow','Arus NPC'],['economy','Arus ekonomi']] as [Mode,string][]){const b=btn(label,()=>{pref.mode=id;render();});modeButtons.push(b);modes.append(b);}controls.append(modes,select);
+ const select=make('select','traffic-select');
+ select.setAttribute('aria-label','Periode mobilitas');select.dataset.trafficFilter='period';
+ for(const d of [...activeHistory].reverse()){
+  const option=make('option','',d===current?'Hari virtual terakhir':`H-${Math.round((current!.at-d.at)/DAY)+1}`);
+  option.value=String(d.at);select.append(option);
+ }
+ if(day)select.value=String(day.at);
+ select.onchange=()=>selectDay(Number(select.value));
+ const modes=make('div','traffic-modes');
+ for(const [id,label] of [['normal','Normal'],['flow','Arus NPC'],['economy','Arus ekonomi']] as [Mode,string][]){
+  const b=btn(label,()=>{
+   if(pref.mode!==id){pref.mode=id;resetSelection();render();}
+   if(id!=='normal')panel.scrollIntoView({block:'nearest'});
+  });
+  if(id!=='normal')b.setAttribute('aria-controls',panel.id);
+  modeButtons.push(b);modes.append(b);
+ }
+ controls.append(modes,select);
  let svg:SVGSVGElement|null=null;let agents:{route:MobilityRoute;el:HTMLButtonElement;sprite:HTMLElement;index:number;character:number;point:Point|null;phase:string}[]=[];let raf=0;let disposed=false;let info:HTMLElement|null=null;let tracking:HTMLButtonElement|null=null;const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
  const positions=new Map<string,Point>();let layoutWidth=0,layoutHeight=0;const measure=()=>{positions.clear();for(const t of towers){const p=door(t);if(p)positions.set(t.id,p);}layoutWidth=scene.clientWidth;layoutHeight=scene.clientHeight;};const point=(r:MobilityRoute,side:'from'|'to')=>positions.get(r[side])??null;
  const valid=(r:MobilityRoute)=>{const t=towerMap.get(r.to);return !!t&&!!towerMap.get(r.from)&&t.rooms.some(x=>x.active&&x.type===r.sample.type&&x.f===r.sample.f&&x.x===r.sample.x);};
  const currentRoutes=()=>day?.routes.filter(r=>towerMap.has(r.from)&&towerMap.has(r.to))??[];
- const setSelected=(r:MobilityRoute)=>{pref.selected=key(r);pref.follow=false;updateSelection();drawRoutes();};
- const updateSelection=()=>{const r=currentRoutes().find(r=>key(r)===pref.selected);if(!info)return;info.replaceChildren();if(!r){info.hidden=true;tracking=null;return;}info.hidden=false;const from=towerMap.get(r.from)!,to=towerMap.get(r.to)!;const g=groups[r.group];const head=make('div','traffic-info-head');head.append(make('strong','',`${g.icon} ${g.name}`),btn('×',()=>{pref.selected=null;pref.follow=false;updateSelection();drawRoutes();},'traffic-close'));info.append(head,make('p','traffic-route-name',`${from.identity.name} → ${to.identity.name}`),make('small','',`Contoh tujuan: ${roomType(r.sample.type)?.name??r.sample.type} · ${floorName(r.sample.f)}`),make('p','',`${fmt(r.count)} ${r.group==='work'?'penempatan kerja':'transaksi'}${r.group==='work'?'':` · L ${fmt(r.value)} omzet`}`));const actions=make('div','traffic-info-actions');tracking=btn(pref.follow?'Berhenti mengikuti':'Ikuti NPC',()=>{pref.follow=!pref.follow;tracking!.textContent=pref.follow?'Berhenti mengikuti':'Ikuti NPC';});tracking.disabled=reduced||day!==current||r.from===r.to||!valid(r)||!agents.some(a=>key(a.route)===key(r));actions.append(tracking,btn('Lihat tujuan',()=>inspect(to)));info.append(actions,make('small','traffic-muted','Asal diatribusikan dari anggaran/tenaga kerja. NPC adalah perwakilan, bukan individu tersimpan.'));};
- function drawRoutes(){svg?.remove();svg=null;if(pref.mode==='normal'&&!pref.selected)return;const ns='http://www.w3.org/2000/svg';svg=document.createElementNS(ns,'svg');svg.classList.add('traffic-lines');svg.setAttribute('aria-hidden','true');const routes=currentRoutes().filter(r=>r.from!==r.to&&point(r,'from')&&point(r,'to')&&(pref.mode!=='economy'||r.value>0));const chosen=routes.find(r=>key(r)===pref.selected);const ranked=[...routes].sort((a,b)=>(pref.mode==='economy'?b.value-a.value:b.count-a.count)).slice(0,12);const show=pref.mode==='normal'?(chosen?[chosen]:[]):chosen&&!ranked.includes(chosen)?[...ranked.slice(0,11),chosen]:ranked;const streetY=street.offsetTop;show.forEach((r,i)=>{const a=point(r,'from')!,b=point(r,'to')!,y=streetY+9+i%4*7,g=groups[r.group];const selected=key(r)===pref.selected;const path=document.createElementNS(ns,'path');path.setAttribute('d',`M${a.x} ${a.y} V${y} H${b.x} V${b.y}`);path.setAttribute('stroke',g.color);path.setAttribute('stroke-width',selected?'3':'1.7');path.setAttribute('stroke-dasharray',selected?'':'5 4');path.setAttribute('opacity',selected?'1':'.72');path.setAttribute('fill','none');svg!.append(path);const arrow=document.createElementNS(ns,'path');const mid=(a.x+b.x)/2,dir=Math.sign(b.x-a.x)||1;arrow.setAttribute('d',`M${mid-5*dir} ${y-4} L${mid+4*dir} ${y} L${mid-5*dir} ${y+4} Z`);arrow.setAttribute('fill',g.color);svg!.append(arrow);const t=document.createElementNS(ns,'text');t.setAttribute('x',String(mid));t.setAttribute('y',String(y-5));t.setAttribute('text-anchor','middle');t.setAttribute('fill','#fff7e2');t.setAttribute('stroke','#343b3b');t.setAttribute('stroke-width','2');t.setAttribute('paint-order','stroke');t.textContent=pref.mode==='economy'?`L ${fmt(r.value)}`:fmt(r.count);svg!.append(t);});layer.prepend(svg);}
+ const filter=():MobilityFilter=>({
+  tower:pref.tower||null,direction:pref.direction,activity:pref.mode==='economy'?'shopping':pref.activity,
+  category:pref.mode==='economy'||pref.activity==='shopping'?pref.category:undefined,
+ });
+ const filteredRoutes=()=>pref.mode==='normal'?currentRoutes():filterMobilityRoutes(currentRoutes(),filter());
+ const count=(routes:MobilityRoute[])=>routes.reduce((n,r)=>n+r.count,0);
+ const unit=(group:MobilityGroup)=>group==='work'?'pegawai':'kunjungan';
+ const routeName=(r:MobilityRoute)=>`${towerMap.get(r.from)!.identity.name} → ${towerMap.get(r.to)!.identity.name}`;
+ const roomName=(r:MobilityRoom)=>`${roomType(r.type)?.name??r.type} · ${floorName(r.f)} · Blok ${r.x+1}`;
+ const findNames=(r:MobilityRoute,room:MobilityRoom)=>r.group==='work'&&r.to===own
+  ?(input.people?.shops.find(s=>s.room.x===room.x&&s.room.f===room.f&&s.room.type===room.type)?.staff??[])
+   .filter(p=>p.building===r.from).map(p=>residentName(p.id))
+  :[];
+ const showOnMap=(r:MobilityRoute,side?:'from'|'to')=>{
+  const a=point(r,'from'),b=point(r,'to');
+  if(a&&b&&!side&&Math.abs(a.x-b.x)<=strip.clientWidth*.78){
+   strip.scrollLeft=(a.x+b.x-strip.clientWidth)/2;
+  }else{
+   const tower=towerMap.get(side==='from'?r.from:r.to);
+   const plot=tower&&scene.querySelector<HTMLElement>(`[data-slot="${tower.slot}"]`);
+   if(plot)strip.scrollLeft=plot.offsetLeft+(plot.offsetWidth-strip.clientWidth)/2;
+  }
+  strip.scrollIntoView({block:'nearest'});
+ };
+ const setSelected=(r:MobilityRoute)=>{
+  pref.selected=key(r);pref.follow=false;
+  updateSelection();drawRoutes();
+  if(pref.mode!=='normal'&&info&&!info.hidden)info.scrollIntoView({block:'nearest'});
+ };
+ const updateSelection=()=>{
+  const r=currentRoutes().find(r=>key(r)===pref.selected);
+  for(const control of panel.querySelectorAll<HTMLButtonElement>('[data-traffic-route]'))
+   control.setAttribute('aria-pressed',String(control.dataset.trafficRoute===pref.selected));
+  for(const plot of scene.querySelectorAll<HTMLElement>('[data-slot]')){
+   const from=r&&towerMap.get(r.from),to=r&&towerMap.get(r.to);
+   plot.classList.toggle('traffic-highlight',!!(from&&String(from.slot)===plot.dataset.slot||to&&String(to.slot)===plot.dataset.slot));
+  }
+  if(!info)return;
+  info.replaceChildren();
+  if(!r){info.hidden=true;tracking=null;panel.classList.remove('has-route');return;}
+  info.hidden=false;panel.hidden=false;panel.classList.add('has-route');
+  const to=towerMap.get(r.to)!;
+  const g=groups[r.group],head=make('div','traffic-info-head');
+  const close=btn('×',()=>{pref.selected=null;pref.follow=false;updateSelection();drawRoutes();if(pref.mode==='normal')panel.hidden=true;},'traffic-close');
+  close.setAttribute('aria-label','Tutup rincian rute');
+  head.append(make('strong','',`${g.icon} ${g.name}`),close);
+  info.append(head,make('h3','traffic-route-name',routeName(r)),
+   make('p','',`${fmt(r.count)} ${unit(r.group)}${r.group==='work'?'':` · L ${fmt(r.value)} omzet`}`));
+  const actions=make('div','traffic-info-actions');
+  actions.append(btn('Lihat rute di peta',()=>showOnMap(r)));
+  if(r.from!==r.to)actions.append(btn('Ke asal',()=>showOnMap(r,'from')),btn('Ke tujuan',()=>showOnMap(r,'to')));
+  tracking=btn(pref.follow?'Berhenti mengikuti':'Ikuti NPC',()=>{
+   pref.follow=!pref.follow;tracking!.textContent=pref.follow?'Berhenti mengikuti':'Ikuti NPC';
+   if(pref.follow)showOnMap(r,'from');
+  });
+  tracking.disabled=reduced||day!==current||r.from===r.to||!valid(r)||!agents.some(a=>key(a.route)===key(r));
+  if(!tracking.disabled)actions.append(tracking);
+  actions.append(btn('Buka gedung tujuan',()=>inspect(to)));info.append(actions);
+  if(r.destinations?.length){
+   const heading=make('h4','',r.group==='work'?'Tempat kerja':'Tujuan belanja');
+   const rooms=make('ul','traffic-destinations');
+   for(const dest of r.destinations){
+    const row=make('li');
+    row.append(make('strong','',roomName(dest.room)),make('span','',`${fmt(dest.count)} ${unit(r.group)}${r.group==='work'?'':` · L ${fmt(dest.value)}`}`));
+    rooms.append(row);
+   }
+   info.append(heading,rooms);
+  }else{
+   info.append(make('p','traffic-muted',`Riwayat ini menyimpan contoh tujuan ${roomName(r.sample)}. Rincian per toko tersedia untuk hari yang dicatat setelah pembaruan.`));
+  }
+  const currentStaff=r.group==='work'&&r.to===own?input.people?.shops.flatMap(s=>{
+   const names=findNames(r,s.room);
+   return names.length?[{room:s.room,names}]:[];
+  }):undefined;
+  if(currentStaff?.length){
+   const list=make('ul','traffic-destinations');
+   for(const {room,names} of currentStaff){
+    const row=make('li');row.append(make('strong','',roomName(room)),make('span','',names.join(', ')));list.append(row);
+   }
+   info.append(make('h4','','Pegawai saat ini di gedung sendiri'),list);
+  }
+  const note=r.group==='work'?(r.destinations?(r.estimatedWork?`${fmt(r.estimatedWork)} asal pegawai diperkirakan.`:'Dihitung dari penempatan kerja pada hari itu.'):'Asal pegawai pada riwayat ini mungkin diperkirakan.')
+   :'Kunjungan dihitung dari transaksi. Asal gedung diperkirakan dari pola belanja distrik.';
+  info.append(make('small','traffic-muted',note));
+ };
+ function drawRoutes(){svg?.remove();svg=null;if(pref.mode==='normal'&&!pref.selected)return;const ns='http://www.w3.org/2000/svg';svg=document.createElementNS(ns,'svg');svg.classList.add('traffic-lines');svg.setAttribute('aria-hidden','true');const routes=filteredRoutes().filter(r=>r.from!==r.to&&point(r,'from')&&point(r,'to')&&(pref.mode!=='economy'||r.value>0));const chosen=routes.find(r=>key(r)===pref.selected);const ranked=[...routes].sort((a,b)=>(pref.mode==='economy'?b.value-a.value:b.count-a.count)).slice(0,12);const show=pref.mode==='normal'?(chosen?[chosen]:[]):chosen&&!ranked.includes(chosen)?[...ranked.slice(0,11),chosen]:ranked;const streetY=street.offsetTop;show.forEach((r,i)=>{const a=point(r,'from')!,b=point(r,'to')!,y=streetY+9+i%4*7,g=groups[r.group];const selected=key(r)===pref.selected;const path=document.createElementNS(ns,'path');path.setAttribute('d',`M${a.x} ${a.y} V${y} H${b.x} V${b.y}`);path.setAttribute('stroke',g.color);path.setAttribute('stroke-width',selected?'3':'1.7');path.setAttribute('stroke-dasharray',selected?'':'5 4');path.setAttribute('opacity',selected?'1':'.72');path.setAttribute('fill','none');svg!.append(path);const arrow=document.createElementNS(ns,'path');const mid=(a.x+b.x)/2,dir=Math.sign(b.x-a.x)||1;arrow.setAttribute('d',`M${mid-5*dir} ${y-4} L${mid+4*dir} ${y} L${mid-5*dir} ${y+4} Z`);arrow.setAttribute('fill',g.color);svg!.append(arrow);const t=document.createElementNS(ns,'text');t.setAttribute('x',String(mid));t.setAttribute('y',String(y-5));t.setAttribute('text-anchor','middle');t.setAttribute('fill','#fff7e2');t.setAttribute('stroke','#343b3b');t.setAttribute('stroke-width','2');t.setAttribute('paint-order','stroke');t.textContent=pref.mode==='economy'?`L ${fmt(r.value)}`:fmt(r.count);svg!.append(t);});layer.prepend(svg);}
  function animate(){if(disposed||!strip.isConnected||strip.closest<HTMLElement>('#worldOverlay')?.hidden){disposed=true;return;}if(document.hidden){raf=requestAnimationFrame(animate);return;}if(scene.clientWidth!==layoutWidth||scene.clientHeight!==layoutHeight){measure();drawRoutes();}const now=Date.now();const hour=input.nextAt?hourAt(input.nextAt,now,input.dayLengthMs??DAY):((now%DAY)+DAY)%DAY/DAY*24;const sec=now/1000;const streetY=street.offsetTop;let tracked=false;for(const a of agents){const from=point(a.route,'from'),to=point(a.route,'to');if(!from||!to){a.el.style.visibility='hidden';continue;}const room=roomType(a.route.sample.type);if(!room){a.el.style.visibility='hidden';continue;}const p=profile(room),duration=Math.max(3,Math.min(19,Math.abs(to.x-from.x)/40+2)),lane=streetY+(9+(a.index%3)*4)*spriteSize/32;const cycle=2*duration+8+((a.index*17)%11);let elapsed=((sec+a.index*13.37)%cycle+cycle)%cycle;const opening=(hour-p.start+24)%24;let allowed=opening<p.hours;let returning=false;
  if(a.route.group==='work'){const toStart=((hour-p.start+24+1)%24);const toEnd=((hour-(p.start+p.hours)+24+1)%24);allowed=toStart<2.1||toEnd<2.1;returning=toEnd<2.1&&!(toStart<2.1);elapsed=((sec+a.index*13.37)%(duration+5)+(duration+5))%(duration+5);if(elapsed>=duration)allowed=false;}else if(!allowed&&opening<p.hours+1){allowed=true;elapsed=duration+8+((a.index*17)%11)+elapsed%(duration);}
  if(!allowed){a.el.style.visibility='hidden';continue;}const wait=8+((a.index*17)%11);if(a.route.group!=='work'){if(elapsed>=duration&&elapsed<duration+wait){a.el.style.visibility='hidden';continue;}returning=elapsed>=duration+wait;if(returning)elapsed-=duration+wait;}
  const start=returning?to:from,end=returning?from:to;const t=Math.max(0,Math.min(1,elapsed/duration));let x:number,y:number;const f=.15;if(t<f){x=start.x;y=start.y+(lane-start.y)*t/f;}else if(t>1-f){x=end.x;y=lane+(end.y-lane)*(t-1+f)/f;}else{x=start.x+(end.x-start.x)*(t-f)/(1-2*f);y=lane;}
  a.point={x,y};const newPhase=returning?'Pulang':'Berangkat';const changed=a.phase!==newPhase||!a.el.hasAttribute('aria-label');a.phase=newPhase;a.el.style.visibility='visible';a.el.style.transform=`translate(${Math.round(x-spriteSize/2)}px,${Math.round(y-spriteSize)}px)`;a.sprite.style.backgroundPosition=npcBackgroundPosition(a.character,end.x<start.x?'left':'right',spriteSize,Math.floor(sec*7));if(changed)a.el.setAttribute('aria-label',`${a.phase} · ${groups[a.route.group].name} · ${towerMap.get(returning?a.route.from:a.route.to)?.identity.name}`);const selected=key(a.route)===pref.selected;a.el.classList.toggle('traffic-selected',selected);if(pref.follow&&selected&&!tracked){tracked=true;strip.scrollLeft=Math.max(0,x-strip.clientWidth/2);}}
  raf=requestAnimationFrame(animate);}
- function render(){cancelAnimationFrame(raf);measure();disposed=false;layer.replaceChildren();svg=null;agents=[];modeButtons.forEach((b,i)=>b.setAttribute('aria-pressed',String(['normal','flow','economy'][i]===pref.mode)));panel.replaceChildren();if(!online||!policy.enabled||!day){panel.append(make('p','traffic-empty',!online?'Mobilitas antargedung tersedia dalam distrik online.':!policy.enabled?'Mobilitas dinonaktifkan pengelola.':'Menunggu penyelesaian hari virtual berikutnya untuk mencatat perjalanan.'));return;}
- const routes=currentRoutes();const sample=day===current?sampleRoutes(routes.filter(r=>valid(r)&&!!point(r,'from')&&!!point(r,'to')),Math.min(40,Math.ceil(Math.min(24,Math.sqrt(routes.reduce((n,r)=>n+(r.from!==r.to?r.count:0),0))*2)*policy.density))):[];
+ function resetSelection(){pref.selected=null;pref.follow=false;}
+ function selectDay(at:number,focus=false){
+  if(!current)return;
+  pref.day=at===current.at?null:at;
+  day=activeHistory.find(d=>d.at===at)??current;
+  select.value=String(day.at);
+  resetSelection();render();
+  if(focus)panel.querySelector<HTMLElement>(`[data-traffic-filter="day-${at}"]`)?.focus({preventScroll:true});
+ }
+ function updateFilters(action:()=>void,id:string){
+  action();resetSelection();render();
+  [...panel.querySelectorAll<HTMLElement>('[data-traffic-filter]')].find(e=>e.dataset.trafficFilter===id)?.focus({preventScroll:true});
+ }
+ function dashboard(routes:MobilityRoute[]){
+  const f=filter();
+  const controls=make('div','traffic-filters');
+  const scopeSelect=make('select','traffic-select');
+  scopeSelect.setAttribute('aria-label','Cakupan arus NPC');scopeSelect.dataset.trafficFilter='scope';
+  const option=(text:string,id:string)=>{const o=make('option','',text);o.value=id;return o;};
+  for(const t of towers)scopeSelect.append(option(t.id===own?`${t.identity.name} · Gedung saya`:t.identity.name,t.id));
+  scopeSelect.append(option('Seluruh distrik',''));scopeSelect.value=pref.tower;
+  scopeSelect.onchange=()=>updateFilters(()=>{
+   pref.tower=scopeSelect.value;pref.direction=pref.tower?'incoming':'cross';
+  },'scope');
+  const toggles=<T extends string>(name:string,choices:ReadonlyArray<readonly [T,string]>,value:T,apply:(id:T)=>void)=>{
+   const bar=make('div','traffic-filter-buttons');bar.setAttribute('role','group');bar.setAttribute('aria-label',name);
+   for(const [id,label] of choices){
+    const control=btn(label,()=>updateFilters(()=>apply(id),id));
+    control.dataset.trafficFilter=id;control.setAttribute('aria-pressed',String(id===value));bar.append(control);
+   }
+   return bar;
+  };
+  const directions:ReadonlyArray<readonly [MobilityDirection,string]>=pref.tower
+   ?[['incoming','Masuk'],['outgoing','Keluar'],['internal','Internal'],['all','Semua']]
+   :[['cross','Antargedung'],['internal','Internal'],['all','Semua']];
+  controls.append(scopeSelect,toggles('Arah perjalanan',directions,pref.direction,id=>{pref.direction=id;}));
+  if(pref.mode!=='economy')controls.append(toggles('Tujuan perjalanan',[['work','Kerja'],['shopping','Belanja']] as const,
+   pref.activity,id=>{pref.activity=id;}));
+  if(f.activity==='shopping'){
+   const category=make('select','traffic-select');
+   category.setAttribute('aria-label','Kategori kunjungan');category.dataset.trafficFilter='category';
+   category.append(option('Semua kategori',''));
+   for(const [code,g] of Object.entries(groups))if(code!=='work')category.append(option(g.name,code));
+   category.value=pref.category??'';
+   category.onchange=()=>updateFilters(()=>{pref.category=(category.value||undefined) as MobilityFilter['category'];},'category');
+   controls.append(category);
+  }
+  panel.append(make('h2','',pref.mode==='economy'?'Arus ekonomi':'Arus NPC'),controls);
+  const metrics=make('div','traffic-metrics');
+  const grouping=filterMobilityRoutes(currentRoutes(),{...f,direction:'all'});
+  const measure=(rows:MobilityRoute[])=>pref.mode==='economy'?rows.reduce((n,r)=>n+r.value,0):count(rows);
+  const format=(n:number)=>pref.mode==='economy'?`L ${fmt(n)}`:fmt(n);
+  for(const [direction,caption] of directions.filter(([d])=>d!=='all')){
+   const metric=make('div');
+   metric.append(make('small','',caption),make('strong','',format(measure(filterMobilityRoutes(grouping,{...f,direction})))));
+   metrics.append(metric);
+  }
+  panel.append(metrics);
+  const dailyLabel=f.activity==='work'?'pegawai':'kunjungan';
+  const trend=make('section','traffic-trend');
+  trend.append(make('h3','','Tren 7 hari'));
+  const chart=make('div','traffic-chart');
+  const byDay=new Map(activeHistory.map(d=>[Math.round((current!.at-d.at)/DAY),d]));
+  const points=Array.from({length:7},(_,i)=>{
+   const offset=6-i,point=byDay.get(offset);
+   const applicable=point?.routes.filter(r=>towerMap.has(r.from)&&towerMap.has(r.to));
+   return {offset,point,value:applicable?measure(filterMobilityRoutes(applicable,f)):null};
+  });
+  const max=Math.max(1,...points.map(p=>p.value??0));
+  for(const {offset,point,value} of points){
+   const short=offset===0?'H-1':`H-${offset+1}`;
+   const control=btn('',()=>{if(point)selectDay(point.at,true);},'traffic-day');
+   control.disabled=!point;
+   const name=offset===0?'Hari virtual terakhir':`${offset+1} hari sebelum hari berjalan`;
+   control.setAttribute('aria-label',value===null?`${name} · belum ada data`:`${name} · ${format(value)}${pref.mode==='economy'?'':` ${dailyLabel}`}`);
+   control.setAttribute('aria-pressed',String(!!point&&point.at===day?.at));
+   if(point)control.dataset.trafficFilter='day-'+point.at;
+   const track=make('span','traffic-day-track');
+   if(value!==null){const fill=make('span');fill.style.height=`${Math.max(value?5:0,value/max*100)}%`;track.append(fill);}
+   control.append(make('strong','',value===null?'—':format(value)),track,make('small','',short));
+   chart.append(control);
+  }
+  trend.append(chart);
+  panel.append(trend);
+  const body=make('div','traffic-result');
+  const listSide=make('section','traffic-route-side');
+  listSide.append(make('h3','',`Rute · ${format(measure(routes))}${pref.mode==='economy'?'':` ${dailyLabel}`}`));
+  const list=make('div','traffic-route-list');
+  const ranked=[...routes].sort((a,b)=>measure([b])-measure([a])||routeName(a).localeCompare(routeName(b),'id-ID'));
+  const largest=Math.max(1,ranked[0]?measure([ranked[0]]):1);
+  for(const r of ranked){
+   const item=btn('',()=>setSelected(r),'traffic-route');
+   item.dataset.trafficRoute=key(r);
+   item.style.setProperty('--route-progress',measure([r])/largest*100+'%');
+   const text=make('span');
+   text.append(make('strong','',routeName(r)),make('small','',groups[r.group].name));
+   item.append(text,make('strong','',pref.mode==='economy'?format(r.value):`${fmt(r.count)} ${unit(r.group)}`));
+   list.append(item);
+  }
+  if(!ranked.length)list.append(make('p','traffic-empty','Belum ada rute pada pilihan ini.'));
+  listSide.append(list);body.append(listSide,info!);panel.append(body);
+ }
+
+ function render(){
+ cancelAnimationFrame(raf);measure();disposed=false;layer.replaceChildren();svg=null;agents=[];
+ modeButtons.forEach((b,i)=>b.setAttribute('aria-pressed',String(['normal','flow','economy'][i]===pref.mode)));
+ select.hidden=pref.mode==='normal'||!day;
+ panel.dataset.mode=pref.mode;
+ panel.replaceChildren();
+ panel.hidden=!online||!policy.enabled||pref.mode==='normal'&&!pref.selected;
+ if(!online||!policy.enabled||!day){
+  if(!panel.hidden)panel.append(make('h2','','Arus NPC'),make('p','traffic-empty','Menunggu penyelesaian hari virtual berikutnya untuk mencatat perjalanan.'));
+  return;
+ }
+ const routes=filteredRoutes();const sample=day===current?sampleRoutes(routes.filter(r=>valid(r)&&!!point(r,'from')&&!!point(r,'to')),Math.min(40,Math.ceil(Math.min(24,Math.sqrt(routes.reduce((n,r)=>n+(r.from!==r.to?r.count:0),0))*2)*policy.density))):[];
  for(const [index,route] of sample.entries()){const el=btn('',()=>setSelected(route),'traffic-agent');el.style.visibility=reduced?'visible':'hidden';el.style.setProperty('--traffic-color',groups[route.group].color);el.style.setProperty('--traffic-sprite-size',spriteSize+'px');
  const sprite=make('span','traffic-sprite'),bubble=make('span','traffic-bubble',groups[route.group].icon);el.append(sprite,bubble);layer.append(el);const type=roomType(route.sample.type);const character=route.group==='work'&&type?staffNpc(type,npcSeed(route.sample)+index):civilianNpc(index);agents.push({route,el,sprite,index,character,point:null,phase:'Berangkat'});if(reduced){const a=point(route,'from')!,b=point(route,'to')!;el.style.transform=`translate(${Math.round((a.x+b.x)/2-spriteSize/2)}px,${street.offsetTop+12+index%3*3-spriteSize}px)`;sprite.style.backgroundPosition=npcBackgroundPosition(character,'front',spriteSize);el.setAttribute('aria-label',groups[route.group].name);}}
  if(pref.selected&&!routes.some(r=>key(r)===pref.selected)){pref.selected=null;pref.follow=false;}if(day!==current)pref.follow=false;
- const details=make('details','traffic-stats');details.open=pref.expanded;details.ontoggle=()=>{pref.expanded=details.open;};const summary=make('summary','','Mobilitas gedung');details.append(summary);const towerSelect=make('select','traffic-select');towerSelect.setAttribute('aria-label','Gedung untuk statistik mobilitas');for(const t of towers){const o=make('option','',t.identity.name);o.value=t.id;towerSelect.append(o);}towerSelect.value=pref.tower;towerSelect.onchange=()=>{pref.tower=towerSelect.value;pref.expanded=true;render();};details.append(towerSelect);const ownRoutes=routes.filter(r=>r.from===pref.tower||r.to===pref.tower);const incoming=ownRoutes.filter(r=>r.to===pref.tower&&r.from!==r.to),outgoing=ownRoutes.filter(r=>r.from===pref.tower&&r.from!==r.to),internal=ownRoutes.filter(r=>r.from===r.to);const count=(rs:MobilityRoute[])=>rs.reduce((n,r)=>n+r.count,0);const metrics=make('div','traffic-metrics');for(const [label,n] of [['Masuk',count(incoming)],['Keluar',count(outgoing)],['Internal',count(internal)]] as [string,number][]){const metric=make('div');metric.append(make('small','',label),make('strong','',fmt(n)));metrics.append(metric);}details.append(metrics,make('small','traffic-muted','Transaksi dan penempatan kerja, bukan jumlah orang unik. Nilai ekonomi adalah omzet, bukan laba.'));const list=make('div','traffic-route-list');for(const r of [...ownRoutes].sort((a,b)=>b.count-a.count)){const b=btn(`${groups[r.group].icon} ${towerMap.get(r.from)!.identity.name} → ${towerMap.get(r.to)!.identity.name} · ${groups[r.group].name} · ${fmt(r.count)}${r.value?` · L ${fmt(r.value)}`:''}`,()=>setSelected(r),'traffic-route');list.append(b);}if(!ownRoutes.length)list.append(make('p','','Belum ada kunjungan tercatat.'));details.append(list);panel.append(details);info=make('div','traffic-info');panel.prepend(info);updateSelection();drawRoutes();if(!reduced&&sample.length)raf=requestAnimationFrame(animate);
+ info=make('section','traffic-info');info.setAttribute('aria-label','Rincian rute');
+ if(pref.mode!=='normal')dashboard(routes);
+ else panel.append(info);
+ updateSelection();drawRoutes();
+ if(!reduced&&sample.length)raf=requestAnimationFrame(animate);
  }
  requestAnimationFrame(()=>{if(strip.isConnected)render();});
 }

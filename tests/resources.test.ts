@@ -3,7 +3,7 @@ import {newGame} from '../src/construction';
 import {DAY,newEconomy,prepareLiveDistrict,advance,advanceLiveSales,closeLiveDistrict,settleDay} from '../src/economy';
 import {decodeManagement,newManagement,roomKey,simulate,toggle} from '../src/management';
 import {
- advanceResources,autoRepairOn,BURNER,conditionOf,DELIVERY_MS,DEPOT,ELECTRICAL,enableResources,finishRepairs,repairOf,repairQuote,techniciansBusy,
+ advanceResources,autoRepairOn,BURNER,combinedInventory,conditionOf,DELIVERY_MS,DEPOT,ELECTRICAL,enableResources,finishRepairs,inventoryWarehouses,repairOf,repairQuote,techniciansBusy,
  RECYCLED_PRICE,RECYCLER,reserveLeft,resourceCommand,resourceLayout,sellFromStock,settleResources,shipmentCargo,shipmentQuantity,shopStockDetail,starterLeft,stockOrderPlan,
 } from '../src/resources';
 import {advanceWorld,command,createWorld} from '../src/world';
@@ -223,3 +223,30 @@ state.orders=[{id:999,sku:'pisang',quantity:2,cost:3,arrives:now+DELIVERY_MS}];
 check(detail().items.some(item=>item.sku==='pisang'&&item.incoming===2&&item.available===0),'incoming stock is visible without counting toward available goods');
 const onlineInventory=owner.management.resources!.inventory[warehouseKey]={apel:3};
 check(command(world,'owner',{action:'discardStock',key:warehouseKey,sku:'apel',quantity:1,expectedCount:3},now+1).ok&&onlineInventory.apel===2,'online world dispatch persists confirmed discard');
+
+check(addRoom(b,'toko1_gudang',5,1).ok,'place a second warehouse for internal transfers');
+const second=roomAt(b,5,1)!,secondKey=roomKey(second);
+const warehouses=()=>inventoryWarehouses(b,m,snapshot());
+const merged=()=>combinedInventory(warehouses());
+state.inventory[warehouseKey]={apel:3,beras:2};
+state.inventory[secondKey]={apel:7,beras:1};
+const transferFree=()=>warehouses().find(w=>w.key===warehouseKey)!.free;
+const move=(quantity:number,expectedCount=7,expectedFree=transferFree(),from=secondKey,to=warehouseKey)=>
+ edit({action:'moveStock',from,to,sku:'apel',quantity,expectedCount,expectedFree});
+toggle(m,second);
+check(merged().find(x=>x.sku==='apel')?.total===10&&merged().find(x=>x.sku==='apel')?.active===3,'combine a product across active and inactive warehouses');
+check(!move(2,6).ok&&!move(2,7,transferFree()-1).ok&&!move(8).ok&&!move(2,7,transferFree(),secondKey,secondKey).ok,'reject outdated quotes and invalid transfers without removing stock');
+check(!move(1,3,72,warehouseKey,secondKey).ok,'a warehouse must be active to receive a transfer');
+const unchangedBalance=game.local,unchangedOrders=JSON.stringify(state.orders);
+check(move(4).ok&&state.inventory[warehouseKey].apel===7&&state.inventory[secondKey].apel===3,'move available goods out of an accessible inactive warehouse');
+check(game.local===unchangedBalance&&JSON.stringify(state.orders)===unchangedOrders&&merged().find(x=>x.sku==='apel')?.total===10,'moves conserve stock without a purchase or truck');
+check(!move(4).ok,'reject a repeated transfer using the previous quote');
+check(move(3,3).ok&&!Object.hasOwn(state.inventory[secondKey],'apel'),'moving all stock removes the empty source item');
+state.inventory[secondKey].apel=5;
+state.inventory[warehouseKey].beras=warehouses().find(w=>w.key===warehouseKey)!.capacity-11;
+check(transferFree()===1&&!move(2,5).ok&&state.inventory[secondKey].apel===5,'physical capacity reserves space used by other products');
+const blockedAccess=snapshot();
+blockedAccess.access.clear();
+check(!resourceCommand(game,m,blockedAccess,{action:'moveStock',from:secondKey,to:warehouseKey,sku:'apel',quantity:1,expectedCount:5,expectedFree:1},now).ok,'cannot move from an inaccessible inactive warehouse');
+owner.game=structuredClone(game);owner.management=structuredClone(m);
+check(command(world,'owner',{action:'moveStock',from:secondKey,to:warehouseKey,sku:'apel',quantity:1,expectedCount:5,expectedFree:1},now+1).ok&&owner.management.resources!.inventory[warehouseKey].apel===11,'online world dispatch stores the atomic move');

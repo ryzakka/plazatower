@@ -137,13 +137,42 @@ export function starterLeft(m:Management,r:Room){
  return m.resources!.starter[resourceKey(r)]??originalStock(r);
 }
 
-export type ResourceSnapshot={rooms:Map<string,RoomStatus>};
+export type ResourceSnapshot={rooms:Map<string,RoomStatus>;access?:ReadonlySet<string>};
 export const roomActive=(s:ResourceSnapshot,r:Room)=>s.rooms.get(resourceKey(r))?.active===true;
+function storageCapacity(m:Management,room:Room){
+ const support=facility(roomType(room.type)!);
+ return support?.kind==='storage'?warehouseCapacity(facilityUnits(support,level(m,room))):undefined;
+}
+export function inventoryWarehouses(b:Building,m:Management,s:ResourceSnapshot){
+ const access=s.access??accessCells(b,r=>!m.settings[resourceKey(r)]?.off);
+ return b.rooms.flatMap(room=>{
+  const capacity=storageCapacity(m,room);
+  if(capacity===undefined)return [];
+  const key=resourceKey(room);
+  const stock=m.resources?.inventory[key]??{};
+  const used=total(stock);
+  const active=roomActive(s,room);
+  return [{room,key,stock,used,capacity,free:Math.max(0,capacity-used),active,accessible:active||access.has(cellKey(room.x,room.f))}];
+ }).sort((a,b)=>a.room.f-b.room.f||a.room.x-b.room.x);
+}
+export type InventoryWarehouse=ReturnType<typeof inventoryWarehouses>[number];
+export function combinedInventory(warehouses:InventoryWarehouse[]){
+ const items=new Map<string,{sku:string;total:number;active:number;locations:{warehouse:InventoryWarehouse;count:number}[]}>();
+ for(const warehouse of warehouses)for(const [sku,count] of Object.entries(warehouse.stock)){
+  if(count<=0)continue;
+  const item=items.get(sku)??{sku,total:0,active:0,locations:[]};
+  item.total+=count;
+  if(warehouse.active)item.active+=count;
+  item.locations.push({warehouse,count});
+  items.set(sku,item);
+ }
+ return [...items.values()];
+}
 export function resourceLayout(b:Building,m:Management,s:ResourceSnapshot){
  const online=b.rooms.filter(r=>roomActive(s,r));
  const storage=online.flatMap(r=>{
-  const f=facility(roomType(r.type)!);
-  return f?.kind==='storage'?[{key:resourceKey(r),capacity:warehouseCapacity(facilityUnits(f,level(m,r)))}]:[];
+  const capacity=storageCapacity(m,r);
+  return capacity===undefined?[]:[{key:resourceKey(r),capacity}];
  });
  const docks=online.filter(r=>r.type==='util_loading_dock');
  const wasteCapacity=online.filter(r=>r.type===DEPOT).reduce((n,r)=>n+80*level(m,r),0);
@@ -465,6 +494,20 @@ export function resourceCommand(g:Game,m:Management,s:ResourceSnapshot,op:Record
   const r=b.rooms.find(r=>resourceKey(r)===op.key), {from,to}=op;
   if(!r||!['clean','security'].includes(r.type)||typeof from!=='number'||typeof to!=='number'||![from,to].every(n=>Number.isInteger(n)&&n>=MIN_FLOOR&&n<=MAX_FLOOR&&b.cells.some(c=>c.f===n))||from>to)return invalid('Pilih rentang lantai gedung yang valid.');
   state.patrols[resourceKey(r)]={from,to};
+ }else if(op.action==='moveStock'){
+  const {from,to,sku,quantity,expectedCount,expectedFree}=op;
+  if(typeof sku!=='string'||sku==='__proto__'||typeof quantity!=='number'||!Number.isSafeInteger(quantity)||quantity<1||from===to)
+   return invalid('Pilih gudang asal, tujuan, dan jumlah yang valid.');
+  const warehouses=inventoryWarehouses(b,m,s);
+  const source=warehouses.find(w=>w.key===from),destination=warehouses.find(w=>w.key===to);
+  if(!source?.accessible||!destination?.active)return invalid('Gudang asal harus terjangkau dan gudang tujuan harus aktif.');
+  const count=Object.hasOwn(source.stock,sku)?source.stock[sku]:0;
+  if(count!==expectedCount||destination.free!==expectedFree||quantity>count||quantity>destination.free)
+   return invalid(`Stok atau kapasitas berubah. Asal memiliki ${count} unit dan tujuan punya ${destination.free} ruang kosong.`);
+  const stock=state.inventory[destination.key]??={};
+  stock[sku]=(Object.hasOwn(stock,sku)?stock[sku]:0)+quantity;
+  if(quantity===count)delete source.stock[sku];
+  else source.stock[sku]=count-quantity;
  }else if(op.action==='discardStock'){
   const warehouse=b.rooms.find(room=>resourceKey(room)===op.key);
   if(!warehouse||facility(roomType(warehouse.type)!)?.kind!=='storage')return invalid('Gudang tidak ditemukan.');
@@ -508,4 +551,4 @@ export function resourceCommand(g:Game,m:Management,s:ResourceSnapshot,op:Record
  }else return invalid('Perintah sumber daya tidak dikenal.');
  return {ok:true};
 }
-export const RESOURCE_ACTIONS=['assignCrew','assignPatrol','orderStock','orderAllStock','discardStock','cancelStock','haulWaste','sellRecycled','repairUnit','setAutoRepair'];
+export const RESOURCE_ACTIONS=['assignCrew','assignPatrol','orderStock','orderAllStock','moveStock','discardStock','cancelStock','haulWaste','sellRecycled','repairUnit','setAutoRepair'];

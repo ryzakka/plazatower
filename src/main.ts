@@ -4,7 +4,7 @@ import {economyTile,renderMarketOverview} from './market-overview-ui';
 import {buildingEffects,managementTab,type GameIcon} from './building-ui';
 import {openGuide,roomEffect} from './player-guide';
 import './player-guide.css';
-import {canRepair,conditionOf,crewCapacity,isPlant,REPAIR_WARNING,repairOf,repairQuote,techniciansBusy,enableResources,reserveLeft,merchandise,resourceLayout,starterLeft,resourceCommand,ELECTRICAL} from './resources';
+import {canRepair,conditionOf,crewCapacity,isPlant,REPAIR_WARNING,repairOf,repairQuote,techniciansBusy,enableResources,inventoryWarehouses,reserveLeft,merchandise,resourceLayout,starterLeft,resourceCommand,ELECTRICAL} from './resources';
 import {automaticRepairAction,maintenanceStatus,operatorAction,repairAction,renderResources,renderManagedStock,selectStockPage} from './resources-ui';
 import {initBuildResize} from './build-panel';
 import './resources.css';
@@ -36,7 +36,7 @@ import {ACHIEVEMENTS,observeAchievements,claimAchievement,decodeAchievements,typ
 import {initPolish,renderAchievements} from './polish';
 import {hourAt,phase,openAt,routeFinder,routeLegKind} from './life';
 import {journey,sampleJourney,doorMotion,roomVisualEvents,type Journey} from './tower-motion';
-import {initWorldview,changeScale,viewScale,refreshWorld,openDistrictStation,findVisitableTower,setMallLike} from './worldview';
+import {initWorldview,changeScale,viewScale,refreshWorld,openDistrictStation,openDistrictFlows,findVisitableTower,setMallLike} from './worldview';
 import {type PublicTower} from './competition';
 import type {Cell} from './building';
 import {initOnline,onlineMode,onlineView,remote,openService} from './online';
@@ -819,8 +819,9 @@ function openStockOrder(sku:string){
  openManagement('stock');
  $('manageBody').querySelector('.resource-order-entry')?.scrollIntoView({block:'nearest'});
 }
+const latestWarehouses=()=>inventoryWarehouses(b,management,snapshot);
 function renderRoomSupply(root:HTMLElement,r:Room){if(management.resources){
- renderManagedStock(root,r,{building:b,management,snapshot,liveStores:ownLiveDay()?.supply?.stores,
+ renderManagedStock(root,r,{building:b,management,snapshot,liveStores:ownLiveDay()?.supply?.stores,latestWarehouses,
   dispatch:blocked||economy.bankrupt?undefined:editResources,
   openStockOrder:blocked||economy.bankrupt?undefined:openStockOrder});return;
 }const t=roomType(r.type)!,f=facility(t),k=roomKey(r),report=economy.liveDay?.supply??economy.report?.supply;const store=report?.stores[k];if(f?.kind!=='storage'&&f?.kind!=='loading'&&!(t.kind==='business'&&stockCommodity(t.id,profile(t).key,profile(t).group)))return;const panel=el('section',undefined,'supply-panel');panel.append(el('h3',f?.kind==='storage'?'Persediaan gudang':f?.kind==='loading'?'Penerimaan barang':'Pasokan toko'));if(f?.kind==='storage'){const capacity=warehouseCapacity(facilityUnits(f,setting(management,r).level)),stock=economy.inventory?.[k],day=report?.warehouses[k];panel.append(row('Stok / kapasitas fisik',`${fmt(stockTotal(stock))} / ${fmt(capacity)} unit`),supplyMeter(stockTotal(stock),capacity));for(const commodity of GOODS)panel.append(row(GOODS_LABEL[commodity],fmt(stock?.[commodity]??0)+' unit'));if(day)panel.append(el('small',economy.liveDay?'Hari ini · berjalan':'Hari virtual terakhir'),row('Barang diterima',fmt(day.received)+' unit'),row('Disalurkan ke toko',fmt(day.issued)+' unit'),row('Dikembalikan ke pemasok',fmt(day.returned)+' unit'));panel.append(el('p','Stok adalah barang titipan pemasok. Biaya barang tetap dihitung saat terjual. Gudang nonaktif tidak menyalurkan stok.','manage-note'));}else if(f?.kind==='loading'){panel.append(row('Bonus penerimaan aktif / hari',`${snapshot.rooms.get(k)?.active?loadingBonus(facilityUnits(f,setting(management,r).level)):0} unit`));if(report)panel.append(row('Bonus terpakai seluruh gedung',`${fmt(report.loadingUsed??0)} / ${fmt(report.loadingBonus)} unit`));panel.append(el('p','Loading dock mempercepat pengisian gudang bersama, tanpa menghasilkan uang langsung.','manage-note'));}else if(store){panel.append(el('small',economy.liveDay?'Hari ini · berjalan':'Hari virtual terakhir'),row('Jenis barang',GOODS_LABEL[store.commodity]),row('Stok awal harian',fmt(store.direct)+' unit'),row('Cadangan gudang dialokasikan',fmt(store.reserved)+' unit'),row('Cadangan masih tersedia',fmt(store.availableReserve??Math.max(0,store.reserved-store.used))+' unit'),row('Isi ulang dari gudang',fmt(store.used)+' unit'),row('Barang terjual',fmt(store.sold)+' unit'),row('Sisa stok toko',fmt(store.remaining??Math.max(0,store.direct-store.sold))+' unit'),row('Kapasitas layanan',`${fmt(store.direct+store.reserved)} / ${fmt(store.target)}`));panel.append(el('p',store.outOfStock?(store.serviceLimitReached?'Stok toko dan batas pelayanan telah habis.':'Stok habis. Penjualan berhenti hingga pasokan berikutnya.') :store.serviceLimitReached?'Batas pelayanan tercapai.':'Cadangan yang tidak terjual tetap berada di gudang.','manage-note'));}else panel.append(el('p','Belum ada laporan stok ruangan ini. Pasokan dihitung pada hari virtual berikutnya.','manage-note'));root.append(panel);}
@@ -877,6 +878,12 @@ function appendUnitOperations(root:HTMLElement,r:Room,compact=false){
   if(tab==='stock')selectStockPage(stock?'shops':support?.kind==='storage'?'warehouses':'orders');
   openManagement(tab);
   const card=[...$('manageBody').querySelectorAll<HTMLElement>('[data-room-key]')].find(el=>el.dataset.roomKey===roomKey(r));
+  if(support?.kind==='storage'){
+   const warehouses=card?.closest<HTMLDetailsElement>('.inventory-warehouses');
+   if(warehouses)warehouses.open=true;
+   const inventory=card?.querySelector<HTMLDetailsElement>('[data-disclosure="warehouse-items"]');
+   if(inventory)inventory.open=true;
+  }
   card?.scrollIntoView({block:'nearest'});
  }));
 }
@@ -946,7 +953,11 @@ function drawPeople(root:HTMLElement){
   return posts;
  }):[];
  renderPeople(root,{view,viewer,online:onlineMode(),editable:!blocked&&!economy.bankrupt,
-  locate:locatePeopleRoom,operations,edit:async(r,action,resident)=>{
+  locate:locatePeopleRoom,operations,
+  openFlows:onlineMode()&&onlineView()?.mobilityPolicy?.enabled?()=>{
+   $<HTMLDialogElement>('manage').close();openDistrictFlows();
+  }:undefined,
+  edit:async(r,action,resident)=>{
    if(visitor||blocked||economy.bankrupt)return false;
    const op={action,type:r.type,x:r.x,f:r.f,resident};
    if(onlineMode()){
@@ -966,7 +977,7 @@ function renderManagement(tab?:GameIcon){
  if(!tab&&root.contains(document.activeElement)&&document.activeElement?.matches('input, select'))return;
  if(economy.bankrupt){root.replaceChildren(el('p','Gedung bangkrut. Utilitas dan operasional telah dihentikan.','debt-notice'));return;}
  renderResources(root,{building:b,management,snapshot,balance:game.local,dispatch:editResources,
-  liveStores:ownLiveDay()?.supply?.stores,openStockOrder,
+  liveStores:ownLiveDay()?.supply?.stores,openStockOrder,latestWarehouses,
   toggleRoom:r=>changeResourceRoom(r,'toggle'),upgradeRoom:r=>changeResourceRoom(r,'upgrade'),
   editLayout:renderManagementSettings,legacyStock:renderSupplySummary,openRepair,drawPeople},tab);
 }

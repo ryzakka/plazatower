@@ -5,11 +5,11 @@ import {roomType} from './catalog';
 import {facility,facilityUnits} from './facilities';
 import {providerCapacity,setting,upgradeCost,type Management,type simulate} from './management';
 import {
- assignedOperators,autoRepairOn,BURNER,canRepair,conditionOf,crewCapacity,DEPOT,ELECTRICAL,merchandise,patrolOf,RECYCLED_PRICE,RECYCLER,REPAIR_WARNING,repairOf,repairQuote,techniciansBusy,
- orderSpace,resourceKey,resourceLayout,roomActive,shipmentCargo,shipmentQuantity,shopStockDetail,stockedProductName,stockedProducts,stockOrderPlan,
- TRUCK_CAPACITY,TRUCKS_PER_DOCK,WASTE_FACILITIES,
+ assignedOperators,autoRepairOn,BURNER,canRepair,combinedInventory,conditionOf,crewCapacity,DEPOT,ELECTRICAL,merchandise,patrolOf,RECYCLED_PRICE,RECYCLER,REPAIR_WARNING,repairOf,repairQuote,techniciansBusy,
+ inventoryWarehouses,orderSpace,resourceKey,resourceLayout,roomActive,shipmentCargo,shipmentQuantity,shopStockDetail,stockedProductName,stockedProducts,stockOrderPlan,
+ TRUCK_CAPACITY,TRUCKS_PER_DOCK,WASTE_FACILITIES,type InventoryWarehouse,
 } from './resources';
-import {GOODS_LABEL,warehouseCapacity,type Commodity,type StoreSupply} from './supply-chain';
+import {GOODS_LABEL,type Commodity,type StoreSupply} from './supply-chain';
 
 type View={
  building:Building;
@@ -18,6 +18,7 @@ type View={
  liveStores?:Record<string,StoreSupply>;
  dispatch?:(op:Record<string,unknown>)=>Promise<boolean>;
  openStockOrder?:(sku:string)=>void;
+ latestWarehouses?:()=>InventoryWarehouse[];
 };
 type Controls=View&{
  balance:number;
@@ -257,28 +258,153 @@ function openDiscard(warehouse:Room,sku:string,label:string,count:number,dispatc
  quantity.focus();
 }
 
-function warehouseInventory(warehouse:Room,c:View){
- const block=element('section',undefined,'resource-stock warehouse-inventory');
- const stock=c.management.resources!.inventory[resourceKey(warehouse)]??{};
- const limit=warehouseCapacity(facilityUnits(facility(roomType(warehouse.type)!)!,setting(c.management,warehouse).level));
- const items=Object.entries(stock).filter(([,count])=>count>0)
-  .map(([sku,count])=>({sku,count,label:productLabel(sku)}))
-  .sort((a,b)=>a.label.localeCompare(b.label,'id-ID'));
- const used=items.reduce((sum,item)=>sum+item.count,0);
- block.append(element('h4','Daftar barang'),line('Isi gudang',`${fmt(used)} / ${fmt(limit)} unit`));
- if(!items.length){block.append(element('p','Gudang kosong.','manage-note'));return block;}
- const list=element('ul',undefined,'inventory-items');
- for(const {sku,count,label} of items){
-  const item=element('li');
-  const name=element('span',label);const amount=element('strong',`${fmt(count)} unit`);
-  item.append(name,amount);
-  const dispatch=c.dispatch;
-  if(dispatch){
-   const discard=button('Buang',()=>openDiscard(warehouse,sku,label,count,dispatch));
-   discard.setAttribute('aria-label',`Buang ${label}`);
-   discard.dataset.focusKey=`discard:${resourceKey(warehouse)}:${sku}`;
-   item.append(discard);
+function openMove(sku:string,sourceKey:string,c:View){
+ const dispatch=c.dispatch!;
+ const read=c.latestWarehouses??(()=>inventoryWarehouses(c.building,c.management,c.snapshot));
+ const label=productLabel(sku);
+ const dialog=element('dialog',undefined,'manage-dialog inventory-discard inventory-move');
+ const heading=element('h2',`Pindahkan ${label}`);
+ heading.id='inventory-move-title';dialog.setAttribute('aria-labelledby',heading.id);
+ const form=element('form');
+ const fromLine=element('p');
+ const targetField=element('label','Gudang tujuan');
+ const target=element('select');target.required=true;targetField.append(target);
+ const field=element('label','Jumlah unit');
+ const quantity=element('input');quantity.type='number';quantity.min='1';quantity.step='1';quantity.required=true;quantity.value='1';field.append(quantity);
+ const preview=element('div',undefined,'inventory-move-preview');
+ const status=element('p',undefined,'manage-note');status.setAttribute('role','status');
+ const actions=element('div',undefined,'resource-actions');
+ const cancel=button('Batal',()=>dialog.close());
+ const submit=element('button','Konfirmasi pindah');submit.type='submit';
+ let source:InventoryWarehouse|undefined;
+ let destinations:InventoryWarehouse[]=[];
+ let busy=false;
+ const amount=(w:InventoryWarehouse|undefined)=>w&&Object.hasOwn(w.stock,sku)?w.stock[sku]:0;
+ const count=()=>amount(source);
+ const destination=()=>destinations.find(w=>w.key===target.value);
+ const update=()=>{
+  const to=destination(),n=quantity.valueAsNumber;
+  const max=Math.min(count(),to?.free??0);
+  quantity.max=String(max);quantity.disabled=!max||busy;
+  target.disabled=busy||!source?.accessible||!count()||!destinations.some(w=>w.free>0);
+  submit.disabled=target.disabled||!max||!quantity.validity.valid||!Number.isSafeInteger(n)||n<1||n>max;
+  preview.replaceChildren();
+  if(!to)return;
+  const valid=!submit.disabled||busy;
+  preview.append(line('Ruang kosong tujuan',`${fmt(to.free)} unit`));
+  if(valid)preview.append(line('Stok barang di asal sesudah pindah',`${fmt(count()-n)} unit`),
+   line('Stok barang di tujuan sesudah pindah',`${fmt(amount(to)+n)} unit`),
+   line('Sisa ruang tujuan sesudah pindah',`${fmt(to.free-n)} unit`));
+ };
+ const load=()=>{
+  const selected=target.value,warehouses=read();
+  source=warehouses.find(w=>w.key===sourceKey);
+  destinations=warehouses.filter(w=>w.active&&w.key!==sourceKey);
+  fromLine.textContent=source?`Asal · ${roomLabel(source.room)} · ${fmt(count())} unit`:'Gudang asal sudah tidak tersedia.';
+  target.replaceChildren();
+  const hint=element('option',destinations.some(w=>w.free>0)?'Pilih gudang tujuan':'Belum ada gudang aktif dengan ruang kosong');
+  hint.value='';target.append(hint);
+  for(const w of destinations){
+   const option=element('option',`${roomLabel(w.room)} · ${fmt(w.free)} ruang kosong`);
+   option.value=w.key;option.disabled=!w.free;target.append(option);
   }
+  if(destinations.some(w=>w.key===selected))target.value=selected;
+  if(source&&!source.accessible)fromLine.textContent+=' · akses terputus';
+  update();
+ };
+ target.onchange=()=>{status.textContent='';update();};
+ quantity.oninput=()=>{status.textContent='';update();};
+ actions.append(cancel,submit);form.append(targetField,field,preview,actions,status);
+ dialog.append(heading,fromLine,form);
+ dialog.oncancel=event=>{if(busy)event.preventDefault();};
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  const to=destination(),origin=source;
+  if(submit.disabled||!to||!origin)return;
+  const op={action:'moveStock',from:origin.key,to:to.key,sku,quantity:quantity.valueAsNumber,expectedCount:count(),expectedFree:to.free};
+  busy=true;cancel.disabled=true;update();
+  status.textContent='Memindahkan barang…';
+  try{
+   if(await dispatch(op)){dialog.close();return;}
+   status.textContent='Barang belum dipindahkan. Jumlah stok dan ruang kosong ditampilkan kembali di atas.';
+  }finally{busy=false;cancel.disabled=false;if(dialog.open)load();}
+ };
+ document.getElementById('app')!.append(dialog);
+ load();dialog.showModal();if(!target.disabled)target.focus();
+}
+function inventoryActions(c:View,w:InventoryWarehouse,sku:string,count:number,canMove:boolean){
+ const actions=element('div',undefined,'inventory-actions');
+ const dispatch=c.dispatch,label=productLabel(sku);
+ if(!dispatch)return actions;
+ if(canMove&&w.accessible){
+  const move=button('Pindahkan',()=>openMove(sku,w.key,c));
+  move.setAttribute('aria-label',`Pindahkan ${label} dari ${roomLabel(w.room)}`);
+  move.dataset.focusKey=`move:${w.key}:${sku}`;actions.append(move);
+ }
+ const discard=button('Buang',()=>openDiscard(w.room,sku,label,count,dispatch));
+ discard.setAttribute('aria-label',`Buang ${label} dari ${roomLabel(w.room)}`);
+ discard.dataset.focusKey=`discard:${w.key}:${sku}`;actions.append(discard);
+ return actions;
+}
+function showWarehouseList(warehouses:InventoryWarehouse[],c:Controls,docks:Room[]){
+ const grid=element('div',undefined,'resource-grid');
+ const rooms=element('details',undefined,'resource-room inventory-warehouses');
+ rooms.dataset.disclosure='warehouses-by-room';
+ rooms.append(element('summary','Kapasitas dan pengaturan per gudang'));
+ for(const w of warehouses){
+  const card=roomCard(w.room,c);
+  const inventory=element('details',undefined,'resource-card-controls');inventory.dataset.disclosure='warehouse-items';
+  inventory.append(element('summary',`Lihat isi · ${fmt(w.used)} / ${fmt(w.capacity)} unit`),warehouseInventory(w.room,c,warehouses));
+  addCardControls(card,inventory);grid.append(card);
+ }
+ for(const r of docks)grid.append(roomCard(r,c));
+ rooms.append(grid);
+ return rooms;
+}
+function drawCombinedInventory(warehouses:InventoryWarehouse[],c:Controls){
+ const block=element('section',undefined,'resource-room combined-inventory');
+ block.append(title('Inventaris gedung','stock'));
+ const products=combinedInventory(warehouses).sort((a,b)=>productLabel(a.sku).localeCompare(productLabel(b.sku),'id-ID'));
+ if(!products.length)block.append(element('p','Belum ada barang tersimpan.','manage-note'));
+ for(const {sku,total,active,locations} of products){
+  const item=element('details',undefined,'inventory-product');
+  item.dataset.disclosure='product:'+sku;
+  const summary=element('summary');
+  const name=element('span');
+  name.append(element('strong',productLabel(sku)));
+  const summaryText=total>active?`${fmt(active)} di gudang aktif · ${fmt(total-active)} di gudang nonaktif`:`${locations.length} gudang aktif`;
+  name.append(element('small',summaryText,total>active?'inventory-inactive':undefined));
+  summary.append(name,element('strong',`${fmt(total)} unit`));item.append(summary);
+  const list=element('ul',undefined,'inventory-locations');
+  for(const {warehouse:w,count} of locations){
+   const row=element('li');
+   const details=element('div');
+   details.append(element('strong',roomLabel(w.room)),
+    element('small',`${fmt(count)} unit · ${w.active?'Aktif':w.accessible?'Nonaktif':'Nonaktif · akses terputus'}`),
+    element('small',`${fmt(w.used)} / ${fmt(w.capacity)} unit terisi`));
+   row.append(details);
+   row.append(inventoryActions(c,w,sku,count,warehouses.some(to=>to.active&&to.key!==w.key&&to.free>0)));
+   list.append(row);
+  }
+  item.append(list);block.append(item);
+ }
+ return block;
+}
+
+function warehouseInventory(warehouse:Room,c:View,warehouses=inventoryWarehouses(c.building,c.management,c.snapshot)){
+ const block=element('section',undefined,'resource-stock warehouse-inventory');
+ const w=warehouses.find(w=>w.key===resourceKey(warehouse));
+ if(!w)return block;
+ const items=Object.entries(w.stock).filter(([,count])=>count>0).sort(([a],[b])=>productLabel(a).localeCompare(productLabel(b),'id-ID'));
+ block.append(element('h4','Daftar barang'),line('Isi gudang',`${fmt(w.used)} / ${fmt(w.capacity)} unit`));
+ if(!items.length){block.append(element('p','Gudang kosong.','manage-note'));return block;}
+ const canMove=warehouses.some(to=>to.active&&to.key!==w.key&&to.free>0);
+ const list=element('ul',undefined,'inventory-items');
+ for(const [sku,count] of items){
+  const item=element('li');
+  item.append(element('span',productLabel(sku)),element('strong',`${fmt(count)} unit`));
+  if(c.dispatch)item.append(inventoryActions(c,w,sku,count,canMove));
   list.append(item);
  }
  block.append(list);
@@ -347,7 +473,6 @@ function appendStockNeeds(body:HTMLElement,c:Controls){
 function appendStock(body:HTMLElement,rooms:Room[],c:Controls,refresh:()=>void){
  const state=c.management.resources!,{storage,docks}=resourceLayout(c.building,c.management,c.snapshot);
  const products=stockedProducts(c.building);
- const warehouseRooms=rooms.filter(r=>facility(roomType(r.type)!)?.kind==='storage');
  const stores=rooms.filter(r=>merchandise(r.type));
  const stored=storage.reduce((sum,w)=>sum+Object.values(state.inventory[w.key]??{}).reduce((n,v)=>n+v,0),0);
  const capacity=storage.reduce((sum,w)=>sum+w.capacity,0);
@@ -366,14 +491,11 @@ function appendStock(body:HTMLElement,rooms:Room[],c:Controls,refresh:()=>void){
  }
  body.append(metrics,pages);
  if(stockPage==='warehouses'){
-  const cards=element('div',undefined,'resource-grid');
-  for(const r of warehouseRooms){
-   const card=roomCard(r,c);
-   addCardControls(card,warehouseInventory(r,c));
-   cards.append(card);
-  }
-  for(const r of rooms.filter(r=>r.type==='util_loading_dock'))cards.append(roomCard(r,c));
-  body.append(cards.childElementCount?cards:element('p','Bangun loading dock dan gudang untuk menerima persediaan.','resource-empty'));
+  const warehouses=inventoryWarehouses(c.building,c.management,c.snapshot);
+  const loading=rooms.filter(r=>r.type==='util_loading_dock');
+  if(warehouses.length)body.append(drawCombinedInventory(warehouses,c));
+  else body.append(element('p','Bangun gudang dan loading dock untuk menerima persediaan.','resource-empty'));
+  if(warehouses.length||loading.length)body.append(showWarehouseList(warehouses,c,loading));
   return;
  }
  if(stockPage==='shops'){
