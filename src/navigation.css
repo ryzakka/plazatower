@@ -16,6 +16,10 @@
 #app .world-nav {
  display:flex;align-items:center;inset-inline:6px!important;max-width:none;gap:.26rem;
 }
+#app .tower-view-controls {
+ inset-block-start:calc(var(--hud-height,46px) + var(--world-nav-height,44px) + 8px);
+}
+#app:has(#layerTools:not([hidden])) .tower-view-controls { visibility:hidden; }
 .map-activities { margin-inline-start:auto;display:flex;align-items:center;gap:.3rem;min-width:0; }
 #app .map-activities #viewToolsToggle,#app .map-activities #projectOpen {
  display:flex;align-items:center;justify-content:center;gap:.25rem;
@@ -61,6 +65,7 @@
  #app .hud #dayStat { padding:.2rem .25rem;font-size:.7rem; }
  #app .hud .hud-actions #menuOpen { width:37px;min-width:37px;justify-content:center;padding:0; }
  #app .hud .hud-actions #noticeOpen { width:34px;min-width:34px; }
+ #app .map-activities #districtProjectShortcuts button { width:36px;justify-content:center;padding:0; }
  #app .map-activities #districtProjectShortcuts .campaign-shortcut-text { display:none; }
  #app .map-activities #viewToolsToggle,#app .map-activities #projectOpen { min-height:36px;font-size:.73rem; }
  #app #projectDialog[open] { inset:auto 0 0;margin:0 auto;max-height:63dvh; }
@@ -100,4 +105,6 @@
 @media(max-width:380px) {
  #app .world-nav button[data-scale] { min-width:40px;width:40px; }
  #app .map-activities #districtProjectShortcuts:not([hidden]) { gap:2px; }
+ #app .map-activities #districtProjectShortcuts button { width:30px; }
+ #app #projectCount { padding-inline:2px; }
 }
