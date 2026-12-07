@@ -1,11 +1,11 @@
 import {BASE_EXCHANGE_RATE,districtCurrency,formatCurrency,GLOBAL_CURRENCY,type Currency} from './currency';
-import {conversionImage,currencyIcon,moneyIcon,ownCurrency} from './currency-ui';
+import {conversionImage,currencyIcon,moneyIcon,ownCurrency,setMoneyText} from './currency-ui';
 import {exchangeQuote,type Direction,type Economy} from './economy';
 import type {Projection} from './world';
 
 function node<K extends keyof HTMLElementTagNameMap>(tag:K,label?:string,className?:string){
  const element=document.createElement(tag);
- if(label)element.textContent=label;
+ if(label)setMoneyText(element,label);
  if(className)element.className=className;
  return element;
 }
@@ -14,7 +14,8 @@ function wallet(currency:Currency,value:number,kind:'local'|'global'){
  const card=node('section',undefined,'currency-wallet '+kind);
  const label=node('small');
  label.append(currencyIcon(currency),currency.name);
- card.append(label,node('strong',formatCurrency(value,currency)));
+ const amount=node('strong');amount.textContent=formatCurrency(value,currency);
+ card.append(label,amount);
  return card;
 }
 
@@ -31,7 +32,8 @@ function rateBoard(view:Projection){
   const details=node('div',district.name);
   details.append(node('small',`${currency.name} · ${currency.code}`));
   name.append(currencyIcon(currency),details);
-  line.append(name,node('strong',rate===undefined?'—':`1 G = ${formatCurrency(rate,currency)}`));
+  const amount=node('strong');amount.textContent=rate===undefined?'—':`1 G = ${formatCurrency(rate,currency)}`;
+  line.append(name,amount);
   rates.append(line);
  }
  return rates;
@@ -110,8 +112,8 @@ export function renderCurrencyExchange(root:HTMLElement,options:ExchangeOptions)
   const affordable=n<=(dir==='LG'?options.localBalance:economy.global);
   artwork.src=conversionImage(local,dir);
   amountTitle.textContent=`Nominal yang ditukar · ${from.code}`;
-  quote.textContent=valid?`Diterima ${formatCurrency(output,to)}`:'Masukkan nominal yang menghasilkan saldo tujuan.';
-  if(valid&&!affordable)quote.textContent+=' · Saldo tidak cukup';
+  const result=valid?`Diterima ${formatCurrency(output,to)}`:'Masukkan nominal yang menghasilkan saldo tujuan.';
+  setMoneyText(quote,result+(valid&&!affordable?' · Saldo tidak cukup':''));
   submit.disabled=options.disabled||!valid||!affordable;
  };
  direction.onchange=()=>{amount.value=defaultAmount();updateQuote();};

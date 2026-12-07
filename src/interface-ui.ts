@@ -1,4 +1,4 @@
-import {ownCurrency} from './currency-ui';
+import {ownCurrency,setMoneyText} from './currency-ui';
 import {openGuide} from './player-guide';
 import {districtImage} from './immersion-ui';
 import type {Projection} from './world';
@@ -8,7 +8,7 @@ type Options={markRead:(ids:string[])=>Promise<boolean>;openEconomy:(page:Econom
 type Notice={message:string;error:boolean;at:number;read:boolean};
 const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
 const dialog=(id:string)=>$<HTMLDialogElement>(id);
-const el=(tag:string,txt?:string,cls?:string)=>{const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;if(cls)e.className=cls;return e;};
+const el=(tag:string,txt?:string,cls?:string)=>{const e=document.createElement(tag);if(txt!==undefined)setMoneyText(e,txt);if(cls)e.className=cls;return e;};
 const image=(path:string)=>{const im=document.createElement('img');im.src=import.meta.env.BASE_URL+'assets/'+path;im.alt='';return im;};
 const hud='paket_ui_apartemen_jilid2_HUD/ikon/',ui4='paket_ui_apartemen_jilid4/ikon/',ui5='paket_ui_apartemen_jilid5/ikon/';
 let options:Options|undefined,notices:Notice[]=[],scope='local';

@@ -1,3 +1,4 @@
+import {setMoneyText} from './currency-ui';
 import {districtCurrency,formatCurrency} from './currency';
 import {gameIcon,gameImage,type GameIcon} from './building-ui';
 import {PROJECTS,PROJECT_VALUE_SCALE,PROJECT_DESIGNS,describeDesign,projectDesign,projectTarget,type ProjectKind} from './district-projects';
@@ -13,7 +14,7 @@ const timeLabel=(milliseconds:number)=>{
 };
 const make=<T extends keyof HTMLElementTagNameMap>(tag:T,label?:string,cls?:string)=>{
  const e=document.createElement(tag);
- if(label!==undefined)e.textContent=label;
+ if(label!==undefined)setMoneyText(e,label);
  if(cls)e.className=cls;
  return e;
 };

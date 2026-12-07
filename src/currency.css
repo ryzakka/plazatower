@@ -43,3 +43,6 @@
  .currency-wallet small { font-size:.7rem; }
  .currency-rate-row { padding-inline:.45rem;font-size:.85rem; }
 }
+.money-amount { display:inline-flex;align-items:center;gap:.23em;white-space:nowrap;vertical-align:baseline;font-variant-numeric:tabular-nums; }
+.money-amount .currency-icon { width:1em;height:1em;object-fit:contain;flex:none;image-rendering:pixelated; }
+.currency-wallet strong { min-width:0; }

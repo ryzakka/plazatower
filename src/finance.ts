@@ -18,7 +18,21 @@ export type FinanceBreakdown={
  utilityCosts?:Record<Utility,number>;
  relaxation:number;
 };
-export type DayLedger={day:number;net:number;tax:number;balance:number;finance?:FinanceBreakdown};
+type UnitAmounts=[income:number,direct:number,utility?:number|null,fixed?:number|null];
+export type UnitLedger=Record<string,UnitAmounts>;
+export type DayLedger={day:number;net:number;tax:number;balance:number;finance?:FinanceBreakdown;units?:UnitLedger};
+export const UNIT_HISTORY_DAYS=7;
+
+export function reportUnits(report:Report):UnitLedger{
+ const units:UnitLedger={};
+ for(const [key,room] of Object.entries(report.rooms)){
+  if(!room.revenue&&!room.expense&&!room.utilityExpense)continue;
+  const amounts:UnitAmounts=[room.revenue,room.expense];
+  if(room.utilityExpense!==undefined||room.fixedExpense!==undefined)amounts.push(room.utilityExpense??null,room.fixedExpense??null);
+  units[key]=amounts;
+ }
+ return units;
+}
 
 export function reportFinance(report:Report):FinanceBreakdown{
  const totals:FinanceBreakdown={
@@ -45,6 +59,7 @@ export function reportFinance(report:Report):FinanceBreakdown{
 }
 
 export function recordDailyFinance(economy:Economy,report:Report,balance:number){
- economy.history.push({day:report.day,net:report.net,tax:report.tax,balance,finance:reportFinance(report)});
+ economy.history.push({day:report.day,net:report.net,tax:report.tax,balance,finance:reportFinance(report),units:reportUnits(report)});
+ for(const day of economy.history.slice(0,-UNIT_HISTORY_DAYS))delete day.units;
  if(economy.history.length>30)economy.history.shift();
 }

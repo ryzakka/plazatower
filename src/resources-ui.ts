@@ -1,4 +1,4 @@
-import {ownCurrency} from './currency-ui';
+import {ownCurrency,setMoneyText} from './currency-ui';
 import {buildingEffects,gameIcon,gameImage,type GameIcon} from './building-ui';
 import {openGuide} from './player-guide';
 import {accessCells,floorName,key as cellKey,type Building,type Room} from './building';
@@ -37,7 +37,7 @@ const roomLabel=(r:Room)=>`${roomType(r.type)!.name} · ${location(r)}`;
 
 function element<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string,className?:string){
  const el=document.createElement(tag);
- if(text!==undefined)el.textContent=text;
+ if(text!==undefined)setMoneyText(el,text);
  if(className)el.className=className;
  return el;
 }
@@ -546,7 +546,7 @@ function appendStock(body:HTMLElement,rooms:Room[],c:Controls,refresh:()=>void){
   const update=()=>{
    const cost=(products.find(p=>p.id===select.value)?.price??0)*Number(quantity.value);
    const trucks=Math.ceil(Number(quantity.value)/TRUCK_CAPACITY);
-   quote.textContent=`${trucks} truk · ${ownCurrency().code} ${fmt(cost)}`;
+   setMoneyText(quote,`${trucks} truk · ${ownCurrency().code} ${fmt(cost)}`);
    submit.disabled=!limit||cost>c.balance||!quantity.validity.valid||!quantity.value;
   };
   quantity.oninput=update;

@@ -38,3 +38,25 @@ export function saleIndicator(node:HTMLElement,value:number){
  coin.animate(Array.from({length:12},(_,i)=>({backgroundPosition:`${-22*(i%4)}px ${-22*Math.floor(i/4)}px`})),
   {duration:750,easing:'steps(1,end)',fill:'forwards'});
 }
+
+// Keep the denomination readable and use its matching coin in mixed amounts and visitor views.
+const currencyCodes=new Map([LOCAL_CURRENCY,GLOBAL_CURRENCY,...Array.from({length:5},(_,id)=>districtCurrency(id))].map(currency=>[currency.code,currency] as const));
+const codes=[...currencyCodes.keys()].join('|');
+const amountPattern=new RegExp(`\\b(${codes})\\s+[−-]?\\d[\\d.,]*|[−-]?\\d[\\d.,]*\\s+(${codes})\\b`,'gu');
+export function setMoneyText(node:HTMLElement,value:string){
+ if(node instanceof HTMLOptionElement||node instanceof HTMLInputElement){node.textContent=value;return;}
+ const pieces:(string|HTMLElement)[]=[];
+ let end=0;
+ for(const match of value.matchAll(amountPattern)){
+  const at=match.index;
+  const currency=currencyCodes.get((match[1]??match[2]) as Currency['code']);
+  if(!currency)continue;
+  const amount=document.createElement('span');
+  amount.className='money-amount';
+  amount.append(currencyIcon(currency),match[0]);
+  pieces.push(value.slice(end,at),amount);
+  end=at+match[0].length;
+ }
+ if(!pieces.length){node.textContent=value;return;}
+ node.replaceChildren(...pieces,value.slice(end));
+}
