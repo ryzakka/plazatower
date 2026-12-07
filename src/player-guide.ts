@@ -28,6 +28,7 @@ export const GUIDE_TOPICS = {
   title:'Kenapa ruangan belum beroperasi?',
   steps:[
    'Ketuk ruangan → Detail untuk membaca statusnya. Cek jalur dari lobi terlebih dulu. Lift dan eskalator membutuhkan listrik.',
+   'Pilih fungsi jalur saat membangun atau lewat Detail. Jalur Umum menghubungkan toko dan hunian ke lobi. Jalur Servis khusus petugas operasional. Perubahan fungsi lift berlaku untuk satu rangkaian yang tersambung.',
    'Bangun Ruang kelistrikan dari Bangun → Ruangan → Utilitas dan hubungkan ke lobi. Setiap level aktif menyediakan 2 slot operator dan 1 slot teknisi. Tempatkan operator di Kelola → Listrik untuk genset dan Kelola → Perairan untuk pompa. Pompa juga membutuhkan listrik.',
    'Kapasitas adalah pasokan yang tersedia. Permintaan adalah kebutuhan ruangan yang terjangkau. Jika listrik atau air kurang, lihat prioritas distribusi di Kelola dan kapasitas fasilitas aktif.',
    'Hanya genset dan pompa yang aus. Pilih Perbaiki untuk menugaskan teknisi, atau aktifkan Perbaikan otomatis agar teknisi berangkat saat kondisi 80% atau lebih rendah jika teknisi dan saldo tersedia.',

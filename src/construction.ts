@@ -3,9 +3,10 @@ import {facility,transitPlot,transitWingRoom} from './facilities';
 import {roomProfile} from './room-profile';
 import { type Building, type Result, type Cell, emptyBuilding, decodeBuilding, checkStructure, checkRoom, addStructure, addRoom, expand, key, MAX_LAND,MIN_FLOOR,MAX_FLOOR,isFrontTransport,transportConflict } from './building';
 import {roomType} from './catalog';
+import {transportRole,validTransportRole,type TransportRole} from './transport-role';
 // Provisional balancing values; local prototype, not authoritative multiplayer data.
 export const RULES={initialLocal:100000,localWorkers:10,workerFee:120,baseLand:2000,workerCapPerCell:2,minimumSeconds:5};
-export type Target=({kind:'structure'}&Cell)|({kind:'room';type:string}&Cell);
+export type Target=({kind:'structure'}&Cell)|({kind:'room';type:string;role?:TransportRole}&Cell);
 export interface Job {id:number;target:Target;workers:number;cost:number;started:number;ends:number}
 export interface Game {version:2;building:Building;local:number;nextId:number;jobs:Job[]}
 export const newGame=(building=emptyBuilding()):Game=>({version:2,building,local:RULES.initialLocal,nextId:1,jobs:[]});
@@ -20,7 +21,32 @@ export function legacyQuote(t:Target,workers:number){const area=footprint(t).len
 // Reprice only new projects. Existing projects retain their accepted cost and end timestamp.
 function baseQuote(t:Target,workers:number){const q=legacyQuote(t,workers),type=t.kind==='room'?roomType(t.type):undefined;if(!type)return q;const p=roomProfile(type),support=facility(type);let factor=1,workFactor=1;if(type.kind==='business'){factor=Math.max(.75,Math.min(1.65,.82+p.power*.045+p.water*.035+p.staff*.045+p.segment*.08));workFactor=Math.max(.8,Math.min(1.55,.82+p.staff*.09+p.power*.045+p.segment*.04));}else if(support){factor=.8+support.power*.08+support.units*.015;workFactor=.85+support.power*.07;}const material=Math.round(q.material*factor);return {...q,material,cost:material+q.labor,seconds:Math.max(RULES.minimumSeconds,Math.ceil(q.seconds*workFactor))};}
 export function quote(t:Target,workers:number,costFactor=1){const q=baseQuote(t,workers),material=Math.round(q.material*costFactor),labor=workers*localWorkerFee(costFactor);return {...q,material,labor,cost:material+labor};}
+export function liftShaft(g:Game,unit:Cell){
+ const units=[...g.building.rooms,...g.jobs.flatMap(j=>j.target.kind==='room'?[j.target]:[])]
+  .filter(r=>r.type==='lift'&&r.x===unit.x);
+ const byFloor=new Map(units.map(r=>[r.f,r]));
+ let low=unit.f,high=unit.f;
+ while(byFloor.has(low-1))low--;
+ while(byFloor.has(high+1))high++;
+ return units.filter(r=>r.f>=low&&r.f<=high).sort((a,b)=>a.f-b.f);
+}
+export function checkTransportBuild(g:Game,t:Target):Result{
+ if(t.kind!=='room')return yes;
+ if(t.role!==undefined&&!validTransportRole(t.type,t.role))return no('Fungsi transportasi tidak tersedia.');
+ if(t.type==='lift'){
+  const roles=new Set(liftShaft(g,t).map(transportRole));
+  if(roles.size>1)return no('Samakan fungsi kedua rangkaian lift sebelum menyambungkannya.');
+  if(t.role!==undefined&&roles.size&&!roles.has(t.role))return no('Fungsi harus mengikuti rangkaian lift yang tersambung. Buka ulang konfirmasi.');
+ }
+ return yes;
+}
+export function constructionTarget(g:Game,t:Target):Target{
+ if(t.kind!=='room'||t.type!=='lift'||t.role!==undefined)return {...t};
+ const shaft=liftShaft(g,t);
+ return shaft.length?{...t,role:transportRole(shaft[0])}:{...t};
+}
 export function checkStart(g:Game,t:Target,workers:number,legacyPlacement=false):Result{
+ const roleCheck=checkTransportBuild(g,t);if(!roleCheck.ok)return roleCheck;
  if(!legacyPlacement&&t.kind==='room'&&transitWingRoom(t))return no('Ketuk fasilitas di sayap kiri untuk membukanya.');
  if(!legacyPlacement&&t.kind==='room'&&t.f!==0){const type=roomType(t.type);if(type&&facility(type)?.groundOnly)return no('Fasilitas ini hanya dapat dibangun di lantai 1.');}
  const b=g.building;const check=t.kind==='structure'?checkStructure(b,t.x,t.f):checkRoom(b,t.type,t.x,t.f,legacyPlacement);if(!check.ok)return check;
@@ -28,7 +54,7 @@ export function checkStart(g:Game,t:Target,workers:number,legacyPlacement=false)
  if(!Number.isInteger(workers)||workers<1||workers>maxWorkers(t))return no(`Pilih 1–${maxWorkers(t)} pekerja untuk proyek ini.`);
  if(workers>availableWorkers(g))return no('Pekerja lokal tidak mencukupi.');if(g.local<quote(t,workers).cost)return no('Saldo lokal tidak mencukupi.');return yes;
 }
-export function start(g:Game,t:Target,workers:number,now:number):Result{const r=checkStart(g,t,workers);if(!r.ok)return r;const q=quote(t,workers);g.local-=q.cost;g.jobs.push({id:g.nextId++,target:{...t},workers,cost:q.cost,started:now,ends:now+q.seconds*1000});return yes;}
+export function start(g:Game,t:Target,workers:number,now:number):Result{const r=checkStart(g,t,workers);if(!r.ok)return r;const q=quote(t,workers);g.local-=q.cost;g.jobs.push({id:g.nextId++,target:constructionTarget(g,t),workers,cost:q.cost,started:now,ends:now+q.seconds*1000});return yes;}
 export function checkTransitUnlock(g:Game,type:unknown):Result{
  const plot=transitPlot(type);
  if(!plot)return no('Fasilitas sayap kiri tidak tersedia.');
@@ -48,7 +74,7 @@ export function unlockTransit(g:Game,type:unknown,expectedCost:unknown):Result{
  return result;
 }
 export function cancel(g:Game,id:number):Result{const i=g.jobs.findIndex(j=>j.id===id);if(i<0)return no('Proyek tidak ditemukan.');g.jobs.splice(i,1);return yes;}
-export function settle(g:Game,now:number):{finished:number;failed:number}{let finished=0,failed=0;for(const j of g.jobs.slice().sort((a,b)=>a.ends-b.ends||a.id-b.id)){if(j.ends>now)continue;const t=j.target;const r=t.kind==='structure'?addStructure(g.building,t.x,t.f):addRoom(g.building,t.type,t.x,t.f,true);if(r.ok)finished++;else failed++;g.jobs.splice(g.jobs.indexOf(j),1);}return {finished,failed};}
+export function settle(g:Game,now:number):{finished:number;failed:number}{let finished=0,failed=0;for(const j of g.jobs.slice().sort((a,b)=>a.ends-b.ends||a.id-b.id)){if(j.ends>now)continue;const t=j.target;const r=t.kind==='structure'?addStructure(g.building,t.x,t.f):addRoom(g.building,t.type,t.x,t.f,true,t.role);if(r.ok)finished++;else failed++;g.jobs.splice(g.jobs.indexOf(j),1);}return {finished,failed};}
 export function landPrice(block:number){return block<=13?RULES.baseLand+(block-7)*1000:Math.round(8000*Math.pow(1.5,block-13));}
 export function landQuote(g:Game,count:number){if(!Number.isInteger(count)||count<1||g.building.land+count>MAX_LAND)return null;let total=0;for(let i=1;i<=count;i++)total+=landPrice(g.building.land+i);return total;}
 export function buyLand(g:Game,count:number):Result{const cost=landQuote(g,count);if(cost===null)return no('Jumlah blok perluasan tidak valid.');if(g.local<cost)return no('Saldo lokal tidak mencukupi.');for(let i=0;i<count;i++)expand(g.building);g.local-=cost;return yes;}

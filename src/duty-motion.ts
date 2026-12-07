@@ -11,7 +11,7 @@ export type DutyRound={post:Room;steps:(Stop|Trip)[];duration:number;repeat:bool
 export const isDutyPost=(room:Room)=>room.type==='security'||room.type==='clean';
 
 export function planDutyRounds(building:Building,resources:Resources,active:(room:Room)=>boolean,canCollect:boolean){
- const find=routeFinder(building,active),legKind=routeLegKind(building,active);
+ const find=routeFinder(building,active,true),legKind=routeLegKind(building,active);
  const cellsByFloor=new Map<number,Cell[]>();
  for(const cell of building.cells){
   const floor=cellsByFloor.get(cell.f)??[];

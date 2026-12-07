@@ -1,3 +1,4 @@
+import {publicTransport,transportRole,validTransportRole,type TransportRole} from './transport-role';
 import {readTutorial,type TutorialProgress} from './tutorial';
 import {ELECTRICAL,DEPOT,WASTE_FACILITIES,assignedOperators,crewCapacity,conditionOf,canRepair,isPlant,patrolOf,repairOf,pruneResources,resourceKey,type Resources} from './resources';
 import {BUS_TERMINAL,LARGE_TERMINAL,externalCapacity,externalRate,facility,facilityEffects,facilityUnits,goodsFamily,transitWingRoom,transitWingSlot,utilityScale} from './facilities';
@@ -5,7 +6,7 @@ import {transportPenalties} from './transport-comfort';
 import {utilityLoad,roomProfile} from './room-profile';
 import {accessCells,accessNetwork,key,landings,isFrontTransport,type Building,type Room,type Result} from './building';
 import {roomType,type RoomType} from './catalog';
-import type {Game} from './construction';
+import {liftShaft,type Game} from './construction';
 export const UTILITIES=['power','water','clean','security'] as const;
 export type Utility=typeof UTILITIES[number];
 export const PRIORITIES=['housing','business','relaxation','utility'] as const;
@@ -124,14 +125,17 @@ export function simulate(b:Building,m:Management,activity?:Record<string,number>
   }
  }
  const normal=ordered.filter(r=>PRIORITIES.includes(roomType(r.type)!.kind as Priority)&&!rooms.get(roomKey(r))!.provider&&!providerStatus.has(roomKey(r)));
+ const publicAccess=b.rooms.some(r=>!publicTransport(r))
+  ?accessCells(b,r=>publicTransport(r)&&rooms.get(roomKey(r))?.active===true)
+  :access;
  normal.sort((a,c)=>m.priority.indexOf(roomType(a.type)!.kind as Priority)-m.priority.indexOf(roomType(c.type)!.kind as Priority)||a.f-c.f||a.x-c.x);
- for(const r of normal){const t=roomType(r.type)!;const st=rooms.get(roomKey(r))!;if(st.repairing){st.reason='Sedang diperbaiki';continue;}if(setting(m,r).off||!reachable(r,access))continue;if(st.condition===0){st.reason='Peralatan rusak';continue;}if(facility(t)?.groundOnly&&r.f!==0){st.reason='Fasilitas ini hanya beroperasi di lantai 1';continue;}const a=activity?Math.max(0,Math.min(1,activity[roomKey(r)]??0)):m.activity/100;st.need=utilityLoad(t,a,st.capacityFactor);add(requested,st.need);if(st.need.power>capacity.power-used.power||st.need.water>capacity.water-used.water){st.reason='Listrik atau air tidak cukup';continue;}st.active=true;st.reason='Beroperasi';for(const k of UTILITIES){if(resources&&(k==='clean'||k==='security')){
+ for(const r of normal){const t=roomType(r.type)!;const st=rooms.get(roomKey(r))!;if(st.repairing){st.reason='Sedang diperbaiki';continue;}if(setting(m,r).off||!reachable(r,access))continue;if(st.condition===0){st.reason='Peralatan rusak';continue;}if(usesPublicAccess(r)&&!reachable(r,publicAccess)){st.reason='Tidak ada akses umum';continue;}if(facility(t)?.groundOnly&&r.f!==0){st.reason='Fasilitas ini hanya beroperasi di lantai 1';continue;}const a=activity?Math.max(0,Math.min(1,activity[roomKey(r)]??0)):m.activity/100;st.need=utilityLoad(t,a,st.capacityFactor);add(requested,st.need);if(st.need.power>capacity.power-used.power||st.need.water>capacity.water-used.water){st.reason='Listrik atau air tidak cukup';continue;}st.active=true;st.reason='Beroperasi';for(const k of UTILITIES){if(resources&&(k==='clean'||k==='security')){
   const budget=serviceByFloor[k].get(r.f)??0, spent=serviceUsed[k].get(r.f)??0;
   st.used[k]=Math.min(st.need[k],Math.max(0,budget-spent));
   serviceUsed[k].set(r.f,spent+st.used[k]);
  }else st.used[k]=Math.min(st.need[k],Math.max(0,capacity[k]-used[k]));
  used[k]+=st.used[k];}st.comfort=Math.round(100-25*(st.need.clean?1-st.used.clean/st.need.clean:0)-25*(st.need.security?1-st.used.security/st.need.security:0));if(st.comfort<100)st.reason='Beroperasi · kenyamanan berkurang';}
- const penalties=transportPenalties(b,r=>!!rooms.get(roomKey(r))?.active);
+ const penalties=transportPenalties(b,r=>publicTransport(r)&&!!rooms.get(roomKey(r))?.active);
  for(const r of normal){const st=rooms.get(roomKey(r))!;const t=roomType(r.type)!;if(!st.active||!['business','housing'].includes(t.kind))continue;st.transportPenalty=penalties.get(key(r.x,r.f))??0;st.comfort=Math.max(0,st.comfort-st.transportPenalty);}
  const relax=ordered.filter(r=>roomType(r.type)!.kind==='relaxation'&&rooms.get(roomKey(r))!.active);
  for(const r of ordered){const t=roomType(r.type)!;const st=rooms.get(roomKey(r))!;if(!st.active||!['business','housing'].includes(t.kind))continue;for(const facility of relax){const ft=roomType(facility.type)!;const center=facility.x+(ft.width-1)/2;const nearest=Math.max(r.x,Math.min(r.x+t.width-1,Math.round(center)));const distance=Math.hypot(nearest-center,r.f-facility.f);const radius=BALANCE.radius[setting(m,facility).level-1];if(distance<=radius){const strength=distance<=radius/3?1:distance<=radius*2/3?.75:.5;st.relax+=ft.width*BALANCE.relaxPerBlock*strength;}}st.relax=Math.min(BALANCE.relaxCap,st.relax);const f=floors.get(r.f);if(f?.theme===theme(t))st.synergy=f.bonus;}
@@ -139,5 +143,30 @@ export function simulate(b:Building,m:Management,activity?:Record<string,number>
  const facilities=facilityEffects(storage,loading,transit,goodsBlocks);
  for(const r of ordered){const st=rooms.get(roomKey(r))!,t=roomType(r.type)!;if(st.active&&['business','housing'].includes(t.kind))st.comfort=Math.min(100,st.comfort+facilities.accessBonus);}
  const dailyFacility=ordered.reduce((sum,r)=>sum+(rooms.get(roomKey(r))!.active?(facility(roomType(r.type)!)?.daily??0):0),0);
- const dailyUtility=UTILITIES.reduce((s,k)=>s+used[k]*BALANCE.tariff[k],0);const dailyRelax=relax.reduce((s,r)=>s+roomType(r.type)!.width*BALANCE.relaxCostPerBlock,0);return {rooms,capacity,requested,used,access,floors,dailyUtility,dailyRelax,facilities,dailyFacility};}
+ const dailyUtility=UTILITIES.reduce((s,k)=>s+used[k]*BALANCE.tariff[k],0);const dailyRelax=relax.reduce((s,r)=>s+roomType(r.type)!.width*BALANCE.relaxCostPerBlock,0);return {rooms,capacity,requested,used,access,publicAccess,floors,dailyUtility,dailyRelax,facilities,dailyFacility};}
 export function decodeManagement(v:unknown):Management{const m=newManagement();if(!v||typeof v!=='object')throw Error('Data manajemen tidak valid');const p=v as Partial<Management>;if(p.version!==1||!p.settings||!p.floorNames||!Array.isArray(p.priority)||p.priority.length!==4||new Set(p.priority).size!==4||p.priority.some(x=>!PRIORITIES.includes(x))||typeof p.activity!=='number'||!Number.isInteger(p.activity)||p.activity<0||p.activity>100)throw Error('Data manajemen tidak valid');m.resources=p.resources;if(p.tutorial)m.tutorial=readTutorial(p.tutorial);m.priority=p.priority;m.activity=p.activity;for(const [id,s] of Object.entries(p.settings)){if(!s||![1,2,3].includes(s.level)||typeof s.off!=='boolean')throw Error('Level tidak valid');m.settings[id]=s;}for(const [f,n] of Object.entries(p.floorNames)){if(typeof n==='string'&&n.length<=40&&/^-?\d+$/.test(f))m.floorNames[f]=n;}return m;}
+
+
+export function usesPublicAccess(r:Room){
+ const kind=roomType(r.type)?.kind;
+ return kind==='business'||kind==='housing'||kind==='relaxation';
+}
+export function transportRolePlan(game:Game,m:Management,activity:Record<string,number>,room:Room,role:TransportRole){
+ const units=room.type==='lift'?liftShaft(game,room):[room];
+ const before=simulate(game.building,m,activity);
+ const building={...game.building,rooms:game.building.rooms.map(r=>units.includes(r)?{...r,role}:r)};
+ const after=simulate(building,m,activity);
+ const lost=building.rooms.filter(r=>usesPublicAccess(r)&&reachable(r,before.publicAccess)&&!reachable(r,after.publicAccess));
+ const stamp=JSON.stringify([units.map(r=>[roomKey(r),transportRole(r)]),lost.map(roomKey)]);
+ return {units,lost,stamp};
+}
+export function setTransportRole(game:Game,m:Management,activity:Record<string,number>,room:Room,value:unknown,expected:unknown):Result{
+ if(!game.building.rooms.includes(room)||!validTransportRole(room.type,value))return {ok:false,reason:'Fungsi transportasi tidak tersedia.'};
+ const plan=transportRolePlan(game,m,activity,room,value);
+ if(plan.stamp!==expected)return {ok:false,reason:'Kondisi akses berubah. Periksa kembali dampak perubahan.'};
+ for(const unit of plan.units){
+  if(value==='public')delete unit.role;
+  else unit.role=value;
+ }
+ return {ok:true};
+}

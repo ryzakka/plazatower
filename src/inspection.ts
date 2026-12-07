@@ -1,7 +1,7 @@
 import {REPAIR_WARNING} from './resources';
 import {type Building,type Room,key,isFrontTransport,landings} from './building';
 import {roomType} from './catalog';
-import {BALANCE,roomKey,type RoomStatus,type Utility, type simulate} from './management';
+import {BALANCE,roomKey,usesPublicAccess,type RoomStatus,type Utility, type simulate} from './management';
 import {profile,type Economy} from './economy';
 export const INSPECTIONS=['none','attention','power','water','clean','security','access','productivity','profit','occupancy','relax','synergy'] as const;
 export type Inspection=typeof INSPECTIONS[number];
@@ -13,10 +13,11 @@ export function zoneAt(distance:number,radius:number):0|.5|.75|1{return distance
 export function relaxationCells(b:Building,r:Room,level:number){const t=roomType(r.type);if(t?.kind!=='relaxation')return [];const radius=BALANCE.radius[Math.max(0,Math.min(2,level-1))],center=r.x+(t.width-1)/2;return b.cells.map(c=>({...c,strength:zoneAt(Math.hypot(c.x-center,c.f-r.f),radius)})).filter(c=>c.strength>0);}
 export function roomMark(mode:Inspection,r:Room,snapshot:ReturnType<typeof simulate>,economy:Economy):Mark|undefined{
  const t=roomType(r.type)!,s=snapshot.rooms.get(roomKey(r));if(!s||mode==='none')return;
- const d=economy.report?.rooms[roomKey(r)],accessible=isFrontTransport(r.type)?landings(r).some(c=>snapshot.access.has(key(c.x,c.f))):snapshot.access.has(key(r.x,r.f));
+ const access=usesPublicAccess(r)?snapshot.publicAccess:snapshot.access;
+ const d=economy.report?.rooms[roomKey(r)],accessible=isFrontTransport(r.type)?landings(r).some(c=>access.has(key(c.x,c.f))):access.has(key(r.x,r.f));
  const operating=['business','housing'].includes(t.kind);
  if(economy.bankrupt)return mode==='attention'?mark('bad','!','Gedung bangkrut'):mark('neutral','—','Operasional dihentikan');
- if(mode==='access')return accessible?mark('good','OK','Terhubung ke pintu masuk'):mark('bad','!','Tidak terhubung ke jaringan akses');
+ if(mode==='access')return accessible?mark('good','OK','Terhubung ke pintu masuk'):mark('bad','!',usesPublicAccess(r)?'Tidak terhubung ke akses umum':'Tidak terhubung ke jaringan akses');
  if(mode==='relax'){if(t.kind==='relaxation')return mark(s.active?'provider':'neutral',s.active?'R'+BALANCE.radius[s.level-1]:'—',s.reason);if(!operating)return;return s.active?mark(s.relax>0?'good':'neutral',`+${Math.round(s.relax*10)/10}%`,'Bonus relaksasi aktual'):mark('neutral','—',s.reason);}
  if(mode==='synergy'){if(!operating)return;return s.active?mark(s.synergy?'good':'neutral',`+${s.synergy}%`,'Bonus sinergi aktual'):mark('neutral','—',s.reason);}
  if(mode==='profit'){if(!operating)return;if(!d)return mark('neutral','?','Belum ada laporan harian');const v=d.revenue-d.expense;return mark(v>0?'good':v<0?'bad':'neutral',`${v>0?'+':''}${v.toLocaleString('id-ID')} L`,`Pendapatan dikurangi biaya langsung ruangan, sebelum biaya bersama dan pajak · hari ${economy.report?.day}`);}
