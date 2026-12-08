@@ -25,7 +25,7 @@ export function mountBuildingEffectShop(root:HTMLElement,state:()=>View,submit:(
  else root.append(balance,grid);
  let pending=false,signature='',updateDetail:(()=>void)|undefined;
 
- function showEffect(id:BuildingEffectId,trigger:HTMLElement){
+ function showEffect(id:BuildingEffectId,trigger:HTMLElement,initialTarget?:string){
   const effect=BUILDING_EFFECTS[id],instant=id==='truck'||id==='repair',needsTarget=id!=='double'&&id!=='truck';
   const detail=openStoreDetail(trigger,{name:effect.name,art:effect.icon});
   const count=shopNode('dd'),availability=shopNode('p'),estimate=shopNode('p');
@@ -63,9 +63,10 @@ export function mountBuildingEffectShop(root:HTMLElement,state:()=>View,submit:(
    const options=latest.targets[id]??[];
    const signature=JSON.stringify(options.map(({id,label,floor,x})=>({id,label,floor,x})));
    if(signature!==previousOptions){
-    const previous=target.value;
+    const previous=target.value||initialTarget||'';
     target.replaceChildren(new Option('Pilih sasaran',''),...options.map(option=>new Option(targetLabel(option),option.id)));
     target.value=options.some(option=>option.id===previous)?previous:'';
+    initialTarget=undefined;
     previousOptions=signature;
    }
    const current=options.find(option=>option.id===target.value);
@@ -124,5 +125,12 @@ export function mountBuildingEffectShop(root:HTMLElement,state:()=>View,submit:(
   updateDetail?.();
  }
  refresh();
- return refresh;
+ return {
+  refresh,
+  openService(target:string){
+   const trigger=cards.find(({id})=>id==='service')!.tile.trigger;
+   trigger.focus({preventScroll:true});
+   showEffect('service',trigger,target);
+  },
+ };
 }

@@ -1,5 +1,5 @@
 <!doctype html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#493441"><title>Plaza Tower</title><link rel="icon" href="/assets/icon/icon-app.png"></head><body>
-<main id="app"><section id="world" aria-label="Area pembangunan gedung"></section><p id="brandAdInfo" class="brand-ad-reader" role="status"></p><section id="loadingScreen" aria-label="Pemuatan gim"><div class="loading-card"><img src="/assets/icon/icon-texthorizontal.png" alt="Plaza Tower"><h2 id="loadHeading">Menyiapkan Plaza Tower</h2><progress id="loadProgress" max="1" value="0" aria-label="Progres pemuatan aset"></progress><span id="loadPercent">0%</span><p id="loadErrors" hidden></p><button id="loadDismiss" hidden>Lanjutkan dengan aset yang tersedia</button><noscript>Aktifkan JavaScript untuk memainkan Plaza Tower.</noscript></div></section>
+<main id="app"><section id="world" aria-label="Area pembangunan gedung"><div id="unitMarkers" role="group" aria-label="Peringatan unit"></div></section><p id="brandAdInfo" class="brand-ad-reader" role="status"></p><section id="loadingScreen" aria-label="Pemuatan gim"><div class="loading-card"><img src="/assets/icon/icon-texthorizontal.png" alt="Plaza Tower"><h2 id="loadHeading">Menyiapkan Plaza Tower</h2><progress id="loadProgress" max="1" value="0" aria-label="Progres pemuatan aset"></progress><span id="loadPercent">0%</span><p id="loadErrors" hidden></p><button id="loadDismiss" hidden>Lanjutkan dengan aset yang tersedia</button><noscript>Aktifkan JavaScript untuk memainkan Plaza Tower.</noscript></div></section>
 <header class="hud">
  <img class="logo" src="/assets/icon/icon-texthorizontal.png" alt="Plaza Tower">
  <div class="stats" aria-label="Saldo dan waktu">
@@ -164,6 +164,9 @@
  <section id="manageOverview" aria-label="Ringkasan gedung"><div class="summary-stats"><span id="populationStat"></span><span id="workersStat"></span><span id="landStat"></span><span id="floorStat"></span><span id="roomStat"></span><span id="debtStat" hidden></span></div></section>
  <p id="resourceFeedback" class="resource-feedback" role="status" hidden></p><div id="manageBody" hidden></div>
  <section id="managerCatalog" aria-label="Katalog manajer" hidden></section>
+</dialog><dialog id="unitDiagnosis" class="manage-dialog" aria-labelledby="unitDiagnosisTitle">
+ <header class="dialog-head"><div><h2 id="unitDiagnosisTitle"></h2><small class="unit-diagnosis-location"></small></div><button class="unit-diagnosis-close" type="button" aria-label="Tutup diagnosis unit">×</button></header>
+ <div class="unit-diagnosis-body"></div>
 </dialog><dialog id="repairDialog" class="manage-dialog" aria-labelledby="repairTitle">
 <header class="dialog-head"><h2 id="repairTitle">Perbaiki unit</h2><button type="button" id="repairClose" aria-label="Tutup perbaikan">×</button></header>
 <div id="repairQuote" class="economy-tiles"></div>

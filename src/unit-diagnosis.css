@@ -1,0 +1,133 @@
+#unitMarkers {
+ position:absolute;
+ z-index:1;
+ inset:0;
+ overflow:hidden;
+ pointer-events:none;
+}
+#app:not([data-mode='view']) #unitMarkers,
+#app[data-scale]:not([data-scale='tower']) #unitMarkers {
+ visibility:hidden;
+}
+.unit-marker {
+ position:absolute;
+ top:0;
+ left:0;
+ display:grid;
+ place-items:center;
+ width:var(--unit-marker-size,44px);
+ height:var(--unit-marker-size,44px);
+ min-width:0;
+ min-height:0;
+ margin:0;
+ padding:0;
+ border:0;
+ background:none;
+ box-shadow:none;
+ transition:none;
+ pointer-events:auto;
+ touch-action:none;
+}
+.unit-marker[hidden]{display:none}
+.unit-marker:hover,.unit-marker:focus-visible {background:none;z-index:1}
+.unit-marker:focus-visible {outline:2px solid #fff4c1;outline-offset:-2px}
+.unit-marker-icon {
+ position:relative;
+ display:grid;
+ place-items:center;
+ width:clamp(21px,calc(var(--unit-marker-size,44px) - 5px),29px);
+ aspect-ratio:1;
+ border:1px solid #ffe2a2;
+ border-radius:7px;
+ background:var(--issue-color);
+ box-shadow:0 2px #382a29,0 2px 6px #211813a8;
+}
+:is(.unit-marker,.unit-diagnosis-card)[data-kind='repair'] {--issue-color:#923f38;--issue-accent:#9b3d34}
+:is(.unit-marker,.unit-diagnosis-card)[data-kind='stock'] {--issue-color:#734424;--issue-accent:#834b26}
+:is(.unit-marker,.unit-diagnosis-card)[data-kind='queue'] {--issue-color:#4c506d;--issue-accent:#4c506d}
+.unit-marker-icon .game-icon {
+ width:78%;
+ height:78%;
+ object-fit:contain;
+ image-rendering:pixelated;
+}
+.unit-marker-count {
+ position:absolute;
+ top:-4px;
+ right:-5px;
+ min-width:14px;
+ height:14px;
+ border-radius:8px;
+ background:#ffe2a2;
+ color:#432e24;
+ font:800 10px/14px system-ui,sans-serif;
+ text-align:center;
+}
+#app #unitDiagnosis {
+ width:min(430px,calc(100% - 20px));
+ max-height:min(85dvh,570px);
+ padding:0;
+ overflow:hidden;
+}
+#app #unitDiagnosis[open] {display:flex;flex-direction:column}
+#app #unitDiagnosis .dialog-head {
+ position:static;
+ flex:none;
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ gap:8px;
+ margin:0;
+ padding:10px 14px;
+ border-bottom:1px solid #c0955955;
+}
+#unitDiagnosis h2 {margin:0;font-size:1.14rem;line-height:1.22}
+.unit-diagnosis-location {display:block;margin-top:3px;color:#70563f}
+#app #unitDiagnosis .unit-diagnosis-close {
+ flex:none;
+ min-width:44px;
+ min-height:44px;
+ font-size:1.2rem;
+}
+.unit-diagnosis-body {
+ display:grid;
+ gap:8px;
+ min-height:0;
+ padding:10px 14px 14px;
+ overflow-y:auto;
+ overscroll-behavior:contain;
+}
+.unit-diagnosis-card {
+ min-width:0;
+ padding:10px;
+ border:1px solid #bf97655c;
+ border-left:3px solid var(--issue-accent);
+ border-radius:8px;
+ background:#fff4dc;
+}
+#unitDiagnosis .unit-diagnosis-card h3 {
+ display:flex;
+ align-items:center;
+ gap:7px;
+ margin:0 0 5px;
+ font-size:1rem;
+ color:var(--issue-accent);
+}
+.unit-diagnosis-card h3 .game-icon {width:22px;height:22px}
+.unit-diagnosis-card p {margin:0;line-height:1.4}
+#unitDiagnosis .unit-diagnosis-note {margin-top:4px;color:#70563f;font-size:.86rem}
+.unit-diagnosis-actions {display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#unitDiagnosis .unit-diagnosis-actions button {min-height:44px;line-height:1.18}
+@media (max-width:700px),(pointer:coarse) and (max-height:520px) {
+ #app #unitDiagnosis {
+  position:fixed;
+  inset:auto 0 0;
+  width:min(100%,560px);
+  max-width:100%;
+  max-height:82dvh;
+  margin:0 auto;
+  border-radius:14px 14px 0 0;
+ }
+ .unit-diagnosis-body {padding-bottom:max(14px,env(safe-area-inset-bottom))}
+ .unit-diagnosis-actions button {flex:1 1 auto}
+}
