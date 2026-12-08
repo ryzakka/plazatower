@@ -1,3 +1,4 @@
+import {openStoreDetail,shopTile} from './storefront-ui';
 import {BLUEPRINT_FIELDS,LEGENDARY_BLUEPRINT} from './blueprints';
 import {gameImage} from './building-ui';
 import {roomType} from './catalog';
@@ -32,7 +33,7 @@ function rewardDetails(reward:PackReward){
 }
 
 function packOdds(offer:typeof PACK_OFFERS[PackSize]){
- const details=el('details',undefined,'pack-odds');
+ const details=el('details',undefined,'pack-odds store-detail-section');details.open=true;
  details.append(el('summary','Peluang per kartu'));
  for(const slot of offer.slots){
   const group=el('section'),list=el('ul');
@@ -46,11 +47,10 @@ function packOdds(offer:typeof PACK_OFFERS[PackSize]){
 }
 
 export function mountPackMarket(root:HTMLElement,state:()=>State,submit:(op:Record<string,unknown>)=>Promise<boolean>){
- const headline=el('h3','Pasar Paket');
  const balance=el('p',undefined,'pack-balance');
- const offers=el('section',undefined,'pack-offers');
+ const offers=el('section',undefined,'store-grid');
  const feedback=el('p',undefined,'pack-feedback');feedback.setAttribute('role','status');
- const guide=el('details',undefined,'pack-odds pack-guide');
+ const guide=el('details',undefined,'pack-odds store-detail-section');
  guide.append(el('summary','Isi hadiah dan aturan duplikat'));
  const contents=el('ul');
  for(const entry of [
@@ -66,7 +66,7 @@ export function mountPackMarket(root:HTMLElement,state:()=>State,submit:(op:Reco
  const collection=el('section',undefined,'pack-collection');
  const packList=el('div',undefined,'pack-list');
  collection.append(el('h3','Paket dan hadiah Anda'),packList);
- root.append(headline,balance,offers,guide,feedback,collection);
+ root.append(balance,offers,feedback,collection);
 
  let pending=false,lastSignature='',animatePack:number|undefined,viewedPack:number|undefined;
  async function run(op:Record<string,unknown>,success:string,onSuccess?:()=>void){
@@ -78,27 +78,40 @@ export function mountPackMarket(root:HTMLElement,state:()=>State,submit:(op:Reco
    feedback.textContent=ok?success:'Permintaan belum selesai. Periksa status terbaru atau coba kembali.';
   }finally{pending=false;render(true);}
  }
- const controls=new Map<PackSize,HTMLButtonElement>();
+ let updateDetail:(()=>void)|undefined;
  for(const [key,offer] of Object.entries(PACK_OFFERS)){
   const size=key as PackSize;
-  const article=el('article',undefined,'pack-offer');article.dataset.packSize=size;
-  const image=gameImage(offer.asset,'pack-art');
-  const buy=button(`Beli · ${offer.price} G`,()=>{
-   if(pending||!confirm(`Beli ${offer.name} seharga ${offer.price} G?`))return;
-   const key=`${state().scope??''}/${size}`;
-   const purchaseId=pendingPurchases.get(key)??crypto.randomUUID();
-   pendingPurchases.set(key,purchaseId);
-   void run({action:'buyRewardPack',size,expectedGlobal:offer.price,purchaseId},'Paket tersedia untuk dibuka.',()=>{
-    pendingPurchases.delete(key);
-    const latest=state().packs?.at(-1);
-    if(latest)viewedPack=latest.id;
+  const tile=shopTile({id:'pack-'+size,name:offer.name,art:offer.asset,price:`G ${offer.price}`,mark:`${offer.slots.length} kartu`,tone:'packs'});
+  tile.root.dataset.packSize=size;
+  tile.trigger.onclick=()=>{
+   feedback.textContent='';
+   const detail=openStoreDetail(tile.trigger,{name:offer.name,art:offer.asset,tone:'packs'});
+   detail.body.append(packOdds(offer),guide.cloneNode(true));
+   const buy=button(`Beli · ${offer.price} G`,()=>{
+    if(pending)return;
+    const key=`${state().scope??''}/${size}`;
+    const purchaseId=pendingPurchases.get(key)??crypto.randomUUID();
+    pendingPurchases.set(key,purchaseId);
+    void run({action:'buyRewardPack',size,expectedGlobal:offer.price,purchaseId},'Paket tersedia untuk dibuka.',()=>{
+     pendingPurchases.delete(key);
+     const latest=state().packs?.at(-1);
+     if(latest)viewedPack=latest.id;
+     detail.close(false);
+    }).then(()=>{if(detail.modal.open)update();});
    });
-  });
-  buy.dataset.packFocus='buy:'+size;
-  article.append(image,el('h4',offer.name),el('small',`${offer.slots.length} kartu`),buy,packOdds(offer));
-  controls.set(size,buy);offers.append(article);
+   detail.actions.append(buy);
+   function update(){
+    const current=state();
+    buy.disabled=pending||!current.enabled||current.packs===undefined||current.balance<offer.price;
+    detail.status.textContent=feedback.textContent||(current.packs===undefined?'Masuk ke gedung online untuk membeli paket.'
+     :current.balance<offer.price?'Saldo G belum cukup.':'');
+   }
+   updateDetail=update;
+   detail.modal.addEventListener('close',()=>{if(updateDetail===update)updateDetail=undefined;},{once:true});
+   update();
+  };
+  offers.append(tile.root);
  }
-
  function drawSealed(card:HTMLElement,pack:PublicPack){
   const offer=PACK_OFFERS[pack.size];
   const action=()=>void run({action:'revealRewardPack',id:pack.id},'Paket telah dibuka.',()=>{
@@ -159,7 +172,7 @@ export function mountPackMarket(root:HTMLElement,state:()=>State,submit:(op:Reco
   if(!force&&lastSignature===signature)return;
   lastSignature=signature;
   balance.textContent=current.packs===undefined?'Masuk ke gedung online untuk membeli paket.':`Saldo G ${current.balance.toLocaleString('id-ID')}`;
-  for(const [size,control] of controls)control.disabled=pending||!current.enabled||current.packs===undefined||current.balance<PACK_OFFERS[size].price;
+  updateDetail?.();
   const focused=packList.querySelector<HTMLElement>(':focus')?.dataset.packFocus;
   const expanded=new Set([...packList.querySelectorAll<HTMLDetailsElement>('details[open]')].map(item=>item.dataset.pack));
   packList.replaceChildren();

@@ -2,14 +2,10 @@
 #app #economyBody .global-market-tabs button {white-space:normal}
 .pack-balance,.pack-feedback {font-size:.87rem}
 .pack-feedback:empty {display:none}
-.pack-offers {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55rem}
-.pack-offer,.pack-owned,.pack-guide {min-width:0;border:1px solid #c7ab85;border-radius:.5rem;background:#fff7e7;padding:.55rem}
-.pack-offer {display:grid;gap:.3rem;align-content:start}
-.pack-offer h4 {margin:0}
+.pack-owned {min-width:0;border:1px solid #c7ab85;border-radius:.5rem;background:#fff7e7;padding:.55rem}
 .pack-art {display:block;width:100%;height:6.8rem;object-fit:contain}
 .pack-odds summary,.pack-owned summary {cursor:pointer;font-size:.85rem;font-weight:700}
 .pack-odds ul {margin:.3rem 0 .45rem;padding-inline-start:1.1rem;font-size:.81rem}
-.pack-guide {margin:.65rem 0}
 .pack-list {display:grid;gap:.45rem}
 .pack-owned {position:relative;overflow:hidden}
 .pack-owned > summary {min-height:32px;align-content:center}
@@ -30,9 +26,6 @@
 @keyframes pack-tear-left {100%{transform:translateX(-65%) rotate(-14deg)}}
 @keyframes pack-tear-right {100%{transform:translateX(65%) rotate(14deg)}}
 @media(max-width:580px){
- .pack-offers {grid-template-columns:minmax(0,1fr)}
- .pack-offer {grid-template-columns:4rem minmax(0,1fr)}
- .pack-offer .pack-art {grid-row:span 4;height:5rem}
  .pack-reward {grid-template-columns:40px minmax(0,1fr)}
  .pack-reward button {grid-column:2}
 }

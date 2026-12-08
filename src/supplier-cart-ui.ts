@@ -1,3 +1,4 @@
+import {openStoreDetail,shopTile} from './storefront-ui';
 import {EXTRA_TRUCK_UNITS} from './building-effect-shop';
 import {gameImage} from './building-ui';
 import {roomType} from './catalog';
@@ -63,7 +64,7 @@ export function renderSupplierCart(root:HTMLElement,{products,shops,stock,draft,
  for(const id of shops)filter.add(new Option(roomType(id)!.name,id));
  filter.value=shops.includes(draft.filter)?draft.filter:'';
  filters.append(search,filter);
- const grid=el('div',undefined,'supplier-grid');
+ const grid=el('div',undefined,'supplier-grid store-grid');
  catalog.append(filters,grid);
 
  const cart=el('details',undefined,'supplier-cart');
@@ -84,42 +85,66 @@ export function renderSupplierCart(root:HTMLElement,{products,shops,stock,draft,
  layout.append(catalog,cart);root.append(layout);
 
  const byId=new Map(products.map(product=>[product.id,product]));
- const badges=new Map<string,HTMLElement>(),cardButtons:HTMLButtonElement[]=[];
+ const cards=new Map<string,ReturnType<typeof shopTile>>(),quickButtons:HTMLButtonElement[]=[];
  const lines=()=>Array.from(draft.items,([sku,quantity])=>({sku,quantity}));
  const setQuantity=(sku:string,value:number)=>{
   if(draft.pending||!Number.isSafeInteger(value)||value<0)return false;
   if(value)draft.items.set(sku,value);else draft.items.delete(sku);
   draft.message='';
-  drawCart();
+  if(root.isConnected)drawCart();else refresh();
   return true;
  };
 
+ function showProduct(product:Product,trigger:HTMLButtonElement){
+  const detail=openStoreDetail(trigger,{name:product.label,art:inventoryItemIcon(product.id),tone:'stock'});
+  const facts=el('dl');
+  const price=el('dd');setMoneyText(price,money(product.price));
+  facts.append(el('dt','Harga per unit'),price,el('dt','Gudang aktif'),el('dd',`${fmt(stock.get(product.id)??0)} unit`));
+  const compatible=shops.filter(id=>merchandise(id)?.products.some(item=>item.id===product.id));
+  const amount=el('input');amount.type='number';amount.min='1';amount.step='1';amount.value='1';amount.inputMode='numeric';
+  amount.setAttribute('aria-label',`Jumlah ${product.label}`);
+  const field=el('label','Tambah ke keranjang');field.append(amount);
+  const total=el('strong');
+  detail.body.append(facts,el('p',`Dipakai oleh ${compatible.map(id=>roomType(id)!.name).join(', ')}.`),field,total);
+  const add=control('Tambah ke keranjang',()=>{
+   if(setQuantity(product.id,(draft.items.get(product.id)??0)+amount.valueAsNumber))detail.close();
+  });
+  detail.actions.append(add);
+  const update=()=>{
+   const quantity=amount.valueAsNumber,cost=quantity*product.price;
+   const valid=Number.isSafeInteger(quantity)&&quantity>=1&&Number.isSafeInteger(cost);
+   setMoneyText(total,valid?`Subtotal ${money(cost)}`:'');
+   add.disabled=!valid||draft.pending;
+  };
+  amount.oninput=update;update();
+ }
+
  function drawCatalog(){
-  badges.clear();cardButtons.length=0;grid.replaceChildren();
+  cards.clear();quickButtons.length=0;grid.replaceChildren();
   const accepted=filter.value?new Set(merchandise(filter.value)?.products.map(item=>item.id)):undefined;
   const query=draft.search.trim().toLocaleLowerCase('id-ID');
   for(const product of products){
    if((accepted&&!accepted.has(product.id))||!product.label.toLocaleLowerCase('id-ID').includes(query))continue;
-   const card=control('',()=>setQuantity(product.id,(draft.items.get(product.id)??0)+1));
-   card.className='supplier-product';card.dataset.sku=product.id;
-   card.dataset.focusKey='supplier-product:'+product.id;
-   card.setAttribute('aria-label',`Tambah ${product.label} ke keranjang`);
-   const badge=el('small',undefined,'supplier-card-qty');
-   const price=el('span');setMoneyText(price,`${money(product.price)} / unit`);
-   card.append(icon(product.id),el('strong',product.label),price,
-    el('small',`${fmt(stock.get(product.id)??0)} di gudang aktif`),badge);
-   badges.set(product.id,badge);cardButtons.push(card);grid.append(card);
+   const tile=shopTile({id:'stock-'+product.id,name:product.label,art:inventoryItemIcon(product.id),price:money(product.price),tone:'stock'});
+   tile.root.dataset.sku=product.id;
+   tile.trigger.dataset.focusKey='supplier-product:'+product.id;
+   tile.trigger.onclick=()=>showProduct(product,tile.trigger);
+   const quick=control('+',()=>setQuantity(product.id,(draft.items.get(product.id)??0)+1));
+   quick.className='store-quick';
+   quick.setAttribute('aria-label',`Tambah 1 ${product.label}`);
+   quick.dataset.focusKey='supplier-quick:'+product.id;
+   tile.root.append(quick);grid.append(tile.root);
+   cards.set(product.id,tile);quickButtons.push(quick);
   }
-  if(!cardButtons.length)grid.append(el('p','Barang tidak ditemukan.','manage-note'));
+  if(!quickButtons.length)grid.append(el('p','Barang tidak ditemukan.','manage-note'));
   updateBadges();
  }
  function updateBadges(){
-  for(const [sku,badge] of badges){
+  for(const [sku,tile] of cards){
    const count=draft.items.get(sku)??0;
-   badge.hidden=!count;
-   badge.textContent=`${fmt(count)} di keranjang`;
+   tile.setMark(count?`×${fmt(count)}`:undefined);
   }
-  for(const card of cardButtons)card.disabled=draft.pending;
+  for(const button of quickButtons)button.disabled=draft.pending;
  }
  function drawCart(){
   const current=quote(lines(),draft.useExtra),items=lines();

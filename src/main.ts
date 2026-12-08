@@ -1472,7 +1472,6 @@ const economyTitles:Record<EconomyPage,string>={
 const economyDialog=$<HTMLDialogElement>('economyDialog');
 let economyPage:EconomyPage='market';
 let topUpParent:'wallet'|'exchange'='wallet';
-let topUpPackage:number|undefined;
 let exchangeDraft:{amount?:string;direction?:string;comparison?:ComparisonDraft}={};
 let updateExchange:ReturnType<typeof renderCurrencyExchange>|undefined;
 let updateManagerMarket:ReturnType<typeof mountManagerCatalog>|undefined;
@@ -1526,7 +1525,7 @@ async function convertCurrency(direction:Direction,amount:number,expectedRate:nu
  return 'Penukaran selesai.';
 }
 function renderEconomy(force=false){
- const root=$('economyBody'),footer=$('topUpFooter');
+ const root=$('economyBody');
  const currency=ownCurrency().code;
  const view=onlineView(),online=onlineMode(),report=economy.report;
  const exchangeState={economy,localBalance:game.local,view:view??undefined,disabled:blocked||economy.bankrupt};
@@ -1552,8 +1551,6 @@ function renderEconomy(force=false){
    comparison:fields?{amount:String(fields.get('comparisonAmount')),from:String(fields.get('comparisonSource')),to:String(fields.get('comparisonTarget'))}:undefined,
   };
  }
- const selectedPackage=root.querySelector<HTMLInputElement>('input[name=topUpAmount]:checked');
- if(selectedPackage)topUpPackage=Number(selectedPackage.value);
  const activeTab=economyPage==='competition'||economyPage==='effects'?'market':economyPage==='exchange'||economyPage==='topUp'?'wallet':economyPage==='licenses'||economyPage==='packs'?'globalMarket':economyPage;
  const nested=activeTab!==economyPage&&activeTab!=='globalMarket';
  $('economyTitle').textContent=economyTitles[economyPage];
@@ -1561,7 +1558,6 @@ function renderEconomy(force=false){
  $('economyTabs').hidden=nested;
  $('economyBack').hidden=!nested;
  $('marketGuide').hidden=activeTab!=='market'||economyPage==='effects';
- footer.hidden=economyPage!=='topUp';
  root.dataset.currency=currency;
  document.querySelectorAll<HTMLButtonElement>('[data-economy]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.economy===activeTab)));
  updateExchange=undefined;
@@ -1575,7 +1571,7 @@ function renderEconomy(force=false){
  }
  root.replaceChildren();
  if(economyPage==='topUp'){
-  renderTopUp(root,footer,topUpPackage);
+  renderTopUp(root);
   return;
  }
  if(economyPage==='effects'){

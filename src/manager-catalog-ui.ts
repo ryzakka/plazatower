@@ -1,3 +1,4 @@
+import {openStoreDetail,shopButton,shopTile} from './storefront-ui';
 import {currencyIcon,globalMoney} from './currency-ui';
 import {GLOBAL_CURRENCY} from './currency';
 import {avatar} from './player-identity-ui';
@@ -52,8 +53,9 @@ export function mountManagerCatalog(root:HTMLElement,options:CatalogOptions){
  const title=node('div',undefined,'manager-title');
  const market=options.mode==='market';
  const status=node('small',undefined,'manager-preview');
- title.append(node('h3',market?'Bursa Manajer':'Manajer gedung'),status);
- intro.append(title,node('p',market?'Rekrut kandidat dengan G. Atur penugasan di Kelola → Manajer.':'Tetapkan satu manajer untuk bertugas di gedung ini.'));
+ title.append(status);
+ intro.append(title);
+ if(!market)intro.append(node('p','Tetapkan satu manajer untuk bertugas di gedung ini.'));
  if(options.openMarket){
   const marketLink=node('button','Buka Bursa Manajer');
   marketLink.type='button';marketLink.onclick=options.openMarket;
@@ -84,8 +86,52 @@ export function mountManagerCatalog(root:HTMLElement,options:CatalogOptions){
   searchable:[candidate.name,candidate.specialty,MANAGER_FIELDS[candidate.field],...managerTargetPath(candidate.target),
    managerEffectLabel(candidate.effect),candidate.condition].join(' ').toLocaleLowerCase('id'),
  }));
- let busy=false;
+ let busy=false,updateDetail:(()=>void)|undefined;
  let lastSignature='';
+ function marketCard(candidate:ManagerCandidate){
+  const artwork=()=>avatar(candidate.portrait,'large');
+  const current=options.state();
+  const hired=current.roster?.hired.includes(candidate.id);
+  const tile=shopTile({id:'manager-'+candidate.id,name:candidate.name,art:artwork,price:globalMoney(candidate.costG),
+   mark:hired?'Direkrut':undefined,tone:'manager'});
+  tile.root.dataset.manager=candidate.id;
+  tile.trigger.onclick=()=>{
+   const detail=openStoreDetail(tile.trigger,{name:candidate.name,art:artwork,tone:'manager'});
+   detail.body.append(node('strong',candidate.specialty),node('p',managerEffectLabel(candidate.effect)),
+    node('p',managerTargetPath(candidate.target).join(' › ')));
+   if(candidate.effect.kind==='automation')detail.body.append(node('p',candidate.effect.trigger));
+   detail.body.append(node('p',candidate.condition));
+   let failure='';
+   const recruit=shopButton(`Rekrut · ${globalMoney(candidate.costG)}`,()=>void hire(),'manager-action');
+   detail.actions.append(recruit);
+   async function hire(){
+    if(busy||recruit.disabled)return;
+    busy=true;failure='';update();
+    try{
+     if(!await options.submit({action:'hireManager',id:candidate.id,expectedGlobal:candidate.costG}))
+      failure='Rekrutmen belum selesai. Periksa saldo dan coba kembali.';
+    }finally{busy=false;refresh();update(true);}
+   }
+   function refresh(){
+    const {roster,global,enabled,unavailable}=options.state();
+    const already=roster?.hired.includes(candidate.id)??false;
+    recruit.disabled=busy||!enabled||already||global<candidate.costG;
+    recruit.textContent=already?'Sudah direkrut':`Rekrut · ${globalMoney(candidate.costG)}`;
+    detail.status.textContent=failure||(already?'Atur penugasan di Kelola → Manajer.'
+     :!enabled?unavailable:global<candidate.costG?'Saldo G kurang.':'');
+   }
+   updateDetail=refresh;
+   detail.modal.addEventListener('close',()=>{if(updateDetail===refresh)updateDetail=undefined;},{once:true});
+   refresh();
+  };
+  return tile.root;
+ }
+ function setCards(grid:HTMLElement,candidates:ManagerCandidate[],showField:boolean,controlFor:(c:ManagerCandidate)=>HTMLButtonElement){
+  if(market){
+   grid.className='store-grid';
+   grid.append(...candidates.map(marketCard));
+  }else grid.append(...candidates.map(candidate=>managerCard(candidate,showField,controlFor(candidate),options.mode)));
+ }
  function render(){
   const {roster,global,enabled,unavailable}=options.state();
   const activeManager=MANAGER_CATALOG.find(candidate=>candidate.id===roster?.active);
@@ -97,7 +143,9 @@ export function mountManagerCatalog(root:HTMLElement,options:CatalogOptions){
    (market||roster?.hired.includes(candidate.id))&&(field.value==='all'||candidate.field===field.value)&&term.every(word=>searchable.includes(word)))
    .map(({candidate})=>candidate);
   count.textContent=`${candidates.length} kandidat`;
+  const focus=results.querySelector<HTMLElement>(':focus')?.dataset.storeKey;
   results.replaceChildren();
+  if(focus)queueMicrotask(()=>results.querySelector<HTMLElement>(`[data-store-key="${CSS.escape(focus)}"]`)?.focus({preventScroll:true}));
   if(!candidates.length){
    results.append(node('p',!market&&!roster?.hired.length?'Manajer yang direkrut akan muncul di sini.':'Tidak ada kandidat yang cocok dengan pencarian.','manager-empty'));
    return;
@@ -105,7 +153,7 @@ export function mountManagerCatalog(root:HTMLElement,options:CatalogOptions){
   if(sort.value==='cost'){
    const grid=node('div',undefined,'manager-grid');
    candidates.sort((a,b)=>a.costG-b.costG||a.name.localeCompare(b.name,'id'));
-   grid.append(...candidates.map(candidate=>managerCard(candidate,field.value==='all',controlFor(candidate),options.mode)));
+   setCards(grid,candidates,field.value==='all',controlFor);
    results.append(grid);
    return;
   }
@@ -114,27 +162,24 @@ export function mountManagerCatalog(root:HTMLElement,options:CatalogOptions){
    if(!group.length)continue;
    const section=node('section',undefined,'manager-section');
    const grid=node('div',undefined,'manager-grid');
-   grid.append(...group.map(candidate=>managerCard(candidate,false,controlFor(candidate),options.mode)));
+   setCards(grid,group,false,controlFor);
    section.append(node('h4',label),grid);
    results.append(section);
   }
   function controlFor(candidate:ManagerCandidate){
-   const hired=!!roster?.hired.includes(candidate.id),active=roster?.active===candidate.id;
-   const label=market?(hired?'Sudah direkrut':global<candidate.costG&&enabled?'Saldo G kurang':'Rekrut')
-    :active?'Akhiri penugasan':'Tugaskan';
+   const active=roster?.active===candidate.id;
+   const label=active?'Akhiri penugasan':'Tugaskan';
    const button=node('button',label,'manager-action');
    button.type='button';
-   button.disabled=busy||!enabled||market&&(hired||global<candidate.costG);
+   button.disabled=busy||!enabled;
    button.onclick=async ()=>{
     if(busy||button.disabled)return;
-    const message=market?`Rekrut ${candidate.name} dengan ${globalMoney(candidate.costG)}?`
-     :active?`Akhiri penugasan ${candidate.name}?`
+    const message=active?`Akhiri penugasan ${candidate.name}?`
      :candidate.effect.kind==='automation'?`Tugaskan ${candidate.name}? Tindakan otomatis bisa memakai saldo Lokal.`:`Tugaskan ${candidate.name}?`;
     if(!confirm(message))return;
     busy=button.disabled=true;
     try{
-     await options.submit(market?{action:'hireManager',id:candidate.id,expectedGlobal:candidate.costG}
-      :{action:'assignManager',id:active?null:candidate.id});
+     await options.submit({action:'assignManager',id:active?null:candidate.id});
     }finally{
      busy=false;
      update(true);
@@ -148,7 +193,7 @@ export function mountManagerCatalog(root:HTMLElement,options:CatalogOptions){
   const current=JSON.stringify(options.state());
   if(!force&&current===lastSignature)return;
   lastSignature=current;
-  render();
+  render();updateDetail?.();
  }
  search.addEventListener('input',render);
  field.addEventListener('change',render);
