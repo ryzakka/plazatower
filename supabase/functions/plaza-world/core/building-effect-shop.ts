@@ -10,11 +10,11 @@ export const EXTRA_TRUCK_UNITS=5;
 export const FAST_REPAIR_RATE=.25;
 
 export const BUILDING_EFFECTS={
- discount:{name:'Voucher Diskon',price:60,icon:'inventory-items/umum/kotak_hadiah.webp',description:'+20% pengunjung dari halte atau terminal aktif. Pengunjung luar mendapat diskon 10% di satu toko pilihan.'},
- double:{name:'Multiplier Ganda',price:120,icon:'inventory-items/umum/keranjang_barang.webp',description:'Pengunjung dari luar bisa berbelanja di dua toko berbeda dengan anggaran belanja yang sama.'},
- service:{name:'Layanan Kilat',price:100,icon:'inventory-items/umum/jam_pasir.webp',description:'+20% kecepatan layanan untuk satu kelompok usaha.'},
- floor:{name:'Kupon Jelajah Lantai',price:70,icon:'paket_ui_apartemen_jilid4/ikon/peta.png',description:'Hingga 20% kunjungan dari luar diarahkan ke toko yang bisa dijangkau di lantai pilihan.'},
- truck:{name:'Pasokan Ekstra',price:80,icon:'inventory-items/umum/paket_kiriman.webp',description:'+5 unit kapasitas pada truk pertama dalam satu pesanan manual.'},
+ discount:{name:'Voucher Diskon',price:60,icon:'building-effects/voucher_diskon.webp',description:'+20% pengunjung dari halte atau terminal aktif. Pengunjung luar mendapat diskon 10% di satu toko pilihan.'},
+ double:{name:'Multiplier Ganda',price:120,icon:'building-effects/multiplier_ganda.webp',description:'Pengunjung dari luar bisa berbelanja di dua toko berbeda dengan anggaran belanja yang sama.'},
+ service:{name:'Kupon Layanan Kilat',price:100,icon:'building-effects/kupon_layanan_kilat.webp',description:'+20% kecepatan layanan untuk satu kelompok usaha.'},
+ floor:{name:'Kupon Jelajah Lantai',price:70,icon:'building-effects/kupon_jelajah_lantai.webp',description:'Hingga 20% kunjungan dari luar diarahkan ke toko yang bisa dijangkau di lantai pilihan.'},
+ truck:{name:'Pasokan Ekstra',price:80,icon:'building-effects/pasokan_ekstra.webp',description:'+5 unit kapasitas pada truk pertama dalam satu pesanan manual.'},
  repair:{name:'Paket Perawatan Cepat',price:140,icon:'inventory-items/umum/kotak_perkakas.webp',description:'Pangkas 25% dari sisa waktu satu perbaikan yang sedang berjalan.'},
 } as const;
 export type BuildingEffectId=keyof typeof BUILDING_EFFECTS;
