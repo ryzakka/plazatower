@@ -20,7 +20,7 @@ function heading(label:string,icon:string){
 function wallet(currency:Currency,kind:'local'|'global'){
  const card=node('section',undefined,'currency-wallet '+kind);
  const label=node('small');
- label.append(currencyIcon(currency),`${currency.name} · ${currency.code}`);
+ label.textContent=currency.name;
  const balance=node('strong');
  const use=kind==='local'?'Konstruksi, operasional, dan urun daya distrik sendiri.':'Pekerja internasional dan percepatan riset online.';
  card.append(label,balance,node('p',use,'currency-wallet-use'));
@@ -32,8 +32,8 @@ function wallets(){
  const currency=ownCurrency(),local=wallet(currency,'local'),global=wallet(GLOBAL_CURRENCY,'global');
  group.append(local.card,global.card);
  const update=(localBalance:number,globalBalance:number)=>{
-  local.balance.textContent=formatCurrency(localBalance,currency);
-  global.balance.textContent=formatCurrency(globalBalance,GLOBAL_CURRENCY);
+  setMoneyText(local.balance,formatCurrency(localBalance,currency));
+  setMoneyText(global.balance,formatCurrency(globalBalance,GLOBAL_CURRENCY));
  };
  return {group,update};
 }
@@ -129,7 +129,7 @@ function comparisonForm(ownDistrict?:number,saved?:ComparisonDraft){
   const text=converted!==undefined
    ?`${formatIndicativeCurrency(amountValue,from)} ≈ ${formatIndicativeCurrency(converted,to)}`
    :!Number.isFinite(amountValue)||amountValue<=0?'Masukkan nominal di atas nol.':'Kurs pasangan ini belum tersedia.';
-  if(result.textContent!==text)result.textContent=text;
+  setMoneyText(result,text);
  }
  swap.onclick=()=>{[source.value,target.value]=[target.value,source.value];update();};
  form.oninput=update;
@@ -187,8 +187,8 @@ function rateBoard(initialView?:Projection,saved?:ComparisonDraft){
    const mine=id===view?.me?.district;
    own.hidden=!mine;
    row.classList.toggle('currency-rate-current',mine);
-   direct.textContent=rate===undefined?'—':formatIndicativeCurrency(rate,currency);
-   inverse.textContent=rate===undefined?'—':formatIndicativeCurrency(100/rate,GLOBAL_CURRENCY);
+   setMoneyText(direct,rate===undefined?'—':formatIndicativeCurrency(rate,currency));
+   setMoneyText(inverse,rate===undefined?'—':formatIndicativeCurrency(100/rate,GLOBAL_CURRENCY));
    if(rate!==undefined)rates.set(currency.code,rate);
   }
   comparison.update(rates);
@@ -256,12 +256,12 @@ export function renderCurrencyExchange(root:HTMLElement,options:ExchangeOptions)
    :output<1?'Nominal terlalu kecil atau melebihi batas.'
    :!enough?`Saldo kurang · diterima ${formatCurrency(output,target)}`
    :`Diterima ${formatCurrency(output,target)}`;
-  if(quote.textContent!==text)quote.textContent=text;
+  setMoneyText(quote,text);
   const rate=`Kurs acuan 1 G = ${formatCurrency(state.economy.rate,local)}`;
-  if(rateLabel.textContent!==rate)rateLabel.textContent=rate;
+  setMoneyText(rateLabel,rate);
   const art=conversionImage(local,dir);
   if(directionArt.getAttribute('src')!==art)directionArt.src=art;
-  amountTitle.textContent=`Nominal ${sourceCurrency().code} · saldo ${formatCurrency(fromBalance(),sourceCurrency())}`;
+  setMoneyText(amountTitle,`Nominal · saldo ${formatCurrency(fromBalance(),sourceCurrency())}`);
   direction.disabled=amount.disabled=pending;
   max.disabled=pending||fromBalance()<=0;
   submit.disabled=pending||state.disabled||output<1||!enough;
@@ -278,7 +278,7 @@ export function renderCurrencyExchange(root:HTMLElement,options:ExchangeOptions)
   pending=true;feedback.textContent='';updateQuote();
   try{
    const result=await options.convert(dir,value,rate,output);
-   if(result)feedback.textContent=result;
+   if(result)setMoneyText(feedback,result);
   }finally{
    pending=false;updateQuote();
    if(restoreFocus&&form.isConnected&&document.activeElement===document.body)amount.focus({preventScroll:true});

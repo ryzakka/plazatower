@@ -28,3 +28,6 @@
  .pack-reward button {grid-column:2}
 }
 @media(prefers-reduced-motion:reduce){.pack-reveal{display:none}}
+
+.pack-reward.pack-reward-amount {grid-template-columns:minmax(0,1fr)}
+.pack-reward-amount .money-amount .currency-icon {width:24px;height:24px}

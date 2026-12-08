@@ -1,4 +1,5 @@
 import {openStoreDetail,shopButton,shopNode,shopTile} from './storefront-ui';
+import {setMoneyText} from './currency-ui';
 
 const packages=[
  {coins:1000,rupiah:3000,art:'currency/premium/tier-1.webp'},
@@ -19,7 +20,9 @@ export function renderTopUp(root:HTMLElement){
   tile.trigger.onclick=()=>{
    const detail=openStoreDetail(tile.trigger,{name,art:pack.art,tone:'premium'});
    const facts=shopNode('dl');
-   facts.append(shopNode('dt','Koin Premium'),shopNode('dd',amount.format(pack.coins)),shopNode('dt','Harga'),shopNode('dd',price));
+   const coins=shopNode('dd');
+   setMoneyText(coins,name);
+   facts.append(shopNode('dt','Koin Premium'),coins,shopNode('dt','Harga'),shopNode('dd',price));
    detail.body.append(facts);
    const payment=shopButton('Bayar',()=>{});
    payment.disabled=true;

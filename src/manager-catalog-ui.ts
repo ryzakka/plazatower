@@ -1,6 +1,5 @@
 import {openStoreDetail,shopButton,shopTile} from './storefront-ui';
-import {currencyIcon,globalMoney} from './currency-ui';
-import {GLOBAL_CURRENCY} from './currency';
+import {setMoneyText,globalMoney} from './currency-ui';
 import {avatar} from './player-identity-ui';
 import {MANAGER_CATALOG,MANAGER_FIELDS,managerEffectLabel,managerTargetPath,type ManagerCandidate,type ManagerRoster} from './manager-catalog';
 import './manager-catalog.css';
@@ -23,7 +22,7 @@ function managerCard(candidate:ManagerCandidate,showField:boolean,control:HTMLBu
  name.append(label,node('p',candidate.specialty));
  profile.append(avatar(candidate.portrait,'large'),name);
  const price=node('span',undefined,'manager-price');
- price.append(currencyIcon(GLOBAL_CURRENCY),node('strong',globalMoney(candidate.costG)));
+ setMoneyText(price,globalMoney(candidate.costG));
  profile.append(price);
  const effect=node('p',managerEffectLabel(candidate.effect),'manager-effect');
  const target=node('p',managerTargetPath(candidate.target).join(' › '),'manager-target');
@@ -116,7 +115,7 @@ export function mountManagerCatalog(root:HTMLElement,options:CatalogOptions){
     const {roster,global,enabled,unavailable}=options.state();
     const already=roster?.hired.includes(candidate.id)??false;
     recruit.disabled=busy||!enabled||already||global<candidate.costG;
-    recruit.textContent=already?'Sudah direkrut':`Rekrut · ${globalMoney(candidate.costG)}`;
+    setMoneyText(recruit,already?'Sudah direkrut':`Rekrut · ${globalMoney(candidate.costG)}`);
     detail.status.textContent=failure||(already?'Atur penugasan di Kelola → Manajer.'
      :!enabled?unavailable:global<candidate.costG?'Saldo G kurang.':'');
    }
@@ -135,8 +134,8 @@ export function mountManagerCatalog(root:HTMLElement,options:CatalogOptions){
  function render(){
   const {roster,global,enabled,unavailable}=options.state();
   const activeManager=MANAGER_CATALOG.find(candidate=>candidate.id===roster?.active);
-  status.textContent=market?(enabled?'Saldo '+globalMoney(global):unavailable)
-   :activeManager?'Bertugas · '+activeManager.name:'Belum ada manajer bertugas';
+  setMoneyText(status,market?(enabled?'Saldo '+globalMoney(global):unavailable)
+   :activeManager?'Bertugas · '+activeManager.name:'Belum ada manajer bertugas');
   filters.hidden=!market&&!roster?.hired.length;
   const term=search.value.trim().toLocaleLowerCase('id').split(/\s+/).filter(Boolean);
   const candidates=data.filter(({candidate,searchable})=>

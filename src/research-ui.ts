@@ -5,6 +5,7 @@ import {facilityCatalogPath,facilityCatalogPlacement} from './facility-catalog-c
 import {BLUEPRINT_FIELDS,BLUEPRINT_DAYS,LEGENDARY_BLUEPRINT,LEGENDARY_BLUEPRINT_DAYS,canUseBlueprints,unitBlueprintRecipe,type BlueprintInventory,type BlueprintRecipe} from './blueprints';
 import {RESEARCH,isUnitResearch,researchQuote,researchRequirement,type Member,type District,projectEffects} from './world';
 import {openStoreDetail,shopButton,shopTile} from './storefront-ui';
+import {confirmMoneyAction} from './money-confirm-ui';
 import './blueprint-research.css';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string,cls?:string){
@@ -12,9 +13,6 @@ function el<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string,cls?:strin
  if(text!==undefined)setMoneyText(node,text);
  if(cls)node.className=cls;
  return node;
-}
-function icon(path:string){
- const image=el('img');image.src=import.meta.env.BASE_URL+'assets/'+path;image.alt='';image.loading='lazy';return image;
 }
 function recipeText(recipe:BlueprintRecipe){
  const field=`${recipe.ordinary} Cetak Biru ${BLUEPRINT_FIELDS[recipe.field].label}`;
@@ -35,7 +33,7 @@ function blueprintInventory(inventory?:BlueprintInventory){
   const card=el('div',undefined,'blueprint-balance');
   const balance=el('div');
   balance.append(el('strong',item.label),el('small',`${item.progress}/${item.days} hari virtual`));
-  card.append(icon(item.asset),balance,el('strong',String(item.count),'blueprint-count'));
+  card.append(balance,el('strong',`${item.count} Cetak Biru ${item.label}`,'blueprint-count'));
   grid.append(card);
   const line=el('li');
   line.append(el('strong',item.label+' · '),`${item.source} Dapatkan 1 lembar setiap ${item.days} hari yang memenuhi syarat.`);
@@ -65,15 +63,15 @@ export function renderResearch(root:HTMLElement,p:ResearchMember,now:number,remo
   const name=job.id.startsWith('room:')?roomType(job.id.slice(5))?.name:RESEARCH.find(r=>r.id===job.id)?.name;
   const finish=el('button',`Selesaikan · ${cost} G`);
   finish.type='button';finish.disabled=p.economy.global<cost;
-  finish.onclick=()=>{if(confirm(`Gunakan ${cost} G untuk menyelesaikan riset?`))void remote({action:'researchFinish',expectedGlobal:cost});};
+  finish.onclick=async()=>{if(await confirmMoneyAction('Selesaikan riset',`Biaya ${cost} G`,'Selesaikan'))await remote({action:'researchFinish',expectedGlobal:cost});};
   card.append(el('strong',name??job.id),el('p',`${seconds} detik tersisa saat sinkronisasi terakhir`),finish);
   root.append(card);
  }
- const start=(id:string,control:HTMLButtonElement)=>{
+ const start=async(id:string,control:HTMLButtonElement)=>{
   const quote=researchQuote(p,id,district);
   if(!quote)return;
   const payment=quote.blueprint?recipeText(quote.blueprint):formatCurrency(quote.cost,currency);
-  if(!confirm(`Mulai riset dengan ${payment}?`))return;
+  if(!await confirmMoneyAction('Mulai riset',`Biaya ${payment}`,'Mulai riset'))return;
   control.disabled=true;
   void remote({action:'research',id,expectedCost:quote.cost,expectedBlueprint:quote.blueprint}).finally(()=>{control.disabled=false;});
  };
@@ -137,7 +135,7 @@ export function renderResearch(root:HTMLElement,p:ResearchMember,now:number,remo
    const label=complete?'Dibuka':!quote?'Prasyarat belum lengkap':blueprint&&!blueprintsEnabled?'Menunggu server':!affordable?(blueprint?'Cetak biru kurang':'Saldo kurang'):p.researchJob?'Riset sedang berjalan':`Mulai · ${quote.seconds} dtk`;
    const tile=shopTile({
     id,name:t.name,art:t.asset,wide:true,tone:'research',
-    price:complete?undefined:blueprint?`${blueprint.ordinary} Cetak Biru`:quote?formatCurrency(quote.cost,currency):'Uang Lokal',
+    price:complete?undefined:blueprint?recipeText(blueprint):quote?formatCurrency(quote.cost,currency):'Uang Lokal',
     mark:complete?'Dibuka':!quote?'Terkunci':blueprint?.legendary?'Legendaris':undefined,
    });
    tile.root.dataset.researchRoom=t.id;
