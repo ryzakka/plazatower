@@ -25,7 +25,7 @@
 #app .shop-directory {display:grid;gap:.68rem}
 #app .shop-department h3 {font-size:.91rem;margin:0 0 .35rem;color:#675039}
 #app .shop-directory-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.48rem}
-#app .shop-directory .store-art {aspect-ratio:auto;height:clamp(72px,11dvh,108px);min-height:0}
+#app .shop-directory .store-art {aspect-ratio:auto;height:clamp(72px,11dvh,108px);min-height:0;grid-template-rows:minmax(0,1fr)}
 #app .shop-directory .store-slot-caption {padding-top:.33rem}
 #app .shop-directory [data-tone=effect] {--case-top:#564253;--case-floor:#36283b}
 #app .shop-directory-grid > .store-slot:only-child {grid-column:1/-1}
