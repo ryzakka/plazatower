@@ -1,5 +1,5 @@
 import {drawPack,EPIC_RESEARCH_UNITS,EXCLUSIVE_UNIT_ID,PACK_OFFERS,packSize,prunePackHistory,publicPacks,type PackMarket,type PackReward} from './pack-catalog.ts';
-import {brandBuildProblem,createBrandContract,hasBrandLicense,licenseView,type BrandContract} from './brand-licenses.ts';
+import {brandBuildProblem,brandMaterialSupport,createBrandPartnership,hasBrandLicense,isBrandHolder,licenseView,openBrandOutlet,partnershipOutcome,partnershipTerms,samePartnershipTerms,type BrandContract,type PartnershipOutcome} from './brand-licenses.ts';
 import {LICENSED_STORES,licensedStore,nationalRestaurant} from './specialty-stores.ts';
 import {managerAutomation,managerCandidate} from './manager-catalog.ts';
 import {canUseBlueprints,earnBlueprints,emptyBlueprints,unitBlueprintRecipe,type BlueprintInventory,type BlueprintRecipe} from './blueprints.ts';
@@ -19,7 +19,7 @@ import {playerIdentity,validPlayerIdentity,type PlayerIdentity} from './player-i
 import {observeAchievements,claimAchievement,type AchievementState} from './achievements.ts';
 import {ensureCompetition,publicCompetition,districtTowers,inactivePlots,SEASON_MS,type CompetitionState} from './competition.ts';
 import {demolish,checkTransportBuild,constructionTarget,unlockTransit,newGame,checkStart,quote,planStructureBatch,commitStructureBatch,footprint,targetsConflict,maxWorkers,usedWorkers,settle,cancel,buyLand,landQuote,type Target,type Game} from './construction.ts';
-import {roomAt,exactRoom,removeRoom,key,type Result} from './building.ts';
+import {roomAt,exactRoom,removeRoom,key,type Result,type Room} from './building.ts';
 import {setTransportRole,newManagement,upgrade,toggle,canToggle,prune,PRIORITIES,roomKey,setting,simulate,type Management,type Priority} from './management.ts';
 import {LEGACY_DAY,nextDay} from './day-clock.ts';
 import {newEconomy,upgradeEconomyRate,settleDistrict,prepareLiveDistrict,advanceLiveSales,redirectLiveCustomers,closeLiveDistrict,DAY,INSOLVENCY,updateDebt,exchange,exchangeQuote,setPrice,pruneEconomy,profile,GROUPS,type Economy,type MarketLine} from './economy.ts';
@@ -31,7 +31,7 @@ const DORMANT=7*INSOLVENCY,EXPIRE=10*INSOLVENCY,SEASON=7*INSOLVENCY;
 // Provisional research and project parameters.
 export const RESEARCH=[{id:'technology',name:'Teknologi',max:5},{id:'economy',name:'Ekonomi',max:5}];
 export type Identity={name:string;emblem:string;color:string};
-export type Member={packMarket?:PackMarket;packUnlocks?:string[];blueprints?:BlueprintInventory;joinedAt?:number;achievements?:AchievementState;id:string;district:number;slot:number;identity:Identity;game:Game;management:Management;economy:Economy;lastSeen:number;status:'active'|'dormant'|'bankrupt';frozenAt:number|null;transferSeason:number;sent:number;seasonIncome:number;priorIncome:number;research:Record<string,number>;researchJob:{id:string;ends:number;cost:number}|null;contribution:number;international:Record<string,number>;lastAction:number;receipts:string[]};
+export type Member={brandOutcomes?:Partial<Record<string,PartnershipOutcome>>;packMarket?:PackMarket;packUnlocks?:string[];blueprints?:BlueprintInventory;joinedAt?:number;achievements?:AchievementState;id:string;district:number;slot:number;identity:Identity;game:Game;management:Management;economy:Economy;lastSeen:number;status:'active'|'dormant'|'bankrupt';frozenAt:number|null;transferSeason:number;sent:number;seasonIncome:number;priorIncome:number;research:Record<string,number>;researchJob:{id:string;ends:number;cost:number}|null;contribution:number;international:Record<string,number>;lastAction:number;receipts:string[]};
 export type District={liveDayAt?:number;dayLengthMs?:number;lastSettledAt?:number;mobility?:MobilityDay[];economicPolicy?:EconomicPolicy;nextAt:number;rate:number;market:Record<string,MarketLine>;projects:Project[]};
 export type Chat={id:string;sender:string;name:string;district:number|null;text:string;at:number};
 type TransferHistory={transferSeason:number;sent:number;seasonIncome:number;priorIncome:number};
@@ -100,7 +100,43 @@ function scheduleMaintenance(p:Member,at:number){
  if(repair)startAutomaticRepairs(p.game,p.management,snapshot,at);
  if(restock)startManagerRestock(p.game,p.management,snapshot,at);
 }
-function finalize(w:World,p:Member,at:number){initializePeople(p);const oldStatus=p.status;if(p.researchJob&&p.researchJob.ends<=at){const id=p.researchJob.id;p.research[id]=(p.research[id]??0)+1;p.researchJob=null;pushNotice(w,p.id,'Penelitian selesai: '+(id.startsWith('room:')?(roomType(id.slice(5))?.name??id):id),at);}const completed=settle(p.game,at);if(w.centralResources&&!p.economy.liveDay)enableResources(p.management,p.game.building,p.economy.inventory);
+function brandOffer(w:World,p:Member,id:string){
+ const room=roomType(id)!;
+ const market=profile(room);
+ const material=quote({kind:'room',type:id,x:0,f:0},1,w.economicPolicy?.constructionCost??1).material;
+ const hasOutlet=p.game.building.rooms.some(r=>r.type===id)
+  ||p.game.jobs.some(job=>job.target.kind==='room'&&job.target.type===id);
+ return partnershipTerms(material,market.capacity*room.width,w.districts[p.district].market[market.group]?.demand??0,hasOutlet);
+}
+function activateBrandOutlet(w:World,p:Member,room:Room,at:number){
+ const period=p.management.brandLicenses?.[room.type];
+ const contract=period&&w.brandContracts?.find(entry=>isBrandHolder(entry,p)&&entry.room===room.type&&entry.startsAt===period.startsAt);
+ if(contract&&period&&openBrandOutlet(contract,period,room,at))
+  pushNotice(w,p.id,`Gerai ${licensedStore(room.type)?.brand} siap. Masa operasi kontrak dimulai.`,at);
+}
+function settleBrandPartnerships(w:World,p:Member,at:number){
+ const periods=p.management.brandLicenses;
+ if(!periods)return;
+ for(const [id,period] of Object.entries(periods)){
+  if(!period?.partnership||period.endsAt>at)continue;
+  const outcome=partnershipOutcome(period)!;
+  (p.brandOutcomes??={})[id]=outcome;
+  p.economy.global+=outcome.refund;
+  p.game.local+=outcome.bonus;
+  delete periods[id];
+  const brand=licensedStore(id)?.brand??id;
+  const result=outcome.kind==='missedBuild'?'tenggat bangun terlewat':`${outcome.sold}/${outcome.target} transaksi`;
+  const bonus=outcome.bonus?` Bonus ${formatCurrency(outcome.bonus,districtCurrency(p.district))}.`:'';
+  pushNotice(w,p.id,`Kontrak ${brand} selesai · ${result}. Kembali G ${outcome.refund}.${bonus}`,outcome.endedAt);
+ }
+}
+function finalize(w:World,p:Member,at:number){initializePeople(p);const oldStatus=p.status;if(p.researchJob&&p.researchJob.ends<=at){const id=p.researchJob.id;p.research[id]=(p.research[id]??0)+1;p.researchJob=null;pushNotice(w,p.id,'Penelitian selesai: '+(id.startsWith('room:')?(roomType(id.slice(5))?.name??id):id),at);}const openingJobs=p.game.jobs.filter(job=>job.ends<=at&&job.target.kind==='room'&&p.management.brandLicenses?.[job.target.type]?.partnership);
+ const completed=settle(p.game,at);
+ for(const job of openingJobs)if(job.target.kind==='room'){
+  const room=exactRoom(p.game.building,job.target.x,job.target.f,job.target.type);
+  if(room)activateBrandOutlet(w,p,room,job.ends);
+ }
+ if(w.centralResources&&!p.economy.liveDay)enableResources(p.management,p.game.building,p.economy.inventory);
  if(!p.economy.liveDay&&!p.economy.bankrupt)finishRepairs(p.game.building,p.management,at);
  if(p.management.resources&&!p.economy.liveDay&&(p.management.resources.orders.length||p.management.resources.haulAt!==undefined)&&!p.economy.bankrupt)advanceResources(p.game,p.management,simulate(p.game.building,p.management,p.economy.activity,at),at);if(completed.finished)pushNotice(w,p.id,`${completed.finished} proyek konstruksi selesai.`,at);if(completed.failed)pushNotice(w,p.id,`${completed.failed} proyek konstruksi gagal diselesaikan.`,at);release(p);observeTutorial(p.game.building,p.management);observeAchievements(p,p.achievements??={});updateDebt(p.game,p.economy,at);if(p.economy.bankrupt){p.status='bankrupt';p.frozenAt=at;p.international={};p.researchJob=null;if(oldStatus!=='bankrupt')pushNotice(w,p.id,'Gedung bangkrut.',at);}}
 function finishProjects(w:World,d:number,at:number){
@@ -180,6 +216,7 @@ function advanceWorldSlice(w:World,now:number,limit:number,clockNow:number,setti
  const a=active(w,d);const participants=hadPlan?planned():a;
  if(participants.length){refreshDistrictRate(w,d);const result=hadPlan?closeLiveDistrict(inputs(participants),at,(w.mobilityPolicy??DEFAULT_MOBILITY).enabled):settleDistrict(inputs(a),at,{...policy,baseExchangeRate},(w.mobilityPolicy??DEFAULT_MOBILITY).enabled,w.supplyEnabled!==false);if(result){for(const p of participants){if(p.economy.report)earnBlueprints(p.blueprints??=emptyBlueprints(),p.economy.report);}if(result.mobility)dist.mobility=keepMobility(dist.mobility,result.mobility,(w.mobilityPolicy??DEFAULT_MOBILITY).historyDays);dist.rate=result.rate;dist.market=result.market;dist.lastSettledAt=at;}for(const p of participants){roll(p,at);p.seasonIncome+=p.economy.report?.income??0;p.economy.lastAt=at;if(p.status==='active')finalize(w,p,at);}refreshDistrictRate(w,d);for(const p of active(w,d))if(p.economy.report)p.economy.report.rate=dist.rate;}
  else if(!hadPlan||!a.length){dist.rate=baseExchangeRate;dist.market={};dist.mobility=[];}
+ for(const p of w.members)if(p.district===d)settleBrandPartnerships(w,p,at);
  delete dist.liveDayAt;Object.assign(dist,clock);for(const p of active(w,d)){
   p.economy.nextAt=clock.nextAt;p.economy.dayLengthMs=clock.dayLengthMs;
   if(clock.nextAt<=now)scheduleMaintenance(p,at);
@@ -195,7 +232,9 @@ function advanceWorldSlice(w:World,now:number,limit:number,clockNow:number,setti
   if(p.status!=='active')continue;
   if(now>=p.lastSeen+DORMANT){p.status='dormant';p.frozenAt=end;pushNotice(w,p.id,'Gedung memasuki status dorman.',end);}
   else scheduleMaintenance(p,end);
- }redirectLiveCustomers(inputs(active(w,d)),now);finishProjects(w,d,now);refreshDistrictRate(w,d);}
+ }
+ for(const p of w.members)if(p.district===d)settleBrandPartnerships(w,p,now);
+ redirectLiveCustomers(inputs(active(w,d)),now);finishProjects(w,d,now);refreshDistrictRate(w,d);}
  if(!pending){for(const p of w.members)if(p.status==='dormant'&&now>=p.lastSeen+EXPIRE)saveTransferHistory(w,p,now);w.members=w.members.filter(p=>p.status!=='dormant'||now<p.lastSeen+EXPIRE);if(w.towerLikes){const ids=new Set(w.members.map(p=>p.id));for(const id of Object.keys(w.towerLikes))if(!ids.has(id))delete w.towerLikes[id];}}pruneAccountHistory(w,now);pruneSocial(w,now);return pending;}
 
 const validText=(v:unknown,min:number,max:number)=>typeof v==='string'&&v.trim().length>=min&&v.trim().length<=max&&!/[\p{Cc}\p{Cf}]/u.test(v);
@@ -228,7 +267,13 @@ export function researchQuote(p:Pick<Member,'research'>,id:string,district?:Pick
  const blueprint=unitBlueprintRecipe(type);
  return {cost:blueprint?0:Math.round(1500*type.width*complexity),seconds:Math.ceil(120*type.width*complexity*factor),blueprint};
 }
-export function constructionQuote(w:World,p:Member,t:Target,n:number){const factor=w.economicPolicy?.constructionCost??1,q=quote(t,n,factor),local=Math.min(n,workers(w,p.district).available),foreign=n-local;return {local,foreign,cost:q.material+local*localWorkerFee(factor),global:foreign*3,seconds:Math.max(5,Math.ceil(q.seconds*n/(local+foreign*1.5||1)*(1-.05*(p.research.technology??0))))};}
+export function constructionQuote(w:World,p:Member,t:Target,n:number,now=Date.now()){
+ const factor=w.economicPolicy?.constructionCost??1,q=quote(t,n,factor);
+ const local=Math.min(n,workers(w,p.district).available),foreign=n-local;
+ const support=t.kind==='room'?brandMaterialSupport(p.management.brandLicenses,t.type,q.material,now):0;
+ return {local,foreign,cost:q.material-support+local*localWorkerFee(factor),support,global:foreign*3,
+  seconds:Math.max(5,Math.ceil(q.seconds*n/(local+foreign*1.5||1)*(1-.05*(p.research.technology??0))))};
+}
 // Online action protocol never accepts a balance, state snapshot or client clock.
 // Blocking is account-level, independent of building ownership. Lists are private.
 export function blockedPair(w:World,a:string,b:string){return (w.blocks?.[a]??[]).includes(b)||(w.blocks?.[b]??[]).includes(a);}
@@ -240,7 +285,7 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number):
  if(a==='unblock'&&typeof op.to==='string'){if(w.blocks?.[id])w.blocks[id]=w.blocks[id].filter(x=>x!==op.to);return yes;}
  if(!p)return a==='snapshot'?yes:no('Bergabung ke distrik dahulu.');
  if(a==='block'&&typeof op.to==='string'&&op.to!==id){if(!w.members.some(x=>x.id===op.to)&&!w.chat.some(x=>x.sender===op.to))return no('Pemain tidak ditemukan.');const blocks=w.blocks??={};const list=blocks[id]??=[];if(list.includes(op.to))return yes;if(list.length>=100)return no('Daftar blokir penuh.');list.push(op.to);return yes;}
- if(a==='resign'){const d=p.district;if(w.towerLikes)delete w.towerLikes[id];saveTransferHistory(w,p,now);w.members=w.members.filter(x=>x.id!==id);refreshDistrictRate(w,d);return yes;}
+ if(a==='resign'){const d=p.district;if(w.brandContracts)w.brandContracts=w.brandContracts.filter(contract=>!isBrandHolder(contract,p)||!p.management.brandLicenses?.[contract.room]?.partnership);if(w.towerLikes)delete w.towerLikes[id];saveTransferHistory(w,p,now);w.members=w.members.filter(x=>x.id!==id);refreshDistrictRate(w,d);return yes;}
  if(a==='resume'){if(p.status!=='dormant')return no('Gedung tidak dalam status dorman.');const used=new Set(active(w,p.district).map(x=>x.slot));if(used.size>=10)return no('Distrik penuh; mulai ulang diperlukan.');const elapsed=now-(p.frozenAt??now);if(used.has(p.slot))p.slot=Array.from({length:10},(_,i)=>i).find(i=>!used.has(i))!;for(const j of p.game.jobs){j.started+=elapsed;j.ends+=elapsed;}if(p.researchJob)p.researchJob.ends+=elapsed;if(p.management.resources){for(const job of Object.values(p.management.resources.repairs??{}))job.ends+=elapsed;for(const order of p.management.resources.orders)order.arrives+=elapsed;if(p.management.resources.haulAt!==undefined)p.management.resources.haulAt+=elapsed;}if(p.economy.negativeSince!==null)p.economy.negativeSince+=elapsed;p.economy.lastAt=now;p.economy.nextAt=w.districts[p.district].nextAt;p.economy.dayLengthMs=w.districts[p.district].dayLengthMs??LEGACY_DAY;p.status='active';p.frozenAt=null;p.lastSeen=now;refreshDistrictRate(w,p.district);return yes;}
  if(a==='snapshot'){if(p.status==='active'&&now-p.lastSeen>=60000)p.lastSeen=now;return yes;}
  if(p.status!=='active')return no('Gedung tidak aktif.');p.lastSeen=now;roll(p,now);const g=p.game,e=p.economy,m=p.management;const r=integer(op.x)&&integer(op.f)?(typeof op.type==='string'?exactRoom(g.building,Number(op.x),Number(op.f),op.type):roomAt(g.building,Number(op.x),Number(op.f))):undefined;let result:Result=no('Tindakan tidak dikenal.');
@@ -261,7 +306,7 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number):
  else if(RESOURCE_ACTIONS.includes(String(a)))result=resourceCommand(g,m,simulate(g.building,m,e.activity,now),op,now);
  else if(a==='unlockTransit'&&!e.bankrupt)result=unlockTransit(g,op.type,op.expectedCost);
  else if(a==='startBatch'){const first=op.first as {x:number;f:number}|undefined,last=op.last as {x:number;f:number}|undefined;if(!first||!last||!integer(op.workers))return no('Rentang tidak valid.');const plan=planStructureBatch(g,first,last,Number(op.workers),now,workers(w,p.district).available,e.global,true,p.research.technology??0,w.economicPolicy?.constructionCost??1);if(!plan.ok)return plan;if(op.expectedLocal!==plan.local||op.expectedGlobal!==plan.global)return no('Harga atau pekerja berubah. Pilih ulang rentang.');commitStructureBatch(g,plan);e.global-=plan.global;Object.assign(p.international,plan.foreign);result=yes;}
- else if(a==='start'){const t=op.target as Target,n=Number(op.workers);if(g.local<0||!t||!['room','structure'].includes(t.kind)||!integer(t.x)||!integer(t.f)||!integer(op.workers)||n<1||n>maxWorkers(t)||n>16)return no('Target atau pekerja tidak valid.');if(t.kind==='room'){const licenseError=brandBuildProblem(g,m.brandLicenses,t.type,now);if(licenseError)return no(licenseError);if(!unlocked(p,t.type,now))return no(t.type===EXCLUSIVE_UNIT_ID?'Unit ini diperoleh dari Pasar Paket.':'Ruangan belum dibuka melalui penelitian.');}const roleCheck=checkTransportBuild(g,t);if(!roleCheck.ok)return roleCheck;const q=constructionQuote(w,p,t,n);if(op.expectedLocal!==q.cost||op.expectedGlobal!==q.global)return no('Harga/pekerja berubah. Buka kembali konfirmasi.');if(g.local<q.cost||e.global<q.global)return no('Saldo tidak mencukupi.');const probe={...g,local:Number.MAX_SAFE_INTEGER,jobs:[]};const check=checkStart(probe,constructionTarget(g,t),Math.min(n,10));if(!check.ok)return check;if(g.jobs.some(j=>targetsConflict(j.target,t)))return no('Blok telah dicadangkan.');g.local-=q.cost;e.global-=q.global;const job={id:g.nextId++,target:constructionTarget(g,t),workers:n,cost:q.cost,started:now,ends:now+q.seconds*1000};g.jobs.push(job);if(q.foreign)p.international[String(job.id)]=q.foreign;result=yes;}
+ else if(a==='start'){const t=op.target as Target,n=Number(op.workers);if(g.local<0||!t||!['room','structure'].includes(t.kind)||!integer(t.x)||!integer(t.f)||!integer(op.workers)||n<1||n>maxWorkers(t)||n>16)return no('Target atau pekerja tidak valid.');if(t.kind==='room'){const licenseError=brandBuildProblem(g,m.brandLicenses,t.type,now);if(licenseError)return no(licenseError);if(!unlocked(p,t.type,now))return no(t.type===EXCLUSIVE_UNIT_ID?'Unit ini diperoleh dari Pasar Paket.':'Ruangan belum dibuka melalui penelitian.');}const roleCheck=checkTransportBuild(g,t);if(!roleCheck.ok)return roleCheck;const q=constructionQuote(w,p,t,n,now);const partnership=t.kind==='room'?m.brandLicenses?.[t.type]?.partnership:undefined;if(partnership&&now+q.seconds*1000>partnership.buildBy)return no('Pekerjaan tidak akan selesai sebelum tenggat kontrak.');if(op.expectedLocal!==q.cost||op.expectedGlobal!==q.global)return no('Harga/pekerja berubah. Buka kembali konfirmasi.');if(g.local<q.cost||e.global<q.global)return no('Saldo tidak mencukupi.');const probe={...g,local:Number.MAX_SAFE_INTEGER,jobs:[]};const check=checkStart(probe,constructionTarget(g,t),Math.min(n,10));if(!check.ok)return check;if(g.jobs.some(j=>targetsConflict(j.target,t)))return no('Blok telah dicadangkan.');g.local-=q.cost;e.global-=q.global;const job={id:g.nextId++,target:constructionTarget(g,t),workers:n,cost:q.cost,started:now,ends:now+q.seconds*1000};g.jobs.push(job);if(q.foreign)p.international[String(job.id)]=q.foreign;result=yes;}
  else if(a==='cancel'&&integer(op.id)){result=cancel(g,Number(op.id));release(p);}
  else if(a==='land'&&integer(op.count)&&g.local>=0){
   const count=Number(op.count),cost=landQuote(g,count);
@@ -294,9 +339,15 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number):
   const offer=licenseView(contracts,p,store.id,now);
   if(offer.status==='lineTaken')return no('Gedung sudah memiliki kontrak di lini yang sama.');
   if(offer.status!=='available')return no('Jenama sudah terikat kontrak di distrik ini.');
-  const contract=createBrandContract(p,store.id,now);
+  const terms=brandOffer(w,p,store.id);
+  if(!samePartnershipTerms(op.expectedTerms,terms))return no('Ketentuan kontrak berubah. Tinjau penawaran terbaru.');
+  if(e.global<terms.deposit)return no('Saldo Global belum cukup untuk jaminan kontrak.');
+  const {contract,period}=createBrandPartnership(p,store.id,now,terms);
   w.brandContracts=[...contracts.filter(entry=>entry.endsAt>now),contract];
-  (m.brandLicenses??={})[store.id]={startsAt:contract.startsAt,endsAt:contract.endsAt};
+  (m.brandLicenses??={})[store.id]=period;
+  e.global-=terms.deposit;
+  const existing=g.building.rooms.find(room=>room.type===store.id);
+  if(existing)activateBrandOutlet(w,p,existing,now);
   result=yes;
  }
  else if(a==='buyRewardPack'){
@@ -434,5 +485,12 @@ export function projection(w:World,id:string,now:number,historyAfter?:number,bro
   projects:w.districts[foreign].projects.map(x=>({...publicProject(x),tally:{}}))};
  const baseExchangeRate=w.baseExchangeRate??BASE_EXCHANGE_RATE;
  return {now,baseExchangeRate,progressionVersion:1,packs:p?.status==='active'?publicPacks(p.packMarket):[],brandLicenses:p?.status==='active'
-  ?LICENSED_STORES.map(store=>licenseView(w.brandContracts??[],p,store.id,now)):[],visitDistrict,people:p?.status==='active'?peopleView(active(w,p.district),id,building=>!blockedPair(w,id,building)):undefined,liveSalesEnabled:!!w.liveSalesEnabled,mobilityPolicy,mobility:p?.status==='active'&&mobilityPolicy.enabled?visibleMobility(w.districts[p.district].mobility,new Set(active(w,p.district).map(m=>m.id)),now,mobilityPolicy.historyDays,new Map(active(w,p.district).map(m=>[m.id,m.joinedAt??0]))):[],economicPolicy,districtMarket:publicDistrictMarket(w,id),notices:noticesFor(w,id,now),pendingChatCount:(w.pendingChat??[]).filter(x=>x.sender===id).length,playerProfile:playerIdentity(w.playerProfiles?.[id]),chatEnabled:!!w.chatEnabled,chatMode:w.chatMode??'review',competition:publicCompetition(w,p,now,historyAfter),me:p?{...p,receipts:undefined,packMarket:undefined}:null,districts:DISTRICTS.map((d,i)=>({...d,id:i,...admission[i],slots:active(w,i).map(x=>x.slot)})),neighbors:p?active(w,p.district).map(x=>({id:x.id,slot:x.slot,identity:x.identity,playerProfile:playerIdentity(w.playerProfiles?.[x.id]),population:x.economy.report?.population??0,height:Math.max(0,...x.game.building.cells.map(c=>c.f+1)),land:x.game.building.land,rooms:x.game.building.rooms.length})):[],market:p?w.districts[p.district].market:{},rate:p?w.districts[p.district].rate:baseExchangeRate,rateIndex:p?districtIndex(w,p.district):null,workers:p?workers(w,p.district):{capacity:0,available:0},projects:p?w.districts[p.district].projects.map(x=>({...publicProject(x,id),contributors:contributorsFor(w,p.district,x.id)})):[],quota:p?transferLimit(p)-p.sent:0,chat:w.chatEnabled&&p&&p.status==='active'?w.chat.filter(x=>(x.district===null||x.district===p.district)&&!(w.mutes[id]??[]).includes(x.sender)&&!blockedPair(w,id,x.sender)&&!w.reports.some(r=>r.reporter===id&&r.messageId===x.id)).slice(-80).map(x=>({...x,playerProfile:playerIdentity(w.playerProfiles?.[x.sender])})):[],muted:w.mutes[id]??[],blocked:(w.blocks?.[id]??[]).map(target=>({id:target,name:w.members.find(x=>x.id===target)?.identity.name??'Pemain tidak aktif'})),transferTargets:p?active(w,p.district).filter(x=>x.id!==id&&!blockedPair(w,id,x.id)).map(x=>x.id):[]};}
+  ?LICENSED_STORES.map(store=>{
+   const offer=licenseView(w.brandContracts??[],p,store.id,now);
+   return {...offer,
+    terms:offer.status==='available'?brandOffer(w,p,store.id):undefined,
+    partnership:offer.status==='yours'?p.management.brandLicenses?.[store.id]?.partnership:undefined,
+    outcome:p.brandOutcomes?.[store.id],
+   };
+  }):[],visitDistrict,people:p?.status==='active'?peopleView(active(w,p.district),id,building=>!blockedPair(w,id,building)):undefined,liveSalesEnabled:!!w.liveSalesEnabled,mobilityPolicy,mobility:p?.status==='active'&&mobilityPolicy.enabled?visibleMobility(w.districts[p.district].mobility,new Set(active(w,p.district).map(m=>m.id)),now,mobilityPolicy.historyDays,new Map(active(w,p.district).map(m=>[m.id,m.joinedAt??0]))):[],economicPolicy,districtMarket:publicDistrictMarket(w,id),notices:noticesFor(w,id,now),pendingChatCount:(w.pendingChat??[]).filter(x=>x.sender===id).length,playerProfile:playerIdentity(w.playerProfiles?.[id]),chatEnabled:!!w.chatEnabled,chatMode:w.chatMode??'review',competition:publicCompetition(w,p,now,historyAfter),me:p?{...p,receipts:undefined,packMarket:undefined}:null,districts:DISTRICTS.map((d,i)=>({...d,id:i,...admission[i],slots:active(w,i).map(x=>x.slot)})),neighbors:p?active(w,p.district).map(x=>({id:x.id,slot:x.slot,identity:x.identity,playerProfile:playerIdentity(w.playerProfiles?.[x.id]),population:x.economy.report?.population??0,height:Math.max(0,...x.game.building.cells.map(c=>c.f+1)),land:x.game.building.land,rooms:x.game.building.rooms.length})):[],market:p?w.districts[p.district].market:{},rate:p?w.districts[p.district].rate:baseExchangeRate,rateIndex:p?districtIndex(w,p.district):null,workers:p?workers(w,p.district):{capacity:0,available:0},projects:p?w.districts[p.district].projects.map(x=>({...publicProject(x,id),contributors:contributorsFor(w,p.district,x.id)})):[],quota:p?transferLimit(p)-p.sent:0,chat:w.chatEnabled&&p&&p.status==='active'?w.chat.filter(x=>(x.district===null||x.district===p.district)&&!(w.mutes[id]??[]).includes(x.sender)&&!blockedPair(w,id,x.sender)&&!w.reports.some(r=>r.reporter===id&&r.messageId===x.id)).slice(-80).map(x=>({...x,playerProfile:playerIdentity(w.playerProfiles?.[x.sender])})):[],muted:w.mutes[id]??[],blocked:(w.blocks?.[id]??[]).map(target=>({id:target,name:w.members.find(x=>x.id===target)?.identity.name??'Pemain tidak aktif'})),transferTargets:p?active(w,p.district).filter(x=>x.id!==id&&!blockedPair(w,id,x.id)).map(x=>x.id):[]};}
 export type Projection=ReturnType<typeof projection>;

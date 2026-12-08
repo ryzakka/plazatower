@@ -1,11 +1,11 @@
 import {addRoom,addStructure} from '../src/building';
-import {BRAND_CONTRACT_DAYS} from '../src/brand-licenses';
+import {brandAds,BRAND_BUILD_HOURS,BRAND_CONTRACT_DAYS,BRAND_DEPOSIT_G} from '../src/brand-licenses';
 import {roomType} from '../src/catalog';
-import {settle,type Target} from '../src/construction';
-import {advanceLiveSales,prepareLiveDistrict} from '../src/economy';
+import {type Target} from '../src/construction';
+import {advanceLiveSales,DAY,prepareLiveDistrict,settleDistrict} from '../src/economy';
 import {roomKey,simulate} from '../src/management';
 import {LICENSED_STORES,NATIONAL_RESTAURANTS} from '../src/specialty-stores';
-import {command,constructionQuote,createWorld,isUnitResearch,projection,researchQuote,researchRequirement,unlocked,type Member} from '../src/world';
+import {advanceWorld,command,constructionQuote,createWorld,isUnitResearch,projection,researchQuote,researchRequirement,unlocked,type Member} from '../src/world';
 
 function check(value:unknown,label:string){if(!value)throw Error(label);console.log('OK '+label);}
 const now=Date.UTC(2026,11,8);
@@ -17,34 +17,58 @@ function join(id:string,district:number,slot:number,at=now){
 }
 const a=join('alfa',0,0),b=join('beta',0,1),c=join('gamma',1,0);
 const lenovo='license_lenovo',acer='license_acer',gucci='license_gucci',louisVuitton='license_louis_vuitton';
-const claim=(p:Member,id:string,at=now)=>command(world,p.id,{action:'claimBrandLicense',id},at);
 const status=(p:Member,id:string,at=now)=>projection(world,p.id,at).brandLicenses.find(offer=>offer.room===id);
+const claim=(p:Member,id:string,at=now)=>command(world,p.id,{action:'claimBrandLicense',id,expectedTerms:status(p,id,at)?.terms},at);
 function build(p:Member,type:string,x:number,at=now){
  const target:Target={kind:'room',type,x,f:0};
- const quote=constructionQuote(world,p,target,1);
+ const quote=constructionQuote(world,p,target,1,at);
  return command(world,p.id,{action:'start',target,workers:1,expectedLocal:quote.cost,expectedGlobal:quote.global},at);
 }
+function reach(at:number){
+ // Skip unrelated daily economic updates when testing a specific contract deadline.
+ for(const district of world.districts)district.nextAt=at+DAY;
+ for(const member of world.members)member.economy.nextAt=at+DAY;
+ check(!advanceWorld(world,at),'world advances to contract event');
+}
+
 a.game.local=100_000;
-a.game.building.land=20;
-for(let x=0;x<20;x++)check(addStructure(a.game.building,x,0).ok,'structure '+x);
+a.game.building.land=24;
+for(const player of [a,b,c])player.economy.global=12;
+for(let x=0;x<24;x++)check(addStructure(a.game.building,x,0).ok,'structure '+x);
 for(const [room,x] of [['entry',0],['power',2],['water',4],['clean',6],['security',8],['home1',10]] as const)
  check(addRoom(a.game.building,room,x,0).ok,'fixture '+room);
 check(!build(a,lenovo,12).ok,'direct server construction requires a district license');
 check(!claim(a,'grocery').ok,'ordinary shop cannot be claimed');
-check(claim(a,lenovo).ok&&unlocked(a,lenovo,now),'contract unlocks construction');
+const terms=status(a,lenovo)?.terms!;
+check(!command(world,a.id,{action:'claimBrandLicense',id:lenovo,expectedTerms:{...terms,target:terms.target+1}},now).ok&&a.economy.global===12,'stale terms rejected before deposit');
+check(claim(a,lenovo).ok&&unlocked(a,lenovo,now)&&a.economy.global===12-BRAND_DEPOSIT_G,'signing holds the deposit and unlocks construction');
 check(!claim(b,lenovo).ok&&status(b,lenovo)?.status==='taken','brand is exclusive in its district');
+world.districts[0].market.shopping={demand:400,capacity:25,sold:20,spent:1000};
+check(status(b,acer)!.terms!.target>terms.target&&status(a,lenovo)?.partnership?.terms.target===terms.target,
+ 'district demand changes future offers without changing a signed target');
+delete world.districts[0].market.shopping;
+
 check(!claim(a,acer).ok&&status(a,acer)?.status==='lineTaken','one brand per line in the same building');
 check(claim(a,gucci).ok&&!claim(a,louisVuitton).ok,'other lines are independent, Gucci locks Louis Vuitton');
+b.economy.global=0;
+check(!claim(b,acer).ok,'insufficient Global rejects signing');
+b.economy.global=12;
 check(claim(c,lenovo).ok,'same brand is available in a different district');
 check(!claim(a,lenovo).ok,'repeating claim cannot extend an active contract');
-const expiry=now+BRAND_CONTRACT_DAYS*86400000;
-const ownOffer=status(a,lenovo);
-check(ownOffer?.status==='yours'&&ownOffer.endsAt===expiry&&Object.keys(ownOffer).length===3,'projection exposes status and exact expiry');
+const buildBy=now+BRAND_BUILD_HOURS*3_600_000;
+const ownOffer=status(a,lenovo)!;
+check(ownOffer.status==='yours'&&ownOffer.endsAt===buildBy&&ownOffer.partnership?.terms.target===terms.target&&!('owner' in ownOffer),'projection exposes deadline and terms only to the right player');
+check(constructionQuote(world,a,{kind:'room',type:lenovo,x:12,f:0},1,now).support===terms.support&&terms.support>0,'construction quote deducts the brand material support');
+check(!build(a,lenovo,12,buildBy-1000).ok,'work that would complete after the deadline cannot start');
 check(build(a,lenovo,12).ok&&!build(a,lenovo,16).ok,'second outlet rejected while first is queued');
-settle(a.game,a.game.jobs[0].ends);
+const finish=a.game.jobs[0].ends;
+const expiry=finish+BRAND_CONTRACT_DAYS*86400000;
+reach(finish);
 const outlet=a.game.building.rooms.find(room=>room.type===lenovo)!;
 const outletKey=roomKey(outlet);
-check(outlet&&simulate(a.game.building,a.management,undefined,expiry-1).rooms.get(outletKey)?.active,'built outlet operates before expiry');
+check(outlet&&simulate(a.game.building,a.management,undefined,finish).rooms.get(outletKey)?.active,'finished outlet activates the partnership');
+check(status(a,lenovo,finish)?.endsAt===expiry,'seven days begin at the actual construction completion');
+check(brandAds(a.game.building.rooms,a.management.brandLicenses,finish,()=>true).join(',')===lenovo,'active brand is published for street signage');
 check(simulate(a.game.building,a.management,undefined,expiry).rooms.get(outletKey)?.reason==='Kontrak jenama tidak aktif','outlet stops operating at expiry');
 check(!build(a,lenovo,16,expiry-1).ok,'second outlet rejected when first is complete');
 
@@ -52,20 +76,57 @@ const live=structuredClone(a);
 const start=expiry-20_000,end=expiry+20_000;
 prepareLiveDistrict([live],start,end,undefined,false);
 const sale=live.economy.liveDay!.sales[outletKey];
-check(sale,'live day includes the licensed outlet before expiry');
+check(sale&&live.management.brandLicenses?.[lenovo]?.partnership?.sold===0,'planning does not count future transactions');
 sale.planned=40;
 sale.start=0;
 sale.hours=24;
 advanceLiveSales(live,end);
 check(sale.sold>0&&sale.sold<40&&sale.attempted===40,'live day credits eligible sales before the license cutoff only');
-check(command(world,'gamma',{action:'resign'},now+1000).ok,'old building can resign');
-const replacement=join('gamma',1,0,now+2000);
-check(status(replacement,lenovo,now+2000)?.status==='taken'&&!unlocked(replacement,lenovo,now+2000),'new building cannot inherit a resigned building contract');
-check(status(b,lenovo,expiry)?.status==='available'&&claim(b,lenovo,expiry).ok,'brand can be claimed immediately after expiry');
-check(!build(a,lenovo,16,expiry).ok&&a.game.building.rooms.some(room=>room.type===lenovo),'expired player cannot build but retains the existing outlet');
-check(claim(a,acer,expiry).ok,'expired line is free for a different brand');
+check(live.management.brandLicenses?.[lenovo]?.partnership?.sold===sale.sold,'only fulfilled live transactions count toward contract');
+advanceLiveSales(live,end);
+check(live.management.brandLicenses?.[lenovo]?.partnership?.sold===sale.sold,'repeating a live snapshot cannot count a transaction twice');
 
-check(LICENSED_STORES.length===18&&LICENSED_STORES.every(store=>!isUnitResearch(store.id)),'all 18 licensed stores are excluded from research');
+const withAds=structuredClone(a);
+for(const x of [16,20])check(addRoom(withAds.game.building,'toko4_toko_elektronik',x,0).ok,'competition fixture has a comparable generic outlet');
+check(addRoom(withAds.game.building,'util_terminal_besar',-4,0,true).ok,'competition fixture has active terminal');
+const noAds=structuredClone(withAds);
+delete noAds.management.brandLicenses![lenovo]!.partnership;
+check(simulate(noAds.game.building,noAds.management,undefined,finish).rooms.get(outletKey)?.active,'legacy period still permits operation');
+settleDistrict([withAds],finish+DAY,undefined,false,false);
+settleDistrict([noAds],finish+DAY,undefined,false,false);
+const preferred=withAds.economy.report!.rooms[outletKey];
+const baseline=noAds.economy.report!.rooms[outletKey];
+check((preferred.externalSales??0)>(baseline.externalSales??0),'billboard redirects a share of real transit arrivals to the branded outlet');
+check(withAds.economy.report!.market.shopping.sold===noAds.economy.report!.market.shopping.sold,'advertisement does not add more district shoppers');
+check(withAds.management.brandLicenses?.[lenovo]?.partnership?.sold===preferred.sold,'daily settlement also counts completed sales');
+
+check(command(world,'gamma',{action:'resign'},finish+1000).ok,'building can resign');
+const replacement=join('gamma',1,0,finish+2000);
+check(status(replacement,lenovo,finish+2000)?.status==='available'&&!unlocked(replacement,lenovo,finish+2000),'resigning releases a new partnership without transferring it');
+const depositHeld=a.economy.global;
+reach(buildBy);
+const missed=status(a,gucci,buildBy)?.outcome;
+check(missed?.kind==='missedBuild'&&missed.refund===1&&a.economy.global===depositHeld+1,'missed construction costs one Global and releases the lineup');
+const period=a.management.brandLicenses![lenovo]!;
+period.partnership!.sold=Math.ceil(terms.target/2);
+const beforeClose=a.game.local;
+a.lastSeen=b.lastSeen=expiry-1000;
+/ aNO/
+reach(expiry);
+const partial=status(a,lenovo,expiry)?.outcome;
+check(partial?.kind==='partial'&&partial.refund===2&&partial.bonus===Math.floor(terms.bonus*period.partnership!.sold/terms.target),'partial sales pay a proportionate bonus and refund the full deposit');
+check(a.game.local===beforeClose+partial!.bonus&&a.economy.global===depositHeld+3,'settlement pays the calculated amounts');
+reach(expiry+1);
+check(a.game.local===beforeClose+partial!.bonus,'settlement cannot pay twice');
+check(status(a,lenovo,expiry)?.terms?.support===0,'renewing an existing outlet offers no construction subsidy');
+check(claim(a,lenovo,expiry).ok&&status(a,lenovo,expiry)?.partnership?.openedAt===expiry,'existing outlet starts immediately on renewal');
+const renewed=a.management.brandLicenses![lenovo]!;
+renewed.partnership!.sold=renewed.partnership!.terms.target;
+a.lastSeen=b.lastSeen=renewed.endsAt-1000;
+reach(renewed.endsAt);
+check(status(a,lenovo,renewed.endsAt)?.outcome?.kind==='met'&&status(a,lenovo,renewed.endsAt)?.outcome?.bonus===renewed.partnership!.terms.bonus,'target met grants full bonus');
+check(status(b,lenovo,renewed.endsAt)?.status==='available','another buyer may sign after expiry');
+check(LICENSED_STORES.length===18&&LICENSED_STORES.every(store=>!isUnitResearch(store.id)),'all licensed stores stay outside research');
 
 check(NATIONAL_RESTAURANTS.length===8,'four countries each have two restaurant sizes');
 for(const restaurant of NATIONAL_RESTAURANTS){
