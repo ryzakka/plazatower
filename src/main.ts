@@ -1,4 +1,6 @@
 import {mountBuildingEffectShop} from './building-effect-ui';
+import {serviceGroup} from './building-effect-shop';
+import {mountUnitDiagnosis,mountUnitMarkers,type IssueKind,type UnitIssue} from './unit-diagnosis';
 import {buildingEffectCommand,effectTargets,effectVisitEstimate} from './building-effect-orders';
 import {mountPackMarket} from './pack-market-ui';
 import {EXCLUSIVE_UNIT_ID} from './pack-catalog';
@@ -24,7 +26,7 @@ import {openStoreDetail,shopButton,shopTile} from './storefront-ui';
 import {confirmMoneyAction} from './money-confirm-ui';
 import {openGuide,roomEffect} from './player-guide';
 import './player-guide.css';
-import {canRepair,conditionOf,crewCapacity,isPlant,REPAIR_WARNING,repairOf,repairQuote,techniciansBusy,enableResources,inventoryWarehouses,orderSpace,reserveLeft,merchandise,resourceLayout,starterLeft,resourceCommand,stockedProductName,type StockCartItem,ELECTRICAL} from './resources';
+import {canRepair,conditionOf,crewCapacity,isPlant,REPAIR_WARNING,repairOf,repairQuote,techniciansBusy,enableResources,inventoryWarehouses,orderSpace,reserveLeft,merchandise,resourceLayout,shopStockDetail,starterLeft,resourceCommand,stockedProductName,type StockCartItem,ELECTRICAL} from './resources';
 import {automaticRepairAction,maintenanceStatus,operatorAction,repairAction,renderResources,renderManagedStock,renderSupplierStore,renderInventoryStock} from './resources-ui';
 import {mountManagerCatalog} from './manager-catalog-ui';
 import {mountBrandLicenses} from './brand-license-ui';
@@ -766,6 +768,7 @@ class Tower extends Phaser.Scene {
 
  private effects:{image:Phaser.GameObjects.Image;frames:number;phase:number;kind:string;room?:Room}[]=[];
  private overlay!:Phaser.GameObjects.Container;
+ private unitMarkers!:ReturnType<typeof mountUnitMarkers>;
  private hoverImage!:Phaser.GameObjects.Image;
  private ghost!:Phaser.GameObjects.Image;
  private inspectLayer!:Phaser.GameObjects.Container;
@@ -783,20 +786,28 @@ class Tower extends Phaser.Scene {
  for(const n of ['dipilih','valid','tidak_valid'])this.load.image('marker-'+n,asset('paket_ui_apartemen_jilid5/penanda/'+n+'.png'));
  for(const n of ['debu_konstruksi','kilau_pendapatan','hati_kepuasan','percikan_air','bintang_kilap','koin_lokal','level_up','pop_interaksi','uap'])this.load.spritesheet('fx-'+n,asset('paket_partikel_apartemen_vol1/spritesheet_64/'+n+'.png'),{frameWidth:64,frameHeight:64});for(const n of ['hati','lalu_lalang','pengunjung_toko','populasi','kepuasan','pemeliharaan','informasi','peringatan'])this.load.image('thought-'+n,asset('paket_ui_apartemen_jilid2_HUD/ikon/'+n+'.png'));}
 
- create(){world=this;this.cameras.main.setBackgroundColor('#c7e2e5');this.sky=this.add.graphics().setDepth(-1);this.scenery=this.add.graphics();this.grid=this.add.graphics().setDepth(1);this.landMarker=this.add.text(0,0,'',{align:'center',fontFamily:'system-ui',fontSize:'17px',fontStyle:'bold',color:'#fff1bd',backgroundColor:'#674b28',padding:{left:26,right:5,top:3,bottom:3}}).setOrigin(.5).setDepth(6).setVisible(false);this.landCoin=this.add.image(0,0,'coin-L').setDepth(6.1).setVisible(false);this.shell=this.add.graphics().setDepth(1.5);this.layer=this.add.container(0,0).setDepth(2);this.front=this.add.container(0,0).setDepth(3);this.transportMotion=this.add.graphics();this.front.add(this.transportMotion);this.glow=this.add.graphics().setDepth(3.2);this.people=this.add.container(0,0).setDepth(4);this.outsideWalkers=this.add.container().setDepth(4.89);this.frontage=new TowerFrontage(this,CELL);this.duty=new TowerDuty(this,CELL);this.queueLayer=this.add.container(0,0).setDepth(4.5);this.selectedOutline=this.add.graphics().setDepth(5);this.highlight=this.add.graphics().setDepth(6);this.overlay=this.add.container(0,0).setDepth(7);this.burstLayer=this.add.container(0,0).setDepth(9);this.hoverImage=this.add.image(0,0,'marker-valid').setOrigin(0).setDepth(8).setVisible(false);this.ghost=this.add.image(0,0,'structure').setOrigin(0).setDepth(5.6).setAlpha(.62).setVisible(false);this.inspectLayer=this.add.container(0,0).setDepth(8.5);this.input.addPointer(1);this.input.mouse?.disableContextMenu();this.home();this.draw();stats();if(!blocked)save();setMode('view');if(this.failed.size){const notice=$('loadErrors');notice.textContent=`${this.failed.size} aset gagal dimuat: ${[...this.failed].slice(0,8).join(', ')}. Periksa public/assets.`;notice.hidden=false;$('loadDismiss').hidden=false;$('loadHeading').textContent='Aset belum lengkap';message(`Gagal memuat ${this.failed.size} aset. Periksa folder public/assets.`,true);}else {$('loadingScreen').hidden=true;if(saveWarning)message(saveWarning,true);}
+ create(){world=this;this.unitMarkers=mountUnitMarkers($('unitMarkers'),openUnitDiagnosis);this.cameras.main.setBackgroundColor('#c7e2e5');this.sky=this.add.graphics().setDepth(-1);this.scenery=this.add.graphics();this.grid=this.add.graphics().setDepth(1);this.landMarker=this.add.text(0,0,'',{align:'center',fontFamily:'system-ui',fontSize:'17px',fontStyle:'bold',color:'#fff1bd',backgroundColor:'#674b28',padding:{left:26,right:5,top:3,bottom:3}}).setOrigin(.5).setDepth(6).setVisible(false);this.landCoin=this.add.image(0,0,'coin-L').setDepth(6.1).setVisible(false);this.shell=this.add.graphics().setDepth(1.5);this.layer=this.add.container(0,0).setDepth(2);this.front=this.add.container(0,0).setDepth(3);this.transportMotion=this.add.graphics();this.front.add(this.transportMotion);this.glow=this.add.graphics().setDepth(3.2);this.people=this.add.container(0,0).setDepth(4);this.outsideWalkers=this.add.container().setDepth(4.89);this.frontage=new TowerFrontage(this,CELL);this.duty=new TowerDuty(this,CELL);this.queueLayer=this.add.container(0,0).setDepth(4.5);this.selectedOutline=this.add.graphics().setDepth(5);this.highlight=this.add.graphics().setDepth(6);this.overlay=this.add.container(0,0).setDepth(7);this.burstLayer=this.add.container(0,0).setDepth(9);this.hoverImage=this.add.image(0,0,'marker-valid').setOrigin(0).setDepth(8).setVisible(false);this.ghost=this.add.image(0,0,'structure').setOrigin(0).setDepth(5.6).setAlpha(.62).setVisible(false);this.inspectLayer=this.add.container(0,0).setDepth(8.5);this.input.addPointer(1);this.input.mouse?.disableContextMenu();this.home();this.draw();stats();if(!blocked)save();setMode('view');if(this.failed.size){const notice=$('loadErrors');notice.textContent=`${this.failed.size} aset gagal dimuat: ${[...this.failed].slice(0,8).join(', ')}. Periksa public/assets.`;notice.hidden=false;$('loadDismiss').hidden=false;$('loadHeading').textContent='Aset belum lengkap';message(`Gagal memuat ${this.failed.size} aset. Periksa folder public/assets.`,true);}else {$('loadingScreen').hidden=true;if(saveWarning)message(saveWarning,true);}
   // Pointer capture keeps drag coherent when the pointer leaves the canvas.
   // Native pointer events cover mouse, pen and touch with one gesture state.
-  const canvas=this.game.canvas as HTMLCanvasElement;
+  const canvas=this.game.canvas as HTMLCanvasElement,region=$('world');
+  const markerAt=(event:PointerEvent)=>(event.target as HTMLElement).closest<HTMLButtonElement>('[data-unit-marker]');
   const point=(e:PointerEvent|WheelEvent):ScreenPoint=>{const r=canvas.getBoundingClientRect(),c=this.cameras.main;return {x:(e.clientX-r.left)*c.width/Math.max(1,r.width),y:(e.clientY-r.top)*c.height/Math.max(1,r.height)};};
   let rangePointer:number|undefined,rangeFirst:Cell|undefined;const clear=()=>{rangePointer=undefined;rangeFirst=undefined;this.gestures.reset();this.clearPreview();};const leave=()=>{if(!this.gestures.active)this.clearPreview();};
-  const down=(e:PointerEvent)=>{if(e.button!==0||viewScale()!=='tower')return;e.preventDefault();this.clearPreview();const cell=this.location(point(e));if(this.gestures.active){rangePointer=undefined;rangeFirst=undefined;}else if(!visitor&&mode==='structure'&&$<HTMLInputElement>('rangeBuild').checked&&floorVisible(cell.f)&&transitWingSlotAt(cell.x,cell.f)===undefined&&!expansionCell(cell)){rangePointer=e.pointerId;rangeFirst=cell;this.previewRange(rangeFirst,rangeFirst);}this.gestures.start(e.pointerId,point(e));try{canvas.setPointerCapture(e.pointerId);}catch{}};
+  const down=(e:PointerEvent)=>{if(e.button!==0||viewScale()!=='tower')return;const marker=markerAt(e);if(!marker)e.preventDefault();this.clearPreview();const cell=this.location(point(e));if(this.gestures.active){rangePointer=undefined;rangeFirst=undefined;}else if(!visitor&&mode==='structure'&&$<HTMLInputElement>('rangeBuild').checked&&floorVisible(cell.f)&&transitWingSlotAt(cell.x,cell.f)===undefined&&!expansionCell(cell)){rangePointer=e.pointerId;rangeFirst=cell;this.previewRange(rangeFirst,rangeFirst);}this.gestures.start(e.pointerId,point(e));try{(marker??canvas).setPointerCapture(e.pointerId);}catch{}};
   const move=(e:PointerEvent)=>{const p=point(e),action=this.gestures.move(e.pointerId,p);if(rangePointer===e.pointerId&&rangeFirst&&mode==='structure'){this.previewRange(rangeFirst,this.location(p));return;}if(action?.kind==='pan'||action?.kind==='pinch'){const c=this.cameras.main;c.setScroll(c.scrollX-action.dx/c.zoom,c.scrollY-action.dy/c.zoom);this.clampCamera();if(action.kind==='pinch')this.zoomBy(action.factor,action.anchor.x,action.anchor.y,false);this.clearPreview();}else if(!this.gestures.active&&e.pointerType==='mouse')this.hover(p);};
-  const up=(e:PointerEvent)=>{const action=this.gestures.end(e.pointerId,point(e));if(rangePointer===e.pointerId&&rangeFirst){const first=rangeFirst,last=this.location(point(e));rangePointer=undefined;rangeFirst=undefined;this.clearPreview();if(!visitor&&mode==='structure'&&viewScale()==='tower'&&!document.querySelector('dialog[open]'))showRangeOrder(first,last);return;}if(action?.kind==='tap'&&viewScale()==='tower'&&!document.querySelector('dialog[open]'))this.tap(action.point,e.timeStamp);this.clearPreview();};
+  const up=(e:PointerEvent)=>{const action=this.gestures.end(e.pointerId,point(e));if(rangePointer===e.pointerId&&rangeFirst){const first=rangeFirst,last=this.location(point(e));rangePointer=undefined;rangeFirst=undefined;this.clearPreview();if(!visitor&&mode==='structure'&&viewScale()==='tower'&&!document.querySelector('dialog[open]'))showRangeOrder(first,last);return;}if(action?.kind==='tap'&&viewScale()==='tower'&&!document.querySelector('dialog[open]')){
+   const marker=markerAt(e);
+   if(marker){
+    marker.focus({preventScroll:true});
+    openUnitDiagnosis(marker.dataset.unitMarker!);
+   }
+   else this.tap(action.point,e.timeStamp);
+  }this.clearPreview();};
   const cancel=(e:PointerEvent)=>{rangePointer=undefined;rangeFirst=undefined;this.gestures.end(e.pointerId,point(e),true);this.clearPreview();};
   const wheel=(e:WheelEvent)=>{if(viewScale()!=='tower')return;e.preventDefault();const p=point(e);this.zoomBy(e.deltaY>0?.86:1.16,p.x,p.y);this.clearPreview();};
   const context=(e:Event)=>e.preventDefault();
-  canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',move);canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',cancel);canvas.addEventListener('lostpointercapture',cancel);canvas.addEventListener('pointerleave',leave);canvas.addEventListener('wheel',wheel,{passive:false});canvas.addEventListener('contextmenu',context);window.addEventListener('blur',clear);
-  this.events.once('shutdown',()=>{canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',move);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',cancel);canvas.removeEventListener('pointerleave',leave);canvas.removeEventListener('lostpointercapture',cancel);canvas.removeEventListener('wheel',wheel);canvas.removeEventListener('contextmenu',context);window.removeEventListener('blur',clear);});
+  region.addEventListener('pointerdown',down);region.addEventListener('pointermove',move);region.addEventListener('pointerup',up);region.addEventListener('pointercancel',cancel);region.addEventListener('lostpointercapture',cancel);region.addEventListener('pointerleave',leave);region.addEventListener('wheel',wheel,{passive:false});region.addEventListener('contextmenu',context);window.addEventListener('blur',clear);
+  this.events.once('shutdown',()=>{region.removeEventListener('pointerdown',down);region.removeEventListener('pointermove',move);region.removeEventListener('pointerup',up);region.removeEventListener('pointercancel',cancel);region.removeEventListener('pointerleave',leave);region.removeEventListener('lostpointercapture',cancel);region.removeEventListener('wheel',wheel);region.removeEventListener('contextmenu',context);window.removeEventListener('blur',clear);});
   let width=this.cameras.main.width,height=this.cameras.main.height;
   this.scale.on('resize',()=>{
    const camera=this.cameras.main;
@@ -899,12 +910,20 @@ if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;focusStructure=undefine
    (front?this.front:this.layer).add(badge);
    badge.setVisible(role!=='public'||this.cameras.main.zoom>=.62);
   }
-  // Stockout badge: authoritative previous settlement, not a live estimate.
   for(const r of visibleRooms.filter(room=>room.type===TICKET_OFFICE)){
    const label=this.add.text((r.x+1)*CELL,yFor(r.f)+20,'LOKET TIKET STASIUN',{fontFamily:'monospace',fontStyle:'bold',fontSize:'13px',backgroundColor:'#25384e',color:'#fff3cf',padding:{x:7,y:3}}).setOrigin(.5);
    this.overlay.add(label);
   }
-  for(const r of visibleRooms){const k=roomKey(r),t=roomType(r.type)!;const empty=visitor?visitor.rooms.find(x=>roomKey(x)===k)?.stockout:ownStockout(k);if(!empty||economy.bankrupt||!snapshot.rooms.get(k)?.active)continue;const x=(r.x+t.width)*CELL-8,y=yFor(r.f)+6;const badge=this.add.text(x,y,(visitor?visitor.rooms.find(x=>roomKey(x)===k)?.stockLive:!!ownLiveDay())?'! STOK HABIS':'! STOK HABIS\nH-1',{align:'center',fontFamily:'system-ui',fontSize:'11px',fontStyle:'bold',color:'#fff3dd',backgroundColor:'#a83d35',padding:{x:5,y:3}}).setOrigin(1,0);this.overlay.add(badge);}
+  this.drawUnitMarkers(visibleRooms);
+  if(visitor)for(const r of visibleRooms){
+   const room=visitRoom(visitor,r);
+   if(!room?.stockout||!room.active)continue;
+   const x=(r.x+roomType(r.type)!.width)*CELL-8,y=yFor(r.f)+6;
+   const badge=this.add.text(x,y,room.stockLive?'! STOK HABIS':'! STOK HABIS\nH-1',{
+    align:'center',fontFamily:'system-ui',fontSize:'11px',fontStyle:'bold',color:'#fff3dd',backgroundColor:'#a83d35',padding:{x:5,y:3},
+   }).setOrigin(1,0);
+   this.overlay.add(badge);
+  }
   this.front.add(this.transportMotion);
   for(const j of game.jobs.filter(job=>floorVisible(job.target.f))){const transport=j.target.kind==='room'&&isFrontTransport(j.target.type);const progress=Math.max(0,Math.min(1,(Date.now()-j.started)/Math.max(1,j.ends-j.started)));const stage=j.target.kind==='structure'?'floor-kerangka_perancah':progress<.5?'floor-konstruksi_papan':'floor-konstruksi_terpal';const images:Phaser.GameObjects.Image[]=[];if(!transport&&!this.failed.has(stage)){for(const c of footprint(j.target)){const img=this.add.image(c.x*CELL,yFor(c.f),stage).setOrigin(0).setDisplaySize(CELL,CELL);this.layer.add(img);images.push(img);}}this.addEffect((j.target.x+.5)*CELL,yFor(j.target.f)+CELL*.7,'debu_konstruksi',8);const g=this.add.graphics();for(const c of footprint(j.target)){g.fillStyle(0xcca04d,.55).fillRect(c.x*CELL+3,yFor(c.f)+3,CELL-6,CELL-6);g.lineStyle(4,0xe8c274,1).strokeRect(c.x*CELL+3,yFor(c.f)+3,CELL-6,CELL-6);}(transport?this.front:this.layer).add(g);const txt=this.add.text(j.target.x*CELL+CELL/2,yFor(j.target.f)+CELL/2,'DIBANGUN',{fontSize:'16px',fontFamily:'system-ui',color:'#ffffff',backgroundColor:'#765c35',padding:{x:4,y:4}}).setOrigin(.5);(transport?this.front:this.layer).add(txt);const x=j.target.x*CELL+CELL*.25,y=yFor(j.target.f)+CELL-8;const character=dutyNpc('technician',npcSeed(j.target));const worker=!transport&&!this.failed.has(NPC_TEXTURE)?this.npcImage(x,y,character,44):undefined;if(worker)this.overlay.add(worker);this.buildVisuals.push({id:j.id,image:images,text:txt,worker,character,x,y});}
   if(mode==='structure'||mode==='room'){for(let f=floorVisible(-1)?MIN_FLOOR:0;f<=MAX_FLOOR;f++){const txt=this.add.text(-12,yFor(f)+CELL/2,floorName(f),{fontFamily:'system-ui',fontSize:'22px',color:f<0?'#f5e5c1':'#405f65',stroke:f<0?'#665e53':'#c7e2e5',strokeThickness:3}).setOrigin(1,.5);this.layer.add(txt);}for(let x=0;x<b.land;x++){const txt=this.add.text(x*CELL+CELL/2,4,String(x+1),{fontFamily:'system-ui',fontSize:'18px',color:'#f8e5b2',stroke:'#52684c',strokeThickness:3}).setOrigin(.5,0);this.layer.add(txt);}}
@@ -916,10 +935,10 @@ if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;focusStructure=undefine
   for(const r of visibleRooms){
    if(!canRepair(r))continue;
    const repairing=repairOf(management.resources,r),condition=conditionOf(management.resources,r);
-   if(condition>REPAIR_WARNING&&!repairing)continue;
+   if(!repairing&&(condition===0||condition>REPAIR_WARNING))continue;
    const badge=this.add.text((r.x+roomType(r.type)!.width)*CELL-9,yFor(r.f)+8,repairing?'↻':'!',{
     fontFamily:'system-ui',fontSize:'25px',fontStyle:'bold',color:'#fff3d0',padding:{x:7,y:2},
-    backgroundColor:repairing?'#346a65':condition?'#8b561f':'#8b3832',
+    backgroundColor:repairing?'#346a65':'#8b561f',
    }).setOrigin(1,0);
    this.overlay.add(badge);
   }
@@ -927,6 +946,25 @@ if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;focusStructure=undefine
  const scope=visitor?'visitor:'+visitor.id:onlineMode()?(onlineView()?.me?.id??'online-pending'):'local';if(scope!==this.eventScope){this.eventScope=scope;this.previousLevels=undefined;this.previousRefills=undefined;this.previousReportDay=undefined;this.previousQueueSales={};this.queueSaleDay=undefined;this.burstLayer.removeAll(true);this.bursts=[];}
  const levels=Object.fromEntries(b.rooms.map(r=>[roomKey(r),setting(management,r).level]));const day=economy.report?.day??-1;const ev=roomVisualEvents(this.previousLevels,levels,this.previousReportDay,day);if(!visitor&&!economy.bankrupt){let incomeEffects=0;for(const r of visibleRooms){const k=roomKey(r),t=roomType(r.type)!,x=(r.x+t.width*.5)*CELL,y=yFor(r.f)+CELL*.32;const refilled=(management.resources?.refills[k]??0)-(this.previousRefills?.[k]??0);if(this.previousRefills&&refilled>0)this.addBurst(x,y,'pop_interaksi',5,'Isi ulang stok');else if(ev.upgrades.includes(k))this.addBurst(x,y,'level_up',5,'★ '+levels[k]);else if(ev.newRooms.includes(k))this.addBurst(x,y,'pop_interaksi',5,'Selesai');else if(ev.settlement&&!ownLiveDay()&&incomeEffects<6&&(economy.report?.rooms[k]?.revenue??0)>0){this.addBurst(x,y,'koin_lokal',8,'+'+localMoney(economy.report?.rooms[k]?.revenue??0)+' bruto',incomeEffects*280);incomeEffects++;}}}this.previousLevels=levels;this.previousRefills={...management.resources?.refills};this.previousReportDay=day;
  this.drawDutyWorkers();this.syncDutyRounds();this.drawQueues();this.planWalkers();this.lastHour=-1;this.lightingStamp=-1;this.drawInspection();
+ }
+ private drawUnitMarkers(rooms:Room[]){
+  if(visitor||blocked||economy.bankrupt){
+   this.unitMarkers.update([]);
+   return;
+  }
+  const storage=management.resources?resourceLayout(b,management,snapshot).storage:undefined;
+  const markers=rooms.flatMap(room=>{
+   const issues=unitIssues(room,storage);
+   if(!issues.length)return [];
+   const type=roomType(room.type)!;
+   return [{
+    key:roomKey(room),name:type.name,issues,
+    x:(room.x+type.width-.5)*CELL-streetWingOffset(room),
+    y:yFor(room.f+(type.height??1)-1)+CELL*.31,
+   }];
+  });
+  this.unitMarkers.update(markers);
+  this.unitMarkers.place(this.cameras.main,CELL);
  }
  private npcImage(x:number,y:number,character:number,size:number){
   return this.add.image(x,y,NPC_TEXTURE,npcFrame(character,'front')).setOrigin(.5,1).setDisplaySize(size,size);
@@ -974,7 +1012,24 @@ if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;focusStructure=undefine
  const serving=Math.min(q.serving,Math.max(1,t.width*2));for(let i=0;i<serving;i++)sprite(start+wide*(.62+.30*(i+.5)/serving),i);
  const inside=Math.min(q.waiting,q.inside,t.width*2);for(let i=0;i<inside;i++)sprite(start+wide*.07+wide*.49*(i+.5)/Math.max(1,inside),i+serving);
  const corridor=queueCorridor(building,r);for(let i=0;i<Math.min(q.overflow,corridor.length*2);i++){const cell=corridor[Math.floor(i/2)],slot=i%2,place=`${r.f}:${cell}:${slot}`;if(occupied.has(place))continue;occupied.add(place);sprite((cell+.25+slot*.5)*CELL,i+inside+serving);}
- const label=q.overflow?`ANTRE ${q.waiting} · KORIDOR +${q.overflow}`:q.waiting?`${q.waiting>=q.queueLimit?'ANTREAN PENUH':'ANTRE'} ${q.waiting}`:q.serving?`LAYANI ${q.serving}/${q.slots}`:q.staffShort&&openAt(r,hourAt(economy.nextAt,Date.now(),economy.dayLengthMs??LEGACY_DAY))?'PEGAWAI KURANG':'';if(label){const badge=this.add.text(start+wide/2,y-49,label,{fontFamily:'system-ui',fontSize:'11px',fontStyle:'bold',color:'#fff6dc',backgroundColor:q.overflow||q.slow?'#9a6336':q.staffShort?'#82663b':'#416b61',padding:{x:4,y:2}}).setOrigin(.5,1);this.queueLayer.add(badge);if(q.serving){const bar=this.add.graphics();const bx=start+wide*.25,by=y-47,bw=wide*.5;bar.fillStyle(0x413c37,.85).fillRect(bx,by,bw,3);bar.fillStyle(0x92d19a,1).fillRect(bx,by,bw*q.progress,3);this.queueLayer.add(bar);}}
+ const label=!visitor&&queueFull(q)?'':q.overflow?`ANTRE ${q.waiting} · KORIDOR +${q.overflow}`
+  :q.waiting?`${queueFull(q)?'ANTREAN PENUH':'ANTRE'} ${q.waiting}`
+  :q.serving?`LAYANI ${q.serving}/${q.slots}`
+  :q.staffShort&&openAt(r,hourAt(economy.nextAt,Date.now(),economy.dayLengthMs??LEGACY_DAY))?'PEGAWAI KURANG':'';
+ if(label){
+  const badge=this.add.text(start+wide/2,y-49,label,{
+   fontFamily:'system-ui',fontSize:'11px',fontStyle:'bold',color:'#fff6dc',
+   backgroundColor:q.overflow||q.slow?'#9a6336':q.staffShort?'#82663b':'#416b61',padding:{x:4,y:2},
+  }).setOrigin(.5,1);
+  this.queueLayer.add(badge);
+ }
+ if(q.serving){
+  const bar=this.add.graphics();
+  const bx=start+wide*.25,by=y-47,bw=wide*.5;
+  bar.fillStyle(0x413c37,.85).fillRect(bx,by,bw,3);
+  bar.fillStyle(0x92d19a,1).fillRect(bx,by,bw*q.progress,3);
+  this.queueLayer.add(bar);
+ }
  if(!visitor&&qday!==undefined&&qday===this.queueSaleDay&&this.previousQueueSales[k]!==undefined&&q.served>this.previousQueueSales[k]&&bursts<6){const amount=(q.served-this.previousQueueSales[k])*(economy.liveDay?.sales[k]?.unit??0);if(amount>0){this.addBurst(start+wide*.75,y-45,'koin_lokal',8,'+L '+fmt(amount),bursts*120);bursts++;}}
  }this.queueSaleDay=qday;this.previousQueueSales=nextSales;}
  private paintSky(h:number,now:number){const g=this.sky,c=this.cameras.main;if(!g||!c)return;g.clear();const z=c.zoom,top=c.getWorldPoint(0,0),bottom=c.getWorldPoint(c.width,c.height);const width=bottom.x-top.x,height=bottom.y-top.y;const a=atmosphere(h),night=a.night>.55;const {skyTop:upper,skyBottom:lower,far,near,sun:tint}=a;for(let i=0;i<36;i++){g.fillStyle(colorMix(upper,lower,i/35),1).fillRect(top.x,top.y+height*i/36,width,height/36+1/z);}
@@ -1007,6 +1062,7 @@ if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;focusStructure=undefine
  for(let i=0;i<count;i++){let pick=(i+.5)*total/count;const t=targets.find(r=>(pick-=weight(r))<=0)??targets[0];const housing=roomType(t.type)?.kind==='housing';const from=!housing&&homes.length&&i%3!==0?homes[i%homes.length]:entries[i%entries.length];const dest={x:t.x+Math.floor((roomType(t.type)!.width-1)/2),f:t.f};const route=find({x:from.x,f:from.f},dest);if(!route.length)continue;const type=roomType(t.type)!,d=report!.rooms[roomKey(t)];const worker=type.kind==='business'&&(d.staff>0&&(d.sold===0||profile(type).office||i%3===0));const character=worker?staffNpc(type,npcSeed(t)+i):civilianNpc(i);const sprite=this.npcImage(0,0,character,50);const bubble=this.add.text(0,0,'',{fontFamily:'system-ui',fontSize:'13px',color:'#5e482d',backgroundColor:'#fff4d5',padding:{x:25,y:5}}).setOrigin(.5,1).setVisible(false);const icon=this.add.image(0,0,'thought-hati').setDisplaySize(18,18).setVisible(false);this.people.add([sprite,bubble,icon]);this.walkers.push({sprite,journey:journey(route,legKind,1700+i%4*650),offset:i*1907,character,worker,target:t,street:from.f===0&&roomType(from.type)?.kind==='entry',side:i%2===0?1:-1,bubble,icon});}
  }
  update(){if(!this.people)return;const {b,snapshot,game,economy}=visualState();const now=Date.now(),h=hourAt(economy.nextAt,now,economy.dayLengthMs??LEGACY_DAY);const hr=Math.floor(h);$('app').dataset.ambient=phase(h);const scale=viewScale();if(this.lastScale!==scale){this.lastScale=scale;this.drawInspection();}if(scale!=='tower')return;
+ this.unitMarkers.place(this.cameras.main,CELL);
  this.frontage.update(now,this.motion);
  for(const {badge,role} of this.roleBadges)badge.setVisible(role!=='public'||this.cameras.main.zoom>=.62);
  for(const label of this.lockedTransitLabels)label.setScale(Math.max(1,.48/this.cameras.main.zoom));
@@ -1170,11 +1226,117 @@ const categoryLabels={housing:'Hunian',business:'Usaha',relaxation:'Relaksasi',u
 function row(label:string,value:string){const node=el('div',undefined,'info-row');node.append(el('span',label),el('strong',value));return node;}
 function action(label:string,fn:()=>void,disabled=false){const b=document.createElement('button');setMoneyText(b,label);b.disabled=disabled||blocked||economy.bankrupt;b.onclick=fn;return b;}
 let inspected:Room|undefined;
-function refreshManagement(){prune(management,b);pruneEconomy(economy,b);snapshot=simulate(b,management,economy.activity);renderContext();if($<HTMLDialogElement>('economyDialog').open)renderEconomy();shopHub.refresh();inventory.refresh();if($<HTMLDialogElement>('manage').open){if(!$('manageBody').hidden)renderManagement();else if(!$('managerCatalog').hidden)updateManagerRoster?.();}renderStatistics();if($<HTMLDialogElement>('roomInfo').open&&inspected){if(b.rooms.includes(inspected))renderRoom(inspected);else $<HTMLDialogElement>('roomInfo').close();}}
+function refreshManagement(){prune(management,b);pruneEconomy(economy,b);snapshot=simulate(b,management,economy.activity);renderContext();refreshUnitDiagnosis();if($<HTMLDialogElement>('economyDialog').open)renderEconomy();shopHub.refresh();inventory.refresh();if($<HTMLDialogElement>('manage').open){if(!$('manageBody').hidden)renderManagement();else if(!$('managerCatalog').hidden)updateManagerRoster?.();}renderStatistics();if($<HTMLDialogElement>('roomInfo').open&&inspected){if(b.rooms.includes(inspected))renderRoom(inspected);else $<HTMLDialogElement>('roomInfo').close();}}
 function changed(text:string){refreshManagement();world?.draw();stats();if(save())message(text);}
 function supplyMeter(value:number,max:number){const bar=document.createElement('progress');bar.className='supply-meter';bar.max=Math.max(1,max);bar.value=Math.min(max,value);bar.setAttribute('aria-label','Keterisian stok');return bar;}
 function ownLiveDay(){return economy.liveDay;}
-function ownStockout(k:string){if(management.resources){const r=b.rooms.find(r=>roomKey(r)===k);return !!r&&!!merchandise(r.type)&&starterLeft(management,r)+reserveLeft(management,resourceLayout(b,management,snapshot).storage,r)===0;}return economy.liveDay?liveStore(economy,k)?.outOfStock===true:economy.report?.supply?.stores[k]?.outOfStock===true;}
+type StockStorage=ReturnType<typeof resourceLayout>['storage'];
+function ownStockout(r:Room,storage?:StockStorage){
+ if(management.resources){
+  return !!merchandise(r.type)&&starterLeft(management,r)+reserveLeft(management,storage??resourceLayout(b,management,snapshot).storage,r)===0;
+ }
+ const key=roomKey(r);
+ return economy.liveDay?liveStore(economy,key)?.outOfStock===true:economy.report?.supply?.stores[key]?.outOfStock===true;
+}
+function queueFull(q:QueueStats){
+ return q.queueLimit>0&&q.waiting>=q.queueLimit;
+}
+function unitIssues(r:Room,storage?:StockStorage):IssueKind[]{
+ const status=snapshot.rooms.get(roomKey(r));
+ if(status?.condition===0&&!status.repairing)return ['repair'];
+ if(!status?.active)return [];
+ const issues:IssueKind[]=[];
+ if(ownStockout(r,storage))issues.push('stock');
+ const queue=liveQueue(economy,roomKey(r));
+ if(queue&&queueFull(queue))issues.push('queue');
+ return issues;
+}
+const diagnosisDialog=$<HTMLDialogElement>('unitDiagnosis');
+const unitDiagnosis=mountUnitDiagnosis(diagnosisDialog);
+let diagnosedUnit:string|undefined;
+
+function refreshUnitDiagnosis(){
+ if(diagnosisDialog.open)renderUnitDiagnosis();
+}
+function openUnitDiagnosis(key:string){
+ if(visitor||blocked||economy.bankrupt||mode!=='view'||viewScale()!=='tower'||document.querySelector('dialog[open]'))return;
+ tick();
+ diagnosedUnit=key;
+ if(renderUnitDiagnosis())unitDiagnosis.open();
+}
+function renderUnitDiagnosis(){
+ const key=diagnosedUnit;
+ const r=b.rooms.find(room=>roomKey(room)===key);
+ if(!r||visitor||blocked||economy.bankrupt||!floorVisible(r.f)){
+  unitDiagnosis.close();
+  return false;
+ }
+ const type=roomType(r.type)!;
+ const issues:UnitIssue[]=[];
+ const kinds=unitIssues(r);
+ const next=(label:string,kind:IssueKind,go:(room:Room)=>void)=>({label,run:()=>{
+  tick();
+  const fresh=exactRoom(b,r.x,r.f,r.type);
+  if(!diagnosisDialog.open||!fresh||!unitIssues(fresh).includes(kind)){
+   refreshUnitDiagnosis();
+   return;
+  }
+  unitDiagnosis.close();
+  go(fresh);
+ }});
+ if(kinds.includes('repair')){
+  issues.push({kind:'repair',detail:'Kondisi 0%. Unit berhenti beroperasi sampai perbaikan selesai.',
+   actions:[next('Perbaiki unit','repair',openRepair)]});
+ }
+ if(kinds.includes('stock')){
+  const stock=shopStockDetail(b,management,snapshot,r);
+  const actions=stock?[next('Pesan stok','stock',openRoomSupplier)]:[next('Lihat pasokan','stock',()=>inventory.open('goods'))];
+  let note:string|undefined;
+  if(stock){
+   const incoming=stock.items.reduce((total,item)=>total+item.incoming,0);
+   const unavailable=stock.items.reduce((total,item)=>total+item.unavailable,0);
+   if(incoming){
+    note=`${fmt(incoming)} unit yang cocok sedang dikirim ke gedung.`;
+    actions.push(next('Pantau kiriman','stock',openShipmentTracker));
+   }else if(unavailable){
+    note=`${fmt(unavailable)} unit yang cocok tersimpan di gudang nonaktif.`;
+    actions.push(next('Lihat gudang','stock',()=>inventory.open('warehouses')));
+   }else if(!stock.activeWarehouses){
+    note='Aktifkan gudang dan loading dock untuk menerima kiriman.';
+   }
+  }
+  issues.push({kind:'stock',
+   detail:stock?'Stok siap jual dan cadangan yang cocok di gudang aktif habis.'
+    :ownLiveDay()?'Pasokan unit hari ini habis.':'Pasokan unit habis pada hari virtual terakhir.',
+   note,actions});
+ }
+ const queue=liveQueue(economy,roomKey(r));
+ if(kinds.includes('queue')&&queue){
+  const actions:UnitIssue['actions']=[];
+  if(queue.staffShort)actions.push(next('Kelola pegawai','queue',room=>{
+   openPeoplePage(peopleViewer(),'shops',room);
+   openManagement('housing');
+  }));
+  const group=serviceGroup(type);
+  if(group)actions.push(next('Kupon Layanan Kilat','queue',()=>{
+   shopHub.open('effects');
+   openServiceCoupon?.(group.id);
+  }));
+  if(!actions.length)actions.push(next('Lihat pelayanan','queue',room=>{
+   showRoom(room);
+   $('roomBody').querySelector('.customer-panel')?.scrollIntoView({block:'start'});
+  }));
+  const notes=[
+   queue.overflow?`${fmt(queue.overflow)} orang mengantre di koridor.`:'',
+   queue.staffShort?'Ada posisi pegawai yang belum terisi.':'',
+  ].filter(Boolean);
+  issues.push({kind:'queue',
+   detail:`${fmt(queue.waiting)} dari ${fmt(queue.queueLimit)} tempat antre terisi. ${fmt(queue.serving)} dari ${fmt(queue.slots)} slot layanan sedang dipakai.`,
+   note:notes.join(' '),actions});
+ }
+ unitDiagnosis.render({name:type.name,location:roomLocation(r)},issues);
+ return diagnosisDialog.open||issues.length>0;
+}
 function displayQueue(r:Room){return visitor?visitRoom(visitor,r)?.customerQueue:liveQueue(economy,roomKey(r));}
 function renderCustomerStats(root:HTMLElement,q:QueueStats|undefined,live:boolean){if(!q)return;const panel=el('section',undefined,'supply-panel customer-panel');const resolved=q.served+q.left;panel.append(el('h3','Pelayanan pelanggan'),el('small',live?'Hari ini · sinkronisasi server':'Hari virtual terakhir'),row('Pelanggan datang',fmt(q.arrived)),row('Berhasil dilayani',fmt(q.served)),row('Sedang dilayani',`${q.serving}/${q.slots}`),row('Antrean',`${fmt(q.waiting)} / ${fmt(q.queueLimit)}`),row('Meluber ke koridor',fmt(q.overflow)),row('Pelanggan pergi',fmt(q.left)),row('Dialihkan ke usaha lain',fmt(q.redirected)),row('Datang dari antrean usaha lain',fmt(q.incoming)),row('Tingkat keberhasilan',resolved?Math.round(q.served/resolved*100)+'%':'—'),row('Rata-rata tunggu pelanggan yang mulai dilayani',q.started?Math.round(q.waitTotal/q.started)+' dtk':'—'),row('Durasi pelayanan',q.duration+' dtk'),row('Puncak antrean koridor',fmt(q.peakOverflow)));if(q.staffShort||q.slow||q.overflow)panel.append(el('p',[q.staffShort?'Pegawai kurang.':'',q.slow?'Pelanggan mulai tidak sabar.':'',q.overflow?'Koridor menjadi ramai.':''].filter(Boolean).join(' '),'manage-note'));root.append(panel);}
 function stockChip(text:string,empty:boolean){const chip=$('contextStock');chip.textContent=empty?'! '+text:text;chip.classList.toggle('empty',empty);chip.hidden=false;}
@@ -1323,9 +1485,10 @@ function openRepair(r:Room){
   economyTile('money','Biaya',`${ownCurrency().code} ${fmt(quote.cost)}`,quote.materials?`Termasuk ${quote.materials} unit bahan daur ulang`:undefined),
   economyTile('truck','Durasi',`${quote.seconds} detik`),
  );
- const disabled=available<quote.technicians||game.local<quote.cost;
+ const reachable=accessCells(b,room=>!setting(management,room).off).has(key(r.x,r.f));
+ const disabled=!reachable||available<quote.technicians||game.local<quote.cost;
  confirm.disabled=disabled;
- feedback.textContent=available<quote.technicians?'Teknisi belum cukup. Cek ruang kelistrikan atau tunggu perbaikan lain selesai.':game.local<quote.cost?'Saldo tidak cukup.':'';
+ feedback.textContent=!reachable?'Teknisi belum bisa menjangkau unit ini dari lobi.':available<quote.technicians?'Teknisi belum cukup. Cek ruang kelistrikan atau tunggu perbaikan lain selesai.':game.local<quote.cost?'Saldo tidak cukup.':'';
  confirm.onclick=async()=>{
   if(confirm.disabled)return;
   confirm.disabled=true;
@@ -1632,7 +1795,7 @@ const inventory=initInventory($<HTMLDialogElement>('inventoryDialog'),{
   const blueprints=mountInventoryBlueprints(root,()=>onlineView()?.me?.blueprints,()=>{
    inventory.close();shopHub.open('research');
   });
-  return ()=>{items();blueprints();};
+  return ()=>{items.refresh();blueprints();};
  },
  renderStock:(root,page,select,watchProduct)=>renderInventoryStock(root,{
   building:b,management,snapshot,balance:game.local,dispatch:editResources,openSupplier,openStockOrder,openRoomSupplier,
@@ -1650,8 +1813,14 @@ const inventory=initInventory($<HTMLDialogElement>('inventoryDialog'),{
  },
 });
 $('inventoryOpen').onclick=()=>{if(!visitor)inventory.open();};
+let openServiceCoupon:((target:string)=>void)|undefined;
 function mountShopPage(root:HTMLElement,page:ShopPage){
- if(page==='effects')return mountBuildingEffectShop(root,effectShopState,editBuildingEffect,openSupplier);
+ if(page==='effects'){
+  const effects=mountBuildingEffectShop(root,effectShopState,editBuildingEffect,openSupplier);
+  openServiceCoupon=effects.openService;
+  return effects.refresh;
+ }
+ openServiceCoupon=undefined;
  if(page==='managers')return mountManagerCatalog(root,{mode:'market',state:managerCatalogState,submit:remote});
  if(page==='packs')return mountPackMarket(root,()=>{
    const view=onlineView(),active=onlineMode()&&view?.me?.status==='active';
@@ -1885,7 +2054,7 @@ function renderStatistics(force=false){
   const viewer=peopleViewer();
   renderBuildingStatistics(root,{building:b,economy,management,snapshot,viewer,balance:game.local,
    people:onlineMode()?v?.people:peopleView([{game,management,economy}],viewer),
-   outOfStock:r=>ownStockout(roomKey(r)),
+   outOfStock:r=>ownStockout(r),
    inspect:r=>statsAction(()=>{locatePeopleRoom(viewer,r);showRoom(r);}),
    openPeople:()=>statsAction(()=>{openPeoplePage(viewer,'shops');openManagement('housing');}),
    openStock:()=>statsAction(()=>inventory.open('warehouses')),
@@ -1996,8 +2165,9 @@ window.setInterval(tick,1000);document.addEventListener('visibilitychange',()=>{
 let serverFingerprint='',serverScope='';
 function applyOnline(v:Projection){const p=v.me;if(visitor){const next=findVisitableTower(v,visitor);if(p?.status!=='active'){leaveVisitor();openDistrict(0);}else if(!next){returnToDistrict(visitor);}else if(refreshVisitor(next)){world?.draw();}}if(!p||p.status!=='active')return;setCurrencyDistrict(p.district);refreshNoticeScope('online:'+p.id);const first=!serverFingerprint||serverScope!==p.id;serverScope=p.id;if(first){$('dailyRecapShortcut').hidden=true;setDailyNotice(false);$('salePulse').hidden=true;}const fingerprint=JSON.stringify([p.district,p.game,p.management,p.economy,p.achievements,p.research,p.researchJob,p.blueprints,p.packUnlocks,v.packs,v.workers,v.rate,v.economicPolicy,v.people,v.brandLicenses]);if(!first&&serverFingerprint===fingerprint){if(economyPage==='exchange'&&$<HTMLDialogElement>('economyDialog').open)renderEconomy();shopHub.refresh();refreshWorld();renderStatistics();return;}serverFingerprint=fingerprint;const old=inspected,previousDay=first?p.economy.day:economy.day,previousAt=first?undefined:economy.liveDay?.at,previousCredit=first?0:economy.liveDay?.credited??0;game=p.game;b=game.building;management=p.management;economy=p.economy;economy.rate=v.rate;blocked=false;saveWarning='';inspected=old?(exactRoom(b,old.x,old.f,old.type)??(old.type===BUS_TERMINAL?exactRoom(b,old.x,old.f,LARGE_TERMINAL):undefined)):undefined;document.querySelector('.devtag')!.textContent='ONLINE · '+p.identity.name;$('reset').hidden=true;if(first){world?.home();setMode('view');}if(catalogResearchSignature!==catalogSignature(v))renderCatalog();renderContext();refreshManagement();world?.draw();stats();dailyFeedback(previousDay,previousAt,previousCredit);refreshWorld();if($<HTMLDialogElement>('achievementDialog').open)showAchievements();}
 initOnline(applyOnline,message,enterVisitor);
-function localTower():PublicTower{const p=onlineView()?.me;return {id:p?.id??'local',slot:p?.slot??0,identity:p?.identity??{name:'Gedung uji',emblem:'◆',color:'#849b75'},land:b.land,cells:b.cells,rooms:b.rooms.map(r=>{const d=economy.report?.rooms[roomKey(r)],t=roomType(r.type)!;return {...r,customerQueue:liveQueue(economy,roomKey(r)),stockout:ownStockout(roomKey(r)),stockLive:!!economy.liveDay,stock:liveStore(economy,roomKey(r))?{remaining:liveStore(economy,roomKey(r))!.remaining,direct:liveStore(economy,roomKey(r))!.direct,reserve:liveStore(economy,roomKey(r))!.availableReserve??0}:undefined,active:!!snapshot.rooms.get(roomKey(r))?.active&&!economy.bankrupt,level:setting(management,r).level,price:['business','housing'].includes(t.kind)?price(economy,management,r):null,capacity:d?.capacity??0,activity:d?.sold??0,occupants:d?.occupants??0,productivity:d?.productivity??0};}),population:economy.bankrupt?0:economy.report?.population??0,height:Math.max(0,...b.cells.map(c=>c.f+1))};}
+function localTower():PublicTower{const p=onlineView()?.me;return {id:p?.id??'local',slot:p?.slot??0,identity:p?.identity??{name:'Gedung uji',emblem:'◆',color:'#849b75'},land:b.land,cells:b.cells,rooms:b.rooms.map(r=>{const d=economy.report?.rooms[roomKey(r)],t=roomType(r.type)!;return {...r,customerQueue:liveQueue(economy,roomKey(r)),stockout:ownStockout(r),stockLive:!!economy.liveDay,stock:liveStore(economy,roomKey(r))?{remaining:liveStore(economy,roomKey(r))!.remaining,direct:liveStore(economy,roomKey(r))!.direct,reserve:liveStore(economy,roomKey(r))!.availableReserve??0}:undefined,active:!!snapshot.rooms.get(roomKey(r))?.active&&!economy.bankrupt,level:setting(management,r).level,price:['business','housing'].includes(t.kind)?price(economy,management,r):null,capacity:d?.capacity??0,activity:d?.sold??0,occupants:d?.occupants??0,productivity:d?.productivity??0};}),population:economy.bankrupt?0:economy.report?.population??0,height:Math.max(0,...b.cells.map(c=>c.f+1))};}
 initWorldview(onlineView,localTower,()=>world?.resumeView(),enterVisitor,()=>{
+ unitDiagnosis.close();
  if(!$('tools').hidden){setPanel(false);setMode('view');}
  leaveVisitor();
 },leaveVisitor);
