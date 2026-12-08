@@ -39,8 +39,8 @@ export const GUIDE_TOPICS = {
   title:'Mengisi stok toko yang habis',
   steps:[
    'Stok awal toko hanya tersedia sekali. Setelah habis, toko hanya dapat menjual jika masih ada barang yang cocok di rak atau gudang aktif.',
-   'Aktifkan loading dock di L1 dan minimal satu gudang. Buka Toko → Katalog Pemasok untuk memilih barang, lalu cek jumlah, biaya, dan slot truk di keranjang. Satu truk reguler mengangkut hingga 20 unit.',
-   'Truk membawa barang ke gudang. Jika gudang atau loading dock berhenti beroperasi, pesanan dapat menunggu bongkar. Toko mengambil barang yang cocok secara otomatis dan menampilkan pemberitahuan pengisian.',
+   'Aktifkan loading dock di L1 dan minimal satu gudang. Pilih Pesan stok di rincian toko atau restoran untuk membuka Katalog Pemasok dengan barang yang cocok. Periksa jumlah, biaya, dan slot di keranjang. Satu truk reguler mengangkut hingga 20 unit.',
+   'Pantau perkiraan tiba dan isi truk di rincian loading dock atau lewat Pantau kiriman di katalog. Jika loading dock atau gudang berhenti beroperasi, atau gudang penuh, truk menunggu bongkar. Setelah diterima, stok gudang bisa dipakai oleh semua toko yang cocok.',
   ],
  },
  waste: {
@@ -104,7 +104,7 @@ const roomEffects:Readonly<Record<string,string>>={
 export function roomEffect(t:RoomType){
  const support=facility(t);
  if(support?.kind==='storage')return 'Menyimpan barang yang dibeli lewat loading dock. Gudang aktif mengisi rak toko yang membutuhkan barang yang cocok.';
- if(support?.kind==='loading')return 'Menerima pesanan barang dari panel Kelola. Bangun di L1 dan siapkan ruang kosong di gudang aktif.';
+ if(support?.kind==='loading')return 'Menerima kiriman dari Katalog Pemasok. Bangun di L1 dan siapkan ruang kosong di gudang aktif.';
  const transit=transitDescription(t.id);
  if(transit)return transit;
  if(t.kind==='business'){
