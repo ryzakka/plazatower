@@ -3,7 +3,7 @@ import {districtCurrency,formatCurrency} from './currency';
 import {CATALOG,roomType} from './catalog';
 import {facilityCatalogPath,facilityCatalogPlacement} from './facility-catalog-category';
 import {BLUEPRINT_FIELDS,BLUEPRINT_DAYS,LEGENDARY_BLUEPRINT,LEGENDARY_BLUEPRINT_DAYS,canUseBlueprints,unitBlueprintRecipe,type BlueprintInventory,type BlueprintRecipe} from './blueprints';
-import {RESEARCH,starter,researchQuote,researchRequirement,type Member,type District,projectEffects} from './world';
+import {RESEARCH,isUnitResearch,researchQuote,researchRequirement,type Member,type District,projectEffects} from './world';
 import './blueprint-research.css';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string,cls?:string){
@@ -86,7 +86,7 @@ export function renderResearch(root:HTMLElement,p:ResearchMember,now:number,remo
  }
  root.append(branches);
 
- const available=CATALOG.filter(t=>!starter(t.id)).map(t=>{
+ const available=CATALOG.filter(t=>isUnitResearch(t.id)).map(t=>{
   const path=facilityCatalogPath(facilityCatalogPlacement(t));
   return {t,path,group:path.length>2?path[1]:path[0],blueprint:unitBlueprintRecipe(t)};
  });

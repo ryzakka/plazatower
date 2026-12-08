@@ -1,3 +1,4 @@
+import {NATIONAL_RESTAURANTS,licensedStoreIds} from './specialty-stores';
 import type {RoomType} from './catalog';
 import {FACILITY_CATEGORIES,classifyFacility} from './facility-category';
 
@@ -16,6 +17,7 @@ export const FACILITY_CATALOG_GROUPS:Readonly<Record<FacilityCategory,readonly C
  ],
  business:[
   {id:'food',name:'Kuliner',sections:[
+   {id:'national-cuisine',name:'Restoran spesialisasi negara',roomIds:NATIONAL_RESTAURANTS.map(room=>room.id)},
    {id:'fast-food',name:'Restoran cepat saji',roomIds:['toko2_restoran_cepat_saji']},
    {id:'family-dining',name:'Restoran keluarga',roomIds:['restaurant','toko3_restoran_keluarga','toko4_restoran_keluarga']},
    {id:'food-court',name:'Prasmanan & food court',roomIds:[
@@ -52,6 +54,8 @@ export const FACILITY_CATALOG_GROUPS:Readonly<Record<FacilityCategory,readonly C
    {id:'vending',name:'Mesin penjual otomatis',roomIds:['toko1_mesin_penjual_otomatis','toko2_vending']},
   ]},
   {id:'retail',name:'Belanja & gaya hidup',sections:[
+   {id:'brand-fashion',name:'Butik fesyen berlisensi',roomIds:licensedStoreIds('fashion')},
+   {id:'brand-sports',name:'Toko olahraga berlisensi',roomIds:licensedStoreIds('sports')},
    {id:'clothes',name:'Pakaian, kain & alas kaki',roomIds:[
     'toko2_toko_batik','toko2_toko_kain','toko2_toko_pakaian','toko2_toko_sepatu',
     'toko3_toko_pakaian','toko3_toko_sepatu','toko4_toko_batik','toko4_toko_kain',
@@ -91,7 +95,7 @@ export const FACILITY_CATALOG_GROUPS:Readonly<Record<FacilityCategory,readonly C
   ]},
   {id:'tech',name:'Teknologi',sections:[
    {id:'electronics',name:'Komputer & elektronik',roomIds:[
-    'toko2_toko_elektronik','toko2_toko_komputer','toko3_toko_elektronik','toko4_toko_elektronik',
+    'toko2_toko_elektronik','toko2_toko_komputer','toko3_toko_elektronik','toko4_toko_elektronik',...licensedStoreIds('computers'),
    ]},
    {id:'mobile',name:'Ponsel & aksesori',roomIds:['toko1_kios_aksesori_ponsel','toko1_kios_ponsel','toko2_toko_ponsel']},
    {id:'camera',name:'Kamera',roomIds:['toko2_toko_kamera']},

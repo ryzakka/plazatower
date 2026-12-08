@@ -1,3 +1,4 @@
+import {nationalRestaurant} from './specialty-stores';
 import {facilityCatalogPlacement} from './facility-catalog-category';
 import {roomType,type RoomType} from './catalog';
 import type {Report} from './economy';
@@ -33,6 +34,7 @@ function roomField(t:RoomType):BlueprintField|undefined{
 }
 
 export function unitBlueprintRecipe(t:RoomType):BlueprintRecipe|undefined{
+ if(nationalRestaurant(t.id))return {field:'culinary',ordinary:t.width===2?5:10,legendary:1};
  const field=roomField(t);
  if(!field||t.width===1)return;
  // Keep small entry points in each field available through ordinary Local research.

@@ -1,11 +1,11 @@
 import {BLUEPRINT_DAYS,LEGENDARY_BLUEPRINT_DAYS,earnBlueprints,emptyBlueprints,unitBlueprintRecipe} from '../src/blueprints';
 import {CATALOG,roomType} from '../src/catalog';
 import {DAY,type Report,type RoomDay} from '../src/economy';
-import {advanceWorld,command,createWorld,researchQuote,researchRequirement,starter,unlocked} from '../src/world';
+import {advanceWorld,command,createWorld,researchQuote,researchRequirement,isUnitResearch,unlocked} from '../src/world';
 
 function check(value:unknown,label:string){if(!value)throw Error(label);console.log('OK '+label);}
 const counts={local:0,blueprint:0,legendary:0};
-for(const room of CATALOG.filter(room=>!starter(room.id))){
+for(const room of CATALOG.filter(room=>isUnitResearch(room.id))){
  const recipe=unitBlueprintRecipe(room);
  if(!recipe)counts.local++;
  else{

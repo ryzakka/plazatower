@@ -1,10 +1,10 @@
 import {emptyBlueprints} from '../src/blueprints';
 import {CATALOG,roomType} from '../src/catalog';
-import {createWorld,command,researchRequirement,researchQuote,starter,unlocked,projection} from '../src/world';
+import {createWorld,command,researchRequirement,researchQuote,isUnitResearch,starter,unlocked,projection} from '../src/world';
 import {inactivePlots} from '../src/competition';
 import {addStructure} from '../src/building';
 function ok(v:unknown,label:string){if(!v)throw Error(label);console.log('OK '+label);}
-const researchable=CATALOG.filter(t=>!starter(t.id));
+const researchable=CATALOG.filter(t=>isUnitResearch(t.id));
 const withPrereq=researchable.filter(t=>researchRequirement(t).room);
 ok(withPrereq.length>0,'room prerequisite graph exists');
 for(const t of withPrereq){const q=researchRequirement(t);const parent=roomType(q.room!)!;ok(parent.width<t.width&&!starter(parent.id),'acyclic smaller prerequisite '+t.id);}
