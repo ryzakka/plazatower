@@ -8,11 +8,28 @@
  cursor:grab;
  user-select:none;
  background:
-  radial-gradient(1px 1px at 11% 18%,#fff3c7,transparent),
-  radial-gradient(1px 1px at 27% 70%,#7fbcd0,transparent),
-  radial-gradient(1px 1px at 78% 20%,#f4ddba,transparent),
-  radial-gradient(1px 1px at 91% 75%,#a6d2dd,transparent),
-  radial-gradient(ellipse at 45% 56%,#244865,#14253f 64%,#101c32);
+  radial-gradient(2px 2px at 13% 17%,#fff0cfb8 22%,transparent),
+  radial-gradient(1px 1px at 16% 71%,#afcae899 45%,transparent),
+  radial-gradient(1px 1px at 36% 10%,#e5d9f599 55%,transparent),
+  radial-gradient(1px 1px at 63% 89%,#c0d6f8a0 50%,transparent),
+  radial-gradient(1px 1px at 78% 13%,#d5e6ffc7 50%,transparent),
+  radial-gradient(2px 2px at 89% 72%,#e6ebffbe 22%,transparent),
+  radial-gradient(1px 1px at 94% 32%,#ffe0baa0 45%,transparent),
+  radial-gradient(1px 1px at 5% 7%,#b2c6e97e 45%,transparent),
+  radial-gradient(1px 1px at 6% 52%,#90a3d390 45%,transparent),
+  radial-gradient(1px 1px at 9% 92%,#b2c6e968 45%,transparent),
+  radial-gradient(1px 1px at 24% 27%,#a6bcdf91 45%,transparent),
+  radial-gradient(1px 1px at 28% 52%,#839cc79c 45%,transparent),
+  radial-gradient(1px 1px at 31% 87%,#adbdf791 45%,transparent),
+  radial-gradient(1px 1px at 68% 6%,#a6bcdfa0 45%,transparent),
+  radial-gradient(1px 1px at 73% 71%,#839cc79c 45%,transparent),
+  radial-gradient(1px 1px at 79% 52%,#a6bcdf8a 45%,transparent),
+  radial-gradient(1px 1px at 83% 90%,#839cc78a 45%,transparent),
+  radial-gradient(1px 1px at 86% 24%,#e8d5f3a0 45%,transparent),
+  radial-gradient(1px 1px at 96% 86%,#a6bcdfa0 45%,transparent),
+  radial-gradient(ellipse at 23% 48%,#2e263dd6,transparent 64%),
+  radial-gradient(ellipse at 58% 83%,#182b4d,transparent 56%),
+  #090f21;
 }
 #app[data-scale=globe] .globe-viewport:active {cursor:grabbing}
 #app[data-scale=globe] .globe-viewport:focus-visible {outline:2px solid #ffe29c;outline-offset:-3px}
@@ -185,9 +202,11 @@
 }
 @media(max-width:700px){
  #app[data-scale=globe] .rival-world {grid-template-columns:minmax(0,1fr)}
- #app[data-scale=globe] .globe-viewport {height:clamp(245px,83vw,43dvh)}
- #app[data-scale=globe] .globe-toolbar button {min-height:42px}
+ #app[data-scale=globe] .globe-viewport {height:clamp(245px,90vw,47dvh)}
  #app[data-scale=globe] .globe-player-card button {font-size:.74rem}
+}
+@media(max-width:700px),(pointer:coarse){
+ #app[data-scale=globe] .globe-toolbar button {min-width:44px;min-height:44px}
 }
 @media(max-height:520px) and (min-width:701px){
  #app[data-scale=globe] .globe-viewport {height:clamp(220px,67dvh,335px)}

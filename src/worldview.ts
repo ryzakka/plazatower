@@ -467,7 +467,7 @@ function globe(root:HTMLElement,v:Projection|null){
  toolbar.append(focusLabel,reset,zoomOut,zoomIn);
  stage.append(viewport,toolbar,picker,playerCard,playerMessage);
 
- const surface=mountGlobe(viewport,globeMotion,DISTRICTS.map((_,i)=>imageFor(immersionPath('island',i))),zoom=>{
+ const surface=mountGlobe(viewport,globeMotion,zoom=>{
   zoomOut.disabled=zoom<=1;
   zoomIn.disabled=zoom>=3.5;
   const near=zoom>=PLOT_ZOOM;
