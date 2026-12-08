@@ -1,0 +1,49 @@
+#app .hud #shopOpen {
+ display:flex;align-items:center;justify-content:center;gap:5px;min-width:44px;min-height:44px;
+ padding:0 .38rem;background:#392a36;border:1px solid #b78d5b;color:#ffefcd;border-radius:.35rem;box-shadow:none;
+}
+#app .hud #shopOpen:is(:hover,:focus-visible) {background:#6d4b46;border-color:#ecbf78}
+#app #shopOpen img {width:27px;height:27px;object-fit:contain;image-rendering:pixelated}
+#app #shopDialog {
+ box-sizing:border-box;position:fixed;inset:calc(var(--hud-height,50px) + 6px) max(6px,env(safe-area-inset-right,0px)) auto auto;
+ width:min(54rem,calc(100vw - 12px));max-width:none;
+ max-height:calc(100dvh - var(--hud-height,50px) - 14px);margin:0;padding:0;overflow:hidden;
+ border:1px solid #a17d50;border-radius:.55rem;background:#f7e8c8;color:#49362a;
+}
+#app #shopDialog[open] {display:grid;grid-template-rows:auto minmax(0,1fr)}
+#app .shop-head {
+ display:grid;grid-template-columns:minmax(44px,auto) 1fr 44px;align-items:center;gap:.45rem;
+ padding:.4rem .6rem;color:#fff1d1;background:#493442;border-bottom:1px solid #bb905a;
+}
+#app .shop-head h2 {margin:0;text-align:center;font-size:clamp(1.05rem,4vw,1.28rem);overflow-wrap:anywhere}
+#app .shop-head button {min-height:44px}
+#app #shopBack[hidden] {display:none}
+#app #shopClose {grid-column:3;width:44px;font-size:1.2rem}
+#app #shopTitle {grid-column:2}
+#app #shopBody {overflow:auto;min-width:0;overscroll-behavior:contain;padding:.62rem;scrollbar-width:thin}
+#app #shopBody > section > button:first-child {margin:0 0 .55rem}
+#app .shop-directory {display:grid;gap:.68rem}
+#app .shop-department h3 {font-size:.91rem;margin:0 0 .35rem;color:#675039}
+#app .shop-directory-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.48rem}
+#app .shop-directory .store-art {aspect-ratio:auto;height:clamp(72px,11dvh,108px);min-height:0}
+#app .shop-directory .store-slot-caption {padding-top:.33rem}
+#app .shop-directory [data-tone=effect] {--case-top:#564253;--case-floor:#36283b}
+#app .shop-directory-grid > .store-slot:only-child {grid-column:1/-1}
+#app .shop-directory-grid > .store-slot:only-child .store-trigger {
+ grid-template-columns:minmax(4.5rem,8rem) 1fr;grid-template-rows:auto;align-items:center;column-gap:.55rem;
+}
+#app .shop-directory-grid > .store-slot:only-child .store-art {height:56px}
+#app .shop-market-research > details {margin:.35rem 0}
+@media(max-width:700px),(orientation:portrait){
+ #app .hud #shopOpen span {display:none}
+}
+@media(max-width:530px){
+ #app .shop-directory-grid {gap:.32rem}
+ #app .shop-directory .store-art {height:66px}
+ #app .shop-directory .store-name {font-size:.8rem}
+ #app #shopBody {padding:.45rem}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #app .shop-directory {grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+ #app .shop-directory-grid {grid-template-columns:repeat(3,minmax(0,1fr));gap:.32rem}
+}

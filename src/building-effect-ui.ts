@@ -44,7 +44,7 @@ export function mountBuildingEffectShop(root:HTMLElement,state:()=>View,submit:(
   }
   const buy=shopButton('',()=>void run({action:'buyBuildingEffect',id,expectedCost:effect.price},`${effect.name} masuk inventaris.`));
   buy.dataset.effectBuy=id;
-  const use=shopButton(id==='truck'?'Buka Pemesanan':id==='repair'?'Percepat perbaikan':'Jadwalkan',()=>{
+  const use=shopButton(id==='truck'?'Buka Katalog Pemasok':id==='repair'?'Percepat perbaikan':'Jadwalkan',()=>{
    if(id==='truck'){detail.close();openSupplier();return;}
    void run({action:'activateBuildingEffect',id,target:needsTarget?target.value:undefined},
     id==='repair'?'Waktu perbaikan dipangkas.':`${effect.name} dijadwalkan.`);

@@ -7,6 +7,7 @@
   <button id="dayStat" type="button" aria-label="Waktu virtual">H1</button>
  </div>
  <div class="hud-actions">
+  <button id="shopOpen" type="button" aria-label="Toko" title="Toko" aria-haspopup="dialog" aria-controls="shopDialog"><img src="/assets/paket_ui_apartemen_36/navigasi/toko.png" alt=""><span>Toko</span></button>
   <button id="summaryOpen" type="button" aria-label="Ringkasan gedung"><img src="/assets/paket_ui_apartemen_36/kontrol/statistik.png" alt=""></button>
   <button id="noticeOpen" type="button" class="notice-button" aria-label="Notifikasi permainan"><img src="/assets/paket_ui_apartemen_36/kontrol/notifikasi.png" alt=""><span id="noticeCount" hidden>0</span></button>
   <button id="menuOpen" type="button" class="hud-menu" aria-label="Menu pemain" aria-haspopup="dialog" aria-controls="playerMenu">
@@ -135,7 +136,7 @@
 <div id="salePulse" hidden role="status" aria-live="polite"></div><nav id="quickNav" aria-label="Menu permainan">
  <button id="buildOpen" type="button" aria-controls="tools" aria-pressed="false"><img src="/assets/paket_ui_apartemen_36/navigasi/bangun.png" alt="">Bangun</button>
  <button id="manageOpen" type="button" aria-haspopup="dialog"><img src="/assets/paket_ui_apartemen_jilid2_HUD/ikon/pemeliharaan.png" alt="">Kelola</button>
- <button id="economyOpen" type="button" aria-haspopup="dialog"><img src="/assets/paket_ui_apartemen_36/navigasi/toko.png" alt="">Ekonomi</button>
+ <button id="economyOpen" type="button" aria-haspopup="dialog"><img src="/assets/currency/finance/ledger.png" alt="">Ekonomi</button>
  <button id="servicesOpen" type="button" aria-haspopup="dialog"><img src="/assets/paket_ui_apartemen_jilid4/ikon/distrik.png" alt="">Layanan Distrik<span id="chatUnread" aria-hidden="true" hidden></span></button>
 </nav><div class="hint">Geser kamera dengan seret · gulir untuk zoom · klik blok untuk membangun</div><dialog id="rangeOrder" class="manage-dialog"><header class="dialog-head"><h2>Bangun struktur sekaligus</h2><button id="rangeCancel" aria-label="Tutup">×</button></header><p id="rangeSummary"></p><p id="rangeCost"></p><p class="decision-note">Petak yang sedang dikerjakan baru dapat dipakai setelah proyek masing-masing selesai.</p><p class="manage-note">Semua blok dimulai bersama. Tidak ada antrean; seluruh struktur penyangga harus sudah selesai.</p><button id="rangeConfirm">Mulai semua konstruksi</button></dialog><dialog id="order" aria-labelledby="orderTitle">
   <header class="order-heading"><h2 id="orderTitle"></h2></header>
@@ -177,12 +178,20 @@
  </header>
  <nav id="economyTabs" class="page-tabs" aria-label="Halaman ekonomi">
   <button type="button" data-economy="market">Pasar</button>
-  <button type="button" data-economy="globalMarket">Pasar Global</button>
   <button type="button" data-economy="finance">Keuangan</button>
   <button type="button" data-economy="wallet">Dompet</button>
  </nav>
  <div id="economyBody"></div>
-</dialog><dialog id="onlineDialog" class="manage-dialog online-dialog"><header class="dialog-head"><h2>Plaza Tower Online</h2><button id="onlineClose" aria-label="Tutup">×</button></header><p id="onlineStatus" role="status"></p><div id="onlineBody"></div><button id="localMode" class="secondary">Kembali ke mode uji lokal</button></dialog><dialog id="homeDialog" class="home-dialog title-screen" aria-labelledby="titleName">
+</dialog>
+<dialog id="shopDialog" class="manage-dialog" aria-labelledby="shopTitle">
+ <header class="shop-head">
+  <button id="shopBack" type="button" hidden>Kembali</button>
+  <h2 id="shopTitle" tabindex="-1">Toko</h2>
+  <button id="shopClose" type="button" aria-label="Tutup toko">×</button>
+ </header>
+ <div id="shopBody"></div>
+</dialog>
+<dialog id="onlineDialog" class="manage-dialog online-dialog"><header class="dialog-head"><h2>Plaza Tower Online</h2><button id="onlineClose" aria-label="Tutup">×</button></header><p id="onlineStatus" role="status"></p><div id="onlineBody"></div><button id="localMode" class="secondary">Kembali ke mode uji lokal</button></dialog><dialog id="homeDialog" class="home-dialog title-screen" aria-labelledby="titleName">
  <div class="title-landscape" aria-hidden="true"></div>
  <div class="title-layout">
   <section class="title-brand">
@@ -252,7 +261,6 @@
   <button id="serviceClose" type="button" aria-label="Tutup layanan">×</button>
  </header>
  <nav id="serviceTabs" class="page-tabs" aria-label="Layanan distrik">
-  <button type="button" data-service="research">Penelitian</button>
   <button type="button" data-service="projects">Proyek distrik</button>
   <button type="button" data-service="neighbors">Tetangga</button>
   <button type="button" data-service="chat">Chat</button>

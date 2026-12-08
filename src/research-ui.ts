@@ -51,7 +51,8 @@ function researchTools(label:string,content:HTMLElement){
 }
 
 type ResearchMember=Pick<Member,'research'|'researchJob'|'economy'|'game'|'district'|'blueprints'>;
-export function renderResearch(root:HTMLElement,p:ResearchMember,now:number,remote:(op:Record<string,unknown>)=>Promise<boolean>,district?:Pick<District,'projects'>,blueprintsEnabled=true){
+export type ResearchFilters={search:string;group:string;method:string;done:boolean};
+export function renderResearch(root:HTMLElement,p:ResearchMember,now:number,remote:(op:Record<string,unknown>)=>Promise<boolean>,district?:Pick<District,'projects'>,blueprintsEnabled=true,selection?:ResearchFilters){
  const currency=districtCurrency(p.district);
  root.classList.add('research-hall');
  if(district&&projectEffects(district).researchFactor<1)
@@ -107,6 +108,12 @@ export function renderResearch(root:HTMLElement,p:ResearchMember,now:number,remo
  for(const [id,name] of [['all','Semua pembayaran'],['local','Uang Lokal'],['blueprint','Cetak biru'],['legendary','Cetak biru + Legendaris']])
   method.add(new Option(name,id));
  const done=el('input');done.type='checkbox';
+ if(selection){
+  search.value=selection.search;
+  group.value=selection.group;
+  method.value=selection.method;
+  done.checked=selection.done;
+ }
  const showDone=el('label');showDone.append(done,' Tampilkan yang sudah selesai');
  filters.append(search,group,method,showDone);
  const count=el('p',undefined,'blueprint-result-count');count.setAttribute('role','status');
@@ -162,6 +169,9 @@ export function renderResearch(root:HTMLElement,p:ResearchMember,now:number,remo
   }
   if(!items.length)grid.append(el('p','Tidak ada riset yang cocok.'));
  }
- search.oninput=group.onchange=method.onchange=done.onchange=render;
+ search.oninput=group.onchange=method.onchange=done.onchange=()=>{
+  if(selection)Object.assign(selection,{search:search.value,group:group.value,method:method.value,done:done.checked});
+  render();
+ };
  render();
 }

@@ -1,5 +1,3 @@
-#app #economyBody .global-market-tabs {grid-template-columns:repeat(3,minmax(0,1fr))}
-#app #economyBody .global-market-tabs button {white-space:normal}
 .pack-balance,.pack-feedback {font-size:.87rem}
 .pack-feedback:empty {display:none}
 .pack-owned {min-width:0;border:1px solid #c7ab85;border-radius:.5rem;background:#fff7e7;padding:.55rem}

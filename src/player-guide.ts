@@ -39,7 +39,7 @@ export const GUIDE_TOPICS = {
   title:'Mengisi stok toko yang habis',
   steps:[
    'Stok awal toko hanya tersedia sekali. Setelah habis, toko hanya dapat menjual jika masih ada barang yang cocok di rak atau gudang aktif.',
-   'Aktifkan loading dock di L1 dan minimal satu gudang. Di Kelola → Operasional → Stok & gudang → Stok habis, pilih Pesan semua dan periksa total barang, biaya, serta jumlah truk. Setiap truk mengangkut hingga 20 unit.',
+   'Aktifkan loading dock di L1 dan minimal satu gudang. Buka Toko → Katalog Pemasok untuk memilih barang, lalu cek jumlah, biaya, dan slot truk di keranjang. Satu truk reguler mengangkut hingga 20 unit.',
    'Truk membawa barang ke gudang. Jika gudang atau loading dock berhenti beroperasi, pesanan dapat menunggu bongkar. Toko mengambil barang yang cocok secara otomatis dan menampilkan pemberitahuan pengisian.',
   ],
  },
@@ -67,7 +67,7 @@ export const GUIDE_TOPICS = {
   steps:[
    'Gedung saya membuka gedungmu. Distrik saya membuka peta distrik tempatmu bermain. Di Dunia, pilih distrik lain untuk melihat ringkasan, pemain, atau persaingan.',
    'Pilih Kunjungi distrik untuk membuka petanya. Pilih Kunjungi pada gedung pemain untuk melihat ruangannya. Gunakan Kembali ke nama distrik untuk meneruskan jelajah dari tempat semula.',
-   'Di Layanan Distrik, buka Penelitian untuk meningkatkan teknologi atau membuka ruangan. Di Proyek distrik, pemain menyumbang untuk proyek bersama.',
+   'Buka Toko → Pasar Riset untuk meningkatkan teknologi atau membuka ruangan. Buka Layanan Distrik → Proyek distrik untuk menyumbang ke proyek bersama.',
    'Simpanan online tersimpan di server. Simpanan uji lokal berada di browser. Buka ikon notifikasi di bilah atas untuk melihat peringatan gedungmu.',
    'Gedung online menjadi dorman setelah tujuh hari tanpa aktivitas. Jika distrik masih memiliki slot, kamu dapat mengaktifkannya kembali dalam tiga hari setelah itu.',
   ],

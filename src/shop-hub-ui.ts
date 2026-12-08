@@ -1,0 +1,90 @@
+import {avatar} from './player-identity-ui';
+import {shopNode,shopTile} from './storefront-ui';
+import './shop-hub-ui.css';
+
+const departments=[
+ {name:'Gedung',shops:[
+  {id:'supplier',name:'Katalog Pemasok',art:'building-effects/pasokan_ekstra.webp',tone:'stock'},
+  {id:'effects',name:'Toko Efek Gedung',art:'building-effects/voucher_diskon.webp',tone:'effect'},
+  {id:'research',name:'Pasar Riset',art:'blueprints/legendaris.webp',tone:'research'},
+ ]},
+ {name:'Pasar Global',shops:[
+  {id:'managers',name:'Bursa Manajer',art:()=>avatar({avatarId:'arsitek-lk',avatarBackgroundId:'01'},'large'),tone:'manager'},
+  {id:'packs',name:'Pasar Paket',art:'pack-market/biru.webp',tone:'packs'},
+  {id:'licenses',name:'Lisensi Jenama',art:'specialty-stores/brand/lenovo.webp',tone:'license',wide:true},
+ ]},
+ {name:'Saldo Premium',shops:[
+  {id:'premium',name:'Top Up Premium',art:'currency/premium/tier-4.webp',tone:'premium'},
+ ]},
+] as const;
+export type ShopPage=(typeof departments)[number]['shops'][number]['id'];
+type PageMount=(root:HTMLElement,page:ShopPage)=>void|(()=>void);
+
+export function initShopHub(dialog:HTMLDialogElement,trigger:HTMLButtonElement,mount:PageMount){
+ const title=dialog.querySelector<HTMLHeadingElement>('#shopTitle')!;
+ const back=dialog.querySelector<HTMLButtonElement>('#shopBack')!;
+ const close=dialog.querySelector<HTMLButtonElement>('#shopClose')!;
+ const body=dialog.querySelector<HTMLElement>('#shopBody')!;
+ let page:ShopPage|undefined,update:(()=>void)|void;
+ let opener:HTMLElement|undefined;
+
+ function open(next?:ShopPage){
+  if(!dialog.open){
+   opener=document.activeElement instanceof HTMLElement?document.activeElement:undefined;
+   dialog.showModal();
+  }
+  const previous=page;
+  page=next;
+  body.replaceChildren();
+  update=undefined;
+  back.hidden=!next;
+  title.textContent='Toko';
+  if(next){
+   const shop=departments.flatMap(group=>[...group.shops]).find(shop=>shop.id===next)!;
+   title.textContent=shop.name;
+   const storefront=shopNode('section');
+   body.append(storefront);
+   update=mount(storefront,next);
+  }else{
+   const directory=shopNode('div',undefined,'shop-directory');
+   for(const group of departments){
+    const section=shopNode('section',undefined,'shop-department');
+    const heading=shopNode('h3',group.name);
+    const grid=shopNode('div',undefined,'shop-directory-grid');
+    for(const shop of group.shops){
+     const tile=shopTile({...shop,wide:'wide' in shop&&shop.wide});
+     tile.trigger.removeAttribute('aria-haspopup');
+     tile.trigger.onclick=()=>open(shop.id);
+     grid.append(tile.root);
+    }
+    section.append(heading,grid);directory.append(section);
+   }
+   body.append(directory);
+  }
+  body.scrollTop=0;
+  const restored=!next&&previous?body.querySelector<HTMLElement>(`[data-store-key="${previous}"]`):undefined;
+  (restored??title).focus();
+ }
+ function dismiss(){dialog.close();}
+ trigger.onclick=()=>open();
+ back.onclick=()=>open();
+ close.onclick=dismiss;
+ dialog.addEventListener('cancel',event=>{
+  if(!page)return;
+  event.preventDefault();
+  back.click();
+ });
+ dialog.addEventListener('close',()=>{
+  if(dialog.open)return;
+  body.replaceChildren();
+  update=undefined;
+  page=undefined;
+  if(opener?.isConnected)opener.focus({preventScroll:true});
+  opener=undefined;
+ });
+ return {
+  open,
+  close:dismiss,
+  refresh(){if(dialog.open)update?.();},
+ };
+}

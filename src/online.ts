@@ -9,9 +9,8 @@ import './final-release.css';
 import {avatar,showOwnProfile,showPublicProfile} from './player-identity-ui';
 import {districtImage} from './immersion-ui';
 import {createClient} from '@supabase/supabase-js';
-import {RESEARCH,researchQuote,researchRequirement,starter,type Projection} from './world';
+import {type Projection} from './world';
 import {CATALOG,roomType} from './catalog';
-import {renderResearch} from './research-ui';
 import {readEnvelope,describeFailure,OnlineFailure} from './network';
 const url=String(import.meta.env.VITE_SUPABASE_URL??'').replace(/\/$/,'');
 const key=String(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY??'');
@@ -41,11 +40,11 @@ export const onlineMode=()=>enabled;
 function status(s:string){setMoneyText($('onlineStatus'),s);setMoneyText($('serviceStatus'),s);}
 function dialog(){return $<HTMLDialogElement>('onlineDialog');}
 function open(){dialog().classList.toggle('entry-screen',$<HTMLDialogElement>('homeDialog').open); $('localMode').textContent=$<HTMLDialogElement>('homeDialog').open?'Kembali ke beranda':'Kembali ke mode uji lokal';if(!dialog().open)dialog().showModal();}
-type ServicePage='research'|'projects'|'neighbors'|'transfer'|'chat';
-let servicePage:ServicePage='research';let campaignSignature='';let chat:ReturnType<typeof mountChat>|undefined;let pendingService:ServicePage|undefined;
+type ServicePage='projects'|'neighbors'|'transfer'|'chat';
+let servicePage:ServicePage='projects';let campaignSignature='';let chat:ReturnType<typeof mountChat>|undefined;let pendingService:ServicePage|undefined;
 const serviceDialog=()=>$<HTMLDialogElement>('serviceDialog');
 const serviceLabels:Record<ServicePage,string>={
- research:'Penelitian',projects:'Proyek distrik',neighbors:'Tetangga',transfer:'Transfer Lokal',chat:'Chat',
+ projects:'Proyek distrik',neighbors:'Tetangga',transfer:'Transfer Lokal',chat:'Chat',
 };
 const walletDialog=()=>$<HTMLDialogElement>('economyDialog');
 function returningToWallet(){return servicePage==='transfer'&&walletDialog().open;}
@@ -92,17 +91,11 @@ function renderService(){
  }
  chat=undefined;
  const scroll=root.scrollTop;
- const oldSearch=root.querySelector<HTMLInputElement>('input[type=search]')?.value??'';
- const oldGroup=root.querySelector<HTMLSelectElement>('[aria-label="Kelompok penelitian"]')?.value??'all';
- const oldMethod=root.querySelector<HTMLSelectElement>('[aria-label="Pembayaran penelitian"]')?.value??'all';
- const oldComplete=root.querySelector<HTMLInputElement>('input[type=checkbox]')?.checked??false;
  root.replaceChildren(node('p',`${view.districts[p.district].name} · ${p.identity.name}`),node('small','Data terakhir ditampilkan: '+new Date(view.now).toLocaleTimeString('id-ID')));
  const section=(title:string)=>{const d=node('section');d.className='service-section';d.append(node('h3',title));root.append(d);return d;};
  if(servicePage==='neighbors'){ const neighbors=section('Distrik dan tetangga');neighbors.append(node('p',`Pekerja lokal: ${view.workers.available}/${view.workers.capacity} · Kurs: 1 G = ${localMoney(view.rate)}`));for(const n of view.neighbors){const line=node('div');line.className='priority-row';const portrait=btn('',()=>showPublicProfile(n.playerProfile,n.identity.name,`${n.height} lantai · ${n.population} jiwa · ${view?.districts[p.district].name}`));portrait.className='profile-link';portrait.setAttribute('aria-label','Lihat profil '+n.identity.name);portrait.append(avatar(n.playerProfile));line.append(portrait,node('p',`${n.identity.emblem} ${n.identity.name} · Lahan ${n.slot+1} · ${n.height} lantai · ${n.population} jiwa`));if(n.id!==p.id){const isBlocked=(view.blocked??[]).some(x=>x.id===n.id);line.append(btn(isBlocked?'Buka blokir':'Blokir',()=>void remote({action:isBlocked?'unblock':'block',to:n.id})));}neighbors.append(line);}const safety=section('Pemain diblokir');safety.append(node('p','Blokir menyembunyikan percakapan antara kedua akun dan menghentikan transfer langsung. Statistik publik distrik tetap terlihat.'));for(const item of view.blocked??[]){const line=node('div');line.className='priority-row';line.append(node('span',item.name),btn('Buka blokir',()=>void remote({action:'unblock',to:item.id})));safety.append(line);}
 }
 if(servicePage==='transfer'){ const transfer=section('Transfer Lokal');const to=select(view.neighbors.filter(n=>n.id!==p.id&&(!view!.transferTargets||view!.transferTargets.includes(n.id))).map(n=>({value:n.id,label:n.identity.name}))),amount=input('number','Jumlah '+ownCurrency().code);amount.min='1';const recipientPreview=node('div');recipientPreview.className='profile-recipient';const updateRecipient=()=>{const n=view?.neighbors.find(x=>x.id===to.value);recipientPreview.replaceChildren();if(n)recipientPreview.append(avatar(n.playerProfile),node('span',n.identity.name));};to.onchange=updateRecipient;updateRecipient();transfer.append(recipientPreview);transfer.append(node('p',`Kuota tersisa musim ini: ${ownCurrency().code} ${fmt(view.quota)}`),to,amount,btn('Kirim Lokal',()=>{if(confirm('Kirim '+ownCurrency().name+' kepada gedung ini?'))void remote({action:'transfer',to:to.value,amount:Number(amount.value)});},!to.options.length));
-}
-if(servicePage==='research'){ const research=section('Penelitian');renderResearch(research,p,view.now,remote,{projects:view.projects},view.progressionVersion===1);const search=research.querySelector<HTMLInputElement>('input[type=search]'),group=research.querySelector<HTMLSelectElement>('[aria-label="Kelompok penelitian"]'),method=research.querySelector<HTMLSelectElement>('[aria-label="Pembayaran penelitian"]'),done=research.querySelector<HTMLInputElement>('input[type=checkbox]');if(search&&group&&method&&done){search.value=oldSearch;group.value=oldGroup;method.value=oldMethod;done.checked=oldComplete;search.dispatchEvent(new Event('input'));}
 }
 if(servicePage==='projects'){campaignSignature=JSON.stringify(view.projects);renderDistrictProjects(root,view,remote);}
 
@@ -128,7 +121,7 @@ function updateCampaignView(v:Projection|null){
  const list=root.querySelector<HTMLDetailsElement>('.campaign-contributors');
  if(list&&expanded)list.open=true;
 }
-function applyView(v:Projection){const hud=$("playerProfileOpen");hud.replaceChildren(avatar(v.playerProfile));hud.hidden=v.me?.status!=='active';$('menuFallback').hidden=!hud.hidden;const before=view?.me?.status??'none';const first=!view;const researchChanged=serviceDialog().open&&servicePage==='research'&&JSON.stringify([view?.progressionVersion,view?.me?.research,view?.me?.researchJob,view?.me?.blueprints])!==JSON.stringify([v.progressionVersion,v.me?.research,v.me?.researchJob,v.me?.blueprints]);if(v.competition&&Array.isArray(v.competition.history)){const previous=view?.me?.id===v.me?.id?view?.competition?.history??[]:[];v.competition.history=mergeHistory(previous,v.competition.history,v.competition.historyAfter,v.now);}view=v;setCurrencyDistrict(v.me?.district);updateCampaignView(v);updateChatBadge(v);refreshServerNotices();if(v.me?.status==='active')apply(v);else open();if(dialog().open&&(first||before!==(v.me?.status??'none')))render();if(researchChanged||serviceDialog().open&&servicePage==='chat')renderService();if(v.me?.status==='active'&&pendingService&&dialog().open){const page=pendingService;queueMicrotask(()=>openService(page));}}
+function applyView(v:Projection){const hud=$("playerProfileOpen");hud.replaceChildren(avatar(v.playerProfile));hud.hidden=v.me?.status!=='active';$('menuFallback').hidden=!hud.hidden;const before=view?.me?.status??'none';const first=!view;if(v.competition&&Array.isArray(v.competition.history)){const previous=view?.me?.id===v.me?.id?view?.competition?.history??[]:[];v.competition.history=mergeHistory(previous,v.competition.history,v.competition.historyAfter,v.now);}view=v;setCurrencyDistrict(v.me?.district);updateCampaignView(v);updateChatBadge(v);refreshServerNotices();if(v.me?.status==='active')apply(v);else open();if(dialog().open&&(first||before!==(v.me?.status??'none')))render();if(serviceDialog().open&&servicePage==='chat')renderService();if(v.me?.status==='active'&&pendingService&&dialog().open){const page=pendingService;queueMicrotask(()=>openService(page));}}
 export async function remote(op:Record<string,unknown>,quiet=false){
  const mutation=op.action!=='snapshot';
  if(!client||!enabled){if(!quiet)notify('Mode online belum aktif.',true);return false;}
@@ -234,7 +227,7 @@ function render(){const root=$('onlineBody');root.classList.remove('auth-screen'
 async function logout(){resetJourney();stopLive();if(client)await client.auth.signOut();sessionStorage.removeItem('plaza-online');location.reload();}
 document.addEventListener('visibilitychange',()=>{if(enabled&&!document.hidden){signalRefresh();chat?.acknowledge();}});
 window.setInterval(()=>updateProjectCountdowns(Date.now()),1000);
-export function initOnline(onView:(v:Projection)=>void,onMessage:(s:string,error?:boolean)=>void){apply=onView;notify=onMessage;$('homeProfile').onclick=$('playerProfileAction').onclick=openPlayerProfile;$('servicesOpen').onclick=()=>openService(servicePage==='transfer'?'research':servicePage);
+export function initOnline(onView:(v:Projection)=>void,onMessage:(s:string,error?:boolean)=>void){apply=onView;notify=onMessage;$('homeProfile').onclick=$('playerProfileAction').onclick=openPlayerProfile;$('servicesOpen').onclick=()=>openService(servicePage==='transfer'?'projects':servicePage);
  const backToWallet=()=>{
   serviceDialog().close();
   walletDialog().querySelector<HTMLButtonElement>('[data-wallet-action="transfer"]')?.focus({preventScroll:true});
