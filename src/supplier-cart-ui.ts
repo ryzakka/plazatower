@@ -1,3 +1,4 @@
+import {EXTRA_TRUCK_UNITS} from './building-effect-shop';
 import {gameImage} from './building-ui';
 import {roomType} from './catalog';
 import {ownCurrency,setMoneyText} from './currency-ui';
@@ -14,16 +15,18 @@ export type SupplierDraft={
  open:boolean;
  pending:boolean;
  message:string;
+ useExtra:boolean;
 };
 export const newSupplierDraft=():SupplierDraft=>({
- items:new Map(),search:'',filter:'',open:matchMedia('(min-width:850px)').matches,pending:false,message:'',
+ items:new Map(),search:'',filter:'',open:matchMedia('(min-width:850px)').matches,pending:false,message:'',useExtra:false,
 });
 type Options={
  products:Product[];
  shops:string[];
  stock:ReadonlyMap<string,number>;
  draft:SupplierDraft;
- quote:(items:StockCartItem[])=>ReturnType<typeof quoteStockCart>;
+ extraAvailable:number;
+ quote:(items:StockCartItem[],useExtra:boolean)=>ReturnType<typeof quoteStockCart>;
  checkout:(op:Record<string,unknown>)=>Promise<boolean>;
  refresh:()=>void;
 };
@@ -46,7 +49,7 @@ function icon(id:string){
  return node;
 }
 
-export function renderSupplierCart(root:HTMLElement,{products,shops,stock,draft,quote,checkout,refresh}:Options){
+export function renderSupplierCart(root:HTMLElement,{products,shops,stock,draft,extraAvailable,quote,checkout,refresh}:Options){
  const layout=el('div',undefined,'supplier-layout');
  const catalog=el('section',undefined,'supplier-catalog');
  catalog.append(el('h3','Katalog Pemasok'));
@@ -72,7 +75,12 @@ export function renderSupplierCart(root:HTMLElement,{products,shops,stock,draft,
  const feedback=el('p',undefined,'supplier-feedback');feedback.setAttribute('role','status');
  const checkoutButton=control('Konfirmasi pesanan',()=>void submit());
  checkoutButton.dataset.focusKey='supplier-checkout';
- cart.append(summary,list,limits,total,feedback,checkoutButton);
+ const extra=el('label',undefined,'supplier-extra');
+ const toggle=el('input');toggle.type='checkbox';toggle.checked=draft.useExtra;
+ toggle.onchange=()=>{draft.useExtra=toggle.checked;drawCart();};
+ extra.append(toggle,el('span',`Pasokan Ekstra · +${EXTRA_TRUCK_UNITS} unit di truk pertama (${extraAvailable} tersimpan)`));
+ extra.hidden=extraAvailable===0&&!draft.useExtra;
+ cart.append(summary,list,extra,limits,total,feedback,checkoutButton);
  layout.append(catalog,cart);root.append(layout);
 
  const byId=new Map(products.map(product=>[product.id,product]));
@@ -114,7 +122,7 @@ export function renderSupplierCart(root:HTMLElement,{products,shops,stock,draft,
   for(const card of cardButtons)card.disabled=draft.pending;
  }
  function drawCart(){
-  const current=quote(lines()),items=lines();
+  const current=quote(lines(),draft.useExtra),items=lines();
   const focused=list.contains(document.activeElement)&&document.activeElement instanceof HTMLElement?document.activeElement.dataset.focusKey:undefined;
   summary.textContent=`Keranjang · ${fmt(items.reduce((n,item)=>n+item.quantity,0))} unit · ${current?.trucks??0} truk`;
   list.replaceChildren();
@@ -145,17 +153,18 @@ export function renderSupplierCart(root:HTMLElement,{products,shops,stock,draft,
   limits.textContent=current?`${current.trucks} / ${current.slots} slot truk · ${fmt(current.free)} unit ruang gudang`:'';
   setMoneyText(total,current?`Total ${money(current.cost)}`:'');
   feedback.textContent=draft.message||(items.length?(current?.problem??(current?'':'Hapus barang yang sudah tidak tersedia.')):'');
+  toggle.disabled=draft.pending;toggle.checked=draft.useExtra;
   checkoutButton.disabled=draft.pending||!current?.units||!!current.problem;
   if(focused)list.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(focused)}"]`)?.focus({preventScroll:true});
   updateBadges();
  }
  async function submit(){
-  const items=lines(),current=quote(items);
+  const items=lines(),current=quote(items,draft.useExtra);
   if(draft.pending||!current?.units||current.problem)return;
   draft.pending=true;drawCart();
   try{
-   const ok=await checkout({action:'orderStockCart',items,expectedCost:current.cost});
-   if(ok)draft.items.clear();
+   const ok=await checkout({action:'orderStockCart',items,expectedCost:current.cost,useExtra:draft.useExtra});
+   if(ok){draft.items.clear();draft.useExtra=false;}
    draft.message=ok?'Pesanan dikirim. Pantau di Truk pasokan.':'Pesanan belum dikirim. Periksa kapasitas, saldo, atau koneksi.';
   }finally{
    draft.pending=false;

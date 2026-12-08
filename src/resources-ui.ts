@@ -1,3 +1,4 @@
+import {effectStock} from './building-effect-shop';
 import {newSupplierDraft,renderSupplierCart} from './supplier-cart-ui';
 import {ownCurrency,setMoneyText} from './currency-ui';
 import {buildingEffects,gameIcon,gameImage,type GameIcon} from './building-ui';
@@ -10,7 +11,7 @@ import {providerCapacity,setting,upgradeCost,type Management,type simulate} from
 import {
  assignedOperators,autoRepairOn,BURNER,canRepair,combinedInventory,conditionOf,crewCapacity,DEPOT,ELECTRICAL,merchandise,patrolOf,quoteStockCart,RECYCLED_PRICE,RECYCLER,REPAIR_WARNING,repairOf,repairQuote,techniciansBusy,
  inventoryWarehouses,resourceKey,resourceLayout,roomActive,shipmentCargo,shipmentQuantity,shopStockDetail,stockedProductName,stockedProducts,stockOrderPlan,
- TRUCKS_PER_DOCK,WASTE_FACILITIES,type InventoryWarehouse,type StockCartItem,
+ TRUCK_CAPACITY,TRUCKS_PER_DOCK,WASTE_FACILITIES,type InventoryWarehouse,type StockCartItem,
 } from './resources';
 import {GOODS_LABEL,type Commodity,type StoreSupply} from './supply-chain';
 
@@ -545,7 +546,8 @@ function appendStock(body:HTMLElement,rooms:Room[],c:Controls,refresh:()=>void){
   const stock=new Map(combinedInventory(inventoryWarehouses(c.building,c.management,c.snapshot)).map(item=>[item.sku,item.active]));
   renderSupplierCart(orderPanel,{
    products:products.sort((a,b)=>a.label.localeCompare(b.label,'id-ID')),shops:[...new Set(stores.map(room=>room.type))],
-   stock,draft,quote:items=>quoteStockCart(c.building,c.management,c.snapshot,items,c.balance),
+   stock,draft,extraAvailable:effectStock(c.management.effects,'truck'),
+   quote:(items,useExtra)=>quoteStockCart(c.building,c.management,c.snapshot,items,c.balance,useExtra),
    checkout:c.dispatch,refresh:c.refreshCart,
   });
   body.append(orderPanel);
@@ -556,6 +558,7 @@ function appendStock(body:HTMLElement,rooms:Room[],c:Controls,refresh:()=>void){
    const card=element('div',undefined,'resource-room resource-shipment');
    const time=Math.max(0,Math.ceil((order.arrives-Date.now())/1000));
    card.append(line(`Truk #${order.id}`,`${fmt(shipmentQuantity(order))} unit tersisa`));
+   if(order.extraUnits)card.append(element('small',`Pasokan Ekstra · kapasitas ${TRUCK_CAPACITY+order.extraUnits} unit`,'manage-note'));
    for(const item of shipmentCargo(order))if(item.quantity)card.append(line(stockName(item.sku),`${fmt(item.quantity)} unit`));
    card.append(
     element('p',time?`Tiba dalam ${time} detik`:'Menunggu bongkar','resource-state is-inactive'),
