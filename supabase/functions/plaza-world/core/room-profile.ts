@@ -1,3 +1,4 @@
+import {BRAND_LINES,LICENSED_STORES,NATIONAL_RESTAURANTS} from './specialty-stores.ts';
 import {facility} from './facilities.ts';
 import type {RoomType} from './catalog.ts';
 export type MarketGroup='food'|'daily'|'health'|'services'|'leisure'|'shopping'|'luxury';
@@ -48,7 +49,7 @@ function legacyRoomProfile(t:RoomType){const n=t.name.toLowerCase();let k='retai
 
 export type OperationalProfile=ReturnType<typeof legacyRoomProfile>&{role:string};
 // Initial per-ID balance snapshot. Editable, deterministic and reviewed by semantic subtype; not individually playtested.
-export const ROOM_PROFILES:Readonly<Record<string,OperationalProfile>>={
+const BASE_ROOM_PROFILES:Readonly<Record<string,OperationalProfile>>={
  "entry":{"label":"Pintu masuk","group":"shopping","staff":0,"capacity":0,"price":1,"fixed":0,"variable":0,"hours":24,"start":0,"power":2,"water":1,"key":"entry","segment":1,"office":false,"housing":0,"role":"entry"},
  "lift":{"label":"Lift","group":"shopping","staff":0,"capacity":0,"price":1,"fixed":0,"variable":0,"hours":24,"start":0,"power":2,"water":1,"key":"lift","segment":1,"office":false,"housing":0,"role":"lift"},
  "home1":{"label":"Hunian","group":"shopping","staff":0,"capacity":0,"price":14,"fixed":6,"variable":0,"hours":24,"start":0,"power":2,"water":1,"key":"housing","segment":0,"office":false,"housing":10,"role":"housing"},
@@ -327,5 +328,14 @@ export const ROOM_PROFILES:Readonly<Record<string,OperationalProfile>>={
 };
 const HOUSING_MIX:Record<string,[number,number,number]>={"home1":[80,18,2],"home2":[55,40,5],"home3":[30,48,22],"toko4_apartemen_keluarga":[20,50,30]};
 export function housingMix(t:RoomType){return HOUSING_MIX[t.id]??[80,18,2];}
-export function roomProfile(t:RoomType):OperationalProfile{return ROOM_PROFILES[t.id]??{...legacyRoomProfile(t),role:t.kind};}
+export const ROOM_PROFILES:Readonly<Record<string,OperationalProfile>>={
+ ...BASE_ROOM_PROFILES,
+ ...Object.fromEntries(LICENSED_STORES.map(store=>[store.id,BASE_ROOM_PROFILES[BRAND_LINES[store.line].profile]])),
+ ...Object.fromEntries(NATIONAL_RESTAURANTS.map(restaurant=>[
+  restaurant.id,BASE_ROOM_PROFILES[restaurant.width===4?'toko4_restoran_keluarga':'restaurant'],
+ ])),
+};
+export function roomProfile(t:RoomType):OperationalProfile{
+ return ROOM_PROFILES[t.id]??{...legacyRoomProfile(t),role:t.kind};
+}
 export function utilityLoad(t:RoomType,activity:number,capacityFactor:number){const w=t.width,load=w*Math.max(0,Math.min(1,activity))*(t.kind==='housing'||t.kind==='business'?capacityFactor:1);const f=facility(t);if(f)return {power:Math.ceil(f.power+load),water:Math.ceil(f.water+(f.water?load*.5:0)),clean:Math.ceil(w+load),security:Math.ceil(w+load)};const p=roomProfile(t);const special=t.kind==='business';return {power:Math.ceil(w*(special?p.power:2)+load*(special?Math.max(1,p.power):3)),water:Math.ceil(w*(special?p.water:1)+load*(special?p.water:3)),clean:Math.ceil(w+load*2),security:Math.ceil(w+load)};}

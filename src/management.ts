@@ -1,3 +1,5 @@
+import {hasBrandLicense,type BrandLicensePeriods} from './brand-licenses';
+import {licensedStore} from './specialty-stores';
 import {managerMultiplier,type ManagerRoster} from './manager-catalog';
 import {facilityTheme} from './facility-category';
 import {publicTransport,transportRole,validTransportRole,type TransportRole} from './transport-role';
@@ -15,7 +17,7 @@ export const PRIORITIES=['housing','business','relaxation','utility'] as const;
 export type Priority=typeof PRIORITIES[number];
 export type Vector=Record<Utility,number>;
 export type Setting={level:1|2|3;off:boolean};
-export interface Management {managers?:ManagerRoster;tutorial?:TutorialProgress;resources?:Resources;version:1;settings:Record<string,Setting>;priority:Priority[];activity:number;floorNames:Record<string,string>}
+export interface Management {brandLicenses?:BrandLicensePeriods;managers?:ManagerRoster;tutorial?:TutorialProgress;resources?:Resources;version:1;settings:Record<string,Setting>;priority:Priority[];activity:number;floorNames:Record<string,string>}
 export const BALANCE={capacityPerBlock:{power:40,water:35,clean:30,security:30},capacityMultiplier:[1,1.5,2],tariff:{power:3,water:2,clean:2,security:2},upgradePerBlock:1200,relaxPerBlock:5,radius:[2,4,6],relaxCap:30,synergyThreshold:[.5,.75,1],synergyBonus:[5,10,15],relaxCostPerBlock:8};
 export const newManagement=():Management=>({version:1,settings:{},priority:[...PRIORITIES],activity:50,floorNames:{}});
 export const roomKey=resourceKey;
@@ -79,7 +81,7 @@ export function displayRoomDemand(t:RoomType,central:boolean,status:RoomStatus,a
  const fallback=roomUtilityDemand(t,central,activity,status.level);
  return Object.fromEntries(UTILITIES.map(k=>[k,status.need[k]||fallback[k]])) as Vector;
 }
-export function simulate(b:Building,m:Management,activity?:Record<string,number>){const potential=accessCells(b,r=>!setting(m,r).off);const capacity=vec(),requested=vec(),used=vec(),rooms=new Map<string,RoomStatus>();const ordered=b.rooms.slice().sort((a,c)=>a.f-c.f||a.x-c.x);const floors=floorThemes(b);
+export function simulate(b:Building,m:Management,activity?:Record<string,number>,at=Date.now()){const potential=accessCells(b,r=>!setting(m,r).off);const capacity=vec(),requested=vec(),used=vec(),rooms=new Map<string,RoomStatus>();const ordered=b.rooms.slice().sort((a,c)=>a.f-c.f||a.x-c.x);const floors=floorThemes(b);
  const resources=m.resources;
  const physicallyOpen=(r:Room)=>!setting(m,r).off&&reachable(r,potential);
  const operators=resources?assignedOperators(b,resources,physicallyOpen,crewCapacity(b,m,physicallyOpen).operator):new Set<string>();
@@ -147,7 +149,7 @@ export function simulate(b:Building,m:Management,activity?:Record<string,number>
   ?accessCells(b,r=>publicTransport(r)&&rooms.get(roomKey(r))?.active===true)
   :access;
  normal.sort((a,c)=>m.priority.indexOf(roomType(a.type)!.kind as Priority)-m.priority.indexOf(roomType(c.type)!.kind as Priority)||a.f-c.f||a.x-c.x);
- for(const r of normal){const t=roomType(r.type)!;const st=rooms.get(roomKey(r))!;if(st.repairing){st.reason='Sedang diperbaiki';continue;}if(setting(m,r).off||!reachable(r,access))continue;if(st.condition===0){st.reason='Peralatan rusak';continue;}if(usesPublicAccess(r)&&!reachable(r,publicAccess)){st.reason='Tidak ada akses umum';continue;}if(facility(t)?.groundOnly&&r.f!==0){st.reason='Fasilitas ini hanya beroperasi di lantai 1';continue;}const a=activity?Math.max(0,Math.min(1,activity[roomKey(r)]??0)):m.activity/100;st.need=roomUtilityDemand(t,!!resources,a,st.level);add(requested,st.need);if(st.need.power>capacity.power-used.power||st.need.water>capacity.water-used.water){st.shortages=(['power','water'] as const).filter(k=>st.need[k]>capacity[k]-used[k]);st.reason='Listrik atau air tidak cukup';continue;}st.active=true;st.reason='Beroperasi';for(const k of UTILITIES){if(resources&&(k==='clean'||k==='security')){
+ for(const r of normal){const t=roomType(r.type)!;const st=rooms.get(roomKey(r))!;if(licensedStore(r.type)&&!hasBrandLicense(m.brandLicenses,r.type,at)){st.reason='Kontrak jenama tidak aktif';continue;}if(st.repairing){st.reason='Sedang diperbaiki';continue;}if(setting(m,r).off||!reachable(r,access))continue;if(st.condition===0){st.reason='Peralatan rusak';continue;}if(usesPublicAccess(r)&&!reachable(r,publicAccess)){st.reason='Tidak ada akses umum';continue;}if(facility(t)?.groundOnly&&r.f!==0){st.reason='Fasilitas ini hanya beroperasi di lantai 1';continue;}const a=activity?Math.max(0,Math.min(1,activity[roomKey(r)]??0)):m.activity/100;st.need=roomUtilityDemand(t,!!resources,a,st.level);add(requested,st.need);if(st.need.power>capacity.power-used.power||st.need.water>capacity.water-used.water){st.shortages=(['power','water'] as const).filter(k=>st.need[k]>capacity[k]-used[k]);st.reason='Listrik atau air tidak cukup';continue;}st.active=true;st.reason='Beroperasi';for(const k of UTILITIES){if(resources&&(k==='clean'||k==='security')){
   const budget=serviceByFloor[k].get(r.f)??0, spent=serviceUsed[k].get(r.f)??0;
   st.used[k]=Math.min(st.need[k],Math.max(0,budget-spent));
   serviceUsed[k].set(r.f,spent+st.used[k]);

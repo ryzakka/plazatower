@@ -1,7 +1,7 @@
 import {BASE_EXCHANGE_RATE} from '../src/currency';
 import {CATALOG,roomType} from '../src/catalog';
 import {ROOM_PROFILES,roomProfile,housingMix} from '../src/room-profile';
-import {createWorld,command,advanceWorld,districtIndex,refreshDistrictRate,researchQuote,researchRequirement,starter,projectEffects,projection,PROJECTS} from '../src/world';
+import {createWorld,command,advanceWorld,districtIndex,refreshDistrictRate,researchQuote,researchRequirement,isUnitResearch,projectEffects,projection,PROJECTS} from '../src/world';
 import {newGame,start,decodeGame} from '../src/construction';
 import {newManagement,toggle,roomKey} from '../src/management';
 import {newEconomy,settleDay,settleDistrict,DAY,GROUPS,exchangeQuote} from '../src/economy';
@@ -23,6 +23,6 @@ const t=now+6*DAY;const rate=refreshDistrictRate(w,0);const old=p.game.local;con
 ok(!command(w,p.id,{action:'exchange',direction:'LG',amount,expectedRate:rate+1,expectedOutput:out},t).ok&&p.game.local===old,'stale rate rejected without debit');ok(!command(w,p.id,{action:'exchange',direction:'LG',amount,expectedRate:rate,expectedOutput:out+1},t).ok,'tampered exchange quote rejected');ok(command(w,p.id,{action:'exchange',direction:'LG',amount,expectedRate:rate,expectedOutput:out},t).ok&&p.game.local===old-amount,'confirmed conversion succeeds');
 const room=p.game.building.rooms.find(r=>r.type==='drink')!;const assets=districtIndex(w,0).assets;ok(command(w,p.id,{action:'toggle',x:room.x,f:room.f,type:room.type},t).ok&&districtIndex(w,0).assets<assets,'toggle refreshes assets immediately');ok(projection(w,p.id,t).rate===p.economy.rate,'projected rate matches own wallet');
 const d=w.districts[0];const q=researchQuote(p,'technology',d)!;d.projects.find(x=>x.id==='library')!.complete=true;ok(researchQuote(p,'technology',d)!.seconds===Math.ceil(q.seconds*.9),'library shortens new research');d.projects.find(x=>x.id==='park')!.complete=true;ok(projectEffects(d).quality===4&&projectEffects(d).satisfaction===3,'project benefits additive');
-const reachable:Record<string,number>={technology:5,economy:5};const locked=CATALOG.filter(x=>!starter(x.id)).sort((a,b)=>a.width-b.width);for(const x of locked){ok(!!researchQuote({research:reachable},'room:'+x.id,d),'research path reachable '+x.id);reachable['room:'+x.id]=1;}
+const reachable:Record<string,number>={technology:5,economy:5};const locked=CATALOG.filter(x=>isUnitResearch(x.id)).sort((a,b)=>a.width-b.width);for(const x of locked){ok(!!researchQuote({research:reachable},'room:'+x.id,d),'research path reachable '+x.id);reachable['room:'+x.id]=1;}
 const g=newGame();const m=newManagement();const e=newEconomy(now);fixture(g);const g2=JSON.parse(JSON.stringify(g)),m2=JSON.parse(JSON.stringify(m)),e2=JSON.parse(JSON.stringify(e));settleDay(g,m,e,now+DAY);settleDistrict([{game:g2,management:m2,economy:e2}],now+DAY);ok(JSON.stringify(e)===JSON.stringify(e2)&&g.local===g2.local,'local uses identical single-member engine');
 const oldGame=newGame();ok(start(oldGame,{kind:'structure',x:0,f:0},1,now).ok&&decodeGame(JSON.stringify(oldGame)).jobs.length===1,'legacy construction jobs remain decodable');
