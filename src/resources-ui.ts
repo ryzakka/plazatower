@@ -1,5 +1,5 @@
 import {effectStock} from './building-effect-shop';
-import {newSupplierDraft,renderSupplierCart} from './supplier-cart-ui';
+import {renderSupplierCart,type SupplierDraft} from './supplier-cart-ui';
 import {ownCurrency,setMoneyText} from './currency-ui';
 import {buildingEffects,gameIcon,gameImage,type GameIcon} from './building-ui';
 import {openGuide} from './player-guide';
@@ -26,8 +26,7 @@ type View={
 };
 type Controls=View&{
  balance:number;
- cartScope:string|object;
- refreshCart:()=>void;
+ openSupplier:(items?:StockCartItem[])=>void;
  dispatch:(op:Record<string,unknown>)=>Promise<boolean>;
  upgradeRoom:(r:Room)=>void;
  toggleRoom:(r:Room)=>void;
@@ -218,14 +217,13 @@ function appendPatrol(body:HTMLElement,rooms:Room[],c:Controls,k:'clean'|'securi
  body.append(cards);
 }
 const stockPages=[
- {id:'orders',label:'Pemesanan'},
+ {id:'orders',label:'Truk pasokan'},
  {id:'warehouses',label:'Gudang & inventaris'},
  {id:'shops',label:'Stok toko'},
 ] as const;
 type StockPage=typeof stockPages[number]['id'];
-let stockPage:StockPage='orders',orderSku:string|undefined;
-let supplierDraft:ReturnType<typeof newSupplierDraft>|undefined,supplierScope:string|object='';
-export function selectStockPage(page:StockPage,sku?:string){stockPage=page;orderSku=sku;}
+let stockPage:StockPage='orders';
+export function selectStockPage(page:StockPage){stockPage=page;}
 
 function productLabel(sku:string){
  return stockedProductName(sku)
@@ -462,7 +460,7 @@ function appendStockNeeds(body:HTMLElement,c:Controls,fill:(items:StockCartItem[
   const alternative=goods.products.filter(product=>product.id!==need.sku).map(product=>product.label);
   if(alternative.length)item.append(element('small',`Alternatif yang cocok: ${alternative.join(', ')}`));
   const openOrder=c.openStockOrder;
-  if(need.missing&&openOrder&&stockPage!=='orders')item.append(button(`Pesan ${label}`,()=>openOrder(need.sku)));
+  if(need.missing&&openOrder)item.append(button(`Pesan ${label}`,()=>openOrder(need.sku)));
   shops.append(item);
  }
  summary.append(shops);
@@ -480,25 +478,37 @@ function appendStockNeeds(body:HTMLElement,c:Controls,fill:(items:StockCartItem[
  }
  body.append(panel);
 }
+export function renderSupplierStore(body:HTMLElement,c:View&{
+ balance:number;
+ draft:SupplierDraft;
+ dispatch:Controls['dispatch'];
+ refreshCart:()=>void;
+ openOrders:()=>void;
+}){
+ body.append(button('Lihat truk pasokan',c.openOrders));
+ if(!c.management.resources){
+  body.append(element('p','Pemesanan truk tersedia saat sistem stok gedung aktif.','resource-empty'));
+  return;
+ }
+ const products=stockedProducts(c.building);
+ if(!products.length){
+  body.append(element('p','Bangun toko agar persediaan yang bisa dipesan muncul.','resource-empty'));
+  return;
+ }
+ const orderPanel=element('section',undefined,'resource-order-entry');
+ const stock=new Map(combinedInventory(inventoryWarehouses(c.building,c.management,c.snapshot)).map(item=>[item.sku,item.active]));
+ renderSupplierCart(orderPanel,{
+  products:products.sort((a,b)=>a.label.localeCompare(b.label,'id-ID')),
+  shops:[...new Set(c.building.rooms.filter(room=>merchandise(room.type)).map(room=>room.type))],
+  stock,draft:c.draft,extraAvailable:effectStock(c.management.effects,'truck'),
+  quote:(items,useExtra)=>quoteStockCart(c.building,c.management,c.snapshot,items,c.balance,useExtra),
+  checkout:c.dispatch,refresh:c.refreshCart,
+ });
+ body.append(orderPanel);
+}
 function appendStock(body:HTMLElement,rooms:Room[],c:Controls,refresh:()=>void){
  const state=c.management.resources!,{storage,docks}=resourceLayout(c.building,c.management,c.snapshot);
- const products=stockedProducts(c.building);
  const stores=rooms.filter(r=>merchandise(r.type));
- if(!supplierDraft||supplierScope!==c.cartScope){supplierScope=c.cartScope;supplierDraft=newSupplierDraft();}
- const draft=supplierDraft;
- if(orderSku){
-  const product=products.find(item=>item.id===orderSku);
-  if(product){draft.search=product.label;draft.filter='';}
-  orderSku=undefined;
- }
- const fill=(items:StockCartItem[])=>{
-  if(draft.pending)return;
-  for(const item of items)draft.items.set(item.sku,Math.max(item.quantity,draft.items.get(item.sku)??0));
-  draft.open=true;draft.message='Rekomendasi ditambahkan. Sesuaikan jumlah sebelum konfirmasi.';
-  selectStockPage('orders');refresh();
-  const summary=document.querySelector<HTMLElement>('#manageBody .supplier-cart summary');
-  summary?.focus({preventScroll:true});summary?.scrollIntoView({block:'nearest'});
- };
  const stored=storage.reduce((sum,w)=>sum+Object.values(state.inventory[w.key]??{}).reduce((n,v)=>n+v,0),0);
  const capacity=storage.reduce((sum,w)=>sum+w.capacity,0);
  const incoming=state.orders.reduce((sum,o)=>sum+shipmentQuantity(o),0);
@@ -524,7 +534,7 @@ function appendStock(body:HTMLElement,rooms:Room[],c:Controls,refresh:()=>void){
   return;
  }
  if(stockPage==='shops'){
-  appendStockNeeds(body,c,fill);
+  appendStockNeeds(body,c,c.openSupplier);
   const cards=element('div',undefined,'resource-grid');
   for(const r of stores){
    const card=element('article',undefined,'resource-room');
@@ -540,18 +550,8 @@ function appendStock(body:HTMLElement,rooms:Room[],c:Controls,refresh:()=>void){
   body.append(cards.childElementCount?cards:element('p','Belum ada toko yang menggunakan stok.','resource-empty'));
   return;
  }
- if(stores.length)appendStockNeeds(body,c,fill);
- if(products.length){
-  const orderPanel=element('section',undefined,'resource-order-entry');
-  const stock=new Map(combinedInventory(inventoryWarehouses(c.building,c.management,c.snapshot)).map(item=>[item.sku,item.active]));
-  renderSupplierCart(orderPanel,{
-   products:products.sort((a,b)=>a.label.localeCompare(b.label,'id-ID')),shops:[...new Set(stores.map(room=>room.type))],
-   stock,draft,extraAvailable:effectStock(c.management.effects,'truck'),
-   quote:(items,useExtra)=>quoteStockCart(c.building,c.management,c.snapshot,items,c.balance,useExtra),
-   checkout:c.dispatch,refresh:c.refreshCart,
-  });
-  body.append(orderPanel);
- }else body.append(element('p','Bangun toko agar persediaan yang bisa dipesan muncul.','resource-empty'));
+ body.append(button('Buka Katalog Pemasok',()=>c.openSupplier()));
+ if(stores.length)appendStockNeeds(body,c,c.openSupplier);
  if(state.orders.length){
   const cards=element('div',undefined,'resource-grid');
   for(const order of state.orders){
@@ -607,7 +607,7 @@ export function renderManagedStock(root:HTMLElement,r:Room,c:View){
  const stock=shopStockDetail(c.building,c.management,c.snapshot,r);
  if(!stock&&facilityType?.kind!=='loading')return;
  const block=element('section',undefined,'resource-stock');
- if(!stock){block.append(element('p','Truk dipesan dari Kelola → Stok → Pemesanan.','manage-note'));root.append(block);return;}
+ if(!stock){block.append(element('p','Buka Toko → Katalog Pemasok untuk memesan truk.','manage-note'));root.append(block);return;}
  const {starter,shelf,available,shortage,target,items}=stock;
  const shopStatus=c.snapshot.rooms.get(resourceKey(r));
  const empty=starter+shelf+available===0;

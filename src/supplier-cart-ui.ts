@@ -53,7 +53,6 @@ function icon(id:string){
 export function renderSupplierCart(root:HTMLElement,{products,shops,stock,draft,extraAvailable,quote,checkout,refresh}:Options){
  const layout=el('div',undefined,'supplier-layout');
  const catalog=el('section',undefined,'supplier-catalog');
- catalog.append(el('h3','Katalog Pemasok'));
  const filters=el('div',undefined,'supplier-filters');
  const search=el('input');
  search.type='search';search.placeholder='Cari barang';search.value=draft.search;
@@ -190,7 +189,7 @@ export function renderSupplierCart(root:HTMLElement,{products,shops,stock,draft,
   try{
    const ok=await checkout({action:'orderStockCart',items,expectedCost:current.cost,useExtra:draft.useExtra});
    if(ok){draft.items.clear();draft.useExtra=false;}
-   draft.message=ok?'Pesanan dikirim. Pantau di Truk pasokan.':'Pesanan belum dikirim. Periksa kapasitas, saldo, atau koneksi.';
+   draft.message=ok?'Pesanan dikirim. Pilih Lihat truk pasokan untuk memantau.':'Pesanan belum dikirim. Periksa kapasitas, saldo, atau koneksi.';
   }finally{
    draft.pending=false;
    if(root.isConnected)drawCart();else refresh();

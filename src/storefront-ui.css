@@ -31,7 +31,7 @@
 #app .store-trigger:focus-visible {outline:2px solid #ffe6a9;outline-offset:1px}
 #app .store-art {
  position:relative;display:grid;place-items:center;isolation:isolate;
- min-width:0;min-height:5.15rem;aspect-ratio:1.32;border:1px solid var(--case-rim);border-radius:.32rem;
+ width:100%;min-width:0;min-height:5.15rem;aspect-ratio:1.32;border:1px solid var(--case-rim);border-radius:.32rem;
  background:radial-gradient(ellipse at 50% 32%,#ffe1a629,transparent 70%),
   linear-gradient(to bottom,var(--case-top) 0 74%,var(--case-floor) 74% 100%);
  overflow:hidden;
