@@ -12,6 +12,18 @@ export const streetFleet={
  tram:{frameWidth:320,frameHeight:192,width:156,height:94},
  bus:{frameWidth:320,frameHeight:192,width:148,height:89},
 } as const;
+const billboardSkins={
+ single:{key:'billboard-single',frame:[215,22,594,1495],width:78,height:196,labelY:-128,labelWidth:48},
+ wide:{key:'billboard-wide',frame:[16,60,1054,1345],width:154,height:196,labelY:-118,labelWidth:118},
+} as const;
+const billboardSkin=(count:number)=>count>1?billboardSkins.wide:billboardSkins.single;
+export function billboardLeft(b:Building,cell:number,owner:boolean,count:number){
+ const wing=b.rooms.filter(transitWingRoom).map(r=>r.x);
+ const left=owner?LEFT_TRANSIT_EDGE:Math.min(0,...wing);
+ // The locked terminal price stays readable at low zoom and can extend beyond its plot.
+ const gap=owner&&!wing.includes(LEFT_TRANSIT_EDGE)?106:10;
+ return left*cell-(left<0?STREET_WING_OFFSET:0)-gap-billboardSkin(count).width;
+}
 type Mode=keyof typeof streetFleet;
 type RoadTrip=ReturnType<typeof roadTrip>;
 type StreetTrip={mode:Mode;route:RoadTrip;lane:number;started:number;retiring?:number;vehicle:Phaser.GameObjects.Image;person:Phaser.GameObjects.Image;character:number;index:number};
@@ -55,8 +67,9 @@ export class TowerFrontage {
  private insidePeople:Phaser.GameObjects.Container;
  private pedestrians:Phaser.GameObjects.Container;
  private billboard:Phaser.GameObjects.Container;
+ private billboardArt:Phaser.GameObjects.Image;
  private billboardName:Phaser.GameObjects.Text;
- private brandNames:string[]=[];
+ private billboardSignature='';
  private signature='';
  private trips=new Map<string,StreetTrip>();
  private ticket?:{person:Phaser.GameObjects.Image;x:number;character:number};
@@ -68,23 +81,19 @@ export class TowerFrontage {
   this.glass=scene.add.graphics().setDepth(4.7);
   this.insidePeople=scene.add.container().setDepth(4.6);
   this.pedestrians=scene.add.container().setDepth(4.88);
-  const pole=scene.add.rectangle(0,77,10,112,0x5c443f);
-  const base=scene.add.rectangle(0,131,35,8,0x695a53);
-  const border=scene.add.rectangle(0,0,174,64,0x6a473a).setStrokeStyle(2,0xf7d59e);
-  const panel=scene.add.rectangle(0,0,162,52,0x264447).setStrokeStyle(2,0x8db1a1);
-  const heading=scene.add.text(0,-15,'MITRA JENAMA',{fontFamily:'system-ui',fontSize:'10px',color:'#e8ce99',fontStyle:'bold'}).setOrigin(.5);
-  this.billboardName=scene.add.text(0,8,'',{fontFamily:'system-ui',fontSize:'22px',color:'#fff6da',fontStyle:'bold'}).setOrigin(.5);
-  this.billboard=scene.add.container(0,0,[pole,base,border,panel,heading,this.billboardName]).setDepth(4.96).setVisible(false);
+  for(const {key,frame:[x,y,width,height]} of Object.values(billboardSkins)){
+   if(scene.textures.exists(key))scene.textures.get(key).add('sign',0,x,y,width,height);
+  }
+  this.billboardArt=scene.add.image(0,0,'billboard-single','sign').setOrigin(.5,1);
+  this.billboardName=scene.add.text(0,0,'',{align:'center',fontFamily:'system-ui',fontSize:'17px',color:'#392c3a',fontStyle:'bold'}).setOrigin(.5);
+  this.billboard=scene.add.container(0,0,[this.billboardArt,this.billboardName]).setDepth(4.96).setVisible(false);
  }
  private person(character:number){
   return this.scene.add.image(0,0,NPC_TEXTURE,npcFrame(character,'front')).setOrigin(.5,1).setDisplaySize(48,48).setVisible(false);
  }
  draw(b:Building,active:(r:Room)=>boolean,owner:boolean,glassOn:boolean,hasTravelers:boolean,ads:readonly string[]=[]){
   const {cell}=this;
-  this.brandNames=ads.flatMap(id=>{const store=licensedStore(id);return store?[store.brand]:[];});
-  const stop=b.rooms.filter(transitWingRoom).sort((a,b)=>Number(active(b))-Number(active(a))||b.x-a.x)[0];
-  this.billboard.setPosition(stop?(stop.x+1)*cell-STREET_WING_OFFSET:-cell*.72,-131).setVisible(this.brandNames.length>0);
-  this.updateBillboard(Date.now());
+  this.drawBillboard(b,owner,ads);
   const wings=owner?b.rooms.filter(transitWingRoom):[];
   const lobby=b.rooms.find(r=>roomType(r.type)?.kind==='entry'&&active(r));
   const entryDoors=new Set(b.rooms.filter(r=>roomType(r.type)?.kind==='entry').map(r=>r.x));
@@ -192,16 +201,21 @@ export class TowerFrontage {
   if(person.parentContainer!==layer)layer.add(person);
   person.setPosition(p.x,p.y).setFrame(npcFrame(character,p.pose,Math.floor(time/145))).setVisible(true);
  }
- private updateBillboard(now:number){
-  if(!this.brandNames.length)return;
-  const brand=this.brandNames[Math.floor(now/5500)%this.brandNames.length];
-  if(this.billboardName.text!==brand){
-   this.billboardName.setScale(1).setText(brand);
-   this.billboardName.setScale(Math.min(1,146/this.billboardName.width));
-  }
+ private drawBillboard(b:Building,owner:boolean,ads:readonly string[]){
+  const names=ads.flatMap(id=>{const store=licensedStore(id);return store?[store.brand]:[];});
+  const {key,width,height,labelY,labelWidth}=billboardSkin(names.length);
+  const visible=names.length>0&&this.scene.textures.exists(key);
+  this.billboard.setVisible(visible);
+  if(!visible)return;
+  this.billboard.setPosition(billboardLeft(b,this.cell,owner,names.length)+width/2,12);
+  const label=names.join('\n');
+  if(label===this.billboardSignature)return;
+  this.billboardSignature=label;
+  this.billboardArt.setTexture(key,'sign').setDisplaySize(width,height);
+  this.billboardName.setY(labelY).setScale(1).setWordWrapWidth(labelWidth).setText(label);
+  this.billboardName.setScale(Math.min(1,labelWidth/this.billboardName.width,58/this.billboardName.height));
  }
  update(now:number,motion:boolean){
-  this.updateBillboard(now);
   for(const [key,trip] of this.trips){
    if(trip.retiring!==undefined&&(!motion||now>=trip.retiring)){
     trip.vehicle.destroy();trip.person.destroy();this.trips.delete(key);continue;
