@@ -50,6 +50,10 @@ delete world.districts[0].market.shopping;
 
 check(!claim(a,acer).ok&&status(a,acer)?.status==='lineTaken','one brand per line in the same building');
 check(claim(a,gucci).ok&&!claim(a,louisVuitton).ok,'other lines are independent, Gucci locks Louis Vuitton');
+check(brandAds(a.management.brandLicenses,now).join(',')===[lenovo,gucci].join(',')
+ &&!a.game.building.rooms.some(room=>room.type===lenovo||room.type===gucci),'both signed licenses appear before either outlet is built');
+check(projection(world,b.id,now).competition?.towers.find(tower=>tower.id===a.id)?.brandAds.join(',')===[lenovo,gucci].join(','),
+ 'district visitors see signed licenses without waiting for construction');
 b.economy.global=0;
 check(!claim(b,acer).ok,'insufficient Global rejects signing');
 b.economy.global=12;
@@ -68,7 +72,9 @@ const outlet=a.game.building.rooms.find(room=>room.type===lenovo)!;
 const outletKey=roomKey(outlet);
 check(outlet&&simulate(a.game.building,a.management,undefined,finish).rooms.get(outletKey)?.active,'finished outlet activates the partnership');
 check(status(a,lenovo,finish)?.endsAt===expiry,'seven days begin at the actual construction completion');
-check(brandAds(a.game.building.rooms,a.management.brandLicenses,finish,()=>true).join(',')===lenovo,'active brand is published for street signage');
+check(brandAds(a.management.brandLicenses,finish).includes(lenovo),'billboard stays up when the outlet opens');
+check(brandAds(a.management.brandLicenses,buildBy).join(',')===lenovo,'a missed deadline removes only its own advertisement');
+check(!brandAds(a.management.brandLicenses,expiry).length,'all signs disappear when their licenses end');
 check(simulate(a.game.building,a.management,undefined,expiry).rooms.get(outletKey)?.reason==='Kontrak jenama tidak aktif','outlet stops operating at expiry');
 check(!build(a,lenovo,16,expiry-1).ok,'second outlet rejected when first is complete');
 
@@ -92,6 +98,7 @@ check(addRoom(withAds.game.building,'util_terminal_besar',-4,0,true).ok,'competi
 const noAds=structuredClone(withAds);
 delete noAds.management.brandLicenses![lenovo]!.partnership;
 check(simulate(noAds.game.building,noAds.management,undefined,finish).rooms.get(outletKey)?.active,'legacy period still permits operation');
+check(brandAds(noAds.management.brandLicenses,finish).includes(lenovo),'an unexpired legacy license still gets signage');
 settleDistrict([withAds],finish+DAY,undefined,false,false);
 settleDistrict([noAds],finish+DAY,undefined,false,false);
 const preferred=withAds.economy.report!.rooms[outletKey];

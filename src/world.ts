@@ -483,7 +483,7 @@ export function projection(w:World,id:string,now:number,historyAfter?:number,bro
  const districtPolicy=p?w.districts[p.district]?.economicPolicy:undefined;
  const economicPolicy=districtPolicy?{...districtPolicy,constructionCost:w.economicPolicy?.constructionCost??districtPolicy.constructionCost}:w.economicPolicy??DEFAULT_POLICY;
  const foreign=p?.status==='active'&&typeof browseDistrict==='number'&&integer(browseDistrict)&&browseDistrict!==p.district&&w.districts[browseDistrict]?browseDistrict:undefined;
- const visitDistrict=foreign===undefined?undefined:{id:foreign,towers:districtTowers(w,foreign,id),inactive:inactivePlots(w,foreign),
+ const visitDistrict=foreign===undefined?undefined:{id:foreign,towers:districtTowers(w,foreign,id,now),inactive:inactivePlots(w,foreign),
   projects:w.districts[foreign].projects.map(x=>({...publicProject(x),tally:{}}))};
  const baseExchangeRate=w.baseExchangeRate??BASE_EXCHANGE_RATE;
  return {now,baseExchangeRate,progressionVersion:1,packs:p?.status==='active'?publicPacks(p.packMarket):[],brandLicenses:p?.status==='active'
