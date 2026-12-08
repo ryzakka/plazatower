@@ -83,7 +83,7 @@
  font-size:clamp(1rem,2vw,1.25rem);
 }
 #app[data-scale='globe'] .world-ranking-actions { justify-content:flex-end; }
-#app[data-scale='globe'] :is(.world-ranking-actions button,.district-visit-action,.rival-mobile-detail) { min-height:44px; }
+#app[data-scale='globe'] :is(.world-ranking-actions button,.district-visit-action) { min-height:44px; }
 #app[data-scale='globe'] .rival-island-node { transform:translate(-50%,-50%); }
 #app[data-scale='globe'] .rival-island-label {
  justify-content:center;

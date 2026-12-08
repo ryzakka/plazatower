@@ -1,0 +1,93 @@
+#app[data-scale=globe] :is(.globe-sheet-grip,.globe-sheet-close,.globe-sheet-visit) {display:none}
+#app[data-scale=globe] .globe-player-strip {width:100%}
+#app[data-scale=globe] .globe-player-strip:empty {display:none}
+
+@media (max-width:700px), (orientation:landscape) and (pointer:coarse) and (max-height:520px) {
+ #app[data-scale=globe].world-expanded #worldContent {
+  height:100%; min-height:0; display:flex; flex-direction:column; overflow:hidden; padding-bottom:0;
+ }
+ #app[data-scale=globe] .rival-world {
+  --district-sheet-peek:94px;
+  flex:1; min-height:0; position:relative; isolation:isolate; overflow:hidden;
+  grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); align-items:stretch;
+ }
+ #app[data-scale=globe] .rival-world:not([data-district-sheet=closed]) {padding-bottom:var(--district-sheet-peek)}
+ #app[data-scale=globe] .rival-map-stage {min-height:0;align-items:stretch}
+ #app[data-scale=globe] .rival-map-stage .globe-viewport {height:auto;min-height:0;flex:1}
+ #app[data-scale=globe] .rival-map-stage :is(.globe-toolbar,.globe-district-picker) {flex:none}
+ #app[data-scale=globe] .globe-district-picker button {min-height:49px}
+ #app[data-scale=globe] .globe-district-sheet {
+  position:absolute; z-index:9; inset:auto 0 0; display:grid; grid-template-rows:auto auto minmax(0,1fr);
+  height:var(--district-sheet-peek); max-height:100%; box-sizing:border-box; min-height:0; padding:0;
+  overflow:hidden; border:1px solid #b59062; border-bottom:0; border-radius:13px 13px 0 0;
+  background:#faebce; box-shadow:0 -6px 18px #10182780;
+  visibility:hidden; pointer-events:none; transform:translateY(105%);
+  transition:transform 220ms ease-out, height 220ms ease-out, visibility 0s linear 220ms;
+ }
+ #app[data-scale=globe] .rival-world:not([data-district-sheet=closed]) .globe-district-sheet {
+  visibility:visible; pointer-events:auto; transform:none; transition-delay:0s;
+ }
+ #app[data-scale=globe] [data-district-sheet=expanded] .globe-district-sheet {height:min(54dvh,calc(100% - 64px))}
+ #app[data-scale=globe] .globe-sheet-grip {
+  display:grid; place-items:center; min-height:29px; width:100%; touch-action:none; cursor:ns-resize;
+  padding:0; border:0; border-radius:0; background:none; box-shadow:none;
+ }
+ #app[data-scale=globe] .globe-sheet-grip::before {content:'';width:40px;height:4px;border-radius:5px;background:#ad8869}
+ #app[data-scale=globe] .globe-sheet-close {
+  display:grid; place-items:center; min-width:44px; min-height:44px; padding:0;
+  background:#ebd6af; color:#573a3e; border:1px solid #bc9869; box-shadow:none; border-radius:6px; font-size:1.15rem;
+ }
+ #app[data-scale=globe] .globe-district-overview {
+  display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:.3rem;
+  min-height:0; padding:.03rem .5rem .35rem;
+ }
+ #app[data-scale=globe] .globe-district-overview .rival-detail-title {padding:0;gap:.3rem;border:0}
+ #app[data-scale=globe] .globe-district-overview .rival-detail-title>img {width:31px;height:31px}
+ #app[data-scale=globe] .globe-district-overview .rival-detail-title>img+div+img {display:none}
+ #app[data-scale=globe] .globe-district-overview h3 {font-size:clamp(1rem,4.1vw,1.18rem);line-height:1.08;overflow-wrap:anywhere}
+ #app[data-scale=globe] .globe-district-overview small {display:block;font-size:.69rem;line-height:1.17;margin-top:.12rem}
+ #app[data-scale=globe] .globe-district-overview .district-visit-action {min-height:44px;padding-inline:.48rem;font-size:.77rem;white-space:nowrap}
+ #app[data-scale=globe] .globe-district-overview .district-visit-action img {display:none}
+ #app[data-scale=globe] .globe-district-body {display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0;padding:0 .65rem .45rem;overflow:hidden}
+ #app[data-scale=globe] .rival-world:not([data-district-sheet=expanded]) .globe-district-body {display:none}
+ #app[data-scale=globe] .globe-district-body .rival-detail-nav {position:static;margin-inline:0}
+ #app[data-scale=globe] .globe-district-scroll {min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain}
+ #app[data-scale=globe] .globe-district-body .globe-player-card {padding-inline:.25rem}
+ #app[data-scale=globe] .globe-district-body .globe-sheet-visit {display:inline-flex;align-items:center;grid-column:1/-1;justify-self:start;min-height:44px}
+ #app[data-scale=globe] .globe-district-body .globe-locate-with-visit {display:none}
+}
+
+@media (orientation:landscape) and (pointer:coarse) and (max-height:520px) {
+ #app[data-scale=globe] .rival-globe-head {padding:.15rem .5rem}
+ #app[data-scale=globe] .rival-globe-title img {width:23px;height:23px}
+ #app[data-scale=globe] .rival-globe-title h2 {margin:.3rem 0;font-size:1rem}
+ #app[data-scale=globe] .rival-globe-head .world-ranking-actions {flex:0 1 auto;display:flex;gap:.25rem}
+ #app[data-scale=globe] .rival-globe-head .world-ranking-actions button {width:auto;min-width:0;padding:.25rem .4rem;font-size:.72rem}
+ #app[data-scale=globe] .rival-world {--district-sheet-peek:57px}
+ #app[data-scale=globe] .rival-map-stage {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,34%);grid-template-rows:auto minmax(0,1fr);
+ }
+ #app[data-scale=globe] .rival-map-stage .globe-viewport {grid-column:1;grid-row:1/3}
+ #app[data-scale=globe] .rival-map-stage .globe-toolbar {grid-column:2;grid-row:1;flex-wrap:nowrap;padding:.18rem;justify-content:flex-end}
+ #app[data-scale=globe] .globe-toolbar .globe-focus-label {display:none}
+ #app[data-scale=globe] .rival-map-stage .globe-district-picker {grid-column:2;grid-row:2;align-content:start;overflow:auto}
+ #app[data-scale=globe] .globe-district-picker button {min-height:44px;padding-block:.14rem}
+ #app[data-scale=globe] .globe-district-picker img {width:18px;height:18px}
+ #app[data-scale=globe] .globe-district-picker small {display:none}
+ #app[data-scale=globe] .globe-district-sheet {grid-template-columns:44px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+ #app[data-scale=globe] .globe-sheet-grip {min-height:44px}
+ #app[data-scale=globe] .globe-sheet-grip::before {width:21px}
+ #app[data-scale=globe] .globe-district-overview {padding:.24rem .5rem}
+ #app[data-scale=globe] .globe-district-body {
+  grid-column:1/-1;grid-template-columns:minmax(142px,22%) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:.6rem;
+ }
+ #app[data-scale=globe] .globe-district-body .rival-detail-nav {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:.12rem;
+  min-height:0;overflow:auto;overscroll-behavior:contain;border-bottom:0;border-right:1px solid #c6a879;
+ }
+ #app[data-scale=globe] .globe-district-body .rival-detail-nav button:nth-child(3) {grid-column:1/-1}
+ #app[data-scale=globe] .globe-district-body .rival-row {grid-template-columns:minmax(0,1fr) 52px 61px minmax(72px,auto)}
+ #app[data-scale=globe] .globe-district-body :is(.globe-sheet-visit,.world-find-building) {grid-column:4;justify-self:end;margin:0}
+ #app[data-scale=globe] [data-district-sheet=expanded] .globe-district-sheet {height:calc(100% - 49px)}
+}
+@media (prefers-reduced-motion:reduce){#app[data-scale=globe] .globe-district-sheet {transition:none}}
