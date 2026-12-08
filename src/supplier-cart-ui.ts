@@ -5,7 +5,8 @@ import {roomType} from './catalog';
 import {ownCurrency,setMoneyText} from './currency-ui';
 import {inventoryItemIcon} from './inventory-item-icons';
 import {CUISINE_LABELS,DISH_CATEGORIES,restaurantDish} from './restaurant-menu';
-import {merchandise,quoteStockCart,type Product,type StockCartItem} from './resources';
+import {merchandise,quoteStockCart,TRUCK_CAPACITY,type Product,type StockCartItem} from './resources';
+import {shipmentEta,type IncomingStock} from './shipment-ui';
 import './supplier-cart-ui.css';
 
 const fmt=(value:number)=>value.toLocaleString('id-ID');
@@ -18,6 +19,7 @@ export type SupplierDraft={
  section:'general'|'dishes';
  country:string;
  category:string;
+ roomKey?:string;
  open:boolean;
  pending:boolean;
  message:string;
@@ -31,10 +33,14 @@ type Options={
  products:Product[];
  shops:string[];
  stock:ReadonlyMap<string,number>;
+ incoming:ReadonlyMap<string,IncomingStock>;
+ shipmentWaiting:string;
+ room?:{type:string;label:string};
  draft:SupplierDraft;
  extraAvailable:number;
  quote:(items:StockCartItem[],useExtra:boolean)=>ReturnType<typeof quoteStockCart>;
  checkout:(op:Record<string,unknown>)=>Promise<boolean>;
+ track:()=>void;
  refresh:()=>void;
 };
 
@@ -56,7 +62,7 @@ function icon(id:string){
  return node;
 }
 
-export function renderSupplierCart(root:HTMLElement,{products,shops,stock,draft,extraAvailable,quote,checkout,refresh}:Options){
+export function renderSupplierCart(root:HTMLElement,{products,shops,stock,incoming,shipmentWaiting,room,draft,extraAvailable,quote,checkout,track,refresh}:Options){
  const layout=el('div',undefined,'supplier-layout');
  const catalog=el('section',undefined,'supplier-catalog');
  const filters=el('div',undefined,'supplier-filters');
@@ -90,6 +96,19 @@ export function renderSupplierCart(root:HTMLElement,{products,shops,stock,draft,
   drawCatalog();
  }
  sections.append(seller,dishes);
+ if(room){
+  const scope=el('div',undefined,'supplier-room-filter');
+  const clear=control('Lihat semua',()=>{
+   const dialog=root.closest('dialog');
+   delete draft.roomKey;
+   draft.search=draft.filter=draft.country=draft.category='';
+   refresh();
+   dialog?.querySelector<HTMLElement>('[data-focus-key="supplier-search"]')?.focus({preventScroll:true});
+  });
+  scope.append(el('strong',room.label),clear);
+  catalog.append(scope);
+  sections.hidden=true;
+ }
  filters.append(search,filter,country,category);
  const grid=el('div',undefined,'supplier-grid store-grid');
  catalog.append(sections,filters,portionNote,grid);
@@ -103,12 +122,18 @@ export function renderSupplierCart(root:HTMLElement,{products,shops,stock,draft,
  const feedback=el('p',undefined,'supplier-feedback');feedback.setAttribute('role','status');
  const checkoutButton=control('Konfirmasi pesanan',()=>void submit());
  checkoutButton.dataset.focusKey='supplier-checkout';
+ const trackButton=control('Pantau kiriman',track);
+ trackButton.className='secondary';
+ trackButton.dataset.focusKey='supplier-track';
+ trackButton.hidden=!incoming.size;
  const extra=el('label',undefined,'supplier-extra');
  const toggle=el('input');toggle.type='checkbox';toggle.checked=draft.useExtra;
  toggle.onchange=()=>{draft.useExtra=toggle.checked;drawCart();};
  extra.append(toggle,el('span',`Pasokan Ekstra · +${EXTRA_TRUCK_UNITS} unit di truk pertama (${extraAvailable} tersimpan)`));
  extra.hidden=extraAvailable===0&&!draft.useExtra;
- cart.append(summary,list,extra,limits,total,feedback,checkoutButton);
+ const cartActions=el('div',undefined,'supplier-cart-actions');
+ cartActions.append(checkoutButton,trackButton);
+ cart.append(summary,list,extra,limits,total,feedback,cartActions);
  layout.append(catalog,cart);root.append(layout);
 
  const byId=new Map(products.map(product=>[product.id,product]));
@@ -128,6 +153,12 @@ export function renderSupplierCart(root:HTMLElement,{products,shops,stock,draft,
   const facts=el('dl');
   const price=el('dd');setMoneyText(price,money(product.price));
   facts.append(el('dt',`Harga per ${unit}`),price,el('dt','Gudang aktif'),el('dd',`${fmt(stock.get(product.id)??0)} ${unit}`));
+  const delivery=incoming.get(product.id);
+  if(delivery){
+   const count=el('dd',`${fmt(delivery.quantity)} ${unit} · `);
+   count.append(shipmentEta(delivery.arrives,shipmentWaiting));
+   facts.append(el('dt','Sedang dipesan'),count);
+  }
   if(dish)facts.append(el('dt','Menu'),el('dd',`${CUISINE_LABELS[dish.country]} · ${DISH_CATEGORIES[dish.category]}`));
   const compatible=shops.filter(id=>merchandise(id)?.products.some(item=>item.id===product.id));
   const amount=el('input');amount.type='number';amount.min='1';amount.step='1';amount.value='1';amount.inputMode='numeric';
@@ -153,21 +184,37 @@ export function renderSupplierCart(root:HTMLElement,{products,shops,stock,draft,
   const showDishes=draft.section==='dishes';
   seller.setAttribute('aria-pressed',String(!showDishes));
   dishes.setAttribute('aria-pressed',String(showDishes));
-  filter.hidden=showDishes;
-  country.hidden=category.hidden=portionNote.hidden=!showDishes;
+  filter.hidden=showDishes||!!room;
+  country.hidden=!showDishes||!!room;
+  category.hidden=portionNote.hidden=!showDishes;
   filters.classList.toggle('supplier-dish-filters',showDishes);
   search.placeholder=showDishes?'Cari hidangan':'Cari barang';
-  const accepted=!showDishes&&filter.value?new Set(merchandise(filter.value)?.products.map(item=>item.id)):undefined;
+  const target=room?.type??(!showDishes?filter.value:'');
+  const accepted=target?new Set(merchandise(target)?.products.map(item=>item.id)):undefined;
   const query=searchKey(draft.search.trim());
   for(const product of products){
    const dish=restaurantDish(product.id);
    if(Boolean(dish)!==showDishes||(accepted&&!accepted.has(product.id))||!searchKey(product.label).includes(query))continue;
-   if(dish&&(country.value&&dish.country!==country.value||category.value&&dish.category!==category.value))continue;
+   if(dish&&(!room&&country.value&&dish.country!==country.value||category.value&&dish.category!==category.value))continue;
    const tile=shopTile({id:'stock-'+product.id,name:product.label,art:inventoryItemIcon(product.id),
     price:money(product.price)+(dish?' / porsi':''),tone:'stock'});
    tile.root.dataset.sku=product.id;
    tile.trigger.dataset.focusKey='supplier-product:'+product.id;
    tile.trigger.onclick=()=>showProduct(product,tile.trigger);
+   const count=stock.get(product.id)??0,delivery=incoming.get(product.id);
+   const status=el('span',undefined,'supplier-product-status');
+   if(count<5){
+    const badge=el('span',count?'Menipis':'Habis');
+    badge.dataset.stockLevel=count?'low':'empty';
+    badge.title=`${fmt(count)} ${dish?'porsi':'unit'} di gudang aktif`;
+    status.append(badge);
+   }
+   if(delivery){
+    const eta=shipmentEta(delivery.arrives,shipmentWaiting,true);
+    eta.title=`${fmt(delivery.quantity)} ${dish?'porsi':'unit'} masih dalam pesanan`;
+    status.append(eta);
+   }
+   if(status.childElementCount)tile.trigger.append(status);
    const quick=control('+',()=>setQuantity(product.id,(draft.items.get(product.id)??0)+1));
    quick.className='store-quick';
    quick.setAttribute('aria-label',`Tambah 1 ${product.label}`);
@@ -216,7 +263,8 @@ export function renderSupplierCart(root:HTMLElement,{products,shops,stock,draft,
    for(const node of [down,input,up,remove])node.disabled=draft.pending;
    actions.append(down,input,up,remove);item.append(nameAndCost,actions);list.append(item);
   }
-  limits.textContent=current?`${current.trucks} / ${current.slots} slot truk · ${fmt(current.free)} unit ruang gudang`:'';
+  const cargoSlots=current?.slots?current.slots*TRUCK_CAPACITY+current.extra:0;
+  limits.textContent=current?`${fmt(current.units)} / ${fmt(cargoSlots)} slot barang · ${current.trucks} / ${current.slots} slot truk · ${fmt(current.free)} unit ruang gudang`:'';
   setMoneyText(total,current?`Total ${money(current.cost)}`:'');
   feedback.textContent=draft.message||(items.length?(current?.problem??(current?'':'Hapus barang yang sudah tidak tersedia.')):'');
   toggle.disabled=draft.pending;toggle.checked=draft.useExtra;
@@ -231,7 +279,7 @@ export function renderSupplierCart(root:HTMLElement,{products,shops,stock,draft,
   try{
    const ok=await checkout({action:'orderStockCart',items,expectedCost:current.cost,useExtra:draft.useExtra});
    if(ok){draft.items.clear();draft.useExtra=false;}
-   draft.message=ok?'Pesanan dikirim. Pilih Lihat truk pasokan untuk memantau.':'Pesanan belum dikirim. Periksa kapasitas, saldo, atau koneksi.';
+   draft.message=ok?'Pesanan dikirim.':'Pesanan belum dikirim. Periksa kapasitas, saldo, atau koneksi.';
   }finally{
    draft.pending=false;
    if(root.isConnected)drawCart();else refresh();
