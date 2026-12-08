@@ -4,7 +4,9 @@
  border-radius:.48rem;
  background:#fff4df;
 }
-#app .blueprint-inventory h4 {margin:0 0 .45rem;font-size:.96rem}
+#app .research-tools {margin:.35rem 0;border:1px solid #bba488;border-radius:.4rem;padding:0 .55rem}
+#app .research-tools summary {min-height:40px;align-content:center;cursor:pointer;font-weight:700}
+#app .research-tools[open] {padding-bottom:.45rem}
 #app .blueprint-inventory-grid,.blueprint-research-filters {
  display:grid;
  grid-template-columns:repeat(3,minmax(0,1fr));
@@ -22,7 +24,7 @@
  font-size:.72rem;
  overflow-wrap:anywhere;
 }
-#app .blueprint-balance img,#app .research-room .blueprint-recipe img {
+#app .blueprint-balance img {
  width:28px;
  height:28px;
  object-fit:contain;
@@ -36,8 +38,6 @@
 #app .blueprint-research-filters > :is(input,select) {width:100%;min-width:0;min-height:42px}
 #app .blueprint-research-filters > label {grid-column:1/-1;min-height:40px;display:flex;align-items:center;gap:.22rem}
 #app .blueprint-result-count {font-size:.76rem;color:#604d42}
-#app .research-room .blueprint-recipe {display:flex;align-items:center;gap:.32rem;font-size:.76rem;color:#4b523c}
-#app .research-room button {min-height:40px;white-space:normal}
 @media(max-width:600px){
  #app .blueprint-inventory-grid,#app .blueprint-research-filters {grid-template-columns:repeat(2,minmax(0,1fr))}
  #app .blueprint-research-filters > input[type=search] {grid-column:1/-1}

@@ -96,29 +96,6 @@
 }
 .wallet-actions button small { font-weight:normal; }
 
-#app #topUpFooter {
- flex:none;
- border-top:1px solid #b99b71;
- padding-block-start:.5rem;
-}
-#app #topUpFooter .top-up-selection {
- border:0;
- padding:.2rem 0 0;
-}
-.top-up-summary {
- display:flex;
- align-items:center;
- gap:.4rem;
- margin:0;
- min-width:0;
-}
-#app #topUpFooter .top-up-selection button:disabled {
- min-height:44px;
- background:#e2d2af;
- color:#503b36;
- border:1px solid #a98c66;
-}
-#app .top-up-package:has(:focus-visible) { outline:2px solid #513448;outline-offset:2px; }
 #app #economyBody,#app #serviceBody { overflow-wrap:anywhere; }
 #app #demolitionTools { margin-block:.35rem; }
 #app .build-pages button { min-width:0;min-height:44px;padding-inline:.35rem; }
@@ -137,24 +114,8 @@
 }
 @media (max-width:360px) {
  #app #quickNav > button { font-size:.74rem; }
- #app #topUpFooter .top-up-selection { gap:.2rem; }
  #app .build-pages button { font-size:.77rem; }
 }
 @media (max-height:520px) and (orientation:landscape) {
  :root { --open-bottom:calc(52px + env(safe-area-inset-bottom,0px)); }
- #app #economyDialog[data-page=topUp][open] {
-  display:grid;
-  grid-template-columns:minmax(0,1fr) minmax(10rem,28%);
-  grid-template-rows:auto minmax(0,1fr);
-  column-gap:.7rem;
- }
- #app #economyDialog[data-page=topUp] .dialog-head { grid-column:1/-1; }
- #app #economyDialog[data-page=topUp] #topUpFooter {
-  align-self:start;
-  border-top:0;
-  border-inline-start:1px solid #b99b71;
-  padding:0 0 0 .7rem;
- }
- #app #topUpFooter .top-up-selection button:disabled { width:100%; }
- #app .top-up-package { min-height:84px; }
 }

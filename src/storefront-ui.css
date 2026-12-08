@@ -1,0 +1,103 @@
+/* Shared display case and item inspection for the tower's stores. */
+#app .store-grid {
+ display:grid;
+ grid-template-columns:repeat(auto-fill,minmax(min(100%,9rem),1fr));
+ gap:clamp(.38rem,1.1vw,.65rem);
+ align-items:stretch;
+}
+#app .store-grid-wide { grid-template-columns:repeat(auto-fill,minmax(min(100%,12rem),1fr)); }
+#app .store-slot,#app .store-detail {
+ --case-top:#343147;
+ --case-floor:#252237;
+ --case-rim:#a88a62;
+ --case-light:#eacd92;
+}
+#app [data-tone=stock] {--case-top:#345044;--case-floor:#203a31;--case-rim:#8c9762}
+#app [data-tone=license] {--case-top:#534041;--case-floor:#362b38}
+#app [data-tone=packs] {--case-top:#504261;--case-floor:#30283f}
+#app [data-tone=manager] {--case-top:#3e4c55;--case-floor:#263844}
+#app [data-tone=premium] {--case-top:#655132;--case-floor:#382934;--case-rim:#ba9959}
+#app [data-tone=research] {--case-top:#35475f;--case-floor:#222f44}
+#app .store-slot {position:relative;min-width:0;display:grid}
+#app .store-trigger {
+ position:relative;display:grid;grid-template-rows:auto 1fr;gap:0;align-items:stretch;
+ width:100%;min-width:0;padding:.28rem;border:1px solid #8c674e;border-radius:.55rem;
+ background:#4f3944;color:#fff4d4;text-align:left;white-space:normal;
+ box-shadow:inset 0 0 0 1px #ad876c80,0 2px 0 #8c664740;
+}
+#app .store-trigger:is(:hover,:focus-visible) {
+ background:#624756;border-color:#b18852;box-shadow:inset 0 0 0 1px #e1ba73,0 2px 0 #8c664740;
+}
+#app .store-trigger:focus-visible {outline:2px solid #ffe6a9;outline-offset:1px}
+#app .store-art {
+ position:relative;display:grid;place-items:center;isolation:isolate;
+ min-width:0;min-height:5.15rem;aspect-ratio:1.32;border:1px solid var(--case-rim);border-radius:.32rem;
+ background:radial-gradient(ellipse at 50% 32%,#ffe1a629,transparent 70%),
+  linear-gradient(to bottom,var(--case-top) 0 74%,var(--case-floor) 74% 100%);
+ overflow:hidden;
+}
+#app .store-art::before {
+ content:'';position:absolute;inset:0;z-index:-1;border:3px solid #17172744;pointer-events:none;
+ background:linear-gradient(transparent 73%,var(--case-rim) 74%,transparent 77%);
+}
+#app .store-art img.store-art-image {
+ display:block;width:76%;height:78%;max-height:7.5rem;object-fit:contain;
+ filter:drop-shadow(0 4px 4px #150e2080);
+}
+#app .store-art-wide {aspect-ratio:2.25}
+#app .store-art-wide img.store-art-image {width:96%;height:88%;image-rendering:pixelated}
+#app .store-art .player-avatar {width:4.15rem;height:4.15rem;border-radius:.45rem;box-shadow:0 4px 0 #1f172a80}
+#app .store-slot-caption {display:grid;align-content:start;gap:.15rem;padding:.38rem .24rem .18rem;min-width:0}
+#app .store-name {color:#fff4d7;font-size:.86rem;line-height:1.22;overflow-wrap:anywhere}
+#app .store-price {color:#f3d386;font-size:.77rem;font-weight:700;overflow-wrap:anywhere}
+#app :is(.store-stock,.store-quick) {
+ position:absolute;z-index:1;border:1px solid #b99c62;background:#2b2439;color:#fff4d7;
+ font-weight:700;border-radius:.32rem;
+}
+#app .store-stock {top:.48rem;right:.46rem;padding:.14rem .28rem;font-size:.68rem;line-height:1.15;max-width:calc(100% - .9rem);overflow-wrap:anywhere}
+#app .store-slot .store-quick {right:.48rem;top:.46rem;width:44px;height:44px;min-height:0;padding:0;font-size:1.32rem;line-height:1}
+#app .store-slot .store-quick:hover {background:#73512e;border-color:#f3d386}
+#app .store-slot:has(.store-quick) .store-stock {top:.48rem;right:auto;left:.46rem;max-width:calc(100% - 3.5rem)}
+#app .store-detail {
+ box-sizing:border-box;width:min(540px,calc(100vw - 20px));max-height:min(820px,calc(100dvh - 20px));
+ margin:auto;padding:0;overflow:hidden;background:#f7eacb;color:#3f2f3c;
+ border:2px solid #ad8455;border-radius:.68rem;box-shadow:0 18px 46px #19132299,inset 0 0 0 2px #e8cb91;
+}
+#app .store-detail[open] {display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+#app .store-detail::backdrop {background:#211b30a8}
+#app .store-detail-header {
+ display:flex;align-items:center;justify-content:space-between;gap:.7rem;
+ padding:.45rem .65rem .45rem .8rem;background:#4b3442;color:#fff4d8;border-bottom:1px solid #be9865;
+}
+#app .store-detail-header h2 {margin:0;font-size:clamp(1rem,4vw,1.28rem);overflow-wrap:anywhere}
+#app .store-detail-close {min-width:44px;min-height:44px;padding:0;font-size:1.4rem}
+#app .store-detail-scroll {overflow:auto;overscroll-behavior:contain;display:grid;align-content:start;gap:.6rem;padding:.6rem}
+#app .store-detail-scroll > .store-art {aspect-ratio:auto;height:clamp(70px,24dvh,155px);min-height:0}
+#app .store-detail-scroll > .store-art-wide img {max-height:100%}
+#app .store-detail-scroll > .store-art .player-avatar {width:5.5rem;height:5.5rem}
+#app .store-detail-body {display:grid;gap:.45rem;font-size:.87rem;overflow-wrap:anywhere}
+#app .store-detail-body :is(p,h3,h4,ul,dl) {margin:0}
+#app .store-detail-body ul {padding-inline-start:1.15rem}
+#app .store-detail-body dl {display:grid;grid-template-columns:minmax(0,1fr) fit-content(67%);gap:.38rem .5rem}
+#app .store-detail-body dd {margin:0;text-align:right;font-weight:700}
+#app .store-detail-body label {display:grid;gap:.28rem}
+#app .store-detail-body :is(input,select) {
+ box-sizing:border-box;min-width:0;max-width:100%;min-height:44px;padding:.35rem .5rem;
+ border:1px solid #af8c62;border-radius:.32rem;background:#fff8e4;color:#3f2f3c;font:inherit;font-size:1rem;
+}
+#app .store-detail-footer {padding:.5rem .65rem;background:#eddbb4;border-top:1px solid #c5a16f}
+#app .store-detail-status {margin:0 0 .35rem;color:#633c3a;font-size:.82rem}
+#app .store-detail-status:empty {display:none}
+#app .store-detail-actions {display:flex;justify-content:flex-end;flex-wrap:wrap;gap:.38rem}
+#app .store-detail-actions button {min-height:44px;white-space:normal}
+#app .store-detail-section {border:1px solid #c9af86;border-radius:.35rem;padding:.4rem .5rem;background:#fff5dd}
+#app .store-detail-section summary {cursor:pointer;min-height:34px;align-content:center;font-weight:700}
+@media(max-width:680px){
+ #app .store-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+ #app .store-detail-scroll {padding:.45rem;gap:.45rem}
+ #app .store-detail-actions > button {flex:1 1 8rem}
+}
+@media(max-height:480px) and (min-width:600px){
+ #app .store-detail-scroll {grid-template-columns:1fr 1.45fr;align-items:start}
+ #app .store-detail-scroll > .store-art {height:8rem;position:sticky;top:0}
+}

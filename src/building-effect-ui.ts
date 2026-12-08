@@ -1,7 +1,7 @@
-import {gameImage} from './building-ui';
 import {floorName} from './building';
 import {BUILDING_EFFECTS,EFFECT_DAYS,VISITOR_PROMO_RATE,effectStock,type BuildingEffectId,type BuildingEffectState,type CampaignEffect} from './building-effect-shop';
 import {ownCurrency,setMoneyText} from './currency-ui';
+import {openStoreDetail,shopButton,shopNode,shopTile} from './storefront-ui';
 import './building-effect-ui.css';
 
 type Target={id:string;label:string;floor?:number;x?:number;saving?:number};
@@ -10,96 +10,108 @@ type View={
  estimate:{known:boolean;arrivals:number;spare:number};
  targets:Partial<Record<BuildingEffectId,Target[]>>;
 };
-
-function el<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string,cls?:string){
- const node=document.createElement(tag);
- if(text!==undefined)node.textContent=text;
- if(cls)node.className=cls;
- return node;
-}
-function control(label:string,click:()=>void){
- const button=el('button',label);
- button.type='button';button.onclick=click;
- return button;
-}
 const format=(value:number)=>value.toLocaleString('id-ID');
+const price=(value:number)=>`${ownCurrency().code} ${format(value)}`;
+function targetLabel(option:Target){
+ if(option.floor===undefined)return option.label;
+ return option.x===undefined?floorName(option.floor):`${option.label} · ${floorName(option.floor)} · blok ${option.x+1}`;
+}
 
 export function mountBuildingEffectShop(root:HTMLElement,state:()=>View,submit:(op:Record<string,unknown>)=>Promise<boolean>,openSupplier:()=>void){
- const balance=el('p',undefined,'effects-shop-balance'),estimate=el('p',undefined,'effects-shop-estimate');
- const heading=el('header');
- heading.append(balance,el('p',`Kampanye aktif mulai hari berikutnya selama ${EFFECT_DAYS} hari virtual.`),estimate);
- const feedback=el('p',undefined,'effects-shop-feedback');feedback.setAttribute('role','status');
- const grid=el('div',undefined,'effects-shop-grid');
- root.append(heading,feedback,grid);
- let pending=false,signature='';
+ const balance=shopNode('p',undefined,'effects-shop-balance');
+ const grid=shopNode('div',undefined,'store-grid');
+ root.append(balance,grid);
+ let pending=false,signature='',updateDetail:(()=>void)|undefined;
 
- async function run(op:Record<string,unknown>,success:string){
-  if(pending)return;
-  pending=true;feedback.textContent='';refresh(true);
-  try{feedback.textContent=await submit(op)?success:'Perubahan belum tersimpan. Periksa status dan coba kembali.';}
-  finally{pending=false;refresh(true);}
- }
+ function showEffect(id:BuildingEffectId,trigger:HTMLElement){
+  const effect=BUILDING_EFFECTS[id],instant=id==='truck'||id==='repair',needsTarget=id!=='double'&&id!=='truck';
+  const detail=openStoreDetail(trigger,{name:effect.name,art:effect.icon});
+  const count=shopNode('dd'),availability=shopNode('p'),estimate=shopNode('p');
+  const target=shopNode('select');
+  target.setAttribute('aria-label',`Sasaran ${effect.name}`);
+  const targetField=shopNode('label','Sasaran');
+  targetField.append(target);
+  const facts=shopNode('dl');
+  facts.append(shopNode('dt','Jumlah tersimpan'),count);
+  if(!instant)facts.append(shopNode('dt','Durasi kampanye'),shopNode('dd',`${EFFECT_DAYS} hari virtual`));
+  detail.body.append(shopNode('p',effect.description),facts,availability,estimate,targetField);
 
- const cards=(Object.keys(BUILDING_EFFECTS) as BuildingEffectId[]).map(id=>{
-  const effect=BUILDING_EFFECTS[id];
-  const instant=id==='truck'||id==='repair',needsTarget=id!=='double'&&id!=='truck';
-  const card=el('article',undefined,'effects-shop-card');card.dataset.effect=id;
-  const header=el('div',undefined,'effects-shop-product');
-  header.append(gameImage(effect.icon,'effects-shop-icon'),el('h4',effect.name));
-  const owned=el('p',undefined,'effects-shop-owned'),status=el('p',undefined,'effects-shop-status');
-  const buy=control('',()=>void run({action:'buyBuildingEffect',id,expectedCost:effect.price},`${effect.name} masuk inventaris.`));
+  async function run(op:Record<string,unknown>,success:string){
+   if(pending)return;
+   pending=true;detail.status.textContent='';refresh(true);
+   try{detail.status.textContent=await submit(op)?success:'Perubahan belum tersimpan. Periksa status dan coba kembali.';}
+   finally{pending=false;refresh(true);}
+  }
+  const buy=shopButton('',()=>void run({action:'buyBuildingEffect',id,expectedCost:effect.price},`${effect.name} masuk inventaris.`));
   buy.dataset.effectBuy=id;
-  const target=el('select');target.setAttribute('aria-label',`Sasaran ${effect.name}`);
-  const use=control(id==='truck'?'Buka Pemesanan':id==='repair'?'Percepat perbaikan':'Jadwalkan',()=>{
-   if(id==='truck'){openSupplier();return;}
+  const use=shopButton(id==='truck'?'Buka Pemesanan':id==='repair'?'Percepat perbaikan':'Jadwalkan',()=>{
+   if(id==='truck'){detail.close();openSupplier();return;}
    void run({action:'activateBuildingEffect',id,target:needsTarget?target.value:undefined},
     id==='repair'?'Waktu perbaikan dipangkas.':`${effect.name} dijadwalkan.`);
   });
   use.dataset.effectUse=id;
-  const actions=el('div',undefined,'effects-shop-actions');actions.append(buy,use);
-  card.append(header,el('p',effect.description),owned,status,target,actions);
-  grid.append(card);
-  return {id,effect,instant,needsTarget,owned,status,buy,target,use,options:''};
- });
-
- function refresh(force=false){
-  const latest=state(),next=JSON.stringify(latest);
-  if(!force&&signature===next)return;
-  signature=next;
-  setMoneyText(balance,`Saldo ${ownCurrency().code} ${format(latest.balance)}`);
-  estimate.textContent=latest.estimate.known
-   ?`Perkiraan Voucher Diskon pada kondisi terakhir · +${Math.round(latest.estimate.arrivals*VISITOR_PROMO_RATE)} calon pengunjung · ${latest.estimate.spare} ruang pelayanan tersisa.`
-   :'Perkiraan kunjungan muncul setelah laporan harian pertama.';
-  for(const card of cards){
-   const {id,effect,instant,needsTarget,owned,status,buy,target,use}=card,count=effectStock(latest.effects,id);
+  detail.actions.append(buy,use);
+  let previousOptions='';
+  function update(){
+   const latest=state(),quantity=effectStock(latest.effects,id);
    const campaign=instant?undefined:latest.effects?.campaigns[id as CampaignEffect];
    const scheduled=campaign&&campaign.fromDay+EFFECT_DAYS>latest.day;
    const requiresTransit=id==='discount'||id==='double'||id==='floor';
    const options=latest.targets[id]??[];
-   const nextOptions=JSON.stringify(options.map(option=>[option.id,option.label,option.floor,option.x]));
-   if(card.options!==nextOptions){
-    const last=target.value;
-    const label=(option:Target)=>option.floor===undefined?option.label:option.x===undefined?floorName(option.floor):`${option.label} · ${floorName(option.floor)} · blok ${option.x+1}`;
-    target.replaceChildren(new Option('Pilih sasaran',''),...options.map(option=>new Option(label(option),option.id)));
-    target.value=options.some(option=>option.id===last)?last:'';
-    card.options=nextOptions;
+   const signature=JSON.stringify(options.map(({id,label,floor,x})=>({id,label,floor,x})));
+   if(signature!==previousOptions){
+    const previous=target.value;
+    target.replaceChildren(new Option('Pilih sasaran',''),...options.map(option=>new Option(targetLabel(option),option.id)));
+    target.value=options.some(option=>option.id===previous)?previous:'';
+    previousOptions=signature;
    }
    const current=options.find(option=>option.id===target.value);
-   const selectedName=campaign&&[...target.options].find(option=>option.value===campaign.target)?.text;
-   const window=scheduled?`${campaign.fromDay>latest.day?'Terjadwal':'Aktif'} · Hari ${campaign.fromDay+1}–${campaign.fromDay+EFFECT_DAYS}`:'';
-   status.textContent=window?`${window}${selectedName?' · '+selectedName:''}`
+   const selection=campaign&&options.find(option=>option.id===campaign.target);
+   availability.textContent=scheduled
+    ?`${campaign.fromDay>latest.day?'Terjadwal':'Aktif'} · Hari ${campaign.fromDay+1}–${campaign.fromDay+EFFECT_DAYS}${selection?' · '+targetLabel(selection):''}`
     :requiresTransit&&!latest.transit?'Perlu halte atau terminal aktif.'
-    :id==='repair'&&current?.saving? `Pangkas sekitar ${Math.ceil(current.saving/1000)} detik.`
-    :needsTarget&&!options.length?(id==='repair'?'Belum ada perbaikan yang bisa dipercepat.':'Belum ada sasaran aktif.'):'';
-   owned.textContent=`${format(count)} tersimpan`;
-   setMoneyText(buy,`Beli · ${ownCurrency().code} ${format(effect.price)}`);
+    :id==='repair'&&current?.saving?`Pangkas sekitar ${Math.ceil(current.saving/1000)} detik.`
+    :needsTarget&&!options.length?(id==='repair'?'Belum ada perbaikan yang bisa dipercepat.':'Belum ada sasaran aktif.')
+    :instant?'': 'Kampanye mulai pada hari virtual berikutnya.';
+   availability.hidden=!availability.textContent;
+   estimate.hidden=id!=='discount'||!latest.estimate.known;
+   if(!estimate.hidden)estimate.textContent=`Perkiraan +${Math.round(latest.estimate.arrivals*VISITOR_PROMO_RATE)} calon pengunjung · ${latest.estimate.spare} ruang pelayanan tersisa.`;
+   count.textContent=format(quantity);
+   setMoneyText(buy,`Beli · ${price(effect.price)}`);
    buy.disabled=pending||!latest.enabled||latest.balance<effect.price;
-   target.hidden=!needsTarget||!options.length||!!scheduled;
+   targetField.hidden=!needsTarget||!options.length||!!scheduled;
    target.disabled=pending;
-   target.onchange=()=>refresh(true);
-   use.disabled=pending||!latest.enabled||!count||!!scheduled
+   use.disabled=pending||!latest.enabled||!quantity||!!scheduled
     ||(requiresTransit&&!latest.transit)||(needsTarget&&!current);
   }
+  target.onchange=update;
+  updateDetail=update;
+  detail.modal.addEventListener('close',()=>{if(updateDetail===update)updateDetail=undefined;},{once:true});
+  update();
+ }
+
+ const cards=(Object.keys(BUILDING_EFFECTS) as BuildingEffectId[]).map(id=>{
+  const effect=BUILDING_EFFECTS[id];
+  const tile=shopTile({id:'effect-'+id,name:effect.name,art:effect.icon,price:price(effect.price)});
+  tile.root.dataset.effect=id;
+  tile.trigger.onclick=()=>showEffect(id,tile.trigger);
+  grid.append(tile.root);
+  return {id,effect,tile};
+ });
+ function refresh(force=false){
+  const latest=state(),next=JSON.stringify(latest);
+  if(!force&&signature===next)return;
+  signature=next;
+  setMoneyText(balance,`Saldo ${price(latest.balance)}`);
+  for(const {id,effect,tile} of cards){
+   const quantity=effectStock(latest.effects,id);
+   const campaign=latest.effects?.campaigns[id as CampaignEffect];
+   const mark=campaign&&campaign.fromDay+EFFECT_DAYS>latest.day
+    ?(campaign.fromDay>latest.day?'Terjadwal':'Aktif')
+    :quantity?`×${format(quantity)}`:undefined;
+   tile.setPrice(price(effect.price));tile.setMark(mark);
+  }
+  updateDetail?.();
  }
  refresh();
  return refresh;

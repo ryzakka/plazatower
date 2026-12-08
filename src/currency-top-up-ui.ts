@@ -1,4 +1,4 @@
-import {moneyIcon} from './currency-ui';
+import {openStoreDetail,shopButton,shopNode,shopTile} from './storefront-ui';
 
 const packages=[
  {coins:1000,rupiah:3000,art:'currency/premium/tier-1.webp'},
@@ -11,57 +11,22 @@ const packages=[
 const rupiah=new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0});
 const amount=new Intl.NumberFormat('id-ID');
 
-function element<K extends keyof HTMLElementTagNameMap>(tag:K,label?:string,className?:string){
- const node=document.createElement(tag);
- if(label)node.textContent=label;
- if(className)node.className=className;
- return node;
-}
-
-function coinArt(path:string,className:string,size:number){
- const image=moneyIcon(path,className);
- image.width=size;
- image.height=size;
- return image;
-}
-
-export function renderTopUp(root:HTMLElement,footer:HTMLElement,selectedAmount:number|undefined){
- const page=element('section',undefined,'top-up');
- const list=element('fieldset',undefined,'top-up-packages');
- list.append(element('legend','Pilih paket Koin Premium'));
- const cards=element('div',undefined,'top-up-grid');
- const selection=element('div',undefined,'top-up-selection');
- const selected=element('strong');
- selected.setAttribute('aria-live','polite');
- const button=element('button','Pembayaran belum tersedia');
- button.type='button';
- button.disabled=true;
- const summaryArt=element('span',undefined,'top-up-selection-art');
- const summary=element('p',undefined,'top-up-summary');
- summary.append(summaryArt,selected);
- selection.append(summary,button);
-
- const initial=packages.find(pack=>pack.coins===selectedAmount)??packages[0];
+export function renderTopUp(root:HTMLElement){
+ const cards=shopNode('div',undefined,'store-grid');
  for(const pack of packages){
-  const quantity=`${amount.format(pack.coins)} Koin Premium`;
-  const price=rupiah.format(pack.rupiah);
-  const card=element('label',undefined,'top-up-package');
-  const radio=element('input');
-  radio.type='radio';
-  radio.name='topUpAmount';
-  radio.value=String(pack.coins);
-  function select(){
-   selected.textContent=`${quantity} · ${price}`;
-   summaryArt.replaceChildren(coinArt(pack.art,'top-up-summary-coin',32));
-  }
-  radio.checked=pack===initial;
-  radio.onchange=select;
-  if(radio.checked)select();
-  card.append(radio,coinArt(pack.art,'top-up-art',68),element('strong',quantity),element('span',price));
-  cards.append(card);
+  const name=`${amount.format(pack.coins)} Koin Premium`,price=rupiah.format(pack.rupiah);
+  const tile=shopTile({id:'premium-'+pack.coins,name,art:pack.art,price,tone:'premium'});
+  tile.trigger.onclick=()=>{
+   const detail=openStoreDetail(tile.trigger,{name,art:pack.art,tone:'premium'});
+   const facts=shopNode('dl');
+   facts.append(shopNode('dt','Koin Premium'),shopNode('dd',amount.format(pack.coins)),shopNode('dt','Harga'),shopNode('dd',price));
+   detail.body.append(facts);
+   const payment=shopButton('Bayar',()=>{});
+   payment.disabled=true;
+   detail.actions.append(payment);
+   detail.status.textContent='Pembayaran belum tersedia.';
+  };
+  cards.append(tile.root);
  }
- list.append(cards);
- page.append(list);
- footer.replaceChildren(selection);
- root.append(page);
+ root.append(shopNode('p','Pembayaran belum tersedia.','manage-note'),cards);
 }
