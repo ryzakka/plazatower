@@ -34,3 +34,9 @@ export const NATIONAL_RESTAURANTS=cuisines.flatMap(([country,label])=>
  }));
 const byCuisine=new Map(NATIONAL_RESTAURANTS.map(store=>[store.id,store]));
 export const nationalRestaurant=(id:string)=>byCuisine.get(id);
+
+
+export const NIGHT_CAFE={
+ id:'paket_kedai_tengah_malam',name:'Kedai Tengah Malam',kind:'business' as const,width:2,
+ asset:'paket_aset_toko_2_blok_78/256x128/kedai_kopi.png',
+};
