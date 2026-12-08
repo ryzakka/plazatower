@@ -33,7 +33,7 @@ import {localDistrictMarket} from './district-market';
 import {DEFAULT_PLAYER} from './player-identity';
 import {atmosphere,applyAtmosphere,colorMix,hex} from './atmosphere';
 import {sampleEntryJourney} from './entry-motion';
-import {TowerFrontage,streetFleet} from './tower-transit';
+import {TowerFrontage,billboardLeft,streetFleet} from './tower-transit';
 import {TowerDuty} from './tower-duty';
 import {advanceTutorial,dismissTutorial,observeTutorial,readTutorial,tutorialStages,utilityTasks} from './tutorial';
 import {civilianNpc,dutyNpc,npcFrame,npcSeed,staffNpc,NPC_ASSET,NPC_FRAME_SIZE,NPC_TEXTURE} from './npc';
@@ -243,6 +243,9 @@ let visitor:PublicTower|undefined,visitorData:ReturnType<typeof visitorModel>|un
 function visualState(){if(visitorData)return {...visitorData,economy:{nextAt:economy.nextAt,dayLengthMs:economy.dayLengthMs,bankrupt:false,report:visitorData.report},focusRoom:visitorFocus};return {b,management,snapshot,game,economy,focusRoom};}
 function npcReport(){return visitor?visitorData?.report:economy.liveDay?.report??economy.report;}
 function displayBuilding(){return visitorData?.b??b;}
+function displayBrandAds(){
+ return visitor?visitor.brandAds??[]:brandAds(b.rooms,management.brandLicenses,Date.now(),r=>!economy.bankrupt&&snapshot.rooms.get(roomKey(r))?.active===true);
+}
 function refreshVisitor(t:PublicTower){const sig=JSON.stringify(t);visitor=t;if(sig===visitorSignature)return false;visitorSignature=sig;visitorData=visitorModel(t);$('visitorBuilding').replaceChildren(buildingSign(t,true));
  $('visitorReturn').textContent='Kembali ke '+districtName(t.district??onlineView()?.me?.district??0);const board=$('visitorLove');board.replaceChildren(...(t.likes===undefined?[]:[loveBoard(t,setMallLike)]));renderStarterChecklist();renderContext();return true;}
 function leaveVisitor(){if(!visitor)return;glassToggle.hidden=false;visitor=undefined;visitorData=undefined;visitorFocus=undefined;visitorSignature='';$('app').classList.remove('visiting');$('visitorBar').hidden=true;renderStarterChecklist();for(const selector of ['.hud .stats','.hud .hud-actions','#quickNav','.panel','#layerTools']){const e=document.querySelector<HTMLElement>(selector);if(e)e.inert=false;}$<HTMLDialogElement>('visitorRoomDialog').close();focusRoom=undefined;choices=[];renderContext();world?.draw();world?.home();}
@@ -715,6 +718,8 @@ class Tower extends Phaser.Scene {
 
  constructor(){super('tower');}
  preload(){
+ this.load.image('billboard-single',asset('district-transit/ads-single.webp'));
+ this.load.image('billboard-wide',asset('district-transit/ads-double.webp'));
  for(const currency of [LOCAL_CURRENCY,...Array.from({length:5},(_,i)=>districtCurrency(i))])
   this.load.image('coin-'+currency.code,asset(currencyArt(currency)));
  for(const [kind,frame] of Object.entries(streetFleet))this.load.spritesheet('wing-'+kind,asset('district-transit/'+kind+'.webp'),frame);for(const t of IMMERSION_TEXTURES)this.load.image(t.key,asset(t.path));for(let i=0;i<5;i++)this.load.image('im-icon-'+i,asset(immersionPath('icon',i)));this.load.on('progress',(v:number)=>{($('loadProgress') as HTMLProgressElement).value=v;$('loadPercent').textContent=Math.round(v*100)+'%';});this.load.on('loaderror',(file:Phaser.Loader.File)=>this.failed.add(file.key));this.load.image('structure',asset(STRUCTURE_ASSET));this.load.spritesheet(NPC_TEXTURE,asset(NPC_ASSET),{frameWidth:NPC_FRAME_SIZE,frameHeight:NPC_FRAME_SIZE});for(let i=0;i<6;i++)this.load.image('lift05-'+i,asset('paket_transportasi_vertikal/standar/lift/biasa/frame/pintu_0'+i+'.png'));for(const t of CATALOG)this.load.image(t.id,asset(t.asset));for(const [name,path] of Object.entries(TRANSPORT_TEXTURES))this.load.image(name,asset(path));
@@ -750,7 +755,19 @@ class Tower extends Phaser.Scene {
   this.events.once('shutdown',()=>parent.disconnect());
  }
  resumeView(){this.lastLandTap=undefined;this.drawLandGrid();this.clampCamera();this.lastSky=0;this.landscapeStamp='';this.lightingStamp=-1;}
- home(){const b=displayBuilding();const c=this.cameras.main;const narrow=c.width<700||c.height>c.width;const usable=narrow?c.width-12:Math.max(250,c.width-60);const left=visitor?Math.min(visitor.brandAds?.length?-1.6:0,...b.rooms.filter(transitWingRoom).map(r=>r.x-STREET_WING_OFFSET/CELL)):LEFT_TRANSIT_EDGE-STREET_WING_OFFSET/CELL;const zoom=Phaser.Math.Clamp(usable/((b.land-left)*CELL+100),left<0?.18:.25,.8);c.setZoom(zoom);const shift=left*CELL/2;const rise=narrow?25/zoom:20/zoom;c.centerOn(b.land*CELL/2+shift,-CELL/2+rise);this.clampCamera();}
+ home(){
+  const b=displayBuilding(),c=this.cameras.main,narrow=c.width<700||c.height>c.width;
+  const usable=narrow?c.width-12:Math.max(250,c.width-60),ads=displayBrandAds();
+  const transitLeft=visitor?Math.min(0,...b.rooms.filter(transitWingRoom).map(r=>r.x-STREET_WING_OFFSET/CELL)):LEFT_TRANSIT_EDGE-STREET_WING_OFFSET/CELL;
+  const left=ads.length?billboardLeft(b,CELL,!visitor,ads.length)/CELL:transitLeft;
+  const zoom=Phaser.Math.Clamp(usable/((b.land-left)*CELL+100),left<0?.18:.25,.8);
+  c.setZoom(zoom);
+  const rise=narrow?25/zoom:20/zoom;
+  const center=(b.land+left)*CELL/2;
+  const x=ads.length?Math.min(center,left*CELL+usable/(2*zoom)):center;
+  c.centerOn(x,-CELL/2+rise);
+  this.clampCamera();
+ }
  clampCamera(){const c=this.cameras.main;const centerX=c.scrollX+c.width/2,centerY=c.scrollY+c.height/2;const x=Phaser.Math.Clamp(centerX,CELL*(LEFT_TRANSIT_EDGE-2),MAX_LAND*CELL+CELL*2);const y=Phaser.Math.Clamp(centerY,yFor(MAX_FLOOR)-CELL*2,yFor(MIN_FLOOR)+CELL*3);c.centerOn(x,y);}
  zoomBy(factor:number,x?:number,y?:number,allowScale=true){const c=this.cameras.main;const px=x??c.width/2,py=y??c.height/2;const before={x:c.scrollX+c.width/2+(px-c.width/2)/c.zoom,y:c.scrollY+c.height/2+(py-c.height/2)/c.zoom};if(allowScale&&factor<1&&c.zoom<=.21){changeScale('district');return;}const z=Phaser.Math.Clamp(c.zoom*factor,.2,1.6); // Camera transforms use center origin; preserve anchor analytically.
   const targetX=before.x-(px-c.width/2)/z,targetY=before.y-(py-c.height/2)/z;c.setZoom(z);c.centerOn(targetX,targetY);this.clampCamera();}
@@ -783,7 +800,7 @@ if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;focusStructure=undefine
  draw(){if(!this.layer)return;const {b,management,snapshot,game,economy,focusRoom}=visualState();this.clearPreview();this.lockedTransitLabels=[];this.roleBadges=[];this.roomImages=[];this.buildVisuals=[];this.repairVisuals=[];this.liftImages.clear();this.overlay.removeAll(true);this.effects=[];const s=this.scenery;s.clear();s.fillStyle(0x8da868,1).fillRect(-10000,GROUND,20000,22);s.fillStyle(0x86786a,1).fillRect(-10000,22,20000,1500);s.fillStyle(0xc3ce96,1).fillRect(-10000,0,20000,7);s.fillStyle(0xbab19b,1).fillRect(-10000,8,20000,13);s.lineStyle(2,0x8e8a75,1).lineBetween(-10000,21,10000,21);for(let x=-2560;x<MAX_LAND*CELL+2560;x+=32){s.lineStyle(1,0x968e7c,.65).lineBetween(x,8,x,21);}s.fillStyle(0x687d55,1).fillRect(-10000,0,20000,3);s.lineStyle(3,0x677c62,1).lineBetween(0,0,b.land*CELL,0);s.fillStyle(0x534c4e,1).fillRect(-10000,22,20000,1500);for(let row=0;row<12;row++){const y=25+row*128;s.fillStyle(row%2===0?0x665a54:0x615651,1).fillRect(-10000,y,20000,127);s.fillStyle(0x79685b,.38).fillRect(-10000,y+2,20000,2);for(let x=-1024;x<MAX_LAND*CELL+1024;x+=160){const jitter=(Math.abs(Math.floor(x/160)*37+row*53)%47);s.fillStyle(0x9b8069,.22).fillRect(x+jitter,y+14+jitter%24,8+jitter%10,3);s.fillStyle(0x463f43,.25).fillRect(x+29,y+40,18,3);}}s.fillStyle(0x9a856e,1).fillRect(-10000,18,20000,6);s.fillStyle(0xd8c7a6,1).fillRect(-10000,5,20000,3);s.fillStyle(0x5e7354,1).fillRect(-10000,0,20000,2);this.drawLandGrid();this.layer.removeAll(true);this.front.removeAll(true);this.transportMotion=this.add.graphics();this.escalators=[];this.front.setVisible(transportVisible||(mode==='remove'&&removalTool==='layer'));this.selectedOutline.clear();
   const active=(r:Room)=>!economy.bankrupt&&snapshot.rooms.get(roomKey(r))?.active===true;
   const report=npcReport();
-  const ads=visitor?visitor.brandAds??[]:brandAds(b.rooms,management.brandLicenses,Date.now(),active);
+  const ads=displayBrandAds();
   const adLabel=ads.length?'Papan iklan: '+ads.map(id=>licensedStore(id)?.brand).join(', '):'';
   if($('brandAdInfo').textContent!==adLabel)$('brandAdInfo').textContent=adLabel;
   this.frontage.draw(b,active,!visitor,streetVisible(),!!report&&(report.population>0||Object.values(report.rooms).some(r=>r.staff>0)),ads);
