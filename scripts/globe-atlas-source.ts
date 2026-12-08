@@ -1,6 +1,6 @@
 // In Vite dev, run (await import('/scripts/globe-atlas-source.ts')).downloadGlobeAtlas()
-// in the browser console. Encode the result with cwebp -lossless globe-atlas.png -o public/assets/world/globe-atlas.webp.
-// The upper half is terrain RGB. The lower half stores nighttime light intensity.
+// in the browser console. Encode the result with cwebp -lossless globe-atlas.png -o public/assets/world/globe-atlas-clouds.webp.
+// The upper half is terrain RGB. The lower half stores city lights in red and clouds in green.
 // A fictional atlas. Polygons use degrees of longitude and latitude so the district
 // pins and the surface can share the same coordinate system.
 type Position=readonly [longitude:number,latitude:number];
@@ -49,7 +49,7 @@ const ranges:readonly (readonly Position[])[]=[
  [[122,53],[132,48],[147,46],[158,49]], [[145,-13],[155,-15],[164,-15]],
 ];
 
-export interface GlobeAtlas {width:number;height:number;colors:Uint8ClampedArray;lights:Uint8Array}
+export interface GlobeAtlas {width:number;height:number;colors:Uint8ClampedArray;lights:Uint8Array;clouds:Uint8Array}
 const WIDTH=900,HEIGHT=450;
 const clamp=(value:number)=>Math.max(0,Math.min(1,value));
 const xOf=(longitude:number)=>(longitude/360+.5)*WIDTH;
@@ -117,7 +117,7 @@ export function createGlobeAtlas():GlobeAtlas{
   }
  }
  const elevation=peaks.getImageData(0,0,WIDTH,HEIGHT).data;
- const colors=new Uint8ClampedArray(size*3),lights=new Uint8Array(size);
+ const colors=new Uint8ClampedArray(size*3),lights=new Uint8Array(size),clouds=new Uint8Array(size);
  for(let y=0;y<HEIGHT;y++)for(let x=0;x<WIDTH;x++){
   const i=y*WIDTH+x,j=i*3;
   const polar=Math.abs(2*y/HEIGHT-1),coastal=1-Math.min(1,distance[i]/45);
@@ -141,17 +141,17 @@ export function createGlobeAtlas():GlobeAtlas{
    colors[j+1]=64+84*shelf+texture;
    colors[j+2]=102+51*shelf+texture;
   }
-  // Thin static bands preserve a readable coastline through the cloud cover.
-  const haze=clamp((noise(x,(y+10*detail)%HEIGHT,24)*.7+detail*.3-.72)*1.8);
-  colors[j]+=(207-colors[j])*haze;
-  colors[j+1]+=(224-colors[j+1])*haze;
-  colors[j+2]+=(228-colors[j+2])*haze;
+  // Warp stretched noise so the clouds form wisps and broad fronts instead of grids.
+  const wind=(y+46*(noise(x,y,8)-.5)+12*(noise(x,y,19)-.5))*2.1;
+  const front=.57*noise(x,wind,14)+.3*noise(x,wind*1.18,37)+.13*noise(x,wind,91);
+  const cloud=clamp((front-.52)*3.4)**1.2;
+  clouds[i]=Math.round(255*cloud*clamp((1-polar)*5));
  }
- return {width:WIDTH,height:HEIGHT,colors,lights};
+ return {width:WIDTH,height:HEIGHT,colors,lights,clouds};
 }
 
 export function globeAtlasCanvas(){
- const {width,height,colors,lights}=createGlobeAtlas();
+ const {width,height,colors,lights,clouds}=createGlobeAtlas();
  const canvas=document.createElement('canvas');
  canvas.width=width;canvas.height=height*2;
  const ctx=canvas.getContext('2d')!;
@@ -159,7 +159,7 @@ export function globeAtlasCanvas(){
  for(let i=0;i<width*height;i++){
   const color=i*3,out=i*4,night=(width*height+i)*4;
   frame.data[out]=colors[color];frame.data[out+1]=colors[color+1];frame.data[out+2]=colors[color+2];frame.data[out+3]=255;
-  frame.data[night]=frame.data[night+1]=frame.data[night+2]=lights[i];frame.data[night+3]=255;
+  frame.data[night]=lights[i];frame.data[night+1]=clouds[i];frame.data[night+3]=255;
  }
  ctx.putImageData(frame,0,0);
  return canvas;

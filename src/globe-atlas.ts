@@ -4,7 +4,7 @@ let atlasPromise:Promise<GlobeAtlas|undefined>|undefined;
 export function loadGlobeAtlas(){
  return atlasPromise??=(async()=>{
   const image=new Image();
-  image.src=import.meta.env.BASE_URL+'assets/world/globe-atlas.webp';
+  image.src=import.meta.env.BASE_URL+'assets/world/globe-atlas-clouds.webp';
   try{await image.decode();}catch{return undefined;}
   const canvas=document.createElement('canvas');
   canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;

@@ -42,6 +42,8 @@
  pointer-events:none;
 }
 #app[data-scale=globe] .globe-viewport canvas {image-rendering:pixelated}
+#app[data-scale=globe] .globe-viewport .globe-clouds {image-rendering:auto}
+#app[data-scale=globe] .globe-markers {z-index:1}
 #app[data-scale=globe] .globe-markers button {
  position:absolute;
  transform:translate(-50%,-50%);
@@ -57,7 +59,7 @@
  padding:4px 8px;
  border:1px solid var(--island-color);
  border-radius:5px;
- background:#1b2c45f2;
+ background:#1b2c45;
  color:#fff1cf;
  box-shadow:0 2px 0 #10172480;
  white-space:nowrap;

@@ -4,7 +4,7 @@ import type {GlobeCamera} from './globe-geometry';
 export interface GlobeScreen {width:number;height:number;radius:number;x:number;y:number}
 // Keep the orbital light in the same direction while the player rotates the surface.
 // This keeps the terminator in view and lets every continent pass through it.
-const sun={x:-.8597,y:.3746,depth:.3473};
+export const ORBIT_SUN={x:-.8597,y:.3746,depth:.3473};
 const RAD=Math.PI/180;
 const clamp=(n:number)=>Math.max(0,Math.min(1,n));
 const smooth=(n:number)=>{const t=clamp(n);return t*t*(3-2*t);};
@@ -35,7 +35,7 @@ export function drawGlobe(frame:ImageData,scene:GlobeScreen,camera:GlobeCamera,a
   const span=Math.sqrt(Math.max(0,airEdgeSquared-sy*sy))*r;
   for(let x=Math.max(0,Math.floor(x0-span));x<Math.min(width,Math.ceil(x0+span));x++){
    const sx=(x+.5-x0)/r,radial=sx*sx+sy*sy,out=(y*width+x)*4;
-   const sunward=sun.x*sx+sun.y*sy;
+   const sunward=ORBIT_SUN.x*sx+ORBIT_SUN.y*sy;
    if(radial>=1){
     const air=1-(Math.sqrt(radial)-1)/(AIR_EDGE-1);
     if(air<=0)continue;
@@ -52,7 +52,7 @@ export function drawGlobe(frame:ImageData,scene:GlobeScreen,camera:GlobeCamera,a
    const u=Math.floor((longitude/(2*Math.PI)+1.5)*mapWidth)%mapWidth;
    const v=Math.min(mapHeight-1,Math.floor((.5-latitude/Math.PI)*mapHeight));
    const texel=(v*mapWidth+u)*4;
-   const incidence=sunward+sun.depth*depth;
+   const incidence=sunward+ORBIT_SUN.depth*depth;
    const {day,dusk,lights:darkness}=lightTable[Math.max(0,Math.min(LIGHT_LEVELS-1,Math.round((incidence+1)/2*(LIGHT_LEVELS-1))))];
    const rim=(1-depth)**3;
    const city=terrain[nightOffset+texel]*darkness;
