@@ -136,6 +136,7 @@
 <div id="salePulse" hidden role="status" aria-live="polite"></div><nav id="quickNav" aria-label="Menu permainan">
  <button id="buildOpen" type="button" aria-controls="tools" aria-pressed="false"><img src="/assets/paket_ui_apartemen_36/navigasi/bangun.png" alt="">Bangun</button>
  <button id="manageOpen" type="button" aria-haspopup="dialog"><img src="/assets/paket_ui_apartemen_jilid2_HUD/ikon/pemeliharaan.png" alt="">Kelola</button>
+ <button id="inventoryOpen" type="button" aria-haspopup="dialog" aria-controls="inventoryDialog"><img src="/assets/paket_ui_apartemen_jilid4/ikon/keranjang.png" alt="">Inventaris</button>
  <button id="economyOpen" type="button" aria-haspopup="dialog"><img src="/assets/currency/finance/ledger.png" alt="">Ekonomi</button>
  <button id="servicesOpen" type="button" aria-haspopup="dialog"><img src="/assets/paket_ui_apartemen_jilid4/ikon/distrik.png" alt="">Layanan Distrik<span id="chatUnread" aria-hidden="true" hidden></span></button>
 </nav><div class="hint">Geser kamera dengan seret · gulir untuk zoom · klik blok untuk membangun</div><dialog id="rangeOrder" class="manage-dialog"><header class="dialog-head"><h2>Bangun struktur sekaligus</h2><button id="rangeCancel" aria-label="Tutup">×</button></header><p id="rangeSummary"></p><p id="rangeCost"></p><p class="decision-note">Petak yang sedang dikerjakan baru dapat dipakai setelah proyek masing-masing selesai.</p><p class="manage-note">Semua blok dimulai bersama. Tidak ada antrean; seluruh struktur penyangga harus sudah selesai.</p><button id="rangeConfirm">Mulai semua konstruksi</button></dialog><dialog id="order" aria-labelledby="orderTitle">
@@ -191,6 +192,15 @@
  <div id="buildCatalogBody">
   <p class="build-utility-legend">Kebutuhan utilitas · 1 ikon ringan · 2 boros · 3 sangat boros</p>
  </div>
+</dialog>
+<dialog id="inventoryDialog" class="manage-dialog" aria-labelledby="inventoryTitle">
+ <header class="dialog-head"><h2 id="inventoryTitle" tabindex="-1">Inventaris</h2><button type="button" id="inventoryClose" aria-label="Tutup inventaris">×</button></header>
+ <nav id="inventoryTabs" class="page-tabs" aria-label="Isi inventaris">
+  <button type="button" data-inventory="items">Item Pakai</button>
+  <button type="button" data-inventory="stock">Stok</button>
+ </nav>
+ <div id="inventoryFeedback" class="resource-feedback" role="status" hidden></div>
+ <div id="inventoryBody"></div>
 </dialog>
 <dialog id="shopDialog" class="manage-dialog" aria-labelledby="shopTitle">
  <header class="shop-head">
