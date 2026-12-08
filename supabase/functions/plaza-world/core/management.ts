@@ -1,3 +1,4 @@
+import {managerMultiplier,type ManagerRoster} from './manager-catalog.ts';
 import {facilityTheme} from './facility-category.ts';
 import {publicTransport,transportRole,validTransportRole,type TransportRole} from './transport-role.ts';
 import {readTutorial,type TutorialProgress} from './tutorial.ts';
@@ -14,7 +15,7 @@ export const PRIORITIES=['housing','business','relaxation','utility'] as const;
 export type Priority=typeof PRIORITIES[number];
 export type Vector=Record<Utility,number>;
 export type Setting={level:1|2|3;off:boolean};
-export interface Management {tutorial?:TutorialProgress;resources?:Resources;version:1;settings:Record<string,Setting>;priority:Priority[];activity:number;floorNames:Record<string,string>}
+export interface Management {managers?:ManagerRoster;tutorial?:TutorialProgress;resources?:Resources;version:1;settings:Record<string,Setting>;priority:Priority[];activity:number;floorNames:Record<string,string>}
 export const BALANCE={capacityPerBlock:{power:40,water:35,clean:30,security:30},capacityMultiplier:[1,1.5,2],tariff:{power:3,water:2,clean:2,security:2},upgradePerBlock:1200,relaxPerBlock:5,radius:[2,4,6],relaxCap:30,synergyThreshold:[.5,.75,1],synergyBonus:[5,10,15],relaxCostPerBlock:8};
 export const newManagement=():Management=>({version:1,settings:{},priority:[...PRIORITIES],activity:50,floorNames:{}});
 export const roomKey=resourceKey;
@@ -103,7 +104,8 @@ export function simulate(b:Building,m:Management,activity?:Record<string,number>
    used.power+=draw;
   }
   if(!k){providerStatus.set(id,{active:true,reason:r.type===ELECTRICAL?'Pos operator dan teknisi':r.type===DEPOT?'Penampungan sampah':'Pengolahan sampah'});continue;}
-  const output=Math.ceil(providerCapacity(t,k,setting(m,r).level)*condition/100);
+  const boost=k==='clean'||k==='security'?managerMultiplier(m.managers,k,t):1;
+  const output=Math.ceil(providerCapacity(t,k,setting(m,r).level)*condition/100*boost);
   capacity[k]+=output;
   if(k==='clean'||k==='security'){
    const {from,to}=patrolOf(resources!,r), floors=builtFloors.filter(f=>f>=from&&f<=to);
@@ -154,7 +156,7 @@ export function simulate(b:Building,m:Management,activity?:Record<string,number>
  const penalties=transportPenalties(b,r=>publicTransport(r)&&!!rooms.get(roomKey(r))?.active);
  for(const r of normal){const st=rooms.get(roomKey(r))!;const t=roomType(r.type)!;if(!st.active||!['business','housing'].includes(t.kind))continue;st.transportPenalty=penalties.get(key(r.x,r.f))??0;st.comfort=Math.max(0,st.comfort-st.transportPenalty);}
  const relax=ordered.filter(r=>roomType(r.type)!.kind==='relaxation'&&rooms.get(roomKey(r))!.active);
- for(const r of ordered){const t=roomType(r.type)!;const st=rooms.get(roomKey(r))!;if(!st.active||!['business','housing'].includes(t.kind))continue;for(const facility of relax){const ft=roomType(facility.type)!;const center=facility.x+(ft.width-1)/2;const nearest=Math.max(r.x,Math.min(r.x+t.width-1,Math.round(center)));const distance=Math.hypot(nearest-center,r.f-facility.f);const radius=BALANCE.radius[setting(m,facility).level-1];if(distance<=radius){const strength=distance<=radius/3?1:distance<=radius*2/3?.75:.5;st.relax+=ft.width*BALANCE.relaxPerBlock*strength;}}st.relax=Math.min(BALANCE.relaxCap,st.relax);const f=floors.get(r.f);if(f?.theme===theme(t))st.synergy=f.bonus;}
+ for(const r of ordered){const t=roomType(r.type)!;const st=rooms.get(roomKey(r))!;if(!st.active||!['business','housing'].includes(t.kind))continue;for(const facility of relax){const ft=roomType(facility.type)!;const center=facility.x+(ft.width-1)/2;const nearest=Math.max(r.x,Math.min(r.x+t.width-1,Math.round(center)));const distance=Math.hypot(nearest-center,r.f-facility.f);const radius=BALANCE.radius[setting(m,facility).level-1];if(distance<=radius){const strength=distance<=radius/3?1:distance<=radius*2/3?.75:.5;st.relax+=ft.width*BALANCE.relaxPerBlock*strength*managerMultiplier(m.managers,'relaxation',ft);}}st.relax=Math.min(BALANCE.relaxCap,st.relax);const f=floors.get(r.f);if(f?.theme===theme(t))st.synergy=f.bonus;}
  let storage=0,loading=0,transit=0,goodsBlocks=0;for(const r of ordered){const t=roomType(r.type)!,st=rooms.get(roomKey(r))!;if(!st.active)continue;const p=facility(t);if(p){const units=facilityUnits(p,st.level);if(p.kind==='storage')storage+=units;else if(p.kind==='loading')loading+=units;else transit+=units;}if(t.kind==='business'&&goodsFamily(roomProfile(t).key))goodsBlocks+=t.width;}
  const facilities=facilityEffects(storage,loading,transit,goodsBlocks);
  for(const r of ordered){const st=rooms.get(roomKey(r))!,t=roomType(r.type)!;if(st.active&&['business','housing'].includes(t.kind))st.comfort=Math.min(100,st.comfort+facilities.accessBonus);}

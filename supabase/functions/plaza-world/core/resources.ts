@@ -1,3 +1,4 @@
+import {managerAutomation,managerMultiplier} from './manager-catalog.ts';
 import {accessCells,key as cellKey,MAX_FLOOR,MIN_FLOOR,type Building,type Result,type Room} from './building.ts';
 import {roomType} from './catalog.ts';
 import {facility,facilityUnits} from './facilities.ts';
@@ -217,7 +218,7 @@ export function orderSpace(state:Resources,storage:Storage){
  const free=storage.reduce((sum,w)=>sum+Math.max(0,w.capacity-total(state.inventory[w.key]??{})),0);
  return Math.max(0,free-state.orders.reduce((sum,truck)=>sum+shipmentQuantity(truck),0));
 }
-export function stockOrderPlan(b:Building,m:Management,s:ResourceSnapshot,balance:number){
+export function stockOrderPlan(b:Building,m:Management,s:ResourceSnapshot,balance:number,warehouseOnly=false){
  const state=m.resources!;
  const {storage,docks}=resourceLayout(b,m,s);
  const inbound:Record<string,number>={};
@@ -225,7 +226,7 @@ export function stockOrderPlan(b:Building,m:Management,s:ResourceSnapshot,balanc
   inbound[line.sku]=(inbound[line.sku]??0)+line.quantity;
  }
  const empty=b.rooms.filter(r=>merchandise(r.type)&&!m.settings[resourceKey(r)]?.off
-  &&starterLeft(m,r)+reserveLeft(m,storage,r)===0).sort((a,b)=>a.f-b.f||a.x-b.x);
+  &&(warehouseOnly?roomActive(s,r)&&availableGoods(state,storage,r.type)===0:starterLeft(m,r)+reserveLeft(m,storage,r)===0)).sort((a,b)=>a.f-b.f||a.x-b.x);
  let needed=0;
  const requests=new Map<string,Cargo>();
  const needs:{room:Room;sku:string;target:number;incoming:number;missing:number}[]=[];
@@ -361,13 +362,15 @@ function beginRepair(g:Game,m:Management,r:Room,quote:NonNullable<ReturnType<typ
 }
 export function startAutomaticRepairs(g:Game,m:Management,s:ResourceSnapshot,now:number){
  const state=m.resources;
- if(!state?.autoRepair||!Object.keys(state.autoRepair).length)return false;
+ const automatic=managerAutomation(m.managers,'repair');
+ if(!state||!automatic&&!Object.keys(state.autoRepair??{}).length)return false;
  const b=g.building;
  let free=crewCapacity(b,m,r=>roomActive(s,r)).technician-techniciansBusy(state);
  if(free<=0)return false;
  const access=accessCells(b,r=>!m.settings[resourceKey(r)]?.off);
- const eligible=b.rooms.filter(r=>autoRepairOn(state,r)&&!m.settings[resourceKey(r)]?.off
-  &&access.has(cellKey(r.x,r.f))&&conditionOf(state,r)<=REPAIR_WARNING&&!repairOf(state,r));
+ const eligible=b.rooms.filter(r=>(autoRepairOn(state,r)&&conditionOf(state,r)<=REPAIR_WARNING||
+  automatic&&canRepair(r)&&conditionOf(state,r)<=30)&&!m.settings[resourceKey(r)]?.off
+  &&access.has(cellKey(r.x,r.f))&&!repairOf(state,r));
  eligible.sort((a,b)=>conditionOf(state,a)-conditionOf(state,b)||Number(b.type==='power')-Number(a.type==='power')||a.f-b.f||a.x-b.x);
  let changed=false;
  for(const r of eligible){
@@ -380,6 +383,14 @@ export function startAutomaticRepairs(g:Game,m:Management,s:ResourceSnapshot,now
  }
  return changed;
 }
+export function startManagerRestock(g:Game,m:Management,s:ResourceSnapshot,now:number){
+ if(!m.resources||!managerAutomation(m.managers,'restock'))return;
+ const plan=stockOrderPlan(g.building,m,s,g.local,true);
+ if(!plan.units)return;
+ g.local-=plan.cost;
+ dispatchCargo(m.resources,plan.cargo,now);
+}
+
 export function finishRepairs(b:Building,m:Management,now:number){
  const state=m.resources;
  if(!state?.repairs)return false;
@@ -414,7 +425,7 @@ export function settleResources(b:Building,m:Management,s:ResourceSnapshot,repor
   if(r.type==='clean'&&active(r)){
    const {from,to}=patrolOf(state,r);
    const floors=[...new Set(b.cells.map(c=>c.f))].filter(f=>f>=from&&f<=to);
-   const throughput=20*level(m,r);
+   const throughput=Math.round(20*level(m,r)*managerMultiplier(m.managers,'clean',roomType(r.type)!));
    floors.forEach((f,i)=>collection.set(f,(collection.get(f)??0)+Math.floor(throughput/floors.length)+(i<throughput%floors.length?1:0)));
   }
  }
@@ -426,7 +437,7 @@ export function settleResources(b:Building,m:Management,s:ResourceSnapshot,repor
  state.lastCollected=lastCollected;
  // Recycling gets first use of the shared depot contents.
  for(const type of [RECYCLER,BURNER])for(const r of b.rooms){
-  if(wasteCapacity&&r.type===type&&active(r))shiftWaste(state,type,(type===RECYCLER?12:20)*level(m,r));
+  if(wasteCapacity&&r.type===type&&active(r))shiftWaste(state,type,Math.round((type===RECYCLER?12:20)*level(m,r)*managerMultiplier(m.managers,'recycling',roomType(r.type)!)));
  }
 }
 

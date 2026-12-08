@@ -4,7 +4,7 @@ import {DAY,newEconomy,prepareLiveDistrict,advance,advanceLiveSales,closeLiveDis
 import {decodeManagement,newManagement,roomKey,simulate,toggle} from '../src/management';
 import {
  advanceResources,autoRepairOn,BURNER,combinedInventory,conditionOf,DELIVERY_MS,DEPOT,ELECTRICAL,enableResources,finishRepairs,inventoryWarehouses,repairOf,repairQuote,techniciansBusy,
- RECYCLED_PRICE,RECYCLER,reserveLeft,resourceCommand,resourceLayout,sellFromStock,settleResources,shipmentCargo,shipmentQuantity,shopStockDetail,starterLeft,stockOrderPlan,
+ RECYCLED_PRICE,RECYCLER,startAutomaticRepairs,startManagerRestock,reserveLeft,resourceCommand,resourceLayout,sellFromStock,settleResources,shipmentCargo,shipmentQuantity,shopStockDetail,starterLeft,stockOrderPlan,
 } from '../src/resources';
 import {advanceWorld,command,createWorld} from '../src/world';
 
@@ -35,6 +35,25 @@ const assign=(r:typeof power,role:'operator'|'technician')=>edit({action:'assign
 check(snapshot().capacity.power===0&&snapshot().capacity.water===0,'a completed plant needs an operator');
 check(assign(water,'operator').ok&&snapshot().capacity.water===0,'a staffed pump still needs electricity');
 check(assign(power,'operator').ok&&snapshot().capacity.power>0&&snapshot().capacity.water>0,'staffed genset also powers pump');
+{
+ const managedGame=structuredClone(game),managed=structuredClone(m),resources=managed.resources!;
+ const status=()=>simulate(managedGame.building,managed);
+ const baseline=status().capacity.clean;
+ managed.managers={hired:['anton-rahayu'],active:'anton-rahayu'};
+ check(baseline>0&&status().capacity.clean>baseline,'cleaning manager increases actual service coverage');
+ managed.managers={hired:['sari-purnama'],active:'sari-purnama'};
+ const balance=managedGame.local;
+ startManagerRestock(managedGame,managed,status(),now);
+ check(resources.orders.length>0&&managedGame.local<balance,'restock manager sends real paid shipments for empty warehouse stock');
+ const orderedBalance=managedGame.local;
+ startManagerRestock(managedGame,managed,status(),now);
+ check(managedGame.local===orderedBalance,'restock manager accounts for cargo already in transit');
+ managed.managers={hired:['ardi-pratama'],active:'ardi-pratama'};
+ resources.condition[roomKey(power)]=30;
+ check(!autoRepairOn(resources,power)&&startAutomaticRepairs(managedGame,managed,status(),now)
+  &&!!repairOf(resources,power),'repair manager can dispatch a technician without a per-unit setting');
+}
+
 const repair=(r:typeof power,at=now)=>{
  const quote=repairQuote(b,m,snapshot(),r)!;
  return edit({action:'repairUnit',key:roomKey(r),expectedCost:quote.cost,expectedTechnicians:quote.technicians,expectedMaterials:quote.materials},at);

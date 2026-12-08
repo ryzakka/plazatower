@@ -1060,7 +1060,7 @@ const categoryLabels={housing:'Hunian',business:'Usaha',relaxation:'Relaksasi',u
 function row(label:string,value:string){const node=el('div',undefined,'info-row');node.append(el('span',label),el('strong',value));return node;}
 function action(label:string,fn:()=>void,disabled=false){const b=document.createElement('button');setMoneyText(b,label);b.disabled=disabled||blocked||economy.bankrupt;b.onclick=fn;return b;}
 let inspected:Room|undefined;
-function refreshManagement(){prune(management,b);pruneEconomy(economy,b);snapshot=simulate(b,management,economy.activity);renderContext();if($<HTMLDialogElement>('economyDialog').open)renderEconomy();if($<HTMLDialogElement>('manage').open&&!$('manageBody').hidden)renderManagement();renderStatistics();if($<HTMLDialogElement>('roomInfo').open&&inspected){if(b.rooms.includes(inspected))renderRoom(inspected);else $<HTMLDialogElement>('roomInfo').close();}}
+function refreshManagement(){prune(management,b);pruneEconomy(economy,b);snapshot=simulate(b,management,economy.activity);renderContext();if($<HTMLDialogElement>('economyDialog').open)renderEconomy();if($<HTMLDialogElement>('manage').open){if(!$('manageBody').hidden)renderManagement();else if(!$('managerCatalog').hidden)updateManagerRoster?.();}renderStatistics();if($<HTMLDialogElement>('roomInfo').open&&inspected){if(b.rooms.includes(inspected))renderRoom(inspected);else $<HTMLDialogElement>('roomInfo').close();}}
 function changed(text:string){refreshManagement();world?.draw();stats();if(save())message(text);}
 function supplyMeter(value:number,max:number){const bar=document.createElement('progress');bar.className='supply-meter';bar.max=Math.max(1,max);bar.value=Math.min(max,value);bar.setAttribute('aria-label','Keterisian stok');return bar;}
 function ownLiveDay(){return economy.liveDay;}
@@ -1337,6 +1337,12 @@ function showVisitorRoom(r:Room){if(!visitor)return;const x=visitRoom(visitor,r)
 $('visitorRoomClose').onclick=()=>$<HTMLDialogElement>('visitorRoomDialog').close();
 function showRoom(r:Room){if(visitor)return;inspected=r;renderRoom(r);$<HTMLDialogElement>('roomInfo').showModal();}
 $('buildGuide').onclick=()=>openGuide('build');$('manageGuide').onclick=()=>openGuide('utilities');$('marketGuide').onclick=()=>openGuide('economy');
+let updateManagerRoster:ReturnType<typeof mountManagerCatalog>|undefined;
+function managerCatalogState(){
+ const view=onlineView(),active=onlineMode()&&view?.me?.status==='active'&&!blocked&&!economy.bankrupt;
+ return {roster:management.managers,global:economy.global,enabled:active&&view?.progressionVersion===1,
+  unavailable:active?'Bursa Manajer menunggu pembaruan server':'Perlu gedung online aktif'};
+}
 function openManagement(tab?:GameIcon|'managers'){
  const dialog=$<HTMLDialogElement>('manage');
  const operations=tab!==undefined&&tab!=='managers';
@@ -1350,7 +1356,13 @@ function openManagement(tab?:GameIcon|'managers'){
  $('manageOperations').setAttribute('aria-pressed',String(operations));
  $('manageManagers').setAttribute('aria-pressed',String(managers));
  resourceFeedback('');
- if(managers){if(!catalog.childElementCount)mountManagerCatalog(catalog);}
+ if(managers){
+  if(!updateManagerRoster)updateManagerRoster=mountManagerCatalog(catalog,{
+   mode:'manage',state:managerCatalogState,submit:remote,
+   openMarket:()=>{dialog.close();openEconomy('globalMarket');},
+  });
+  else updateManagerRoster();
+ }
  else if(operations)renderManagement(tab);
  if(!dialog.open)dialog.showModal();
 }
@@ -1413,9 +1425,9 @@ function updateEconomyHud(){
  $('debtStat').textContent=economy.bankrupt?'Bangkrut':`Defisit · ${Math.max(0,Math.ceil((INSOLVENCY-(now-(economy.negativeSince??now)))/3600000))} jam tersisa`;
 }
 function appendRoomEconomy(root:HTMLElement,r:Room){const t=roomType(r.type)!;const q=priceBounds(t,setting(management,r).level);const d=economy.report?.rooms[roomKey(r)];roomAdvice(root,t,snapshot.rooms.get(roomKey(r)),d,economy);if(t.kind==='business'&&!profile(t).office){root.append(action('Lihat persaingan kategori ini',()=>{selectMarketGroup(profile(t).group);$<HTMLDialogElement>('roomInfo').close();openEconomy('competition');}));}root.append(el('h3','Ekonomi ruangan'),row('Jam operasional',`${String(profile(t).start).padStart(2,'0')}.00 – ${String((profile(t).start+profile(t).hours)%24).padStart(2,'0')}.00 (${profile(t).hours} jam)`),row('Profil operasional',t.kind==='housing'?'Sewa hunian':profile(t).label),row('Pekerja dasar',String(t.kind==='housing'?0:profile(t).staff*t.width)));const pr=profile(t);if(t.kind==='housing'){root.append(row('Kapasitas hunian bintang 1',String(pr.housing)),row('Komposisi awal (dasar/menengah/premium)',housingMix(t).join(' / ')+' %'));}else{root.append(row('Kapasitas nominal sebelum penyesuaian',String(pr.capacity*t.width)),row('Harga dasar layanan',`${ownCurrency().code} ${fmt(pr.price)}`),row('Biaya tetap dasar/hari',`${ownCurrency().code} ${fmt(pr.fixed*t.width)}`),row('Biaya variabel',`${Math.round(pr.variable*100)}% pendapatan`),row('Listrik / air dasar',`${pr.power*t.width} / ${pr.water*t.width}`));}if(d){root.append(row(t.kind==='housing'?'Penghuni / kapasitas':'Transaksi / kapasitas efektif',t.kind==='housing'?`${d.occupants} / ${d.capacity}`:`${d.sold} / ${d.capacity}`),row('Pekerja / lowongan',`${d.staff} / ${d.jobs}`),row('Produktivitas',`${d.productivity}%`),row('Pendapatan hari terakhir',`${ownCurrency().code} ${fmt(d.revenue)}`),row('Biaya langsung hari terakhir',`${ownCurrency().code} ${fmt(d.expense)}`));}else root.append(el('p','Belum ada laporan hari virtual untuk ruangan ini.','manage-note'));const wrap=el('div',undefined,'price-form');const input=document.createElement('input');input.type='number';input.min=String(q.min);input.max=String(q.max);input.step='1';input.value=String(price(economy,management,r));input.setAttribute('aria-label','Harga dalam '+ownCurrency().code);input.disabled=blocked||economy.bankrupt;wrap.append(el('label',`${t.kind==='housing'?'Sewa per penghuni / hari':'Harga per transaksi'} · ${q.min}–${q.max} ${ownCurrency().code}`),input,action('Simpan harga',()=>{const val=Number(input.value);tick();if(!b.rooms.includes(r))return;if(onlineMode()){void remote({action:'price',x:r.x,f:r.f,type:r.type,value:val});return;}const result=setPrice(economy,management,r,val,ownCurrency());if(result.ok)changed('Harga diperbarui untuk periode selanjutnya.');else message(result.reason,true);}));root.append(wrap);const history=economy.roomHistory?.[roomKey(r)]??[];if(history.length){root.append(el('h3','Riwayat 7 hari virtual'),el('p','Margin langsung; belum termasuk utilitas bersama dan pajak.','manage-note'));for(const h of [...history].reverse())root.append(row(`Hari ${h.day} · ${h.sold} transaksi`,`${h.revenue-h.expense>=0?'+':''}${fmt(h.revenue-h.expense)} ${ownCurrency().code}`));}}
-type EconomyPage='market'|'competition'|'finance'|'wallet'|'exchange'|'topUp';
+type EconomyPage='market'|'competition'|'globalMarket'|'finance'|'wallet'|'exchange'|'topUp';
 const economyTitles:Record<EconomyPage,string>={
- market:'Pasar',competition:'Persaingan usaha',finance:'Keuangan',
+ market:'Pasar',competition:'Persaingan usaha',globalMarket:'Pasar Global',finance:'Keuangan',
  wallet:'Dompet',exchange:'Bursa mata uang',topUp:'Top Up Premium',
 };
 const economyDialog=$<HTMLDialogElement>('economyDialog');
@@ -1424,6 +1436,7 @@ let topUpParent:'wallet'|'exchange'='wallet';
 let topUpPackage:number|undefined;
 let exchangeDraft:{amount?:string;direction?:string;comparison?:ComparisonDraft}={};
 let updateExchange:ReturnType<typeof renderCurrencyExchange>|undefined;
+let updateManagerMarket:ReturnType<typeof mountManagerCatalog>|undefined;
 const economyScroll:Partial<Record<EconomyPage,number>>={};
 
 function openEconomy(page:EconomyPage,restore?:string){
@@ -1481,6 +1494,7 @@ function renderEconomy(force=false){
  const focused=document.activeElement instanceof HTMLElement&&root.contains(document.activeElement)?document.activeElement:null;
  if(!force&&samePage&&root.dataset.currency===currency&&focused?.matches('input, select, textarea'))return;
  if(!force&&samePage&&economyPage==='topUp')return;
+ if(!force&&samePage&&economyPage==='globalMarket'&&updateManagerMarket){updateManagerMarket();return;}
  const exchangeInput=root.querySelector<HTMLInputElement>('.exchange-form input');
  if(exchangeInput){
   const comparison=root.querySelector<HTMLFormElement>('.currency-comparison-form');
@@ -1504,6 +1518,7 @@ function renderEconomy(force=false){
  root.dataset.currency=currency;
  document.querySelectorAll<HTMLButtonElement>('[data-economy]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.economy===activeTab)));
  updateExchange=undefined;
+ updateManagerMarket=undefined;
  if(economyPage==='finance'){
   renderFinance(root,economy);
   return;
@@ -1511,6 +1526,10 @@ function renderEconomy(force=false){
  root.replaceChildren();
  if(economyPage==='topUp'){
   renderTopUp(root,footer,topUpPackage);
+  return;
+ }
+ if(economyPage==='globalMarket'){
+  updateManagerMarket=mountManagerCatalog(root,{mode:'market',state:managerCatalogState,submit:remote});
   return;
  }
  if(economyPage==='wallet'){

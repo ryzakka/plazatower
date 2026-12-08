@@ -1,4 +1,5 @@
-import {FACILITY_CATALOG_GROUPS} from './facility-catalog-category';
+import type {RoomType} from './catalog';
+import {FACILITY_CATALOG_GROUPS,facilityCatalogPlacement} from './facility-catalog-category';
 import {FACILITY_CATEGORIES} from './facility-category';
 import type {PlayerIdentity} from './player-identity';
 
@@ -13,9 +14,13 @@ type RoomCategory=keyof typeof FACILITY_CATALOG_GROUPS;
 type ManagerTarget=
  |{category:RoomCategory;group?:string;section?:string}
  |{system:'warehouse'|'maintenance'};
+type ManagerAutomation='restock'|'repair';
+type ManagerStat='arrivals'|'sales'|'relaxation'|'clean'|'security'|'recycling';
 type ManagerEffect=
- |{kind:'automation';label:string;trigger:string}
- |{kind:'boost';percent:number;metric:string};
+ |{kind:'automation';action:ManagerAutomation;label:string;trigger:string}
+ |{kind:'boost';stat:ManagerStat;percent:number;metric:string};
+
+export interface ManagerRoster{hired:string[];active?:string}
 
 export interface ManagerCandidate{
  id:string;
@@ -29,66 +34,66 @@ export interface ManagerCandidate{
  condition:string;
 }
 
-// Proposed catalog values, ready to balance before recruitment is enabled.
+// Recruitment prices and modifiers are read by both the server and the catalog.
 export const MANAGER_CATALOG:readonly ManagerCandidate[]=[
  {
   id:'sari-purnama',name:'Sari Purnama',specialty:'Koordinator Persediaan',field:'automation',
   portrait:{avatarId:'arsitek-pr',avatarBackgroundId:'05'},costG:18,target:{system:'warehouse'},
-  effect:{kind:'automation',label:'Pemesanan ulang otomatis',trigger:'Stok komoditas di gudang mencapai nol.'},
+  effect:{kind:'automation',action:'restock',label:'Pemesanan ulang otomatis',trigger:'Stok komoditas di gudang mencapai nol.'},
   condition:'Memesan ke pemasok virtual lewat loading dock. Pesanan memakai saldo Lokal dan mengikuti kapasitas gudang, ketersediaan pemasok, serta jadwal pengiriman.',
  },
  {
   id:'ardi-pratama',name:'Ardi Pratama',specialty:'Koordinator Perawatan',field:'automation',
   portrait:{avatarId:'arsitek-lk',avatarBackgroundId:'08'},costG:16,target:{system:'maintenance'},
-  effect:{kind:'automation',label:'Perbaikan otomatis',trigger:'Kondisi unit mencapai 30% atau lebih rendah.'},
+  effect:{kind:'automation',action:'repair',label:'Perbaikan otomatis',trigger:'Kondisi unit mencapai 30% atau lebih rendah.'},
   condition:'Mendahulukan unit dengan kondisi terendah. Perbaikan memakai saldo Lokal dan teknisi yang tersedia.',
  },
  {
   id:'maya-larasati',name:'Maya Larasati',specialty:'Manajer Hunian',field:'units',
   portrait:{avatarId:'dokter-pr',avatarBackgroundId:'06'},costG:14,target:{category:'housing'},
-  effect:{kind:'boost',percent:8,metric:'laju masuk penghuni'},
+  effect:{kind:'boost',stat:'arrivals',percent:8,metric:'laju masuk penghuni'},
   condition:'Berlaku untuk unit hunian aktif yang masih punya tempat kosong. Kedatangan mengikuti permintaan dan daya tarik gedung.',
  },
  {
   id:'dimas-mahendra',name:'Dimas Mahendra',specialty:'Manajer Restoran Cepat Saji',field:'units',
   portrait:{avatarId:'koki-lk',avatarBackgroundId:'01'},costG:15,target:{category:'business',group:'food',section:'fast-food'},
-  effect:{kind:'boost',percent:12,metric:'kapasitas transaksi harian'},
+  effect:{kind:'boost',stat:'sales',percent:12,metric:'kapasitas transaksi harian'},
   condition:'Berlaku untuk restoran cepat saji yang beroperasi. Penjualan mengikuti permintaan, persediaan, dan kesiapan petugas.',
  },
  {
   id:'nadia-kusuma',name:'Nadia Kusuma',specialty:'Manajer Arkade',field:'units',
   portrait:{avatarId:'koki-pr',avatarBackgroundId:'10'},costG:13,target:{category:'business',group:'leisure',section:'arcade'},
-  effect:{kind:'boost',percent:10,metric:'kapasitas transaksi harian'},
+  effect:{kind:'boost',stat:'sales',percent:10,metric:'kapasitas transaksi harian'},
   condition:'Berlaku untuk arena arkade dan permainan berbayar dalam subkategori ini saat fasilitas aktif.',
  },
  {
   id:'bagus-pranata',name:'Bagus Pranata',specialty:'Manajer Elektronik',field:'units',
   portrait:{avatarId:'profesor-lk',avatarBackgroundId:'09'},costG:12,target:{category:'business',group:'tech',section:'electronics'},
-  effect:{kind:'boost',percent:8,metric:'kapasitas transaksi harian'},
+  effect:{kind:'boost',stat:'sales',percent:8,metric:'kapasitas transaksi harian'},
   condition:'Berlaku untuk toko komputer dan elektronik aktif yang siap melayani pelanggan.',
  },
  {
   id:'rina-anggraini',name:'Rina Anggraini',specialty:'Manajer Relaksasi Alam',field:'units',
   portrait:{avatarId:'profesor-pr',avatarBackgroundId:'03'},costG:12,target:{category:'relaxation',group:'nature'},
-  effect:{kind:'boost',percent:10,metric:'bonus kenyamanan'},
+  effect:{kind:'boost',stat:'relaxation',percent:10,metric:'bonus kenyamanan'},
   condition:'Berlaku untuk taman, tanaman, dan fitur air aktif. Dampak mengikuti jangkauan setiap fasilitas.',
  },
  {
   id:'anton-rahayu',name:'Anton Rahayu',specialty:'Koordinator Kebersihan',field:'services',
   portrait:{avatarId:'dokter-lk',avatarBackgroundId:'02'},costG:10,target:{category:'operations',group:'building-services',section:'cleaning'},
-  effect:{kind:'boost',percent:15,metric:'kapasitas layanan kebersihan'},
+  effect:{kind:'boost',stat:'clean',percent:15,metric:'kapasitas layanan kebersihan'},
   condition:'Tim yang sedang bertugas menangani lebih banyak kebutuhan kebersihan dalam waktu yang sama.',
  },
  {
   id:'niko-santoso',name:'Niko Santoso',specialty:'Koordinator Keamanan',field:'services',
   portrait:{avatarId:'polisi-lk',avatarBackgroundId:'04'},costG:11,target:{category:'operations',group:'building-services',section:'security'},
-  effect:{kind:'boost',percent:12,metric:'kapasitas layanan keamanan'},
+  effect:{kind:'boost',stat:'security',percent:12,metric:'kapasitas layanan keamanan'},
   condition:'Berlaku untuk tim keamanan aktif di gedung. Cakupan mengikuti penempatan petugas.',
  },
  {
   id:'intan-wibowo',name:'Intan Wibowo',specialty:'Koordinator Daur Ulang',field:'services',
   portrait:{avatarId:'polisi-pr',avatarBackgroundId:'07'},costG:14,target:{category:'operations',group:'waste',section:'recycling'},
-  effect:{kind:'boost',percent:20,metric:'kapasitas pemrosesan sampah harian'},
+  effect:{kind:'boost',stat:'recycling',percent:20,metric:'kapasitas pemrosesan sampah harian'},
   condition:'Pusat daur ulang yang beroperasi dapat memproses lebih banyak sampah yang tersedia.',
  },
 ];
@@ -109,4 +114,25 @@ export function managerTargetPath(target:ManagerTarget):string[]{
 
 export function managerEffectLabel(effect:ManagerEffect){
  return effect.kind==='automation'?effect.label:`+${effect.percent}% ${effect.metric}`;
+}
+
+const candidatesById=new Map(MANAGER_CATALOG.map(candidate=>[candidate.id,candidate]));
+export const managerCandidate=(id:string)=>candidatesById.get(id);
+
+function assignedManager(roster:ManagerRoster|undefined){
+ return roster?.active&&roster.hired.includes(roster.active)?managerCandidate(roster.active):undefined;
+}
+
+export function managerAutomation(roster:ManagerRoster|undefined,action:ManagerAutomation){
+ const effect=assignedManager(roster)?.effect;
+ return effect?.kind==='automation'&&effect.action===action;
+}
+
+export function managerMultiplier(roster:ManagerRoster|undefined,stat:ManagerStat,room:RoomType){
+ const manager=assignedManager(roster);
+ if(!manager||manager.effect.kind!=='boost'||manager.effect.stat!==stat||'system' in manager.target)return 1;
+ const {category,group,section}=facilityCatalogPlacement(room);
+ const target=manager.target;
+ if(target.category!==category||target.group&&target.group!==group?.id||target.section&&target.section!==section?.id)return 1;
+ return 1+manager.effect.percent/100;
 }
