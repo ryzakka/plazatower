@@ -1,0 +1,21 @@
+#app #serviceDialog #serviceTabs:not([hidden]) {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.25rem}
+#app #serviceDialog #serviceTabs button {min-width:0;min-height:44px;padding-inline:.2rem}
+#app #serviceDialog[data-page=neighbors] #serviceBody {padding-top:.35rem}
+#app .neighbor-district {display:flex;align-items:center;gap:.6rem;padding:.5rem .7rem;border:1px solid #ba996e;border-radius:.5rem;background:#e8d7b0}
+#app .neighbor-district > img {width:48px;height:48px;object-fit:contain;flex:none}
+#app .neighbor-district h3 {margin:0 0 .2rem}
+#app .neighbor-district small {line-height:1.4}
+#app .neighbor-list-title {margin:.65rem 0 .4rem;font-size:1rem}
+#app .neighbor-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem;padding:0;margin:0;list-style:none}
+#app .neighbor-card {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.45rem;align-items:center;padding:.45rem;border:1px solid #c09f75;border-radius:.55rem;background:#fff2d3}
+#app .neighbor-profile {display:flex;align-items:center;gap:.45rem;min-width:0;min-height:50px;padding:.15rem;background:transparent;color:#4a3341;box-shadow:none;border:1px solid transparent;text-align:left;white-space:normal}
+#app .neighbor-profile:hover {border-color:#ba996e;background:#f2dfbc}
+#app .neighbor-profile .player-avatar {width:42px;height:42px;flex:none}
+#app .neighbor-identity {display:grid;gap:.16rem;font-size:.86rem;overflow-wrap:anywhere}
+#app .neighbor-identity small {font-size:.71rem;color:#624c43}
+#app .neighbor-identity .neighbor-blocked {color:#933a2e;font-weight:700}
+#app .neighbor-visit {min-height:44px;white-space:nowrap}
+#app .district-transfer {display:grid;gap:.6rem;max-width:32rem;margin-inline:auto}
+#app .district-transfer label {display:grid;gap:.25rem}
+#app .district-transfer :is(select,input,button) {min-height:44px;width:100%;min-width:0}
+@media (max-width:690px){#app .neighbor-grid {grid-template-columns:minmax(0,1fr)}}

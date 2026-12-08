@@ -17,10 +17,12 @@ function targetLabel(option:Target){
  return option.x===undefined?floorName(option.floor):`${option.label} · ${floorName(option.floor)} · blok ${option.x+1}`;
 }
 
-export function mountBuildingEffectShop(root:HTMLElement,state:()=>View,submit:(op:Record<string,unknown>)=>Promise<boolean>,openSupplier:()=>void){
+export function mountBuildingEffectShop(root:HTMLElement,state:()=>View,submit:(op:Record<string,unknown>)=>Promise<boolean>,openSupplier:()=>void,openShop?:()=>void){
  const balance=shopNode('p',undefined,'effects-shop-balance');
  const grid=shopNode('div',undefined,'store-grid');
- root.append(balance,grid);
+ const empty=shopNode('p','Belum ada item pakai tersimpan.','manage-note');
+ if(openShop)root.append(grid,empty,shopButton('Buka Toko Efek Gedung',openShop));
+ else root.append(balance,grid);
  let pending=false,signature='',updateDetail:(()=>void)|undefined;
 
  function showEffect(id:BuildingEffectId,trigger:HTMLElement){
@@ -44,13 +46,14 @@ export function mountBuildingEffectShop(root:HTMLElement,state:()=>View,submit:(
   }
   const buy=shopButton('',()=>void run({action:'buyBuildingEffect',id,expectedCost:effect.price},`${effect.name} masuk inventaris.`));
   buy.dataset.effectBuy=id;
-  const use=shopButton(id==='truck'?'Buka Katalog Pemasok':id==='repair'?'Percepat perbaikan':'Jadwalkan',()=>{
-   if(id==='truck'){detail.close();openSupplier();return;}
+  const use=shopButton(id==='truck'?'Buka Katalog Pemasok':openShop?'Gunakan':id==='repair'?'Percepat perbaikan':'Jadwalkan',()=>{
+   if(id==='truck'){detail.close(false);openSupplier();return;}
    void run({action:'activateBuildingEffect',id,target:needsTarget?target.value:undefined},
     id==='repair'?'Waktu perbaikan dipangkas.':`${effect.name} dijadwalkan.`);
   });
   use.dataset.effectUse=id;
-  detail.actions.append(buy,use);
+  if(!openShop)detail.actions.append(buy);
+  detail.actions.append(use);
   let previousOptions='';
   function update(){
    const latest=state(),quantity=effectStock(latest.effects,id);
@@ -92,7 +95,7 @@ export function mountBuildingEffectShop(root:HTMLElement,state:()=>View,submit:(
 
  const cards=(Object.keys(BUILDING_EFFECTS) as BuildingEffectId[]).map(id=>{
   const effect=BUILDING_EFFECTS[id];
-  const tile=shopTile({id:'effect-'+id,name:effect.name,art:effect.icon,price:price(effect.price)});
+  const tile=shopTile({id:'effect-'+id,name:effect.name,art:effect.icon,price:openShop?undefined:price(effect.price)});
   tile.root.dataset.effect=id;
   tile.trigger.onclick=()=>showEffect(id,tile.trigger);
   grid.append(tile.root);
@@ -102,15 +105,22 @@ export function mountBuildingEffectShop(root:HTMLElement,state:()=>View,submit:(
   const latest=state(),next=JSON.stringify(latest);
   if(!force&&signature===next)return;
   signature=next;
-  setMoneyText(balance,`Saldo ${price(latest.balance)}`);
+  if(!openShop)setMoneyText(balance,`Saldo ${price(latest.balance)}`);
   for(const {id,effect,tile} of cards){
    const quantity=effectStock(latest.effects,id);
    const campaign=latest.effects?.campaigns[id as CampaignEffect];
-   const mark=campaign&&campaign.fromDay+EFFECT_DAYS>latest.day
+   const scheduled=campaign&&campaign.fromDay+EFFECT_DAYS>latest.day;
+   const mark=scheduled
     ?(campaign.fromDay>latest.day?'Terjadwal':'Aktif')
     :quantity?`×${format(quantity)}`:undefined;
-   tile.setPrice(price(effect.price));tile.setMark(mark);
+   if(openShop){
+    tile.root.hidden=!mark;
+    tile.setPrice(scheduled?`${format(quantity)} tersimpan`:undefined);
+   }
+   else tile.setPrice(price(effect.price));
+   tile.setMark(mark);
   }
+  empty.hidden=cards.some(({tile})=>!tile.root.hidden);
   updateDetail?.();
  }
  refresh();

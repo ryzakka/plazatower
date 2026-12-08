@@ -32,7 +32,8 @@ function profileButton(label:string,activate:()=>void){
  return button;
 }
 
-function openProfile(value:unknown,name:string,stats:string,self:boolean,save?:(profile:PlayerIdentity)=>Promise<boolean>){
+type ProfileAction={label:string;run:()=>void;secondary?:boolean};
+function openProfile(value:unknown,name:string,stats:string,self:boolean,save?:(profile:PlayerIdentity)=>Promise<boolean>,actions?:ProfileAction[]){
  if(document.getElementById('playerProfileDialog'))return;
  const opener=document.activeElement instanceof HTMLElement?document.activeElement:null;
  const dialog=document.createElement('dialog');
@@ -73,6 +74,15 @@ function openProfile(value:unknown,name:string,stats:string,self:boolean,save?:(
  dialog.append(header,body);
  const preview=(current:PlayerIdentity)=>portrait.replaceChildren(avatar(current,'large'));
  preview(profile);
+ if(actions?.length){
+  const footer=document.createElement('footer');
+  for(const action of actions){
+   const control=profileButton(action.label,()=>{dialog.close();action.run();});
+   if(action.secondary)control.className='secondary';
+   footer.append(control);
+  }
+  dialog.append(footer);
+ }
 
  if(save){
   let draft={...profile};
@@ -202,6 +212,6 @@ export function showOwnProfile(value:unknown,name:string,stats:string,save?:(pro
  openProfile(value,name,stats,true,save);
 }
 
-export function showPublicProfile(value:unknown,name:string,stats:string){
- openProfile(value,name,stats,false);
+export function showPublicProfile(value:unknown,name:string,stats:string,actions?:ProfileAction[]){
+ openProfile(value,name,stats,false,undefined,actions);
 }

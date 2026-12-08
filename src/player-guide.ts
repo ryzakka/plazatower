@@ -40,7 +40,7 @@ export const GUIDE_TOPICS = {
   steps:[
    'Stok awal toko hanya tersedia sekali. Setelah habis, toko hanya dapat menjual jika masih ada barang yang cocok di rak atau gudang aktif.',
    'Aktifkan loading dock di L1 dan minimal satu gudang. Pilih Pesan stok di rincian toko atau restoran untuk membuka Katalog Pemasok dengan barang yang cocok. Periksa jumlah, biaya, dan slot di keranjang. Satu truk reguler mengangkut hingga 20 unit.',
-   'Pantau perkiraan tiba dan isi truk di rincian loading dock atau lewat Pantau kiriman di katalog. Jika loading dock atau gudang berhenti beroperasi, atau gudang penuh, truk menunggu bongkar. Setelah diterima, stok gudang bisa dipakai oleh semua toko yang cocok.',
+   'Pantau perkiraan tiba dan isi truk di Inventaris → Stok → Kiriman atau langsung dari rincian loading dock. Jika loading dock atau gudang berhenti beroperasi, atau gudang penuh, truk menunggu bongkar. Setelah diterima, stok gudang bisa dipakai oleh semua toko yang cocok.',
   ],
  },
  waste: {

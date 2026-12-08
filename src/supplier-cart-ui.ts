@@ -11,7 +11,7 @@ import './supplier-cart-ui.css';
 
 const fmt=(value:number)=>value.toLocaleString('id-ID');
 const money=(value:number)=>`${ownCurrency().code} ${fmt(value)}`;
-const searchKey=(value:string)=>value.toLocaleLowerCase('id-ID').normalize('NFD').replace(/\p{M}/gu,'').replaceAll('œ','oe');
+export const stockSearchKey=(value:string)=>value.toLocaleLowerCase('id-ID').normalize('NFD').replace(/\p{M}/gu,'').replaceAll('œ','oe');
 export type SupplierDraft={
  items:Map<string,number>;
  search:string;
@@ -191,10 +191,10 @@ export function renderSupplierCart(root:HTMLElement,{products,shops,stock,incomi
   search.placeholder=showDishes?'Cari hidangan':'Cari barang';
   const target=room?.type??(!showDishes?filter.value:'');
   const accepted=target?new Set(merchandise(target)?.products.map(item=>item.id)):undefined;
-  const query=searchKey(draft.search.trim());
+  const query=stockSearchKey(draft.search.trim());
   for(const product of products){
    const dish=restaurantDish(product.id);
-   if(Boolean(dish)!==showDishes||(accepted&&!accepted.has(product.id))||!searchKey(product.label).includes(query))continue;
+   if(Boolean(dish)!==showDishes||(accepted&&!accepted.has(product.id))||!stockSearchKey(product.label).includes(query))continue;
    if(dish&&(!room&&country.value&&dish.country!==country.value||category.value&&dish.category!==category.value))continue;
    const tile=shopTile({id:'stock-'+product.id,name:product.label,art:inventoryItemIcon(product.id),
     price:money(product.price)+(dish?' / porsi':''),tone:'stock'});
