@@ -1,6 +1,7 @@
 import {ownCurrency,setMoneyText} from './currency-ui';
 import {buildingEffects,gameIcon,gameImage,type GameIcon} from './building-ui';
 import {openGuide} from './player-guide';
+import {inventoryItemIcon} from './inventory-item-icons';
 import {accessCells,floorName,key as cellKey,type Building,type Room} from './building';
 import {roomType} from './catalog';
 import {facility,facilityUnits} from './facilities';
@@ -41,9 +42,9 @@ function element<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string,class
  if(className)el.className=className;
  return el;
 }
-function line(label:string,value:string){
+function line(label:string|HTMLElement,value:string){
  const el=element('div',undefined,'info-row');
- el.append(element('span',label),element('strong',value));
+ el.append(typeof label==='string'?element('span',label):label,element('strong',value));
  return el;
 }
 function button(text:string,fn:()=>unknown,disabled=false){
@@ -226,6 +227,19 @@ function productLabel(sku:string){
   ??(sku.startsWith('legacy_')?`Pasokan lama · ${GOODS_LABEL[sku.slice(7) as Commodity]??sku}`:sku.replaceAll('_',' '));
 }
 
+function stockIcon(sku:string){
+ const image=gameImage(inventoryItemIcon(sku),'stock-item-icon');
+ image.loading='lazy';
+ image.width=image.height=32;
+ return image;
+}
+
+function stockName(sku:string,label:HTMLElement=element('span',productLabel(sku))){
+ const identity=element('span',undefined,'stock-item-name');
+ identity.append(stockIcon(sku),label);
+ return identity;
+}
+
 function openDiscard(warehouse:Room,sku:string,label:string,count:number,dispatch:NonNullable<View['dispatch']>){
  const dialog=element('dialog',undefined,'manage-dialog inventory-discard');
  const heading=element('h2',`Buang ${label}`);
@@ -376,7 +390,7 @@ function drawCombinedInventory(warehouses:InventoryWarehouse[],c:Controls){
   name.append(element('strong',productLabel(sku)));
   const summaryText=total>active?`${fmt(active)} di gudang aktif · ${fmt(total-active)} di gudang nonaktif`:`${locations.length} gudang aktif`;
   name.append(element('small',summaryText,total>active?'inventory-inactive':undefined));
-  summary.append(name,element('strong',`${fmt(total)} unit`));item.append(summary);
+  summary.append(stockName(sku,name),element('strong',`${fmt(total)} unit`));item.append(summary);
   const list=element('ul',undefined,'inventory-locations');
   for(const {warehouse:w,count} of locations){
    const row=element('li');
@@ -404,7 +418,7 @@ function warehouseInventory(warehouse:Room,c:View,warehouses=inventoryWarehouses
  const list=element('ul',undefined,'inventory-items');
  for(const [sku,count] of items){
   const item=element('li');
-  item.append(element('span',productLabel(sku)),element('strong',`${fmt(count)} unit`));
+  item.append(stockName(sku),element('strong',`${fmt(count)} unit`));
   if(c.dispatch)item.append(inventoryActions(c,w,sku,count,canMove));
   list.append(item);
  }
@@ -453,7 +467,7 @@ function appendStockNeeds(body:HTMLElement,c:Controls){
   const review=element('details',undefined,'resource-card-controls resource-order-review');
   review.dataset.disclosure='bulk-review';
   review.append(element('summary','Pesan semua'),line('Pengiriman',`${plan.trucks} truk · ${fmt(plan.units)} unit`));
-  for(const item of plan.cargo)review.append(line(productLabel(item.sku),`${fmt(item.quantity)} unit`));
+  for(const item of plan.cargo)review.append(line(stockName(item.sku),`${fmt(item.quantity)} unit`));
   review.append(line('Total',`${ownCurrency().code} ${fmt(plan.cost)}`));
   if(plan.remaining)review.append(element('p',`${fmt(plan.remaining)} unit masih dibutuhkan. Pesanan ini memakai slot, ruang gudang, dan saldo yang tersedia.`,'manage-note'));
   const confirm=button('Konfirmasi pesanan',async()=>{
@@ -530,8 +544,10 @@ function appendStock(body:HTMLElement,rooms:Room[],c:Controls,refresh:()=>void){
    select.append(option);
   }
   if(orderSku&&products.some(p=>p.id===orderSku))select.value=orderSku;
-  select.onchange=()=>{orderSku=select.value;update();};
-  itemLabel.append(select);
+  const selectedItem=element('span',undefined,'stock-item-picker');
+  const preview=stockIcon(select.value);
+  selectedItem.append(preview,select);
+  itemLabel.append(selectedItem);
   const quantityLabel=element('label','Jumlah unit');
   const quantity=element('input');
   quantity.setAttribute('aria-label','Jumlah unit');
@@ -548,6 +564,11 @@ function appendStock(body:HTMLElement,rooms:Room[],c:Controls,refresh:()=>void){
    const trucks=Math.ceil(Number(quantity.value)/TRUCK_CAPACITY);
    setMoneyText(quote,`${trucks} truk · ${ownCurrency().code} ${fmt(cost)}`);
    submit.disabled=!limit||cost>c.balance||!quantity.validity.valid||!quantity.value;
+  };
+  select.onchange=()=>{
+   orderSku=select.value;
+   preview.src=import.meta.env.BASE_URL+'assets/'+inventoryItemIcon(select.value);
+   update();
   };
   quantity.oninput=update;
   update();
@@ -571,7 +592,7 @@ function appendStock(body:HTMLElement,rooms:Room[],c:Controls,refresh:()=>void){
    const card=element('div',undefined,'resource-room resource-shipment');
    const time=Math.max(0,Math.ceil((order.arrives-Date.now())/1000));
    card.append(line(`Truk #${order.id}`,`${fmt(shipmentQuantity(order))} unit tersisa`));
-   for(const item of shipmentCargo(order))if(item.quantity)card.append(line(productLabel(item.sku),`${fmt(item.quantity)} unit`));
+   for(const item of shipmentCargo(order))if(item.quantity)card.append(line(stockName(item.sku),`${fmt(item.quantity)} unit`));
    card.append(
     element('p',time?`Tiba dalam ${time} detik`:'Menunggu bongkar','resource-state is-inactive'),
     button('Batalkan pesanan',()=>c.dispatch({action:'cancelStock',id:order.id})));
@@ -647,7 +668,7 @@ export function renderManagedStock(root:HTMLElement,r:Room,c:View){
   const count=element('span',`${fmt(item.available)} di gudang aktif`);
   if(item.unavailable)count.append(element('small',`${fmt(item.unavailable)} di gudang nonaktif`));
   if(item.incoming)count.append(element('small',`${fmt(item.incoming)} dipesan`));
-  row.append(element('strong',productLabel(item.sku)),count);
+  row.append(stockName(item.sku,element('strong',productLabel(item.sku))),count);
   list.append(row);
  }
  block.append(element('p','Barang yang cocok · setiap jenis bisa mengisi rak. Cadangan gudang dipakai bersama toko yang cocok.','manage-note'),list);
