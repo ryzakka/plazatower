@@ -4,22 +4,28 @@ import {gameImage} from './building-ui';
 import {roomType} from './catalog';
 import {ownCurrency,setMoneyText} from './currency-ui';
 import {inventoryItemIcon} from './inventory-item-icons';
+import {CUISINE_LABELS,DISH_CATEGORIES,restaurantDish} from './restaurant-menu';
 import {merchandise,quoteStockCart,type Product,type StockCartItem} from './resources';
 import './supplier-cart-ui.css';
 
 const fmt=(value:number)=>value.toLocaleString('id-ID');
 const money=(value:number)=>`${ownCurrency().code} ${fmt(value)}`;
+const searchKey=(value:string)=>value.toLocaleLowerCase('id-ID').normalize('NFD').replace(/\p{M}/gu,'').replaceAll('œ','oe');
 export type SupplierDraft={
  items:Map<string,number>;
  search:string;
  filter:string;
+ section:'general'|'dishes';
+ country:string;
+ category:string;
  open:boolean;
  pending:boolean;
  message:string;
  useExtra:boolean;
 };
 export const newSupplierDraft=():SupplierDraft=>({
- items:new Map(),search:'',filter:'',open:matchMedia('(min-width:850px)').matches,pending:false,message:'',useExtra:false,
+ items:new Map(),search:'',filter:'',section:'general',country:'',category:'',open:matchMedia('(min-width:850px)').matches,
+ pending:false,message:'',useExtra:false,
 });
 type Options={
  products:Product[];
@@ -60,11 +66,33 @@ export function renderSupplierCart(root:HTMLElement,{products,shops,stock,draft,
  const filter=el('select');
  filter.dataset.focusKey='supplier-filter';filter.setAttribute('aria-label','Saring berdasarkan toko');
  filter.add(new Option('Semua toko',''));
- for(const id of shops)filter.add(new Option(roomType(id)!.name,id));
- filter.value=shops.includes(draft.filter)?draft.filter:'';
- filters.append(search,filter);
+ for(const id of shops.filter(id=>!merchandise(id)?.dishMenu))filter.add(new Option(roomType(id)!.name,id));
+ filter.value=[...filter.options].some(option=>option.value===draft.filter)?draft.filter:'';
+ const country=el('select');
+ country.dataset.focusKey='supplier-country';country.setAttribute('aria-label','Negara hidangan');
+ country.add(new Option('Semua negara',''));
+ const stockedCountries=new Set(products.flatMap(product=>{const dish=restaurantDish(product.id);return dish?[dish.country]:[];}));
+ for(const id of stockedCountries)country.add(new Option(CUISINE_LABELS[id],id));
+ country.value=[...country.options].some(option=>option.value===draft.country)?draft.country:'';
+ const category=el('select');
+ category.dataset.focusKey='supplier-category';category.setAttribute('aria-label','Kategori hidangan');
+ category.add(new Option('Semua kategori',''));
+ for(const [id,label] of Object.entries(DISH_CATEGORIES))category.add(new Option(label,id));
+ category.value=draft.category;
+ const sections=el('nav',undefined,'supplier-sections');
+ sections.setAttribute('aria-label','Jenis barang pemasok');
+ const seller=control('Stok Umum',()=>showSection('general'));
+ const dishes=control('Hidangan Restoran',()=>showSection('dishes'));
+ seller.dataset.focusKey='supplier-general';dishes.dataset.focusKey='supplier-dishes';
+ const portionNote=el('p','Satu porsi memakai satu slot barang di truk dan gudang.','manage-note supplier-portion-note');
+ function showSection(section:SupplierDraft['section']){
+  draft.section=section;
+  drawCatalog();
+ }
+ sections.append(seller,dishes);
+ filters.append(search,filter,country,category);
  const grid=el('div',undefined,'supplier-grid store-grid');
- catalog.append(filters,grid);
+ catalog.append(sections,filters,portionNote,grid);
 
  const cart=el('details',undefined,'supplier-cart');
  cart.open=draft.open;cart.ontoggle=()=>{draft.open=cart.open;};
@@ -95,10 +123,12 @@ export function renderSupplierCart(root:HTMLElement,{products,shops,stock,draft,
  };
 
  function showProduct(product:Product,trigger:HTMLButtonElement){
+  const dish=restaurantDish(product.id),unit=dish?'porsi':'unit';
   const detail=openStoreDetail(trigger,{name:product.label,art:inventoryItemIcon(product.id),tone:'stock'});
   const facts=el('dl');
   const price=el('dd');setMoneyText(price,money(product.price));
-  facts.append(el('dt','Harga per unit'),price,el('dt','Gudang aktif'),el('dd',`${fmt(stock.get(product.id)??0)} unit`));
+  facts.append(el('dt',`Harga per ${unit}`),price,el('dt','Gudang aktif'),el('dd',`${fmt(stock.get(product.id)??0)} ${unit}`));
+  if(dish)facts.append(el('dt','Menu'),el('dd',`${CUISINE_LABELS[dish.country]} · ${DISH_CATEGORIES[dish.category]}`));
   const compatible=shops.filter(id=>merchandise(id)?.products.some(item=>item.id===product.id));
   const amount=el('input');amount.type='number';amount.min='1';amount.step='1';amount.value='1';amount.inputMode='numeric';
   amount.setAttribute('aria-label',`Jumlah ${product.label}`);
@@ -120,11 +150,21 @@ export function renderSupplierCart(root:HTMLElement,{products,shops,stock,draft,
 
  function drawCatalog(){
   cards.clear();quickButtons.length=0;grid.replaceChildren();
-  const accepted=filter.value?new Set(merchandise(filter.value)?.products.map(item=>item.id)):undefined;
-  const query=draft.search.trim().toLocaleLowerCase('id-ID');
+  const showDishes=draft.section==='dishes';
+  seller.setAttribute('aria-pressed',String(!showDishes));
+  dishes.setAttribute('aria-pressed',String(showDishes));
+  filter.hidden=showDishes;
+  country.hidden=category.hidden=portionNote.hidden=!showDishes;
+  filters.classList.toggle('supplier-dish-filters',showDishes);
+  search.placeholder=showDishes?'Cari hidangan':'Cari barang';
+  const accepted=!showDishes&&filter.value?new Set(merchandise(filter.value)?.products.map(item=>item.id)):undefined;
+  const query=searchKey(draft.search.trim());
   for(const product of products){
-   if((accepted&&!accepted.has(product.id))||!product.label.toLocaleLowerCase('id-ID').includes(query))continue;
-   const tile=shopTile({id:'stock-'+product.id,name:product.label,art:inventoryItemIcon(product.id),price:money(product.price),tone:'stock'});
+   const dish=restaurantDish(product.id);
+   if(Boolean(dish)!==showDishes||(accepted&&!accepted.has(product.id))||!searchKey(product.label).includes(query))continue;
+   if(dish&&(country.value&&dish.country!==country.value||category.value&&dish.category!==category.value))continue;
+   const tile=shopTile({id:'stock-'+product.id,name:product.label,art:inventoryItemIcon(product.id),
+    price:money(product.price)+(dish?' / porsi':''),tone:'stock'});
    tile.root.dataset.sku=product.id;
    tile.trigger.dataset.focusKey='supplier-product:'+product.id;
    tile.trigger.onclick=()=>showProduct(product,tile.trigger);
@@ -135,7 +175,9 @@ export function renderSupplierCart(root:HTMLElement,{products,shops,stock,draft,
    tile.root.append(quick);grid.append(tile.root);
    cards.set(product.id,tile);quickButtons.push(quick);
   }
-  if(!quickButtons.length)grid.append(el('p','Barang tidak ditemukan.','manage-note'));
+  if(!quickButtons.length)grid.append(el('p',showDishes&&!stockedCountries.size
+   ?'Bangun restoran Indonesia, Jepang, Prancis, atau Tiongkok untuk memesan hidangannya.'
+   :showDishes?'Hidangan tidak ditemukan.':'Barang tidak ditemukan.','manage-note'));
   updateBadges();
  }
  function updateBadges(){
@@ -197,5 +239,7 @@ export function renderSupplierCart(root:HTMLElement,{products,shops,stock,draft,
  }
  search.oninput=()=>{draft.search=search.value;drawCatalog();};
  filter.onchange=()=>{draft.filter=filter.value;drawCatalog();};
+ country.onchange=()=>{draft.country=country.value;drawCatalog();};
+ category.onchange=()=>{draft.category=category.value;drawCatalog();};
  drawCatalog();drawCart();
 }

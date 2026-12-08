@@ -362,7 +362,7 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number):
    const q=researchQuote(p,'room:'+unit.id,w.districts[p.district]);
    return !!q&&!q.blueprint?.legendary&&p.researchJob?.id!=='room:'+unit.id;
   });
-  const rewards=drawPack(op.size,stockedProducts(g.building).map(product=>product.id),available);
+  const rewards=drawPack(op.size,stockedProducts(g.building,'pack').map(product=>product.id),available);
   const market=p.packMarket??={nextId:1,packs:[]};
   market.packs.push({id:market.nextId++,purchaseId:op.purchaseId,size:op.size,rewards});
   e.global-=offer.price;

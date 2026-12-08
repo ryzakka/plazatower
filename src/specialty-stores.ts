@@ -21,7 +21,7 @@ const byBrand=new Map(LICENSED_STORES.map(store=>[store.id,store]));
 export const licensedStore=(id:string)=>byBrand.get(id);
 export const licensedStoreIds=(line:BrandLine)=>LICENSED_STORES.filter(store=>store.line===line).map(store=>store.id);
 
-const cuisines=[['indonesia','Indonesia'],['jepang','Jepang'],['prancis','Prancis'],['thailand','Thailand']] as const;
+const cuisines=[['indonesia','Indonesia'],['jepang','Jepang'],['prancis','Prancis'],['thailand','Thailand'],['tiongkok','Tiongkok']] as const;
 export const NATIONAL_RESTAURANTS=cuisines.flatMap(([country,label])=>
  ([2,4] as const).map(width=>{
   const size=width===2?'kecil':'besar';

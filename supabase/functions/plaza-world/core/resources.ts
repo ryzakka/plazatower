@@ -4,6 +4,8 @@ import {accessCells,key as cellKey,MAX_FLOOR,MIN_FLOOR,type Building,type Result
 import {roomType} from './catalog.ts';
 import {facility,facilityUnits} from './facilities.ts';
 import {roomProfile} from './room-profile.ts';
+import {restaurantDish,restaurantMenu} from './restaurant-menu.ts';
+import {nationalRestaurant} from './specialty-stores.ts';
 import {dailyStock,stockCommodity,warehouseCapacity,type Commodity,type Inventory} from './supply-chain.ts';
 import type {Game} from './construction.ts';
 import type {Management,RoomStatus} from './management.ts';
@@ -59,7 +61,7 @@ export const conditionOf=(state:Resources,r:Room)=>canRepair(r)?state.condition[
 export const autoRepairOn=(state:Resources,r:Room)=>canRepair(r)&&state.autoRepair?.[resourceKey(r)]===true;
 export const patrolOf=(state:Resources,r:Room)=>state.patrols[resourceKey(r)]??{from:r.f,to:r.f};
 export type Product={id:string;label:string;price:number};
-type Merchandise={commodity:Commodity;products:Product[]};
+type Merchandise={commodity:Commodity;products:Product[];dishMenu?:true};
 const fruit:Product[]=[{id:'apel',label:'Apel',price:4},{id:'pisang',label:'Pisang',price:3}];
 const games:Product[]=[{id:'pengontrol',label:'Stik pengontrol',price:14},{id:'gim',label:'Gim',price:12}];
 const phones:Product[]=[{id:'ponsel',label:'Ponsel',price:26},{id:'komponen_ponsel',label:'Komponen ponsel',price:10}];
@@ -84,6 +86,9 @@ export function merchandise(type:string):Merchandise|undefined {
  const profile=roomProfile(t);
  const commodity=stockCommodity(t.id,profile.key,profile.group);
  if(!commodity||profile.office)return;
+ const restaurant=nationalRestaurant(type);
+ const menu=restaurant&&restaurantMenu(restaurant.country);
+ if(menu)return {commodity,products:menu,dishMenu:true};
  const products=type.includes('buah')?fruit
   :/(?:kios|toko)_gim$/.test(type)?games
   :/(?:kios|toko)_ponsel$/.test(type)?phones
@@ -96,11 +101,14 @@ const catalogProducts=new Map(
   {id:'aksesori_ponsel',label:'Aksesori ponsel'}].map(product=>[product.id,product.label]),
 );
 export function stockedProductName(sku:string){
- return catalogProducts.get(sku)??merchandise(sku)?.products.find(product=>product.id===sku)?.label;
+ return restaurantDish(sku)?.label??catalogProducts.get(sku)??merchandise(sku)?.products.find(product=>product.id===sku)?.label;
 }
-export function stockedProducts(b:Building){
+export function stockedProducts(b:Building,source:'supplier'|'pack'='supplier'){
  const products=new Map<string,Product>();
- for(const r of b.rooms)for(const item of merchandise(r.type)?.products??[])products.set(item.id,item);
+ for(const r of b.rooms){
+  const stock=merchandise(r.type);
+  for(const item of source==='pack'&&stock?.dishMenu?ingredients:stock?.products??[])products.set(item.id,item);
+ }
  return [...products.values()];
 }
 function originalStock(r:Room){
@@ -185,7 +193,9 @@ export function inventoryCount(state:Resources,storage:Storage){
  return storage.reduce((n,w)=>n+total(state.inventory[w.key]??{}),0);
 }
 function compatibleSkus(goods:Merchandise){
- return [...goods.products.map(product=>product.id),`legacy_${goods.commodity}`];
+ const legacy=`legacy_${goods.commodity}`;
+ const products=goods.products.map(product=>product.id);
+ return goods.dishMenu?[legacy,...ingredients.map(item=>item.id),...products]:[...products,legacy];
 }
 export function availableGoods(state:Resources,storage:Storage,type:string){
  const goods=merchandise(type);
@@ -209,7 +219,7 @@ export function shopStockDetail(b:Building,m:Management,s:ResourceSnapshot,r:Roo
  const starter=starterLeft(m,r),shelf=state.shelf[resourceKey(r)]??0;
  const available=items.reduce((n,item)=>n+item.available,0);
  const target=originalStock(r);
- return {items,starter,shelf,available,target,shortage:Math.max(0,target-starter-shelf-available),activeWarehouses:storage.length,
+ return {items,starter,shelf,available,target,dishMenu:goods.dishMenu,shortage:Math.max(0,target-starter-shelf-available),activeWarehouses:storage.length,
   incompatible:inventoryCount(state,storage)-available};
 }
 export function reserveLeft(m:Management,storage:Storage,r:Room){
@@ -279,12 +289,12 @@ export function stockOrderPlan(b:Building,m:Management,s:ResourceSnapshot,balanc
  const requests=new Map<string,Cargo>();
  const needs:{room:Room;sku:string;target:number;incoming:number;missing:number}[]=[];
  for(const r of empty){
-  const {products}=merchandise(r.type)!;
+  const goods=merchandise(r.type)!,{products}=goods;
   const target=originalStock(r);
   let missing=target;
-  for(const product of products){
-   const covered=Math.min(missing,inbound[product.id]??0);
-   inbound[product.id]=(inbound[product.id]??0)-covered;
+  for(const sku of goods.dishMenu?compatibleSkus(goods):products.map(product=>product.id)){
+   const covered=Math.min(missing,inbound[sku]??0);
+   inbound[sku]=(inbound[sku]??0)-covered;
    missing-=covered;
   }
   const product=products[0];
@@ -329,12 +339,14 @@ function dispatchCargo(state:Resources,cargo:readonly Cargo[],now:number,extra=0
  }
 }
 function withdraw(state:Resources,storage:Storage,r:Room,wanted:number){
+ if(!wanted)return 0;
  const goods=merchandise(r.type)!;
+ const skus=compatibleSkus(goods);
  let left=wanted;
  for(const w of storage){
   const stock=state.inventory[w.key];
   if(!stock)continue;
-  for(const id of compatibleSkus(goods)){
+  for(const id of skus){
    const count=Math.min(left,stock[id]??0);
    if(count){stock[id]-=count;left-=count;}
    if(!left)break;
@@ -344,6 +356,8 @@ function withdraw(state:Resources,storage:Storage,r:Room,wanted:number){
  return wanted-left;
 }
 function refillShelf(m:Management,storage:Storage,r:Room){
+ // Named portions stay in the warehouse by SKU until they are served.
+ if(merchandise(r.type)?.dishMenu)return false;
  const state=m.resources!, key=resourceKey(r);
  if(starterLeft(m,r)||(state.shelf[key]??0)>0)return false;
  const loaded=withdraw(state,storage,r,Math.min(10,originalStock(r)));
@@ -358,6 +372,14 @@ export function sellFromStock(m:Management,storage:Storage,r:Room,wanted:number)
  const starter=Math.min(wanted,opening);
  state.starter[key]=opening-starter;
  let left=wanted-starter;
+ if(merchandise(r.type)?.dishMenu){
+  const shelf=state.shelf[key]??0;
+  const fromShelf=Math.min(left,shelf);
+  if(fromShelf)state.shelf[key]=shelf-fromShelf;
+  const fromWarehouse=withdraw(state,storage,r,left-fromShelf);
+  if(fromWarehouse)state.refills[key]=(state.refills[key]??0)+fromWarehouse;
+  return {sold:starter+fromShelf+fromWarehouse,refill:fromShelf+fromWarehouse};
+ }
  while(left){
   refillShelf(m,storage,r);
   const fromShelf=Math.min(left,state.shelf[key]??0);
