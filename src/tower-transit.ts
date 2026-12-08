@@ -20,7 +20,9 @@ const billboardSkin=(count:number)=>count>1?billboardSkins.wide:billboardSkins.s
 export function billboardLeft(b:Building,cell:number,owner:boolean,count:number){
  const wing=b.rooms.filter(transitWingRoom).map(r=>r.x);
  const left=owner?LEFT_TRANSIT_EDGE:Math.min(0,...wing);
- return left*cell-(left<0?STREET_WING_OFFSET:0)-10-billboardSkin(count).width;
+ // The locked terminal price stays readable at low zoom and can extend beyond its plot.
+ const gap=owner&&!wing.includes(LEFT_TRANSIT_EDGE)?106:10;
+ return left*cell-(left<0?STREET_WING_OFFSET:0)-gap-billboardSkin(count).width;
 }
 type Mode=keyof typeof streetFleet;
 type RoadTrip=ReturnType<typeof roadTrip>;
