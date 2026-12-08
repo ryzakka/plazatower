@@ -1,3 +1,4 @@
+import {BRAND_AD_SHARE,operatingPartnership,recordBrandSales} from './brand-licenses';
 import {managerMultiplier} from './manager-catalog';
 import {recordDailyFinance,type DayLedger} from './finance';
 import {BASE_EXCHANGE_RATE,LOCAL_CURRENCY,formatCurrency,indexedExchangeRate,isLegacyRate,normalizeExchangeRate,validExchangeRate,type Currency} from './currency';
@@ -151,12 +152,27 @@ export function settleDistrict(members:DistrictMember[],at:number,policy:Settlem
   if(!arrivals)continue;
   const maximum=Math.floor(baseBudget[0]);
   const shops=businesses.filter(a=>a.c===c&&!a.p.office&&a.cost<=maximum&&a.d.sold<a.d.capacity);
-  allocate(shops,arrivals,a=>a.d.capacity-a.d.sold,
-   a=>(a.d.capacity-a.d.sold)*a.s.qualityFactor*priceBounds(a.t,a.s.level).base/a.cost,(a,n)=>{
-    a.d.sold+=n;a.d.externalSales=n;a.d.revenue+=n*a.cost;
-    const group=market[a.p.group],line=c.participation[a.p.group];
-    group.demand+=n;group.sold+=n;group.spent+=n*a.cost;line.sold+=n;
-   });
+  type Shop=typeof shops[number];
+  const capacity=(shop:Shop)=>shop.d.capacity-shop.d.sold;
+  const weight=(shop:Shop)=>capacity(shop)*shop.s.qualityFactor*priceBounds(shop.t,shop.s.level).base/shop.cost;
+  const allocations=new Map<Shop,number>();
+  const assigned=(shop:Shop)=>allocations.get(shop)??0;
+  allocate(shops,arrivals,capacity,weight,(shop,n)=>allocations.set(shop,assigned(shop)+n));
+  const promoted=shops.filter(shop=>operatingPartnership(c.m.brandLicenses,shop.r,operatingAt));
+  if(promoted.length){
+   const advertised=new Set(promoted);
+   const regular=shops.filter(shop=>!advertised.has(shop));
+   const budget=Math.min(Math.floor(arrivals*BRAND_AD_SHARE),sum(regular.map(assigned)));
+   const redirected=allocate(promoted,budget,shop=>capacity(shop)-assigned(shop),weight,
+    (shop,n)=>allocations.set(shop,assigned(shop)+n));
+   allocate(regular,redirected,assigned,assigned,(shop,n)=>allocations.set(shop,assigned(shop)-n));
+  }
+  for(const [shop,n] of allocations){
+   if(!n)continue;
+   shop.d.sold+=n;shop.d.externalSales=n;shop.d.revenue+=n*shop.cost;
+   const group=market[shop.p.group],line=c.participation[shop.p.group];
+   group.demand+=n;group.sold+=n;group.spent+=n*shop.cost;line.sold+=n;
+  }
  }
  for(const {r,t,s,d,c,cost} of businesses){
  const manual=managed.get(c), store=manual?.stores[roomKey(r)];
@@ -169,6 +185,7 @@ export function settleDistrict(members:DistrictMember[],at:number,policy:Settlem
   store.serviceLimitReached=store.target>0&&store.sold>=store.target;
   manual!.issued+=result.refill;
  }
+ if(!capture&&d.sold)recordBrandSales(c.m.brandLicenses,r,operatingAt,d.sold);
  const pr=profile(t),factor=1-.03*c.economyLevel;
  const fixed=t.width*pr.fixed*s.operatingFactor;
  const variable=(d.revenue-(store?.used??0)*cost)*pr.variable*(1-(goodsFamily(pr.key)?c.st.facilities.discount:0));
@@ -276,6 +293,7 @@ function advanceLiveSalesThrough(p:DistrictMember,now:number,allow:boolean,deliv
  const stockLeft=()=>managed&&quota?(room?starterLeft(p.management,room)+reserveLeft(p.management,storage,room):0):quota?Math.max(0,quota.direct-s.sold)+Math.min(Math.max(0,quota.reserved-quota.used),available(quota.commodity)):Infinity;
  const book=(due:number,external=false)=>{let count=Math.min(due,stockLeft());if(quota&&managed&&room){const refill=sellFromStock(p.management,storage,room,count).refill;quota.used+=refill;day.supply!.issued+=refill;}
  else if(quota){let refill=Math.max(0,count-Math.max(0,quota.direct-s.sold));for(const [wk,v] of Object.entries(e.inventory??{})){if(!keys.has(wk)||!active.get(wk)?.active)continue;const n=Math.min(refill,v[quota.commodity]??0);if(!n)continue;v[quota.commodity]=(v[quota.commodity]??0)-n;refill-=n;quota.used+=n;const w=day.supply!.warehouses[wk];if(w){w.issued+=n;w.stock=structuredClone(v);}day.supply!.issued+=n;if(!refill)break;}}
+ if(count&&room)recordBrandSales(p.management.brandLicenses,room,now,count);
  s.sold+=count;if(external)s.externalSold=(s.externalSold??0)+count;const amount=count*s.unit;p.game.local+=amount;day.credited+=amount;return count;};
  if(s.queue){const seconds=Math.ceil((day.at-day.start)/1000),through=Math.floor((now-day.start)/1000);const open=(second:number)=>{const hour=second/seconds*24;return ((hour-s.start+24)%24)<s.hours;};
  // Small deterministic arrival batches make rushes visible, but do not invent extra demand.

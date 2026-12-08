@@ -1,30 +1,73 @@
 import {licensedStore} from './specialty-stores.ts';
+import type {Room} from './building.ts';
 import type {Game} from './construction.ts';
 
 export const BRAND_CONTRACT_DAYS=7;
+export const BRAND_BUILD_HOURS=48;
+export const BRAND_DEPOSIT_G=2;
+export const BRAND_MISSED_BUILD_G=1;
+export const BRAND_AD_SHARE=.25;
 const contractLength=BRAND_CONTRACT_DAYS*86_400_000;
-export type BrandLicensePeriod={startsAt:number;endsAt:number};
+export type PartnershipTerms={deposit:number;support:number;bonus:number;target:number};
+export type Partnership={terms:PartnershipTerms;buildBy:number;openedAt?:number;outlet?:string;sold:number};
+export type BrandLicensePeriod={startsAt:number;endsAt:number;partnership?:Partnership};
 export type BrandLicensePeriods=Partial<Record<string,BrandLicensePeriod>>;
-export type BrandContract=BrandLicensePeriod&{room:string;district:number;owner:string;joinedAt?:number};
-export type BrandLicenseView={room:string;status:'available'|'yours'|'taken'|'lineTaken';endsAt?:number};
+export type BrandContract={startsAt:number;endsAt:number;room:string;district:number;owner:string;joinedAt?:number};
+export type PartnershipOutcome={endedAt:number;kind:'missedBuild'|'partial'|'met';sold:number;target:number;refund:number;bonus:number};
+export type BrandLicenseView={
+ room:string;status:'available'|'yours'|'taken'|'lineTaken';endsAt?:number;
+ terms?:PartnershipTerms;partnership?:Partnership;outcome?:PartnershipOutcome;
+};
 
 interface LicenseOwner{id:string;district:number;joinedAt?:number}
-function isHolder(contract:BrandContract,owner:LicenseOwner){
+export function isBrandHolder(contract:BrandContract,owner:LicenseOwner){
  return contract.owner===owner.id&&contract.joinedAt===owner.joinedAt;
 }
 
 export function licenseView(contracts:readonly BrandContract[],owner:LicenseOwner,room:string,now:number):BrandLicenseView{
  const active=contracts.filter(contract=>contract.district===owner.district&&contract.endsAt>now);
  const occupied=active.find(contract=>contract.room===room);
- if(occupied)return {room,status:isHolder(occupied,owner)?'yours':'taken',endsAt:occupied.endsAt};
+ if(occupied)return {room,status:isBrandHolder(occupied,owner)?'yours':'taken',endsAt:occupied.endsAt};
  const line=licensedStore(room)?.line;
- const sameLine=active.find(contract=>isHolder(contract,owner)&&licensedStore(contract.room)?.line===line);
+ const sameLine=active.find(contract=>isBrandHolder(contract,owner)&&licensedStore(contract.room)?.line===line);
  if(sameLine)return {room,status:'lineTaken',endsAt:sameLine.endsAt};
  return {room,status:'available'};
 }
 
-export function createBrandContract(owner:LicenseOwner,room:string,now:number):BrandContract{
- return {room,district:owner.district,owner:owner.id,joinedAt:owner.joinedAt,startsAt:now,endsAt:now+contractLength};
+export function partnershipTerms(material:number,capacity:number,demand:number,hasOutlet:boolean):PartnershipTerms{
+ const target=Math.min(300,Math.max(60,Math.round(capacity*.9+8*Math.sqrt(demand))));
+ return {deposit:BRAND_DEPOSIT_G,support:hasOutlet?0:Math.floor(material*.25),bonus:Math.floor(material*.15),target};
+}
+
+export function samePartnershipTerms(value:unknown,terms:PartnershipTerms){
+ if(!value||typeof value!=='object')return false;
+ const quote=value as Partial<PartnershipTerms>;
+ return quote.deposit===terms.deposit&&quote.support===terms.support&&quote.bonus===terms.bonus&&quote.target===terms.target;
+}
+
+export function createBrandPartnership(owner:LicenseOwner,room:string,now:number,terms:PartnershipTerms){
+ const buildBy=now+BRAND_BUILD_HOURS*3_600_000;
+ const period:BrandLicensePeriod={startsAt:now,endsAt:buildBy,partnership:{terms,buildBy,sold:0}};
+ const contract:BrandContract={room,district:owner.district,owner:owner.id,joinedAt:owner.joinedAt,startsAt:now,endsAt:buildBy};
+ return {contract,period};
+}
+
+const outletKey=(room:Room)=>`${room.f}:${room.x}:${room.type}`;
+export function openBrandOutlet(contract:BrandContract,period:BrandLicensePeriod,room:Room,at:number){
+ const partnership=period.partnership;
+ if(!partnership||partnership.openedAt!==undefined||at<period.startsAt||at>partnership.buildBy)return false;
+ partnership.openedAt=at;
+ partnership.outlet=outletKey(room);
+ period.endsAt=contract.endsAt=at+contractLength;
+ return true;
+}
+
+export function partnershipOutcome(period:BrandLicensePeriod,endedAt=period.endsAt):PartnershipOutcome|undefined{
+ const p=period.partnership;
+ if(!p)return;
+ const {target,deposit,bonus}=p.terms;
+ if(p.openedAt===undefined)return {endedAt,kind:'missedBuild',sold:0,target,refund:Math.max(0,deposit-BRAND_MISSED_BUILD_G),bonus:0};
+ return {endedAt,kind:p.sold>=target?'met':'partial',sold:p.sold,target,refund:deposit,bonus:Math.floor(bonus*Math.min(1,p.sold/target))};
 }
 
 export function hasBrandLicense(periods:BrandLicensePeriods|undefined,room:string,at:number){
@@ -32,9 +75,35 @@ export function hasBrandLicense(periods:BrandLicensePeriods|undefined,room:strin
  return !!period&&period.startsAt<=at&&at<period.endsAt;
 }
 
+export function operatingPartnership(periods:BrandLicensePeriods|undefined,room:Room,at:number){
+ const partnership=periods?.[room.type]?.partnership;
+ if(partnership&&partnership.openedAt!==undefined&&partnership.openedAt<=at
+  &&partnership.outlet===outletKey(room)&&hasBrandLicense(periods,room.type,at))return partnership;
+}
+
+export function brandCanOperate(periods:BrandLicensePeriods|undefined,room:Room,at:number){
+ return periods?.[room.type]?.partnership?!!operatingPartnership(periods,room,at):hasBrandLicense(periods,room.type,at);
+}
+
+export function brandAds(rooms:readonly Room[],periods:BrandLicensePeriods|undefined,at:number,active:(room:Room)=>boolean){
+ return rooms.filter(room=>active(room)&&operatingPartnership(periods,room,at)).map(room=>room.type);
+}
+
+export function recordBrandSales(periods:BrandLicensePeriods|undefined,room:Room,at:number,sales:number){
+ const partnership=operatingPartnership(periods,room,at);
+ if(partnership)partnership.sold+=sales;
+}
+
+export function brandMaterialSupport(periods:BrandLicensePeriods|undefined,room:string,material:number,at:number){
+ const partnership=periods?.[room]?.partnership;
+ return partnership&&partnership.openedAt===undefined&&hasBrandLicense(periods,room,at)
+  ?Math.min(material,partnership.terms.support):0;
+}
+
 export function brandBuildProblem(game:Game,periods:BrandLicensePeriods|undefined,room:string,at:number){
  if(!licensedStore(room))return;
  if(!hasBrandLicense(periods,room,at))return 'Kontrak jenama aktif diperlukan.';
- if(game.building.rooms.some(r=>r.type===room)||game.jobs.some(job=>job.target.kind==='room'&&job.target.type===room))
+ if(periods?.[room]?.partnership?.openedAt!==undefined||game.building.rooms.some(r=>r.type===room)
+  ||game.jobs.some(job=>job.target.kind==='room'&&job.target.type===room))
   return 'Satu kontrak mencakup satu gerai, termasuk yang sedang dibangun.';
 }

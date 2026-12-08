@@ -18,7 +18,7 @@ import {canRepair,conditionOf,crewCapacity,isPlant,REPAIR_WARNING,repairOf,repai
 import {automaticRepairAction,maintenanceStatus,operatorAction,repairAction,renderResources,renderManagedStock,selectStockPage} from './resources-ui';
 import {mountManagerCatalog} from './manager-catalog-ui';
 import {mountBrandLicenses} from './brand-license-ui';
-import {brandBuildProblem} from './brand-licenses';
+import {brandAds,brandBuildProblem,brandMaterialSupport} from './brand-licenses';
 import {licensedStore,nationalRestaurant,type BrandLine} from './specialty-stores';
 import {initBuildResize} from './build-panel';
 import './resources.css';
@@ -259,7 +259,11 @@ function setInspection(value:Inspection){inspection=value;$<HTMLSelectElement>('
 $('inspectionMode').onchange=()=>{const v=$<HTMLSelectElement>('inspectionMode').value;if(INSPECTIONS.includes(v as Inspection)){if(v!=='none'){if(mode!=='view')setMode('view');setPanel(false);}setInspection(v as Inspection);closeViewTools();}};
 $('inspectionClose').onclick=()=>setInspection('none');
 const currentPolicy=()=>onlineMode()?(onlineView()?.economicPolicy??DEFAULT_POLICY):DEFAULT_POLICY;
-const quote=(t:Target,n:number)=>modelQuote(t,n,currentPolicy().constructionCost);
+const quote=(t:Target,n:number)=>{
+ const costs=modelQuote(t,n,currentPolicy().constructionCost);
+ const support=onlineMode()&&t.kind==='room'?brandMaterialSupport(management.brandLicenses,t.type,costs.material,Date.now()):0;
+ return {...costs,material:costs.material-support,cost:costs.cost-support,support};
+};
 function placementCheck(t:Target,workers:number):Result{if(blocked||economy.bankrupt)return {ok:false,reason:'Gedung tidak dapat membangun.'};if(!onlineMode()){if(t.kind==='room'&&(licensedStore(t.type)||nationalRestaurant(t.type)||t.type===EXCLUSIVE_UNIT_ID))return {ok:false,reason:'Unit ini memerlukan gedung online aktif.'};return checkStart(game,t,workers);}const roleCheck=checkTransportBuild(game,t);if(!roleCheck.ok)return roleCheck;const ov=onlineView(),member=ov?.me;if(!member||member.status!=='active')return {ok:false,reason:'Gedung online belum aktif.'};if(t.kind==='room'){const reason=brandBuildProblem(game,member.management.brandLicenses,t.type,Date.now());if(reason)return {ok:false,reason};if(!unlocked(member,t.type))return {ok:false,reason:t.type===EXCLUSIVE_UNIT_ID?'Unit ini diperoleh dari Pasar Paket.':'Ruangan belum diteliti.'};}if(!Number.isInteger(workers)||workers<1||workers>Math.min(16,maxWorkers(t)))return {ok:false,reason:'Jumlah pekerja tidak valid.'};const check=checkStart({...game,local:Number.MAX_SAFE_INTEGER,jobs:[]},t,Math.min(10,workers));if(!check.ok)return check;if(game.jobs.some(j=>targetsConflict(j.target,t)))return {ok:false,reason:'Blok telah dicadangkan.'};const q=quote(t,workers),local=Math.min(workers,ov.workers.available);if(game.local<q.material+local*localWorkerFee(currentPolicy().constructionCost)||economy.global<(workers-local)*3)return {ok:false,reason:'Saldo tidak mencukupi.'};return {ok:true};}
 
 function setPanel(open:boolean){
@@ -744,7 +748,7 @@ class Tower extends Phaser.Scene {
   this.events.once('shutdown',()=>parent.disconnect());
  }
  resumeView(){this.lastLandTap=undefined;this.drawLandGrid();this.clampCamera();this.lastSky=0;this.landscapeStamp='';this.lightingStamp=-1;}
- home(){const b=displayBuilding();const c=this.cameras.main;const narrow=c.width<700||c.height>c.width;const usable=narrow?c.width-12:Math.max(250,c.width-60);const left=visitor?Math.min(0,...b.rooms.filter(transitWingRoom).map(r=>r.x-STREET_WING_OFFSET/CELL)):LEFT_TRANSIT_EDGE-STREET_WING_OFFSET/CELL;const zoom=Phaser.Math.Clamp(usable/((b.land-left)*CELL+100),left<0?.18:.25,.8);c.setZoom(zoom);const shift=left*CELL/2;const rise=narrow?25/zoom:20/zoom;c.centerOn(b.land*CELL/2+shift,-CELL/2+rise);this.clampCamera();}
+ home(){const b=displayBuilding();const c=this.cameras.main;const narrow=c.width<700||c.height>c.width;const usable=narrow?c.width-12:Math.max(250,c.width-60);const left=visitor?Math.min(visitor.brandAds?.length?-1.6:0,...b.rooms.filter(transitWingRoom).map(r=>r.x-STREET_WING_OFFSET/CELL)):LEFT_TRANSIT_EDGE-STREET_WING_OFFSET/CELL;const zoom=Phaser.Math.Clamp(usable/((b.land-left)*CELL+100),left<0?.18:.25,.8);c.setZoom(zoom);const shift=left*CELL/2;const rise=narrow?25/zoom:20/zoom;c.centerOn(b.land*CELL/2+shift,-CELL/2+rise);this.clampCamera();}
  clampCamera(){const c=this.cameras.main;const centerX=c.scrollX+c.width/2,centerY=c.scrollY+c.height/2;const x=Phaser.Math.Clamp(centerX,CELL*(LEFT_TRANSIT_EDGE-2),MAX_LAND*CELL+CELL*2);const y=Phaser.Math.Clamp(centerY,yFor(MAX_FLOOR)-CELL*2,yFor(MIN_FLOOR)+CELL*3);c.centerOn(x,y);}
  zoomBy(factor:number,x?:number,y?:number,allowScale=true){const c=this.cameras.main;const px=x??c.width/2,py=y??c.height/2;const before={x:c.scrollX+c.width/2+(px-c.width/2)/c.zoom,y:c.scrollY+c.height/2+(py-c.height/2)/c.zoom};if(allowScale&&factor<1&&c.zoom<=.21){changeScale('district');return;}const z=Phaser.Math.Clamp(c.zoom*factor,.2,1.6); // Camera transforms use center origin; preserve anchor analytically.
   const targetX=before.x-(px-c.width/2)/z,targetY=before.y-(py-c.height/2)/z;c.setZoom(z);c.centerOn(targetX,targetY);this.clampCamera();}
@@ -777,7 +781,10 @@ if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;focusStructure=undefine
  draw(){if(!this.layer)return;const {b,management,snapshot,game,economy,focusRoom}=visualState();this.clearPreview();this.lockedTransitLabels=[];this.roleBadges=[];this.roomImages=[];this.buildVisuals=[];this.repairVisuals=[];this.liftImages.clear();this.overlay.removeAll(true);this.effects=[];const s=this.scenery;s.clear();s.fillStyle(0x8da868,1).fillRect(-10000,GROUND,20000,22);s.fillStyle(0x86786a,1).fillRect(-10000,22,20000,1500);s.fillStyle(0xc3ce96,1).fillRect(-10000,0,20000,7);s.fillStyle(0xbab19b,1).fillRect(-10000,8,20000,13);s.lineStyle(2,0x8e8a75,1).lineBetween(-10000,21,10000,21);for(let x=-2560;x<MAX_LAND*CELL+2560;x+=32){s.lineStyle(1,0x968e7c,.65).lineBetween(x,8,x,21);}s.fillStyle(0x687d55,1).fillRect(-10000,0,20000,3);s.lineStyle(3,0x677c62,1).lineBetween(0,0,b.land*CELL,0);s.fillStyle(0x534c4e,1).fillRect(-10000,22,20000,1500);for(let row=0;row<12;row++){const y=25+row*128;s.fillStyle(row%2===0?0x665a54:0x615651,1).fillRect(-10000,y,20000,127);s.fillStyle(0x79685b,.38).fillRect(-10000,y+2,20000,2);for(let x=-1024;x<MAX_LAND*CELL+1024;x+=160){const jitter=(Math.abs(Math.floor(x/160)*37+row*53)%47);s.fillStyle(0x9b8069,.22).fillRect(x+jitter,y+14+jitter%24,8+jitter%10,3);s.fillStyle(0x463f43,.25).fillRect(x+29,y+40,18,3);}}s.fillStyle(0x9a856e,1).fillRect(-10000,18,20000,6);s.fillStyle(0xd8c7a6,1).fillRect(-10000,5,20000,3);s.fillStyle(0x5e7354,1).fillRect(-10000,0,20000,2);this.drawLandGrid();this.layer.removeAll(true);this.front.removeAll(true);this.transportMotion=this.add.graphics();this.escalators=[];this.front.setVisible(transportVisible||(mode==='remove'&&removalTool==='layer'));this.selectedOutline.clear();
   const active=(r:Room)=>!economy.bankrupt&&snapshot.rooms.get(roomKey(r))?.active===true;
   const report=npcReport();
-  this.frontage.draw(b,active,!visitor,streetVisible(),!!report&&(report.population>0||Object.values(report.rooms).some(r=>r.staff>0)));
+  const ads=visitor?visitor.brandAds??[]:brandAds(b.rooms,management.brandLicenses,Date.now(),active);
+  const adLabel=ads.length?'Papan iklan: '+ads.map(id=>licensedStore(id)?.brand).join(', '):'';
+  if($('brandAdInfo').textContent!==adLabel)$('brandAdInfo').textContent=adLabel;
+  this.frontage.draw(b,active,!visitor,streetVisible(),!!report&&(report.population>0||Object.values(report.rooms).some(r=>r.staff>0)),ads);
   if(!visitor)for(const plot of TRANSIT_PLOTS){
    if(roomAt(b,plot.x,plot.f)||game.jobs.some(j=>j.target.x===plot.x&&j.target.f===plot.f))continue;
    const inset=streetFacilityInset(plot);
@@ -1005,6 +1012,7 @@ function showOrder(t:Target,workers:number,q:ReturnType<typeof quote>){const ov=
  $('orderDetail').replaceChildren(
   economyTile('money','Biaya total',ov?`${ownCurrency().code} ${fmt(expectedLocal)}${expectedGlobal?` + G ${fmt(expectedGlobal)}`:''}`:`${ownCurrency().code} ${fmt(q.cost)}`,
    `Material ${ownCurrency().code} ${fmt(q.material)} · pekerja lokal ${ownCurrency().code} ${fmt(ov?expectedLocal-q.material:q.labor)}`),
+  ...(q.support?[economyTile('money','Bantuan jenama',`${ownCurrency().code} ${fmt(q.support)}`,'Dipotong dari biaya material')]:[]),
   economyTile('operator','Pekerja',String(workers),ov?`${local} lokal · ${foreign} internasional`:'Ditugaskan hingga proyek selesai'),
   economyTile('truck','Estimasi waktu',`${duration} detik`)
  );
@@ -1591,7 +1599,7 @@ function renderEconomy(force=false){
    return {
     offers:view?.brandLicenses,
     district:member?(view?.districts.find(district=>district.id===member.district)?.name??districtName(member.district)):undefined,
-    built:brandedOutlets(),
+    built:brandedOutlets(),balance:economy.global,transit:b.rooms.some(room=>transitWingRoom(room)&&snapshot.rooms.get(roomKey(room))?.active),
     enabled:onlineMode()&&member?.status==='active'&&!blocked&&!economy.bankrupt,
    };
   },selectedLicenseLine,line=>{selectedLicenseLine=line;},remote,id=>{
