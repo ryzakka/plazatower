@@ -4,7 +4,7 @@ import './storefront-ui.css';
 
 export function shopNode<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string,cls?:string){
  const element=document.createElement(tag);
- if(text!==undefined)element.textContent=text;
+ if(text!==undefined)setMoneyText(element,text);
  if(cls)element.className=cls;
  return element;
 }

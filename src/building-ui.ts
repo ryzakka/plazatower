@@ -124,7 +124,28 @@ export function buildingEffects(t:RoomType,level=1,central=true,includeSupply=tr
 }
 
 export const utilityLabels:Record<Utility,string>={power:'Listrik',water:'Air',clean:'Kebersihan',security:'Keamanan'};
-export function utilityPreview(t:RoomType,level:number,central:boolean,all=false){
+const utilityLevels=['Ringan','Boros','Sangat boros'] as const;
+export function utilityLevelIcons(t:RoomType,central:boolean){
+ const demand=roomUtilityDemand(t,central,1,1);
+ const block=document.createElement('span');
+ block.className='build-utility-levels';
+ for(const kind of UTILITIES){
+  const units=demand[kind];
+  if(!units)continue;
+  const count=units<=2?1:units<=5?2:3;
+  const tier=utilityLevels[count-1];
+  const group=document.createElement('span');
+  group.className='build-utility-level';
+  group.dataset.utility=kind;
+  group.setAttribute('role','img');
+  group.setAttribute('aria-label',`${utilityLabels[kind]} · ${tier.toLowerCase()}`);
+  group.title=`${utilityLabels[kind]} · ${tier}`;
+  for(let i=0;i<count;i++)group.append(gameIcon(kind));
+  block.append(group);
+ }
+ return block;
+}
+export function utilityPreview(t:RoomType,level:number,central:boolean,all=false,showLabels=false){
  const demand=roomUtilityDemand(t,central,1,level);
  const provider=source(t,central);
  const entries=UTILITIES.filter(k=>demand[k]&&(all||k==='power'||k==='water'));
@@ -132,7 +153,7 @@ export function utilityPreview(t:RoomType,level:number,central:boolean,all=false
  const add=(k:Utility,value:string,label:string)=>{
   const chip=document.createElement('span');chip.className='utility-preview-chip';
   chip.title=label;chip.setAttribute('aria-label',label);
-  const text=document.createElement('strong');text.textContent=value;
+  const text=document.createElement('strong');text.textContent=showLabels?`${utilityLabels[k]} · ${value} unit`:value;
   chip.append(gameIcon(k),text);block.append(chip);
  };
  for(const k of entries)add(k,String(demand[k]),`${utilityLabels[k]} diperlukan saat beban penuh · ${demand[k]} unit`);

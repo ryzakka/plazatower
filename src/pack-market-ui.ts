@@ -61,7 +61,7 @@ export function mountPackMarket(root:HTMLElement,state:()=>State,submit:(op:Reco
   'Legendaris · 1 Cetak Biru Legendaris. Pada hadiah utama Paket Besar, peluangnya 70% Cetak Biru Legendaris dan 30% Kedai Tengah Malam.',
   'Stok mengikuti toko yang Anda miliki. Klaim setelah ada ruang di gudang aktif.',
   'Unit yang sudah dimiliki atau sedang diteliti diganti 5 Cetak Biru bidang yang sama.',
- ])contents.append(el('li',entry));
+ ]){const line=el('li');setMoneyText(line,entry);contents.append(line);}
  guide.append(contents);
  const collection=el('section',undefined,'pack-collection');
  const packList=el('div',undefined,'pack-list');
@@ -147,7 +147,9 @@ export function mountPackMarket(root:HTMLElement,state:()=>State,submit:(op:Reco
    text.append(el('small',PACK_RARITIES[reward.rarity]),name);
    if(reward.kind==='unit')text.append(el('small',reward.exclusive?'Unit eksklusif · tersedia di katalog bangun':'Riset unit terbuka'));
    if(reward.kind==='blueprint'&&reward.duplicateOf)text.append(el('small',`Pengganti ${roomType(reward.duplicateOf)?.name??reward.duplicateOf}`));
-   item.append(gameImage(asset,'pack-reward-icon'),text);
+   if(reward.kind==='unit'||reward.kind==='stock')item.append(gameImage(asset,'pack-reward-icon'));
+   else item.classList.add('pack-reward-amount');
+   item.append(text);
    if(reward.kind==='stock'){
     const claim=button(reward.claimed?'Sudah diklaim':'Klaim ke gudang',()=>void run({action:'claimPackStock',id:pack.id,index},'Stok masuk gudang.'));
     claim.dataset.packFocus=`claim:${pack.id}:${index}`;
@@ -171,7 +173,7 @@ export function mountPackMarket(root:HTMLElement,state:()=>State,submit:(op:Reco
   const current=state(),signature=JSON.stringify(current);
   if(!force&&lastSignature===signature)return;
   lastSignature=signature;
-  balance.textContent=current.packs===undefined?'Masuk ke gedung online untuk membeli paket.':`Saldo G ${current.balance.toLocaleString('id-ID')}`;
+  setMoneyText(balance,current.packs===undefined?'Masuk ke gedung online untuk membeli paket.':`Saldo G ${current.balance.toLocaleString('id-ID')}`);
   updateDetail?.();
   const focused=packList.querySelector<HTMLElement>(':focus')?.dataset.packFocus;
   const expanded=new Set([...packList.querySelectorAll<HTMLDetailsElement>('details[open]')].map(item=>item.dataset.pack));
