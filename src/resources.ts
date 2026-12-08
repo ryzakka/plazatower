@@ -218,6 +218,51 @@ export function orderSpace(state:Resources,storage:Storage){
  const free=storage.reduce((sum,w)=>sum+Math.max(0,w.capacity-total(state.inventory[w.key]??{})),0);
  return Math.max(0,free-state.orders.reduce((sum,truck)=>sum+shipmentQuantity(truck),0));
 }
+export type StockCartItem={sku:string;quantity:number};
+export function quoteStockCart(b:Building,m:Management,s:ResourceSnapshot,items:readonly StockCartItem[],balance:number){
+ const state=m.resources;
+ if(!state)return;
+ const products=new Map(stockedProducts(b).map(product=>[product.id,product]));
+ if(items.length>products.size)return;
+ const seen=new Set<string>(),cargo:Cargo[]=[];
+ for(const item of items){
+  const product=item&&products.get(item.sku);
+  if(!product||seen.has(item.sku)||!Number.isSafeInteger(item.quantity)||item.quantity<1)return;
+  seen.add(item.sku);
+  cargo.push({sku:item.sku,quantity:item.quantity,cost:product.price});
+ }
+ const {storage,docks}=resourceLayout(b,m,s);
+ const slots=Math.max(0,docks.length*TRUCKS_PER_DOCK-state.orders.length);
+ const free=orderSpace(state,storage);
+ const units=cargo.reduce((n,item)=>n+item.quantity,0),cost=cargoCost(cargo);
+ if(!Number.isSafeInteger(units)||!Number.isSafeInteger(cost))return;
+ const trucks=Math.ceil(units/TRUCK_CAPACITY);
+ const problem=trucks>slots?'Slot truk aktif belum cukup.'
+  :units>free?'Ruang gudang aktif belum cukup.'
+  :cost>balance?'Saldo Lokal belum cukup.':undefined;
+ return {cargo,units,cost,trucks,slots,free,problem};
+}
+
+function storeStock(state:Resources,storage:Storage,sku:string,units:number){
+ let left=units;
+ for(const warehouse of storage){
+  if(!left)break;
+  const stock=state.inventory[warehouse.key]??={};
+  const count=Math.min(left,Math.max(0,warehouse.capacity-total(stock)));
+  if(count){stock[sku]=(stock[sku]??0)+count;left-=count;}
+ }
+ return units-left;
+}
+
+export function stockPrize(g:Game,m:Management,s:ResourceSnapshot,sku:string,units:number):Result{
+ const state=m.resources;
+ if(!state)return invalid('Gudang belum tersedia.');
+ const {storage}=resourceLayout(g.building,m,s);
+ if(units>orderSpace(state,storage))return invalid('Sediakan ruang kosong di gudang aktif untuk hadiah ini.');
+ storeStock(state,storage,sku,units);
+ return {ok:true};
+}
+
 export function stockOrderPlan(b:Building,m:Management,s:ResourceSnapshot,balance:number,warehouseOnly=false){
  const state=m.resources!;
  const {storage,docks}=resourceLayout(b,m,s);
@@ -450,12 +495,8 @@ export function advanceResources(g:Game,m:Management,s:ResourceSnapshot,now:numb
   for(const order of state.orders){
    if(order.arrives>now)continue;
    for(const line of shipmentCargo(order)){
-    for(const w of storage){
-     if(!line.quantity)break;
-     const stock=state.inventory[w.key]??={};
-     const n=Math.min(line.quantity,Math.max(0,w.capacity-total(stock)));
-     if(n){stock[line.sku]=(stock[line.sku]??0)+n;line.quantity-=n;changed=true;}
-    }
+    const stored=storeStock(state,storage,line.sku,line.quantity);
+    if(stored){line.quantity-=stored;changed=true;}
    }
   }
   if(changed){
@@ -540,6 +581,14 @@ export function resourceCommand(g:Game,m:Management,s:ResourceSnapshot,op:Record
   if(g.local<cost)return invalid('Saldo tidak cukup.');
   g.local-=cost;
   dispatchCargo(state,[{sku:item.id,quantity:n,cost:item.price}],now);
+ }else if(op.action==='orderStockCart'){
+  if(!Array.isArray(op.items))return invalid('Periksa isi keranjang.');
+  const quote=quoteStockCart(b,m,s,op.items,g.local);
+  if(!quote?.units)return invalid('Pilih barang dan jumlah yang valid.');
+  if(quote.problem)return invalid(quote.problem);
+  if(quote.cost!==op.expectedCost)return invalid('Harga pesanan berubah. Periksa kembali keranjang.');
+  g.local-=quote.cost;
+  dispatchCargo(state,quote.cargo,now);
  }else if(op.action==='orderAllStock'){
   const plan=stockOrderPlan(b,m,s,g.local);
   if(!plan.units)return invalid('Belum ada stok habis yang dapat dipesan. Periksa pesanan berjalan, slot truk, gudang, dan saldo.');
@@ -562,4 +611,4 @@ export function resourceCommand(g:Game,m:Management,s:ResourceSnapshot,op:Record
  }else return invalid('Perintah sumber daya tidak dikenal.');
  return {ok:true};
 }
-export const RESOURCE_ACTIONS=['assignCrew','assignPatrol','orderStock','orderAllStock','moveStock','discardStock','cancelStock','haulWaste','sellRecycled','repairUnit','setAutoRepair'];
+export const RESOURCE_ACTIONS=['assignCrew','assignPatrol','orderStock','orderStockCart','orderAllStock','moveStock','discardStock','cancelStock','haulWaste','sellRecycled','repairUnit','setAutoRepair'];

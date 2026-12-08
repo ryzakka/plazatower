@@ -1,4 +1,4 @@
-import {LICENSED_STORES,NATIONAL_RESTAURANTS} from './specialty-stores';
+import {LICENSED_STORES,NATIONAL_RESTAURANTS,NIGHT_CAFE} from './specialty-stores';
 export interface RoomType { id: string; name: string; width: number; kind: 'business'|'housing'|'utility'|'entry'|'lift'|'stairs'|'escalator'|'relaxation'; asset: string; height?: 2; direction?: -1|1; }
 const one='paket_aset_toko_1_blok_46/128px/';
 const two='paket_aset_toko_2_blok_78/256x128/';
@@ -1859,6 +1859,6 @@ const additional: RoomType[] = [
   "direction": -1
  }
 ];
-export const CATALOG: readonly RoomType[] = [...legacy,...additional,...LICENSED_STORES,...NATIONAL_RESTAURANTS];
+export const CATALOG: readonly RoomType[] = [...legacy,...additional,...LICENSED_STORES,...NATIONAL_RESTAURANTS,NIGHT_CAFE];
 const byId = new Map(CATALOG.map(r=>[r.id,r]));
 export function roomType(id:string): RoomType|undefined {return byId.get(id);}

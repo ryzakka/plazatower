@@ -1,4 +1,4 @@
-import {NATIONAL_RESTAURANTS,licensedStoreIds} from './specialty-stores.ts';
+import {NATIONAL_RESTAURANTS,NIGHT_CAFE,licensedStoreIds} from './specialty-stores.ts';
 import type {RoomType} from './catalog.ts';
 import {FACILITY_CATEGORIES,classifyFacility} from './facility-category.ts';
 
@@ -29,7 +29,7 @@ export const FACILITY_CATALOG_GROUPS:Readonly<Record<FacilityCategory,readonly C
    ]},
    {id:'cafes',name:'Kedai & minuman',roomIds:[
     'drink','toko1_kios_kopi','toko2_kedai_jus','toko2_kedai_kopi',
-    'toko2_kedai_teh','toko3_kedai_kopi',
+    'toko2_kedai_teh','toko3_kedai_kopi',NIGHT_CAFE.id,
    ]},
    {id:'bakeries',name:'Roti, kue & jajanan',roomIds:[
     'toko1_kios_donat','toko1_kios_jajanan','toko1_kios_kue','toko1_kios_roti',

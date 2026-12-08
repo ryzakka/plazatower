@@ -1,4 +1,4 @@
-import {BRAND_LINES,LICENSED_STORES,NATIONAL_RESTAURANTS} from './specialty-stores';
+import {BRAND_LINES,LICENSED_STORES,NATIONAL_RESTAURANTS,NIGHT_CAFE} from './specialty-stores';
 import {facility} from './facilities';
 import type {RoomType} from './catalog';
 export type MarketGroup='food'|'daily'|'health'|'services'|'leisure'|'shopping'|'luxury';
@@ -330,6 +330,7 @@ const HOUSING_MIX:Record<string,[number,number,number]>={"home1":[80,18,2],"home
 export function housingMix(t:RoomType){return HOUSING_MIX[t.id]??[80,18,2];}
 export const ROOM_PROFILES:Readonly<Record<string,OperationalProfile>>={
  ...BASE_ROOM_PROFILES,
+ [NIGHT_CAFE.id]:{...BASE_ROOM_PROFILES.toko2_kedai_kopi,label:'Kedai malam',start:18,hours:13,capacity:37},
  ...Object.fromEntries(LICENSED_STORES.map(store=>[store.id,BASE_ROOM_PROFILES[BRAND_LINES[store.line].profile]])),
  ...Object.fromEntries(NATIONAL_RESTAURANTS.map(restaurant=>[
   restaurant.id,BASE_ROOM_PROFILES[restaurant.width===4?'toko4_restoran_keluarga':'restaurant'],

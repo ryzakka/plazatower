@@ -1,0 +1,39 @@
+#app #economyBody .global-market-tabs {grid-template-columns:repeat(3,minmax(0,1fr))}
+#app #economyBody .global-market-tabs button {white-space:normal}
+.pack-balance,.pack-feedback {font-size:.87rem}
+.pack-feedback:empty {display:none}
+.pack-offers {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55rem}
+.pack-offer,.pack-owned,.pack-guide {min-width:0;border:1px solid #c7ab85;border-radius:.5rem;background:#fff7e7;padding:.55rem}
+.pack-offer {display:grid;gap:.3rem;align-content:start}
+.pack-offer h4 {margin:0}
+.pack-art {display:block;width:100%;height:6.8rem;object-fit:contain}
+.pack-odds summary,.pack-owned summary {cursor:pointer;font-size:.85rem;font-weight:700}
+.pack-odds ul {margin:.3rem 0 .45rem;padding-inline-start:1.1rem;font-size:.81rem}
+.pack-guide {margin:.65rem 0}
+.pack-list {display:grid;gap:.45rem}
+.pack-owned {position:relative;overflow:hidden}
+.pack-owned > summary {min-height:32px;align-content:center}
+#app .pack-tear {display:grid;gap:.2rem;justify-items:center;margin:.5rem auto;width:min(100%,15rem);touch-action:pan-y;user-select:none}
+.pack-gold {width:42px;height:55px;object-fit:contain;display:block;margin:.3rem auto}
+.pack-rewards {display:grid;gap:.32rem;list-style:none;padding:0;margin:.35rem 0}
+.pack-reward {display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:.45rem;padding:.45rem;border:1px solid #ddc4a1;border-radius:.4rem;overflow-wrap:anywhere}
+.pack-reward[data-rarity="2"] {background:#e7eef7}
+.pack-reward[data-rarity="3"] {background:#eee2f3}
+.pack-reward[data-rarity="4"] {background:#fae5a9;border-color:#ae8434}
+.pack-reward-icon {width:40px;height:40px;object-fit:contain}
+.pack-reward small,.pack-reward strong {display:block}
+.pack-reveal {position:absolute;left:50%;top:50%;width:8rem;height:9rem;transform:translate(-50%,-50%);pointer-events:none;z-index:1;animation:pack-reveal-fade .58s forwards}
+.pack-tear-piece {position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.pack-tear-piece.left {clip-path:polygon(0 0,52% 0,46% 29%,54% 56%,46% 77%,52% 100%,0 100%);animation:pack-tear-left .58s forwards}
+.pack-tear-piece.right {clip-path:polygon(52% 0,100% 0,100% 100%,52% 100%,46% 77%,54% 56%,46% 29%);animation:pack-tear-right .58s forwards}
+@keyframes pack-reveal-fade {55%{opacity:1}100%{opacity:0}}
+@keyframes pack-tear-left {100%{transform:translateX(-65%) rotate(-14deg)}}
+@keyframes pack-tear-right {100%{transform:translateX(65%) rotate(14deg)}}
+@media(max-width:580px){
+ .pack-offers {grid-template-columns:minmax(0,1fr)}
+ .pack-offer {grid-template-columns:4rem minmax(0,1fr)}
+ .pack-offer .pack-art {grid-row:span 4;height:5rem}
+ .pack-reward {grid-template-columns:40px minmax(0,1fr)}
+ .pack-reward button {grid-column:2}
+}
+@media(prefers-reduced-motion:reduce){.pack-reveal{display:none}}
