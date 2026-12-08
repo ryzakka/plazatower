@@ -1,4 +1,5 @@
 import type {SupabaseClient} from 'npm:@supabase/supabase-js@2.49.0';
+import {BASE_EXCHANGE_RATE} from './core/currency.ts';
 import {readMobilityPolicy} from './core/district-mobility.ts';
 import {readEconomicPolicy, type EconomicPolicy} from './core/economic-policy.ts';
 import {DISTRICTS, parseOpenDistricts, type World} from './core/world.ts';
@@ -24,6 +25,7 @@ interface EconomyRow {
  service_capacity:number;
  population_growth:number;
  tax_rate:number;
+ base_exchange_rate?:number;
  updated_at:string;
 }
 
@@ -51,7 +53,7 @@ export async function readWorldSettings(admin:SupabaseClient){
   taxRate:economy.tax_rate,
  };
  return {
-  world,game,economy:{policy,updatedAt},
+  world,game,economy:{policy,updatedAt,baseExchangeRate:economy.base_exchange_rate??BASE_EXCHANGE_RATE},
   openDistricts:districts.filter(district=>district.registration_open).map(district=>district.district_id),
  };
 }
@@ -68,6 +70,7 @@ export async function seedWorldSettings(admin:SupabaseClient,get:(key:string)=>s
    service_capacity:economy.serviceCapacity,
    population_growth:economy.populationGrowth,
    tax_rate:economy.taxRate,
+   base_exchange_rate:BASE_EXCHANGE_RATE,
   },
   initial_districts:DISTRICTS.map(({name},id)=>({
    district_id:id,district_name:name,registration_open:openDistricts.includes(id),

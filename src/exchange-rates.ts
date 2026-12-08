@@ -1,7 +1,7 @@
 import {normalizeExchangeRate,validExchangeRate,type Currency} from './currency';
 import type {Projection} from './world';
 
-type PublishedRates=Pick<Projection,'me'|'rate'|'competition'>;
+type PublishedRates=Pick<Projection,'me'|'rate'|'competition'>&Partial<Pick<Projection,'baseExchangeRate'>>;
 
 /** The rate is expressed in local units per 1 Global. */
 export function publishedDistrictRate(view:PublishedRates,district:number){
@@ -9,8 +9,8 @@ export function publishedDistrictRate(view:PublishedRates,district:number){
   ?view.rate
   :view.competition?.skyline.find(entry=>entry.district===district)?.rate;
  if(published===undefined)return undefined;
- const rate=normalizeExchangeRate(published);
- return validExchangeRate(rate)?rate:undefined;
+ const rate=view.baseExchangeRate===undefined?normalizeExchangeRate(published):published;
+ return validExchangeRate(rate,view.baseExchangeRate)?rate:undefined;
 }
 
 /** Compare two published rates through Global before transaction fees and rounding. */

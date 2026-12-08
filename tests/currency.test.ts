@@ -19,7 +19,8 @@ console.log('District currency identity and denomination checks passed');
 const fixture=createWorld(100_000);
 if(!command(fixture,'owner',{action:'join',district:0,slot:0,name:'Gedung Bursa',color:'#b57c78',emblem:'☀'},100_000).ok)
  throw Error('Unable to build the exchange rate fixture');
-const rates=projection(fixture,'owner',100_000);
+const {me,rate,competition}=projection(fixture,'owner',100_000);
+const rates={me,rate,competition};
 rates.rate=1200;
 const foreign=rates.competition?.skyline.find(entry=>entry.district===1);
 if(!foreign)throw Error('Foreign currency missing from fixture');

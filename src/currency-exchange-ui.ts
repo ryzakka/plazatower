@@ -174,11 +174,12 @@ function rateBoard(initialView?:Projection,saved?:ComparisonDraft){
  let signature:string|undefined;
  return {panel,update(view?:Projection){
   const published=rows.map(({id})=>view?publishedDistrictRate(view,id):BASE_EXCHANGE_RATE);
-  const next=JSON.stringify([Boolean(view),view?.me?.district,published,view?.rateIndex]);
+  const base=view?.baseExchangeRate??BASE_EXCHANGE_RATE;
+  const next=JSON.stringify([Boolean(view),view?.me?.district,base,published,view?.rateIndex]);
   if(signature===next)return;
   signature=next;
   note.textContent=view
-   ?'Kurs acuan mencerminkan ekonomi setiap distrik. Perbandingan dihitung sebelum biaya dan pembulatan.'
+   ?`Kurs dasar 1 G = ${base.toLocaleString('id-ID')} unit lokal. Kurs distrik mengikuti indeks ekonominya. Perbandingan dihitung sebelum biaya dan pembulatan.`
    :`Mode uji memakai kurs dasar 1 G = ${BASE_EXCHANGE_RATE.toLocaleString('id-ID')} unit per distrik untuk perbandingan.`;
   const rates=new Map<string,number>([[GLOBAL_CURRENCY.code,1]]);
   for(const [index,{id,currency,row,own,direct,inverse}] of rows.entries()){
