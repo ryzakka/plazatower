@@ -1,6 +1,7 @@
 import {HOME_CAMERA,PLOT_ZOOM,clampGlobeZoom,clampLatitude,projectGlobe,wrapLongitude,type GlobeCamera,type GlobePoint} from './globe-geometry';
 import {drawGlobe,type GlobeScreen} from './globe-render';
 import {loadGlobeAtlas,type GlobeAtlas} from './globe-atlas';
+import {mountGlobeClouds} from './globe-clouds';
 import './globe-surface.css';
 
 interface Marker {point:GlobePoint;element:HTMLElement;close?:boolean;hideWhenNear?:boolean}
@@ -14,11 +15,13 @@ export function mountGlobe(
 ){
  const {camera}=motion;
  const canvas=document.createElement('canvas');
+ canvas.className='globe-terrain';
  canvas.setAttribute('aria-hidden','true');
  viewport.prepend(canvas);
  const ctx=canvas.getContext('2d');
  const reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
  const touchScreen=window.matchMedia('(pointer:coarse)');
+ const clouds=mountGlobeClouds(canvas,reduceMotion);
  let frame:ImageData|undefined,atlas:GlobeAtlas|undefined,markers:readonly Marker[]=[],raf=0;
  let screen:GlobeScreen={width:1,height:1,radius:1,x:0,y:0},disposed=false;
  let dragging=false,blockClick=false;
@@ -47,6 +50,7 @@ export function mountGlobe(
     canvas.width=w;canvas.height=h;frame=ctx.createImageData(w,h);
    }
    drawGlobe(frame,screen,camera,atlas);ctx.putImageData(frame,0,0);
+   if(atlas)clouds.sync({screen,camera,atlas,moving,coarse:touchScreen.matches},now);
   }
   for(const marker of markers){
    const {x,y,depth}=projectGlobe(marker.point,camera),radius=screen.radius*camera.zoom;
@@ -156,6 +160,6 @@ export function mountGlobe(
   markers(next:readonly Marker[]){markers=next;schedule();},
   moveTo,zoom,
   interacting:()=>pointers.size>0,
-  stop(){disposed=true;observer.disconnect();cancelAnimationFrame(raf);},
+  stop(){disposed=true;observer.disconnect();cancelAnimationFrame(raf);clouds.stop();},
  };
 }
