@@ -230,6 +230,16 @@
 .resource-repair-warning { accent-color: #a04e29 !important; }
 #repairDialog .economy-tiles { grid-template-columns: repeat(auto-fit,minmax(min(100%, 116px),1fr)); }
 
+.stock-item-name,.stock-item-picker {
+ display:grid;
+ grid-template-columns:32px minmax(0,1fr);
+ align-items:center;
+ gap:.42rem;
+ min-width:0;
+}
+.stock-item-icon { display:block;width:32px;height:32px;object-fit:contain; }
+.stock-item-picker select { width:100%;min-width:0; }
+
 .warehouse-inventory h4,.resource-stock h4 { margin:.25rem 0 .5rem; }
 .inventory-items {
  list-style:none;

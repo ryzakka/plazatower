@@ -2,6 +2,7 @@
 // guessing from filenames; also scan literal UI references and dynamic textures.
 import {existsSync,readFileSync,readdirSync,mkdtempSync,rmSync,writeFileSync,statSync} from 'node:fs';
 import {join,resolve} from 'node:path';
+import {createHash} from 'node:crypto';
 import {tmpdir} from 'node:os';
 import {createRequire} from 'node:module';
 import {execFileSync} from 'node:child_process';
@@ -10,10 +11,37 @@ const references=new Set();const add=p=>references.add(p.replace(/^\/?assets\//,
 try{
  const tsc=join(root,'node_modules/typescript/bin/tsc');
  if(!existsSync(tsc))throw Error('TypeScript belum terpasang. Jalankan npm install terlebih dahulu.');
- execFileSync(process.execPath,[tsc,'--target','ES2022','--module','commonjs','--skipLibCheck','--outDir',dir,'src/catalog.ts','src/transport-style.ts'],{stdio:'inherit'});
+ execFileSync(process.execPath,[tsc,'--strict','--target','ES2022','--module','commonjs','--skipLibCheck','--outDir',dir,'src/catalog.ts','src/transport-style.ts','src/resources.ts','src/inventory-item-icons.ts'],{stdio:'inherit'});
  writeFileSync(join(dir,'package.json'),'{"type":"commonjs"}');const require=createRequire(import.meta.url);
  const {CATALOG,STRUCTURE_ASSET}=require(join(dir,'catalog.js'));const {TRANSPORT_TEXTURES}=require(join(dir,'transport-style.js'));
  for(const room of CATALOG)add(room.asset);add(STRUCTURE_ASSET);for(const p of Object.values(TRANSPORT_TEXTURES))add(p);
+ const {INVENTORY_ICON_GROUPS}=require(join(dir,'inventory-icon-catalog.js'));
+ const {INVENTORY_ICON_PATHS,inventoryItemIcon}=require(join(dir,'inventory-item-icons.js'));
+ const {merchandise}=require(join(dir,'resources.js'));
+ const iconIds=Object.values(INVENTORY_ICON_GROUPS).flat();
+ if(iconIds.length!==INVENTORY_ICON_PATHS.size)throw Error('ID ikon inventaris ganda.');
+ const iconFiles=new Set(INVENTORY_ICON_PATHS.values());
+ const iconHashes=new Map();
+ const iconRoot=resolve(root,'public/assets/inventory-items');
+ for(const group of readdirSync(iconRoot,{withFileTypes:true})){
+  if(!group.isDirectory())throw Error('Berkas ikon di luar kelompok: '+group.name);
+  for(const file of readdirSync(join(iconRoot,group.name))){
+   const path=`inventory-items/${group.name}/${file}`;
+   if(!iconFiles.has(path))throw Error('Ikon inventaris tidak terpetakan: '+path);
+   const hash=createHash('sha256').update(readFileSync(resolve(root,'public/assets',path))).digest('hex');
+   const duplicate=iconHashes.get(hash);
+   if(duplicate)throw Error('Isi ikon inventaris ganda: '+duplicate+' dan '+path);
+   iconHashes.set(hash,path);
+  }
+ }
+ for(const [id,path] of INVENTORY_ICON_PATHS){
+  if(inventoryItemIcon(id)!==path)throw Error('Pemetaan ikon menimpa ID inventaris: '+id);
+  add(path);
+ }
+ const products=new Set(CATALOG.flatMap(room=>(merchandise(room.id)?.products??[]).map(product=>product.id)));
+ for(const sku of products)add(inventoryItemIcon(sku));
+ console.log(`Ikon inventaris: ${iconFiles.size} ID unik · Barang aktif: ${products.size}`);
+
  for(const f of ['index.html',...readdirSync('src').filter(n=>/\.(css|ts)$/.test(n)).map(n=>'src/'+n)]){
   const content=readFileSync(f,'utf8');for(const m of content.matchAll(/(?:\/assets\/|\basset\(['"])([^'"`\s)]+\.(?:png|webp|jpe?g|svg|woff2?|mp3|ogg|wav))/gi))if(!m[1].includes('${'))add(m[1]);
  }
