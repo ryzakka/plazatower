@@ -244,7 +244,7 @@ function visualState(){if(visitorData)return {...visitorData,economy:{nextAt:eco
 function npcReport(){return visitor?visitorData?.report:economy.liveDay?.report??economy.report;}
 function displayBuilding(){return visitorData?.b??b;}
 function displayBrandAds(){
- return visitor?visitor.brandAds??[]:brandAds(b.rooms,management.brandLicenses,Date.now(),r=>!economy.bankrupt&&snapshot.rooms.get(roomKey(r))?.active===true);
+ return visitor?visitor.brandAds??[]:economy.bankrupt?[]:brandAds(management.brandLicenses,Date.now());
 }
 function refreshVisitor(t:PublicTower){const sig=JSON.stringify(t);visitor=t;if(sig===visitorSignature)return false;visitorSignature=sig;visitorData=visitorModel(t);$('visitorBuilding').replaceChildren(buildingSign(t,true));
  $('visitorReturn').textContent='Kembali ke '+districtName(t.district??onlineView()?.me?.district??0);const board=$('visitorLove');board.replaceChildren(...(t.likes===undefined?[]:[loveBoard(t,setMallLike)]));renderStarterChecklist();renderContext();return true;}
@@ -1646,6 +1646,7 @@ function renderEconomy(force=false){
     offers:view?.brandLicenses,
     district:member?(view?.districts.find(district=>district.id===member.district)?.name??districtName(member.district)):undefined,
     built:brandedOutlets(),balance:economy.global,transit:b.rooms.some(room=>transitWingRoom(room)&&snapshot.rooms.get(roomKey(room))?.active),
+    operating:b.rooms.filter(room=>licensedStore(room.type)&&snapshot.rooms.get(roomKey(room))?.active).map(room=>room.type),
     enabled:onlineMode()&&member?.status==='active'&&!blocked&&!economy.bankrupt,
    };
   },selectedLicenseLine,line=>{selectedLicenseLine=line;},remote,id=>{

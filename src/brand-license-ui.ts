@@ -11,6 +11,7 @@ interface LicenseMarketState {
  balance:number;
  transit:boolean;
  built:readonly string[];
+ operating:readonly string[];
 }
 const deadline=new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'short'});
 const local=(value:number)=>`${ownCurrency().code} ${value.toLocaleString('id-ID')}`;
@@ -40,7 +41,7 @@ export function mountBrandLicenses(
   const help=shopNode('details',undefined,'store-detail-section');
   help.append(shopNode('summary','Cara kerja kemitraan'),
    shopNode('p',`Satu kontrak per lini di tiap gedung. Selesaikan gerai dalam ${BRAND_BUILD_HOURS} jam nyata. Masa operasi berlangsung ${BRAND_CONTRACT_DAYS} hari nyata.`),
-   shopNode('p','Gerai beriklan mendapat prioritas untuk hingga 25% kunjungan dari halte atau terminal, sesuai kapasitas dan daya beli pengunjung.'),
+   shopNode('p','Papan iklan muncul saat Anda menandatangani kontrak. Setelah gerai beroperasi, gerai mendapat prioritas untuk hingga 25% kunjungan dari halte atau terminal aktif, sesuai kapasitas dan daya beli pengunjung.'),
    shopNode('p',`Melewati tenggat bangun memotong G ${BRAND_MISSED_BUILD_G} dari jaminan. Setelah gerai selesai, jaminan kembali saat kontrak berakhir. Bonus mengikuti pencapaian target.`));
   const action=shopButton('',()=>void activate());
   action.dataset.license=store.id;
@@ -72,12 +73,16 @@ export function mountBrandLicenses(
     facts.append(table);
    }
    if(offer?.endsAt)facts.append(shopNode('p',(partnership&&partnership.openedAt===undefined?'Tenggat bangun ':'Berakhir ')+deadline.format(offer.endsAt)));
+   if(owns)facts.append(shopNode('p','Papan iklan terpasang di trotoar kiri.'));
+   if(partnership)facts.append(shopNode('p',
+    partnership.openedAt===undefined?'Prioritas kunjungan dimulai setelah gerai beroperasi dan halte atau terminal aktif.'
+    :!latest.operating.includes(store.id)?'Gerai harus beroperasi agar mendapat prioritas kunjungan.'
+    :latest.transit?'Iklan didukung akses transportasi.':'Manfaat iklan perlu halte atau terminal aktif.'));
    if(partnership?.openedAt!==undefined){
     const progress=shopNode('progress');
     progress.max=partnership.terms.target;progress.value=Math.min(partnership.sold,progress.max);
     progress.setAttribute('aria-label',`Target transaksi ${store.brand}`);
-    facts.append(progress,shopNode('p',`${partnership.sold} / ${progress.max} transaksi`),
-     shopNode('p',latest.transit?'Iklan didukung akses transportasi.':'Manfaat iklan perlu halte atau terminal aktif.'));
+    facts.append(progress,shopNode('p',`${partnership.sold} / ${progress.max} transaksi`));
    }
    if(offer?.outcome&&!partnership){
     const result=offer.outcome;

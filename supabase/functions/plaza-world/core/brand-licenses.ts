@@ -85,8 +85,8 @@ export function brandCanOperate(periods:BrandLicensePeriods|undefined,room:Room,
  return periods?.[room.type]?.partnership?!!operatingPartnership(periods,room,at):hasBrandLicense(periods,room.type,at);
 }
 
-export function brandAds(rooms:readonly Room[],periods:BrandLicensePeriods|undefined,at:number,active:(room:Room)=>boolean){
- return rooms.filter(room=>active(room)&&operatingPartnership(periods,room,at)).map(room=>room.type);
+export function brandAds(periods:BrandLicensePeriods|undefined,at:number){
+ return Object.keys(periods??{}).filter(room=>licensedStore(room)&&hasBrandLicense(periods,room,at));
 }
 
 export function recordBrandSales(periods:BrandLicensePeriods|undefined,room:Room,at:number,sales:number){
