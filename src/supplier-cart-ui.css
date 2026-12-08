@@ -1,9 +1,15 @@
 .supplier-layout {display:grid;gap:.6rem;align-items:start}
 .supplier-catalog,.supplier-cart {min-width:0;border:1px solid #c9ae87;border-radius:.55rem;background:#fff7e7;padding:.6rem}
 .supplier-catalog h3 {margin:.12rem 0 .5rem}
+.supplier-sections {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem;margin-bottom:.5rem}
+.supplier-sections button {min-width:0;min-height:44px}
+#app .supplier-sections button[aria-pressed=true] {background:#355544;color:#fff3d7;border-color:#526d4c}
 .supplier-filters {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem}
+.supplier-dish-filters input {grid-column:1/-1}
 .supplier-filters {margin-bottom:.5rem}
 .supplier-filters > * {min-width:0;width:100%;min-height:44px}
+.supplier-filters > [hidden] {display:none}
+.supplier-portion-note {margin:0 0 .5rem}
 .supplier-item-icon {width:48px;height:48px;object-fit:contain}
 .supplier-cart-limits,.supplier-feedback {font-size:.8rem}
 .supplier-cart {position:sticky;bottom:0;box-shadow:0 -2px 8px #503f3730}

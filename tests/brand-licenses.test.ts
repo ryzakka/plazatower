@@ -135,7 +135,7 @@ check(status(a,lenovo,renewed.endsAt)?.outcome?.kind==='met'&&status(a,lenovo,re
 check(status(b,lenovo,renewed.endsAt)?.status==='available','another buyer may sign after expiry');
 check(LICENSED_STORES.length===18&&LICENSED_STORES.every(store=>!isUnitResearch(store.id)),'all licensed stores stay outside research');
 
-check(NATIONAL_RESTAURANTS.length===8,'four countries each have two restaurant sizes');
+check(NATIONAL_RESTAURANTS.length===10,'five countries each have two restaurant sizes');
 for(const restaurant of NATIONAL_RESTAURANTS){
  const type=roomType(restaurant.id)!;
  const research={'technology':2,...(restaurant.prerequisite?{['room:'+restaurant.prerequisite]:1}:{})};

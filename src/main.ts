@@ -9,6 +9,7 @@ import {renderTopUp} from './currency-top-up-ui';
 import {initShopHub,type ShopPage} from './shop-hub-ui';
 import {renderResearch,type ResearchFilters} from './research-ui';
 import {newSupplierDraft} from './supplier-cart-ui';
+import {restaurantDish} from './restaurant-menu';
 import {districtCurrency,formatCurrency,GLOBAL_CURRENCY,LOCAL_CURRENCY} from './currency';
 import {renderCurrencyExchange,renderWallet,type ComparisonDraft} from './currency-exchange-ui';
 import {currencyArt,localMoney,ownCurrency,saleIndicator,setCurrencyDistrict,setHudMoney,setMoneyText} from './currency-ui';
@@ -1139,6 +1140,8 @@ function openSupplier(items?:StockCartItem[]){
   if(draft.pending)return;
   for(const {sku,quantity} of items)draft.items.set(sku,Math.max(quantity,draft.items.get(sku)??0));
   draft.search='';draft.filter='';draft.open=true;
+  draft.section=items.some(item=>restaurantDish(item.sku))?'dishes':'general';
+  draft.country=draft.category='';
   draft.message='Rekomendasi ditambahkan. Sesuaikan jumlah sebelum konfirmasi.';
  }
  shopHub.open('supplier');
@@ -1147,8 +1150,12 @@ function openSupplier(items?:StockCartItem[]){
 function openStockOrder(sku:string){
  $<HTMLDialogElement>('roomInfo').close();
  const draft=currentSupplierDraft();
+ const dish=restaurantDish(sku);
  draft.search=stockedProductName(sku)??'';
  draft.filter='';
+ draft.section=dish?'dishes':'general';
+ draft.country=dish?.country??'';
+ draft.category='';
  shopHub.open('supplier');
 }
 const latestWarehouses=()=>inventoryWarehouses(b,management,snapshot);

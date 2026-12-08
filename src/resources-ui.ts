@@ -625,12 +625,12 @@ export function renderManagedStock(root:HTMLElement,r:Room,c:View){
   else if(!stock.activeWarehouses)block.append(element('p','Aktifkan gudang untuk menerima kiriman dan mengisi rak.','manage-note'));
   if(stock.incompatible)block.append(element('p',`${fmt(stock.incompatible)} unit di gudang aktif adalah barang untuk toko lain.`,'manage-note'));
   if(incoming)block.append(element('p',`${fmt(incoming)} unit barang cocok masih dalam pesanan dan dapat dipakai bersama toko lain.`,'manage-note'));
- }else if(!starter&&!shelf)block.append(element('p','Rak bisa diisi ulang otomatis dari gudang aktif.','manage-note'));
+ }else if(!starter&&!shelf&&!stock.dishMenu)block.append(element('p','Rak bisa diisi ulang otomatis dari gudang aktif.','manage-note'));
  if(shortage)block.append(line(`Kurang dari target ${fmt(target)} unit`,`${fmt(shortage)} unit`));
 
  const list=element('ul',undefined,'inventory-items stock-compatibility');
  for(const item of items){
-  if(item.sku.startsWith('legacy_')&&!item.available&&!item.unavailable&&!item.incoming)continue;
+  if((stock.dishMenu||item.sku.startsWith('legacy_'))&&!item.available&&!item.unavailable&&!item.incoming)continue;
   const row=element('li');
   const count=element('span',`${fmt(item.available)} di gudang aktif`);
   if(item.unavailable)count.append(element('small',`${fmt(item.unavailable)} di gudang nonaktif`));
@@ -638,7 +638,10 @@ export function renderManagedStock(root:HTMLElement,r:Room,c:View){
   row.append(stockName(item.sku,element('strong',productLabel(item.sku))),count);
   list.append(row);
  }
- block.append(element('p','Barang yang cocok · setiap jenis bisa mengisi rak. Cadangan gudang dipakai bersama toko yang cocok.','manage-note'),list);
+ block.append(element('p',stock.dishMenu
+  ?'Restoran memakai satu porsi hidangan dari gudang aktif per transaksi setelah stok siap jual habis.'
+  :'Barang yang cocok · setiap jenis bisa mengisi rak. Cadangan gudang dipakai bersama toko yang cocok.','manage-note'));
+ if(list.children.length)block.append(list);
  const order=c.openStockOrder;
  if(shortage&&!incoming&&order){
   const item=merchandise(r.type)!.products[0];
