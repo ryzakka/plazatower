@@ -1,18 +1,144 @@
 import {setMoneyText} from './currency-ui';
 import {districtCurrency,formatCurrency} from './currency';
 import {CATALOG,roomType} from './catalog';
+import {facilityCatalogPath,facilityCatalogPlacement} from './facility-catalog-category';
+import {BLUEPRINT_FIELDS,BLUEPRINT_DAYS,LEGENDARY_BLUEPRINT,LEGENDARY_BLUEPRINT_DAYS,canUseBlueprints,unitBlueprintRecipe,type BlueprintInventory,type BlueprintRecipe} from './blueprints';
 import {RESEARCH,starter,researchQuote,researchRequirement,type Member,type District,projectEffects} from './world';
-import {profile} from './economy';
-const el=(tag:string,txt?:string,cls?:string)=>{const n=document.createElement(tag);if(txt!==undefined)setMoneyText(n,txt);if(cls)n.className=cls;return n;};
-const icon=(path:string)=>{const img=document.createElement('img');img.src=import.meta.env.BASE_URL+'assets/'+path;img.alt='';return img;};
-export function renderResearch(root:HTMLElement,p:Pick<Member,'research'|'researchJob'|'economy'|'game'|'district'>,now:number,remote:(op:Record<string,unknown>)=>Promise<boolean>,district?:Pick<District,'projects'>){
+import './blueprint-research.css';
+
+function el<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string,cls?:string){
+ const node=document.createElement(tag);
+ if(text!==undefined)setMoneyText(node,text);
+ if(cls)node.className=cls;
+ return node;
+}
+function icon(path:string){
+ const image=el('img');image.src=import.meta.env.BASE_URL+'assets/'+path;image.alt='';image.loading='lazy';return image;
+}
+function recipeText(recipe:BlueprintRecipe){
+ const field=`${recipe.ordinary} Cetak Biru ${BLUEPRINT_FIELDS[recipe.field].label}`;
+ return recipe.legendary?`${field} + ${recipe.legendary} Cetak Biru Legendaris`:field;
+}
+function blueprintInventory(inventory?:BlueprintInventory){
+ const section=el('section',undefined,'blueprint-inventory');
+ section.append(el('h4','Koleksi cetak biru'));
+ const grid=el('div',undefined,'blueprint-inventory-grid');
+ const entries:{label:string;asset:string;source:string;count:number;progress:number;days:number}[]=Object.entries(BLUEPRINT_FIELDS).map(([key,item])=>{
+  const field=key as keyof typeof BLUEPRINT_FIELDS;
+  return {...item,count:inventory?.ordinary[field]??0,progress:inventory?.progress[field]??0,days:BLUEPRINT_DAYS};
+ });
+ entries.push({...LEGENDARY_BLUEPRINT,count:inventory?.legendary??0,progress:inventory?.legendaryProgress??0,days:LEGENDARY_BLUEPRINT_DAYS});
+ const help=el('details',undefined,'blueprint-help');
+ help.append(el('summary','Cara memperoleh cetak biru'));
+ const sources=el('ul');
+ for(const item of entries){
+  const card=el('div',undefined,'blueprint-balance');
+  const balance=el('div');
+  balance.append(el('strong',item.label),el('small',`${item.progress}/${item.days} hari virtual`));
+  card.append(icon(item.asset),balance,el('strong',String(item.count),'blueprint-count'));
+  grid.append(card);
+  const line=el('li');
+  line.append(el('strong',item.label+' · '),`${item.source} Dapatkan 1 lembar setiap ${item.days} hari yang memenuhi syarat.`);
+  sources.append(line);
+ }
+ help.append(sources);section.append(grid,help);return section;
+}
+
+type ResearchMember=Pick<Member,'research'|'researchJob'|'economy'|'game'|'district'|'blueprints'>;
+export function renderResearch(root:HTMLElement,p:ResearchMember,now:number,remote:(op:Record<string,unknown>)=>Promise<boolean>,district?:Pick<District,'projects'>,blueprintsEnabled=true){
  const currency=districtCurrency(p.district);
- root.classList.add('research-hall');root.append(el('p','Satu penelitian aktif. Ruangan yang telah dibuka tetap tersedia. Teknologi: −5% durasi konstruksi/level; Ekonomi: −3% biaya langsung/level.','manage-note'));
- if(district&&projectEffects(district).researchFactor<1)root.append(el('p','Pustaka distrik aktif: durasi penelitian baru berkurang 10%.','manage-note'));
- const available=CATALOG.filter(t=>!starter(t.id));root.append(el('p',`${available.filter(t=>p.research['room:'+t.id]).length}/${available.length} riset ruangan selesai`,'research-progress'));
- if(p.researchJob){const job=p.researchJob;const sec=Math.max(0,Math.ceil((job.ends-now)/1000)),cost=Math.max(1,Math.ceil((job.ends-now)/60000)*2);const card=el('div',undefined,'research-active');card.append(el('strong',job.id.startsWith('room:')?roomType(job.id.slice(5))?.name??job.id:RESEARCH.find(r=>r.id===job.id)?.name??job.id),el('p',`${sec} detik tersisa (saat sinkronisasi terakhir)`));const finish=el('button',`Selesaikan · ${cost} G`) as HTMLButtonElement;finish.disabled=p.economy.global<cost;finish.onclick=()=>{if(confirm(`Gunakan ${cost} G?`))void remote({action:'researchFinish',expectedGlobal:cost});};card.append(finish);root.append(card);}
- const start=(id:string)=>{const q=researchQuote(p,id,district);if(q&&confirm(`Mulai riset dengan ${formatCurrency(q.cost,currency)}?`))void remote({action:'research',id});};
- const tech=el('div',undefined,'research-branches');for(const r of RESEARCH){const card=el('article',undefined,'research-branch');card.append(el('strong',r.name));const steps=el('div',undefined,'research-steps');for(let i=1;i<=r.max;i++){const step=el('span',String(i));step.className=i<=(p.research[r.id]??0)?'done':'';steps.append(step);}card.append(steps);const q=researchQuote(p,r.id,district),btn=el('button',q?`${formatCurrency(q.cost,currency)} · ${q.seconds} dtk`:'Level maksimum') as HTMLButtonElement;btn.disabled=!q||!!p.researchJob||p.game.local<(q?.cost??0);btn.onclick=()=>start(r.id);card.append(btn);tech.append(card);}root.append(tech);
- const search=document.createElement('input');search.type='search';search.placeholder='Cari penelitian ruangan…';search.setAttribute('aria-label','Cari penelitian ruangan');const groups=document.createElement('select');groups.setAttribute('aria-label','Kelompok penelitian');for(const [id,name] of [['all','Semua kelompok'],...Array.from(new Map(available.map(t=>[profile(t).key,profile(t).label])).entries())]){const o=document.createElement('option');o.value=id;o.textContent=name;groups.append(o);}const showAll=document.createElement('label');const completed=document.createElement('input');completed.type='checkbox';showAll.append(completed,document.createTextNode(' Tampilkan yang sudah selesai'));const grid=el('div',undefined,'research-grid');root.append(search,groups,showAll,grid);
- const render=()=>{grid.replaceChildren();const query=search.value.trim().toLowerCase();for(const t of available.filter(t=>(completed.checked||!p.research['room:'+t.id])&&(groups.value==='all'||profile(t).key===groups.value)&&t.name.toLowerCase().includes(query))){const id='room:'+t.id,done=!!p.research[id],req=researchRequirement(t),q=researchQuote(p,id,district);const card=el('article',undefined,'research-room'+(done?' complete':q?' ready':' locked'));const pic=icon(t.asset);pic.loading='lazy';card.append(pic,el('strong',t.name),el('small',done?'Selesai':`Teknologi ${req.technology} · Ekonomi ${req.economy}`));if(req.room)card.append(el('small',`Prasyarat: ${roomType(req.room)?.name??req.room}`));const b=el('button',done?'Dibuka':q?`${formatCurrency(q.cost,currency)} · ${q.seconds} dtk`:'Terkunci') as HTMLButtonElement;b.disabled=done||!q||!!p.researchJob||p.game.local<(q?.cost??0);b.onclick=()=>start(id);card.append(b);grid.append(card);}if(!grid.childElementCount)grid.append(el('p','Tidak ada penelitian yang cocok.'));};search.oninput=groups.onchange=completed.onchange=render;render();
+ root.classList.add('research-hall');
+ root.append(el('p','Satu riset dapat berjalan dalam satu waktu. Teknologi mempercepat konstruksi dan Ekonomi mengurangi biaya langsung.','manage-note'));
+ if(district&&projectEffects(district).researchFactor<1)
+  root.append(el('p','Pustaka distrik aktif mengurangi durasi riset baru 10%.','manage-note'));
+ root.append(blueprintInventory(p.blueprints));
+ if(!blueprintsEnabled)root.append(el('p','Pembayaran cetak biru menunggu pembaruan server.','manage-note'));
+ if(p.researchJob){
+  const job=p.researchJob;
+  const seconds=Math.max(0,Math.ceil((job.ends-now)/1000)),cost=Math.max(1,Math.ceil((job.ends-now)/60000)*2);
+  const card=el('div',undefined,'research-active');
+  const name=job.id.startsWith('room:')?roomType(job.id.slice(5))?.name:RESEARCH.find(r=>r.id===job.id)?.name;
+  const finish=el('button',`Selesaikan · ${cost} G`);
+  finish.type='button';finish.disabled=p.economy.global<cost;
+  finish.onclick=()=>{if(confirm(`Gunakan ${cost} G untuk menyelesaikan riset?`))void remote({action:'researchFinish',expectedGlobal:cost});};
+  card.append(el('strong',name??job.id),el('p',`${seconds} detik tersisa saat sinkronisasi terakhir`),finish);
+  root.append(card);
+ }
+ const start=(id:string,control:HTMLButtonElement)=>{
+  const quote=researchQuote(p,id,district);
+  if(!quote)return;
+  const payment=quote.blueprint?recipeText(quote.blueprint):formatCurrency(quote.cost,currency);
+  if(!confirm(`Mulai riset dengan ${payment}?`))return;
+  control.disabled=true;
+  void remote({action:'research',id,expectedCost:quote.cost,expectedBlueprint:quote.blueprint}).finally(()=>{control.disabled=false;});
+ };
+ const branches=el('div',undefined,'research-branches');
+ for(const branch of RESEARCH){
+  const card=el('article',undefined,'research-branch');
+  const steps=el('div',undefined,'research-steps');
+  for(let i=1;i<=branch.max;i++)steps.append(el('span',String(i),i<=(p.research[branch.id]??0)?'done':''));
+  const quote=researchQuote(p,branch.id,district);
+  const control=el('button',quote?`${formatCurrency(quote.cost,currency)} · ${quote.seconds} dtk`:'Level maksimum');
+  control.type='button';control.disabled=!quote||!!p.researchJob||p.game.local<quote.cost;
+  control.onclick=()=>start(branch.id,control);
+  card.append(el('strong',branch.name),steps,control);
+  branches.append(card);
+ }
+ root.append(branches);
+
+ const available=CATALOG.filter(t=>!starter(t.id)).map(t=>{
+  const path=facilityCatalogPath(facilityCatalogPlacement(t));
+  return {t,path,group:path.length>2?path[1]:path[0],blueprint:unitBlueprintRecipe(t)};
+ });
+ root.append(el('h4','Riset unit'));
+ root.append(el('p',`${available.filter(({t})=>p.research['room:'+t.id]).length}/${available.length} riset unit selesai`,'research-progress'));
+ const filters=el('div',undefined,'blueprint-research-filters');
+ const search=el('input');search.type='search';search.placeholder='Cari unit atau bidang…';search.setAttribute('aria-label','Cari penelitian ruangan');
+ const group=el('select');group.setAttribute('aria-label','Kelompok penelitian');
+ group.add(new Option('Semua kelompok','all'));
+ for(const name of [...new Set(available.map(item=>item.group))].sort((a,b)=>a.localeCompare(b,'id')))group.add(new Option(name,name));
+ const method=el('select');method.setAttribute('aria-label','Pembayaran penelitian');
+ for(const [id,name] of [['all','Semua pembayaran'],['local','Uang Lokal'],['blueprint','Cetak biru'],['legendary','Cetak biru + Legendaris']])
+  method.add(new Option(name,id));
+ const done=el('input');done.type='checkbox';
+ const showDone=el('label');showDone.append(done,' Tampilkan yang sudah selesai');
+ filters.append(search,group,method,showDone);
+ const count=el('p',undefined,'blueprint-result-count');count.setAttribute('role','status');
+ const grid=el('div',undefined,'research-grid');
+ root.append(filters,count,grid);
+
+ function render(){
+  const terms=search.value.trim().toLocaleLowerCase('id').split(/\s+/).filter(Boolean);
+  const items=available.filter(({t,path,group:name,blueprint})=>{
+   if(!done.checked&&p.research['room:'+t.id]||group.value!=='all'&&group.value!==name)return false;
+   const kind=blueprint?(blueprint.legendary?'legendary':'blueprint'):'local';
+   if(method.value!=='all'&&method.value!==kind)return false;
+   const text=[t.name,...path,blueprint?recipeText(blueprint):'Uang Lokal'].join(' ').toLocaleLowerCase('id');
+   return terms.every(term=>text.includes(term));
+  });
+  count.textContent=`${items.length} hasil`;
+  grid.replaceChildren();
+  for(const {t,blueprint} of items){
+   const id='room:'+t.id,complete=!!p.research[id],req=researchRequirement(t),quote=researchQuote(p,id,district);
+   const card=el('article',undefined,'research-room'+(complete?' complete':quote?' ready':' locked'));
+   card.dataset.researchRoom=t.id;
+   card.append(icon(t.asset),el('strong',t.name));
+   if(!complete){
+    const payment=el('span',undefined,'blueprint-recipe');
+    if(blueprint)payment.append(icon(BLUEPRINT_FIELDS[blueprint.field].asset),el('span',recipeText(blueprint)));
+    else payment.append(el('span',quote?formatCurrency(quote.cost,currency):'Uang Lokal'));
+    card.append(payment,el('small',`Teknologi ${req.technology} · Ekonomi ${req.economy}`));
+    if(req.room)card.append(el('small',`Prasyarat: ${roomType(req.room)?.name??req.room}`));
+   }
+   const affordable=blueprint?blueprintsEnabled&&canUseBlueprints(p.blueprints,blueprint):!!quote&&p.game.local>=quote.cost;
+   const label=complete?'Dibuka':!quote?'Prasyarat belum lengkap':blueprint&&!blueprintsEnabled?'Menunggu server':!affordable?(blueprint?'Cetak biru kurang':'Saldo kurang'):p.researchJob?'Riset sedang berjalan':`Mulai · ${quote.seconds} dtk`;
+   const control=el('button',label);
+   control.type='button';control.disabled=complete||!quote||!affordable||!!p.researchJob;
+   control.onclick=()=>start(id,control);
+   card.append(control);grid.append(card);
+  }
+  if(!items.length)grid.append(el('p','Tidak ada riset yang cocok.'));
+ }
+ search.oninput=group.onchange=method.onchange=done.onchange=render;
+ render();
 }
