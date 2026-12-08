@@ -1,3 +1,4 @@
+import {effectStock,EXTRA_TRUCK_UNITS} from './building-effect-shop.ts';
 import {managerAutomation,managerMultiplier} from './manager-catalog.ts';
 import {accessCells,key as cellKey,MAX_FLOOR,MIN_FLOOR,type Building,type Result,type Room} from './building.ts';
 import {roomType} from './catalog.ts';
@@ -24,10 +25,10 @@ const level=(m:Management,r:Room)=>m.settings[resourceKey(r)]?.level??1;
 const total=(items:Record<string,number>)=>Object.values(items).reduce((n,v)=>n+v,0);
 
 type PlantCrew={operator:boolean};
-export type RepairJob={technicians:number;ends:number};
+export type RepairJob={technicians:number;ends:number;quickened?:true};
 type Patrol={from:number;to:number};
 type Cargo={sku:string;quantity:number;cost:number};
-type Truck={id:number;arrives:number}&(Cargo|{cargo:Cargo[]});
+type Truck={id:number;arrives:number;extraUnits?:number}&(Cargo|{cargo:Cargo[]});
 export const shipmentCargo=(truck:Truck):readonly Cargo[]=>'cargo' in truck?truck.cargo:[truck];
 export const shipmentQuantity=(truck:Truck)=>shipmentCargo(truck).reduce((n,line)=>n+line.quantity,0);
 const cargoCost=(cargo:readonly Cargo[])=>cargo.reduce((n,line)=>n+line.quantity*line.cost,0);
@@ -219,7 +220,7 @@ export function orderSpace(state:Resources,storage:Storage){
  return Math.max(0,free-state.orders.reduce((sum,truck)=>sum+shipmentQuantity(truck),0));
 }
 export type StockCartItem={sku:string;quantity:number};
-export function quoteStockCart(b:Building,m:Management,s:ResourceSnapshot,items:readonly StockCartItem[],balance:number){
+export function quoteStockCart(b:Building,m:Management,s:ResourceSnapshot,items:readonly StockCartItem[],balance:number,useExtra=false){
  const state=m.resources;
  if(!state)return;
  const products=new Map(stockedProducts(b).map(product=>[product.id,product]));
@@ -236,11 +237,13 @@ export function quoteStockCart(b:Building,m:Management,s:ResourceSnapshot,items:
  const free=orderSpace(state,storage);
  const units=cargo.reduce((n,item)=>n+item.quantity,0),cost=cargoCost(cargo);
  if(!Number.isSafeInteger(units)||!Number.isSafeInteger(cost))return;
- const trucks=Math.ceil(units/TRUCK_CAPACITY);
- const problem=trucks>slots?'Slot truk aktif belum cukup.'
+ const extra=useExtra&&effectStock(m.effects,'truck')>0?EXTRA_TRUCK_UNITS:0;
+ const trucks=units?Math.max(1,Math.ceil((units-extra)/TRUCK_CAPACITY)):0;
+ const problem=useExtra&&!extra?'Pasokan Ekstra tidak tersedia.'
+  :trucks>slots?'Slot truk aktif belum cukup.'
   :units>free?'Ruang gudang aktif belum cukup.'
   :cost>balance?'Saldo Lokal belum cukup.':undefined;
- return {cargo,units,cost,trucks,slots,free,problem};
+ return {cargo,units,cost,trucks,slots,free,problem,extra};
 }
 
 function storeStock(state:Resources,storage:Storage,sku:string,units:number){
@@ -307,16 +310,16 @@ export function stockOrderPlan(b:Building,m:Management,s:ResourceSnapshot,balanc
  return {empty,needs,needed,units,cargo,slots,free,remaining:needed-units,cost:cargoCost(cargo),
   trucks:Math.ceil(units/TRUCK_CAPACITY),signature:JSON.stringify(cargo)};
 }
-function dispatchCargo(state:Resources,cargo:readonly Cargo[],now:number){
+function dispatchCargo(state:Resources,cargo:readonly Cargo[],now:number,extra=0){
  let truck:Extract<Truck,{cargo:Cargo[]}>|undefined;
  let space=0;
  for(const line of cargo){
   let left=line.quantity;
   while(left){
    if(!truck||!space){
-    truck={id:state.nextOrder++,arrives:now+DELIVERY_MS,cargo:[]};
+    truck={id:state.nextOrder++,arrives:now+DELIVERY_MS,cargo:[],...(extra?{extraUnits:extra}:{})};
     state.orders.push(truck);
-    space=TRUCK_CAPACITY;
+    space=TRUCK_CAPACITY+extra;extra=0;
    }
    const quantity=Math.min(space,left);
    truck.cargo.push({...line,quantity});
@@ -583,12 +586,13 @@ export function resourceCommand(g:Game,m:Management,s:ResourceSnapshot,op:Record
   dispatchCargo(state,[{sku:item.id,quantity:n,cost:item.price}],now);
  }else if(op.action==='orderStockCart'){
   if(!Array.isArray(op.items))return invalid('Periksa isi keranjang.');
-  const quote=quoteStockCart(b,m,s,op.items,g.local);
+  const quote=quoteStockCart(b,m,s,op.items,g.local,op.useExtra===true);
   if(!quote?.units)return invalid('Pilih barang dan jumlah yang valid.');
   if(quote.problem)return invalid(quote.problem);
   if(quote.cost!==op.expectedCost)return invalid('Harga pesanan berubah. Periksa kembali keranjang.');
   g.local-=quote.cost;
-  dispatchCargo(state,quote.cargo,now);
+  if(quote.extra)m.effects!.items.truck=effectStock(m.effects,'truck')-1;
+  dispatchCargo(state,quote.cargo,now,quote.extra);
  }else if(op.action==='orderAllStock'){
   const plan=stockOrderPlan(b,m,s,g.local);
   if(!plan.units)return invalid('Belum ada stok habis yang dapat dipesan. Periksa pesanan berjalan, slot truk, gudang, dan saldo.');
