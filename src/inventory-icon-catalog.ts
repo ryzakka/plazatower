@@ -118,4 +118,9 @@ export const INVENTORY_ICON_GROUPS={
   'ups','usb_c_to_hdmi_adapter','usb_c_to_lan_adapter','usb_flash_drive','usb_hub','usb_to_lan_adapter',
   'usb_type_c_cable','vga_cable','webcam','wifi_dongle',
  ],
+ ritel:[
+  'alat_tulis','boneka_capit','buket_bunga','buku','buku_dan_alat_tulis','furnitur',
+  'gim','komik','koran','mainan','pakan_hewan','pengontrol',
+  'perlengkapan_hobi','perlengkapan_kerajinan','ponsel',
+ ],
 } as const;
