@@ -26,6 +26,7 @@ Deno.serve(async req=>{
    if(!row){const init=await admin.from('plaza_world_v1').upsert({id:1,state:createWorld(Date.now())},{onConflict:'id',ignoreDuplicates:true});if(init.error)throw init.error;continue;}
    const world=row.state,now=Date.now(),before=JSON.stringify(world),game=settings.game;
    world.centralResources=true;
+   world.permitRulesAt??=now;
    world.supplyEnabled=game.supply_enabled;
    world.liveSalesEnabled=game.live_sales_enabled;
    world.customerExperienceEnabled=game.customer_experience_enabled;

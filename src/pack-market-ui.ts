@@ -9,7 +9,7 @@ import {GOLD_PACK_ART,PACK_OFFERS,PACK_RARITIES,type PackReward,type PackSize,ty
 import {stockedProductName} from './resources';
 import './pack-market-ui.css';
 
-type State={prices?:MarketPricing['packs'];balance:number;enabled:boolean;packs:PublicPack[]|undefined;warehouseFree:number;scope?:string};
+type State={housing:boolean;prices?:MarketPricing['packs'];balance:number;enabled:boolean;packs:PublicPack[]|undefined;warehouseFree:number;scope?:string};
 const pendingPurchases=new Map<string,string>();
 function el<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string,cls?:string){
  const node=document.createElement(tag);
@@ -51,6 +51,7 @@ export function mountPackMarket(root:HTMLElement,state:()=>State,submit:(op:Reco
  const balance=el('p',undefined,'pack-balance');
  const offers=el('section',undefined,'store-grid');
  const feedback=el('p',undefined,'pack-feedback');feedback.setAttribute('role','status');
+ function rewardGuide(housing:boolean){
  const guide=el('details',undefined,'pack-odds store-detail-section');
  guide.append(el('summary','Isi hadiah dan aturan duplikat'));
  const contents=el('ul');
@@ -59,11 +60,13 @@ export function mountPackMarket(root:HTMLElement,state:()=>State,submit:(op:Reco
   'Tidak Umum · 14–20 stok, 250–400 uang Lokal, atau 1–2 Cetak Biru bidang.',
   'Langka · 24–32 stok atau 3 Cetak Biru bidang.',
   'Epik · 5 Cetak Biru bidang atau hak bangun unit riset yang memenuhi syarat.',
-  'Legendaris · 1 Cetak Biru Legendaris. Pada hadiah utama Paket Besar, peluangnya 70% Cetak Biru Legendaris dan 30% Kedai Tengah Malam.',
+  housing?'Legendaris · 1 Cetak Biru Legendaris.':'Legendaris · 1 Cetak Biru Legendaris. Pada hadiah utama Paket Besar, peluangnya 70% Cetak Biru Legendaris dan 30% Kedai Tengah Malam.',
   'Stok mengikuti toko yang Anda miliki. Klaim setelah ada ruang di gudang aktif.',
   'Unit yang sudah dimiliki atau sedang diteliti diganti 5 Cetak Biru bidang yang sama.',
  ]){const line=el('li');setMoneyText(line,entry);contents.append(line);}
  guide.append(contents);
+ return guide;
+ }
  const collection=el('section',undefined,'pack-collection');
  const packList=el('div',undefined,'pack-list');
  collection.append(el('h3','Paket dan hadiah Anda'),packList);
@@ -87,7 +90,7 @@ export function mountPackMarket(root:HTMLElement,state:()=>State,submit:(op:Reco
   tile.trigger.onclick=()=>{
    feedback.textContent='';
    const detail=openStoreDetail(tile.trigger,{name:offer.name,art:offer.asset,tone:'packs'});
-   detail.body.append(packOdds(offer),guide.cloneNode(true));
+   detail.body.append(packOdds(offer),rewardGuide(state().housing));
    let shownPrice:number=offer.price;
    const buy=button('',()=>{
     if(pending)return;
