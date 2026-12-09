@@ -2,11 +2,14 @@ import type {CustomerClass} from './customer-queue.ts';
 import type {PeopleMember,Resident} from './people.ts';
 import type {RoomType} from './catalog.ts';
 import {roomProfile} from './room-profile.ts';
+import type {HousingLease} from './housing-policy.ts';
 
 export type ResidentFinance={
  bank:number;cash:number;salary:number;rentPaid:number;
  period:number;bankHeld:number;cashHeld:number;
+ feesPaid?:number;arrears?:number;arrearsDays?:number;arrearsPaid?:number;
 };
+type HousingInvoice={fees:number;lease:HousingLease};
 export type ResidentPurchase={resident:string;period:number;cls:CustomerClass;cash:number;bank:number;state?:'paid'|'released'};
 export type ResidentAccounts=Map<string,ResidentFinance>;
 
@@ -21,11 +24,16 @@ export function residentAccounts(members:PeopleMember[]):ResidentAccounts{
 export function readResidentFinance(value:unknown):value is ResidentFinance{
  if(!value||typeof value!=='object')return false;
  const f=value as ResidentFinance;
- return [f.bank,f.cash,f.salary,f.rentPaid,f.period,f.bankHeld,f.cashHeld]
+ return [f.bank,f.cash,f.salary,f.rentPaid,f.period,f.bankHeld,f.cashHeld,f.feesPaid??0,f.arrears??0,f.arrearsDays??0,f.arrearsPaid??0]
   .every(n=>Number.isSafeInteger(n)&&n>=0)&&f.bankHeld<=f.bank&&f.cashHeld<=f.cash;
 }
 
-export function openResidentPeriod(person:Resident,period:number,salary:number,rent:number,startingBudget:number){
+function collect(f:ResidentFinance,amount:number){
+ const bank=Math.min(f.bank,amount),cash=Math.min(f.cash,amount-bank);
+ f.bank-=bank;f.cash-=cash;
+ return bank+cash;
+}
+export function openResidentPeriod(person:Resident,period:number,salary:number,rent:number,startingBudget:number,invoice?:HousingInvoice){
  const starter=Math.max(1,Math.round(startingBudget));
  const f=person.finance??={bank:starter*3+rent*3,cash:starter,salary:0,rentPaid:0,period:0,bankHeld:0,cashHeld:0};
  if(f.period>=period)return f;
@@ -33,10 +41,16 @@ export function openResidentPeriod(person:Resident,period:number,salary:number,r
  f.bankHeld=f.cashHeld=0;
  f.salary=salary;
  f.bank+=salary;
- const bank=Math.min(f.bank,rent),cash=Math.min(f.cash,rent-bank);
- f.bank-=bank;
- f.cash-=cash;
- f.rentPaid=bank+cash;
+ f.rentPaid=collect(f,rent);
+ if(invoice){
+  const oldDebt=f.arrears??0,oldDays=f.arrearsDays??0;
+  f.feesPaid=collect(f,invoice.fees);
+  const missed=rent-f.rentPaid+invoice.fees-f.feesPaid;
+  const installment=Math.max(1,Math.ceil(invoice.lease.rent*.25));
+  f.arrearsPaid=oldDays>invoice.lease.grace?collect(f,Math.min(oldDebt,invoice.lease.installments?installment:oldDebt)):0;
+  f.arrears=oldDebt-f.arrearsPaid+missed;
+  f.arrearsDays=f.arrears?oldDays+1:0;
+ }
  // Residents bring a basic amount of cash from their own account before the first outing.
  const pocket=Math.min(f.bank,Math.max(0,Math.round(starter*.32)-f.cash));
  f.bank-=pocket;

@@ -16,6 +16,7 @@ import {
 import {GOODS_LABEL,type Commodity,type StoreSupply} from './supply-chain';
 import {incomingStock,shipmentEta} from './shipment-ui';
 import {openStoreDetail,shopTile} from './storefront-ui';
+import type {HousingPolicy} from './housing-policy';
 
 type View={
  building:Building;
@@ -32,6 +33,7 @@ type View={
 };
 type RoomControls=View&{
  balance:number;
+ maintenanceMode?:HousingPolicy['maintenance']['mode'];
  dispatch:(op:Record<string,unknown>)=>Promise<boolean>;
  upgradeRoom:(r:Room)=>void;
  toggleRoom:(r:Room)=>void;
@@ -41,6 +43,7 @@ type Controls=RoomControls&{
  editLayout:(root:HTMLElement)=>void;
  drawPeople:(root:HTMLElement)=>void;
  drawMaintenance:(root:HTMLElement)=>void;
+ housing?:{policy:(root:HTMLElement)=>void;rents:(root:HTMLElement)=>void};
  openInventory:()=>void;
 };
 type StockControls=RoomControls&{
@@ -189,7 +192,10 @@ function appendPlants(body:HTMLElement,rooms:Room[],c:Controls,k:'power'|'water'
   const card=roomCard(r,c);
   const max=providerCapacity(roomType(r.type)!,k,setting(c.management,r).level);
   const actions=element('div',undefined,'resource-actions');
-  actions.append(operatorAction(r,c),automaticRepairAction(r,c));
+  actions.append(operatorAction(r,c));
+  if(c.maintenanceMode&&c.maintenanceMode!=='perUnit')
+   actions.append(element('small',c.maintenanceMode==='auto'?'Otomatis sesuai kebijakan gedung':'Manual sesuai kebijakan gedung'));
+  else actions.append(automaticRepairAction(r,c));
   addCardControls(card,line(k==='power'?'Daya tersedia':'Air tersedia',`${roomActive(c.snapshot,r)?Math.ceil(max*conditionOf(c.management.resources!,r)/100):0} / ${max}`),actions);
   cards.append(card);
  }
@@ -804,6 +810,10 @@ export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon)
   {id:'technician',label:'Perbaikan',note:'Transportasi, utilitas, dan fasilitas',draw:c.drawMaintenance},
   {id:'housing',label:'Penduduk & Pegawai',note:'Penghuni, tenaga kerja distrik, dan penempatan pegawai',draw:c.drawPeople},
  ];
+ if(c.housing)panels.push(
+  {id:'housingPolicy',label:'Kebijakan Hunian',note:'Iuran, layanan, perawatan, dan tunggakan',draw:c.housing.policy},
+  {id:'housingRents',label:'Tarif Sewa',note:'Tarif standar per jenis dan tarif khusus per unit',draw:c.housing.rents},
+ );
  const add=(id:GameIcon,label:string,group:Room[],note:string,draw:Panel['draw'])=>{
   if(!group.length)return;
   const active=group.filter(r=>roomActive(c.snapshot,r)).length;
@@ -863,7 +873,7 @@ export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon)
   {label:'Utilitas',ids:['power','water','clean','security']},
   {label:'Perbaikan',ids:['technician']},
   {label:'Stok & gudang',ids:['stock']},
-  {label:'Penduduk & pegawai',ids:['housing']},
+  {label:c.housing?'Hunian':'Penduduk & pegawai',ids:['housing','housingPolicy','housingRents']},
   {label:'Pengelolaan',ids:['overview','waste','settings']},
  ];
  const group=groups.find(item=>item.ids.includes(current.id))!;

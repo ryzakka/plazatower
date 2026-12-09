@@ -9,6 +9,7 @@ import {nationalRestaurant} from './specialty-stores.ts';
 import {dailyStock,stockCommodity,warehouseCapacity,type Commodity,type Inventory} from './supply-chain.ts';
 import type {Game} from './construction.ts';
 import type {Management,RoomStatus} from './management.ts';
+import {AUTO_HAUL_COST,type HousingPolicy} from './housing-policy.ts';
 
 export const ELECTRICAL='toko1_ruang_kelistrikan';
 export const DEPOT='util_depo_sampah';
@@ -57,6 +58,7 @@ export interface Resources {
  waste:number;
  recycled:number;
  haulAt?:number;
+ autoHaulSpent?:number;
  lastHaul:number;
 }
 export const newResources=():Resources=>({
@@ -450,18 +452,22 @@ function beginRepair(g:Game,m:Management,r:Room,quote:NonNullable<ReturnType<typ
  (state.repairs??={})[resourceKey(r)]={technicians:quote.technicians,ends:now+quote.seconds*1000};
  return {ok:true};
 }
-export function startAutomaticRepairs(g:Game,m:Management,s:ResourceSnapshot,now:number){
+export function startAutomaticRepairs(g:Game,m:Management,s:ResourceSnapshot,now:number,policy?:HousingPolicy['maintenance']){
  const state=m.resources;
  const automatic=managerAutomation(m.managers,'repair');
- if(!state||!automatic&&!Object.keys(state.autoRepair??{}).length)return false;
+ if(!state||policy?.mode==='manual'||policy?.mode!=='auto'&&!automatic&&!Object.keys(state.autoRepair??{}).length)return false;
  const b=g.building;
  let free=crewCapacity(b,m,r=>roomActive(s,r)).technician-techniciansBusy(state);
  if(free<=0)return false;
  const access=maintenanceAccess(b,m);
- const eligible=b.rooms.filter(r=>(autoRepairOn(state,r)&&conditionOf(state,r)<=REPAIR_WARNING||
-  automatic&&canRepair(r)&&conditionOf(state,r)<=30)&&!m.settings[resourceKey(r)]?.off
-  &&repairReachable(b,m,r,access)&&!repairOf(state,r));
- eligible.sort((a,b)=>conditionOf(state,a)-conditionOf(state,b)||Number(b.type==='power')-Number(a.type==='power')||a.f-b.f||a.x-b.x);
+ const eligible=b.rooms.filter(r=>{
+  if(!canRepair(r)||m.settings[resourceKey(r)]?.off||repairOf(state,r))return false;
+  const threshold=policy?.mode==='auto'?policy.threshold:autoRepairOn(state,r)?REPAIR_WARNING:automatic?30:0;
+  return threshold>0&&conditionOf(state,r)<=threshold&&repairReachable(b,m,r,access);
+ });
+ const prioritized=(r:Room)=>policy?.priority==='utilities'?Number(isPlant(r)):
+  policy?.priority==='transport'?Number(isMotorizedTransport(r.type)):0;
+ eligible.sort((a,b)=>prioritized(b)-prioritized(a)||conditionOf(state,a)-conditionOf(state,b)||Number(b.type==='power')-Number(a.type==='power')||a.f-b.f||a.x-b.x);
  let changed=false;
  for(const r of eligible){
   const quote=repairQuote(b,m,s,r);
@@ -472,6 +478,16 @@ export function startAutomaticRepairs(g:Game,m:Management,s:ResourceSnapshot,now
   }
  }
  return changed;
+}
+export function startAutomaticHaul(g:Game,m:Management,s:ResourceSnapshot,now:number,threshold:number){
+ const state=m.resources;
+ if(!state||!threshold||!state.waste||state.haulAt!==undefined||g.local<AUTO_HAUL_COST)return false;
+ const capacity=resourceLayout(g.building,m,s).wasteCapacity;
+ if(!capacity||state.waste*100<capacity*threshold)return false;
+ state.haulAt=now+DELIVERY_MS;
+ state.autoHaulSpent=(state.autoHaulSpent??0)+AUTO_HAUL_COST;
+ g.local-=AUTO_HAUL_COST;
+ return true;
 }
 export function startManagerRestock(g:Game,m:Management,s:ResourceSnapshot,now:number){
  if(!m.resources||!managerAutomation(m.managers,'restock'))return;
@@ -502,7 +518,7 @@ function shiftWaste(state:Resources,type:string,limit:number){
  state.waste-=amount;
  if(type===RECYCLER)state.recycled+=amount;
 }
-export function settleResources(b:Building,m:Management,s:ResourceSnapshot,reports:Record<string,{occupants:number;sold:number}>){
+export function settleResources(b:Building,m:Management,s:ResourceSnapshot,reports:Record<string,{occupants:number;sold:number}>,policy?:HousingPolicy['waste']){
  const state=m.resources;
  if(!state)return;
  const active=(r:Room)=>roomActive(s,r);
@@ -520,12 +536,19 @@ export function settleResources(b:Building,m:Management,s:ResourceSnapshot,repor
   if(r.type==='clean'&&active(r)){
    const {from,to}=patrolOf(state,r);
    const floors=[...new Set(b.cells.map(c=>c.f))].filter(f=>f>=from&&f<=to);
-   const throughput=Math.round(20*level(m,r)*managerMultiplier(m.managers,'clean',roomType(r.type)!));
+   let throughput=Math.round(20*level(m,r)*managerMultiplier(m.managers,'clean',roomType(r.type)!));
+   const priority=policy?.floor;
+   if(priority!==undefined&&priority!==null&&floors.includes(priority)){
+    const reserved=Math.min(throughput,Math.max(0,(state.floorWaste[priority]??0)-(collection.get(priority)??0)));
+    collection.set(priority,(collection.get(priority)??0)+reserved);
+    throughput-=reserved;
+   }
    floors.forEach((f,i)=>collection.set(f,(collection.get(f)??0)+Math.floor(throughput/floors.length)+(i<throughput%floors.length?1:0)));
   }
  }
  const lastCollected:Record<string,number>={};
- for(const [floor,capacity] of collection){
+ const ordered=[...collection].sort(([a],[b])=>Number(b===policy?.floor)-Number(a===policy?.floor));
+ for(const [floor,capacity] of ordered){
   const n=Math.min(state.floorWaste[floor]??0,Math.max(0,wasteCapacity-state.waste),capacity);
   if(n){state.waste+=n;state.floorWaste[floor]-=n;lastCollected[floor]=n;}
  }
@@ -595,7 +618,7 @@ export function advanceResources(g:Game,m:Management,s:ResourceSnapshot,now:numb
 }
 
 const invalid=(reason:string):Result=>({ok:false,reason});
-export function resourceCommand(g:Game,m:Management,s:ResourceSnapshot,op:Record<string,unknown>,now:number):Result{
+export function resourceCommand(g:Game,m:Management,s:ResourceSnapshot,op:Record<string,unknown>,now:number,policy?:HousingPolicy['maintenance']):Result{
  const state=m.resources;
  if(!state)return invalid('Manajemen sumber daya belum tersedia.');
  const b=g.building;
@@ -613,7 +636,7 @@ export function resourceCommand(g:Game,m:Management,s:ResourceSnapshot,op:Record
   const settings=state.autoRepair??={};
   if(op.enabled)settings[resourceKey(r)]=true;
   else delete settings[resourceKey(r)];
-  startAutomaticRepairs(g,m,s,now);
+  startAutomaticRepairs(g,m,s,now,policy);
  }else if(op.action==='repairUnit'){
   const r=b.rooms.find(r=>resourceKey(r)===op.key);
   const quote=r&&repairQuote(b,m,s,r);

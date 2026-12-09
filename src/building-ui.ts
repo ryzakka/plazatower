@@ -20,6 +20,8 @@ const icons={
  technician:hud+'pemeliharaan.png',
  transport:'paket_ui_apartemen_jilid5/ikon/lift.png',
  housing:hud+'kapasitas_hunian.png',
+ housingPolicy:ui+'navigasi/pengaturan.png',
+ housingRents:'currency/finance/wallet.png',
  business:hud+'pengunjung_toko.png',
  relax:hud+'hati.png',
  access:hud+'lalu_lalang.png',

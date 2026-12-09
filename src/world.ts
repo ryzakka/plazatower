@@ -1,3 +1,4 @@
+import {housingPolicyAt} from './housing-policy';
 import {BUILDING_PERMITS,classifyBuilding,isBuildingPermit,permitAllows,permitCompensation,permitForUnit,type BuildingPermit,type PermitCompensation} from './building-permits';
 import {FACADE_ACTIONS,facadeCommand} from './facade-modules';
 import {DEFAULT_BRAND_PRICE,DEFAULT_RESEARCH_PRICES,type MarketPricing} from './market-pricing';
@@ -13,7 +14,7 @@ export {PROJECTS} from './district-projects';
 export type {Project} from './district-projects';
 import {initializePeople,PEOPLE_ACTIONS,peopleCommand,peopleView} from './people';
 import {advanceTutorial,dismissTutorial,observeTutorial} from './tutorial';
-import {advanceResources,enableResources,finishRepairs,packRelocationStock,RESOURCE_ACTIONS,resourceCommand,startAutomaticRepairs,startManagerRestock,stockedProducts,stockPrize} from './resources';
+import {advanceResources,enableResources,finishRepairs,packRelocationStock,RESOURCE_ACTIONS,resourceCommand,startAutomaticHaul,startAutomaticRepairs,startManagerRestock,stockedProducts,stockPrize} from './resources';
 import {DEFAULT_MOBILITY,keepMobility,visibleMobility,type MobilityPolicy,type MobilityDay} from './district-mobility';
 import {DEFAULT_POLICY,localWorkerFee,type EconomicPolicy} from './economic-policy';
 import {publicDistrictMarket} from './district-market';
@@ -29,7 +30,7 @@ import {LEGACY_DAY,nextDay} from './day-clock';
 import {readExterior} from './exterior-catalog';
 import {releaseResidentPurchase,residentAccounts} from './resident-finances';
 import {finishQueue} from './customer-queue';
-import {newEconomy,upgradeEconomyRate,settleDistrict,prepareLiveDistrict,advanceLiveSales,redirectLiveCustomers,closeLiveDistrict,DAY,INSOLVENCY,updateDebt,exchange,exchangeQuote,setPrice,pruneEconomy,profile,GROUPS,type Economy,type MarketLine} from './economy';
+import {newEconomy,upgradeEconomyRate,settleDistrict,prepareLiveDistrict,advanceLiveSales,redirectLiveCustomers,closeLiveDistrict,DAY,INSOLVENCY,updateDebt,exchange,exchangeQuote,setPrice,changeHousingPolicy,pruneEconomy,profile,GROUPS,type Economy,type MarketLine} from './economy';
 import {roomType,CATALOG} from './catalog';
 import {HOUSING_SYSTEMS,HOUSING_FACILITY_RESEARCH,THEMED_HOMES} from './tower-operations';
 export const DISTRICTS=[{name:'Arunika',color:'#c79c56',emblem:'☀'},{name:'Embun',color:'#6fa6bd',emblem:'❋'},{name:'Nirmala',color:'#849b75',emblem:'◆'},{name:'Savana',color:'#b28d68',emblem:'✦'},{name:'Cakrawala',color:'#a291bf',emblem:'✧'}];
@@ -133,11 +134,14 @@ function release(p:Member){for(const k of Object.keys(p.international))if(!p.gam
 function scheduleMaintenance(p:Member,at:number){
  if(p.status!=='active'||p.economy.bankrupt||!p.management.resources)return;
  const {managers,resources}=p.management;
- const repair=managerAutomation(managers,'repair')||Object.keys(resources.autoRepair??{}).length>0;
+ const policy=p.buildingPermit==='housing'?housingPolicyAt(p.management.housingPolicy,p.economy.day+1):undefined;
+ const repair=policy?.maintenance.mode!=='manual'&&(policy?.maintenance.mode==='auto'||managerAutomation(managers,'repair')||Object.keys(resources.autoRepair??{}).length>0);
  const restock=managerAutomation(managers,'restock');
- if(!repair&&!restock)return;
+ const haul=policy?.waste.haul??0;
+ if(!repair&&!restock&&!haul)return;
  const snapshot=simulate(p.game.building,p.management,p.economy.activity,at);
- if(repair)startAutomaticRepairs(p.game,p.management,snapshot,at);
+ if(repair)startAutomaticRepairs(p.game,p.management,snapshot,at,policy?.maintenance);
+ if(haul)startAutomaticHaul(p.game,p.management,snapshot,at,haul);
  if(restock)startManagerRestock(p.game,p.management,snapshot,at);
 }
 function brandOffer(w:World,p:Member,id:string,pricing?:MarketPricing){
@@ -490,7 +494,10 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number,p
  }
  else if(BUILDING_EFFECT_ACTIONS.includes(String(a)))result=buildingEffectCommand(g,m,e,simulate(g.building,m,e.activity,now),op,now,pricing?.effects,p.buildingPermit);
  else if(FACADE_ACTIONS.includes(String(a)))result=e.bankrupt?no('Gedung tidak aktif.'):facadeCommand(g,m,op);
- else if(RESOURCE_ACTIONS.includes(String(a)))result=resourceCommand(g,m,simulate(g.building,m,e.activity,now),op,now);
+ else if(RESOURCE_ACTIONS.includes(String(a)))result=resourceCommand(g,m,simulate(g.building,m,e.activity,now),op,now,
+  p.buildingPermit==='housing'?housingPolicyAt(m.housingPolicy,e.day+1).maintenance:undefined);
+ else if(a==='housingPolicy'||a==='housingRentType'||a==='housingRentUnit')
+  result=changeHousingPolicy(p,r,op,w.districts[p.district].economicPolicy?.operatingCost??w.economicPolicy?.operatingCost,districtCurrency(p.district));
  else if(a==='unlockTransit'&&!e.bankrupt)result=unlockTransit(g,op.type,op.expectedCost);
  else if(a==='startBatch'){const first=op.first as {x:number;f:number}|undefined,last=op.last as {x:number;f:number}|undefined;if(!first||!last||!integer(op.workers))return no('Rentang tidak valid.');const plan=planStructureBatch(g,first,last,Number(op.workers),now,workers(w,p.district).available,e.global,true,p.research.technology??0,w.economicPolicy?.constructionCost??1);if(!plan.ok)return plan;if(op.expectedLocal!==plan.local||op.expectedGlobal!==plan.global)return no('Harga atau pekerja berubah. Pilih ulang rentang.');commitStructureBatch(g,plan);e.global-=plan.global;Object.assign(p.international,plan.foreign);result=yes;}
  else if(a==='start'){const t=op.target as Target,n=Number(op.workers);if(g.local<0||!t||!['room','structure'].includes(t.kind)||!integer(t.x)||!integer(t.f)||!integer(op.workers)||n<1||n>maxWorkers(t)||n>16)return no('Target atau pekerja tidak valid.');if(t.kind==='room'){const required=permitForUnit(t.type);if(required&&p.buildingPermit&&required!==p.buildingPermit)return no(`Unit ini memerlukan izin ${BUILDING_PERMITS[required]}.`);const licenseError=brandBuildProblem(g,m.brandLicenses,t.type,now);if(licenseError)return no(licenseError);if(!unlocked(p,t.type,now))return no(t.type===EXCLUSIVE_UNIT_ID?'Unit ini diperoleh dari Pasar Paket.':'Ruangan belum dibuka melalui penelitian.');}const roleCheck=checkTransportBuild(g,t);if(!roleCheck.ok)return roleCheck;const q=constructionQuote(w,p,t,n,now);const partnership=t.kind==='room'?m.brandLicenses?.[t.type]?.partnership:undefined;if(partnership&&now+q.seconds*1000>partnership.buildBy)return no('Pekerjaan tidak akan selesai sebelum tenggat kontrak.');if(op.expectedLocal!==q.cost||op.expectedGlobal!==q.global)return no('Harga/pekerja berubah. Buka kembali konfirmasi.');if(g.local<q.cost||e.global<q.global)return no('Saldo tidak mencukupi.');const probe={...g,local:Number.MAX_SAFE_INTEGER,jobs:[]};const check=checkStart(probe,constructionTarget(g,t),Math.min(n,10));if(!check.ok)return check;if(g.jobs.some(j=>targetsConflict(j.target,t)))return no('Blok telah dicadangkan.');g.local-=q.cost;e.global-=q.global;const job={id:g.nextId++,target:constructionTarget(g,t),workers:n,cost:q.cost,started:now,ends:now+q.seconds*1000};g.jobs.push(job);if(q.foreign)p.international[String(job.id)]=q.foreign;result=yes;}
@@ -513,7 +520,12 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number,p
  else if(a==='upgrade'&&r&&g.local>=0)result=upgrade(g,m,r);
  else if(a==='setTransportRole'&&r&&!e.bankrupt)result=setTransportRole(g,m,e.activity,r,op.role,op.expected);
  else if(a==='toggle'&&r&&canToggle(r)){toggle(m,r);result=yes;}
- else if(a==='price'&&r&&integer(op.value))result=setPrice(e,m,r,Number(op.value),districtCurrency(p.district));
+ else if(a==='price'&&r&&integer(op.value)){
+  const currency=districtCurrency(p.district);
+  result=p.buildingPermit==='housing'&&roomType(r.type)?.kind==='housing'
+   ?changeHousingPolicy(p,r,{action:'housingRentUnit',value:op.value},w.districts[p.district].economicPolicy?.operatingCost??w.economicPolicy?.operatingCost,currency)
+   :setPrice(e,m,r,Number(op.value),currency);
+ }
  else if(a==='priority'&&Array.isArray(op.value)&&op.value.length===4&&new Set(op.value).size===4&&op.value.every(v=>PRIORITIES.includes(v as Priority))){m.priority=op.value as Priority[];result=yes;}
  else if(a==='floor'&&integer(op.f)&&Number(op.f)>=-5&&Number(op.f)<=49&&validText(op.value,0,40)){m.floorNames[String(op.f)]=String(op.value).trim();result=yes;}
  else if(a==='exchange'&&(op.direction==='LG'||op.direction==='GL')&&integer(op.amount)){e.rate=refreshDistrictRate(w,p.district);if(op.expectedRate!==e.rate||op.expectedOutput!==exchangeQuote(e,op.direction,Number(op.amount)))return no('Kurs telah berubah. Periksa hasil konversi terbaru.');result=exchange(g,e,op.direction,Number(op.amount),now);}
