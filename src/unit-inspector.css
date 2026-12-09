@@ -212,6 +212,7 @@
 }
 .unit-inspector-body > .room-preview { max-height: 60px; object-fit: contain; }
 .unit-inspector-body .unit-operations { flex-wrap: wrap; }
+#app #contextChoice { width: fit-content; max-width: min(100%, 17rem); }
 #contextMeta { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 5px; }
 #contextMeta .unit-cue { font-size: 11px; padding: 1px 4px; }
 .unit-context-count, .unit-context-measure { font-weight: 800; }
