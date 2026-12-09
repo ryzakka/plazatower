@@ -1,6 +1,7 @@
 import type * as Phaser from 'phaser';
 import {FACADE_MODULES,facadeModule,type FacadeId} from './facade-catalog';
-import {facadeOrder,type FacadePlacement} from './facade-modules';
+import type {FacadePlacement} from './facade-modules';
+import {facadeLayers} from './facade-view';
 import type {Cell} from './building';
 
 const texture=(id:FacadeId)=>'modular-facade-'+id;
@@ -36,11 +37,7 @@ export class TowerFacade {
   if(signature===this.signature)return;
   this.signature=signature;
   this.surface.removeAll(true);
-  const ordered=placements.flatMap(placement=>{
-   const module=facadeModule(placement.id);
-   return module?[{placement,module}]:[];
-  }).sort((a,b)=>facadeOrder(a.module)-facadeOrder(b.module));
-  for(const {placement:p,module} of ordered){
+  for(const {placement:p,module} of facadeLayers(placements)){
    const key=texture(module.id);
    if(!this.scene.textures.exists(key))continue;
    this.surface.add(this.scene.add.image(p.x*this.cell,this.yFor(p.f+module.height-1),key)
