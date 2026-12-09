@@ -1,3 +1,4 @@
+import {BUILDING_PERMITS,permitAllows,permitForUnit} from './building-permits';
 import {mountBuildingEffectShop} from './building-effect-ui';
 import {serviceGroup} from './building-effect-shop';
 import {mountUnitDiagnosis,mountUnitMarkers,type IssueKind,type UnitIssue} from './unit-diagnosis';
@@ -191,11 +192,17 @@ function renderStarterChecklist(){
  panel.hidden=stage==='done'||blocked||economy.bankrupt||!!visitor||(onlineMode()&&onlineView()?.me?.status!=='active');
  $('tutorialDock').hidden=panel.hidden;
  if(panel.hidden||stage==='done')return;
- const signature=JSON.stringify([state,onlineView()?.me?.id]);
+ const me=onlineView()?.me,permit=me?.buildingPermit;
+ const signature=JSON.stringify([state,me?.id,permit]);
  if(signature===tutorialSignature)return;
  tutorialSignature=signature;
- $('tutorialTitle').textContent=tutorialCopy[stage].title;
- $('tutorialHint').textContent=tutorialCopy[stage].hint;
+ const copy=stage==='business'&&permit==='housing'
+  ?{title:'Buka hunian pertama',hint:'Bangun hunian agar penyewa dapat tinggal. Penatu dan minimarket lingkungan dapat melayani kebutuhan penghuni.'}
+  :stage==='business'&&permit==='mall'
+   ?{title:'Buka gerai pertama',hint:'Toko melayani warga distrik dan pengunjung dari luar. Halte dan terminal membantu mendatangkan pembeli.'}
+   :tutorialCopy[stage];
+ $('tutorialTitle').textContent=copy.title;
+ $('tutorialHint').textContent=copy.hint;
  $('tutorialStep').textContent=`${tutorialStages.indexOf(stage)+1}/${tutorialStages.length}`;
  const checklist=$('starterSteps'),actions=$('tutorialActions');
  checklist.replaceChildren();
@@ -221,7 +228,10 @@ function renderStarterChecklist(){
   item.append(label);checklist.append(item);
  }
  const option=(text:string,click:()=>void)=>{const button=action(text,click);button.className='secondary';actions.append(button);};
- if(stage==='business')option('Lihat Pasar',()=>openEconomy('market'));
+ if(stage==='business'){
+  if(permit==='housing')option('Bangun hunian',()=>showTutorialBuild('home1'));
+  else option('Lihat Pasar',()=>openEconomy('market'));
+ }
  if(stage==='stock'){
   const hasStock=b.rooms.some(r=>merchandise(r.type)||['storage','loading'].includes(facility(roomType(r.type)!)?.kind??''));
   if(hasStock)option('Buka Katalog Pemasok',()=>openSupplier());
@@ -290,7 +300,7 @@ const quote=(t:Target,n:number)=>{
  const support=onlineMode()&&t.kind==='room'?brandMaterialSupport(management.brandLicenses,t.type,costs.material,Date.now()):0;
  return {...costs,material:costs.material-support,cost:costs.cost-support,support};
 };
-function placementCheck(t:Target,workers:number):Result{if(blocked||economy.bankrupt)return {ok:false,reason:'Gedung tidak dapat membangun.'};if(!onlineMode()){if(t.kind==='room'&&(licensedStore(t.type)||nationalRestaurant(t.type)||t.type===EXCLUSIVE_UNIT_ID))return {ok:false,reason:'Unit ini memerlukan gedung online aktif.'};return checkStart(game,t,workers);}const roleCheck=checkTransportBuild(game,t);if(!roleCheck.ok)return roleCheck;const ov=onlineView(),member=ov?.me;if(!member||member.status!=='active')return {ok:false,reason:'Gedung online belum aktif.'};if(t.kind==='room'){const reason=brandBuildProblem(game,member.management.brandLicenses,t.type,Date.now());if(reason)return {ok:false,reason};if(!unlocked(member,t.type))return {ok:false,reason:t.type===EXCLUSIVE_UNIT_ID?'Unit ini diperoleh dari Pasar Paket.':'Ruangan belum diteliti.'};}if(!Number.isInteger(workers)||workers<1||workers>Math.min(16,maxWorkers(t)))return {ok:false,reason:'Jumlah pekerja tidak valid.'};const check=checkStart({...game,local:Number.MAX_SAFE_INTEGER,jobs:[]},t,Math.min(10,workers));if(!check.ok)return check;if(game.jobs.some(j=>targetsConflict(j.target,t)))return {ok:false,reason:'Blok telah dicadangkan.'};const q=quote(t,workers),local=Math.min(workers,ov.workers.available);if(game.local<q.material+local*localWorkerFee(currentPolicy().constructionCost)||economy.global<(workers-local)*3)return {ok:false,reason:'Saldo tidak mencukupi.'};return {ok:true};}
+function placementCheck(t:Target,workers:number):Result{if(blocked||economy.bankrupt)return {ok:false,reason:'Gedung tidak dapat membangun.'};if(!onlineMode()){if(t.kind==='room'&&(licensedStore(t.type)||nationalRestaurant(t.type)||t.type===EXCLUSIVE_UNIT_ID))return {ok:false,reason:'Unit ini memerlukan gedung online aktif.'};return checkStart(game,t,workers);}const roleCheck=checkTransportBuild(game,t);if(!roleCheck.ok)return roleCheck;const ov=onlineView(),member=ov?.me;if(!member||member.status!=='active')return {ok:false,reason:'Gedung online belum aktif.'};if(t.kind==='room'){const required=permitForUnit(t.type);if(required&&!permitAllows(member.buildingPermit,t.type))return {ok:false,reason:`Unit ini memerlukan izin ${BUILDING_PERMITS[required]}.`};const reason=brandBuildProblem(game,member.management.brandLicenses,t.type,Date.now());if(reason)return {ok:false,reason};if(!unlocked(member,t.type))return {ok:false,reason:t.type===EXCLUSIVE_UNIT_ID?'Unit ini diperoleh dari Pasar Paket.':'Ruangan belum diteliti.'};}if(!Number.isInteger(workers)||workers<1||workers>Math.min(16,maxWorkers(t)))return {ok:false,reason:'Jumlah pekerja tidak valid.'};const check=checkStart({...game,local:Number.MAX_SAFE_INTEGER,jobs:[]},t,Math.min(10,workers));if(!check.ok)return check;if(game.jobs.some(j=>targetsConflict(j.target,t)))return {ok:false,reason:'Blok telah dicadangkan.'};const q=quote(t,workers),local=Math.min(workers,ov.workers.available);if(game.local<q.material+local*localWorkerFee(currentPolicy().constructionCost)||economy.global<(workers-local)*3)return {ok:false,reason:'Saldo tidak mencukupi.'};return {ok:true};}
 
 function setPanel(open:boolean){
  $('tools').hidden=!open;
@@ -454,7 +464,7 @@ function brandedOutlets(){
   ...game.jobs.flatMap(job=>job.target.kind==='room'?[job.target.type]:[])].filter(id=>licensedStore(id));
 }
 function catalogSignature(view=onlineView()){
- return JSON.stringify([view?.me?.research,view?.me?.packUnlocks,view?.brandLicenses,brandedOutlets(),currentPolicy().constructionCost,!!management.resources,ownCurrency().code]);
+ return JSON.stringify([view?.me?.buildingPermit,view?.me?.research,view?.me?.packUnlocks,view?.brandLicenses,brandedOutlets(),currentPolicy().constructionCost,!!management.resources,ownCurrency().code]);
 }
 function selectBuildRoom(id:string){
  selected=id;
@@ -489,6 +499,7 @@ function renderCatalog(){
  const subcategory=subcategorySelect.hidden?'all':subcategorySelect.value;
  const width=$<HTMLSelectElement>('widthFilter').value;
  const member=onlineView()?.me;
+ $('buildCatalogTitle').textContent=member?.buildingPermit?BUILDING_PERMITS[member.buildingPermit]+' · Katalog Fasilitas':'Katalog Fasilitas';
  const onlyUnlocked=$<HTMLInputElement>('onlyUnlocked').checked;
  catalogResearchSignature=catalogSignature();
  const now=Date.now();
@@ -498,7 +509,7 @@ function renderCatalog(){
   if(member?!unlocked(member,id,now):nationalRestaurant(id))return 'Butuh penelitian';
  };
  const items=CATALOG.filter(t=>{
-  if(t.id===LARGE_TERMINAL||onlyUnlocked&&lockReason(t.id))return false;
+  if(t.id===LARGE_TERMINAL||!permitAllows(member?.buildingPermit,t.id)||onlyUnlocked&&lockReason(t.id))return false;
   const placement=facilityCatalogPlacement(t);
   if(category!=='all'&&category!==placement.category)return false;
   if(groups.length>1&&group&&group.id!==placement.group?.id)return false;
@@ -2002,7 +2013,7 @@ const inventory=initInventory($<HTMLDialogElement>('inventoryDialog'),{
  stockSignature:page=>{
   const stock=management.resources;
   return JSON.stringify([b.rooms,game.local,blocked,economy.bankrupt,ownCurrency().code,management.settings,
-   stock?.inventory,stock?.orders,stock?.starter,stock?.shelf,stock?.condition,
+   stock?.inventory,stock?.relocationStock,stock?.orders,stock?.starter,stock?.shelf,stock?.condition,
    [...snapshot.rooms].map(([key,state])=>[key,state.active,state.reason]),
    page==='shops'?ownLiveDay()?.supply?.stores:undefined,stock?undefined:economy.report?.supply]);
  },
@@ -2027,12 +2038,19 @@ function mountShopPage(root:HTMLElement,page:ShopPage){
  if(page==='packs')return mountPackMarket(root,()=>{
    const view=onlineView(),active=onlineMode()&&view?.me?.status==='active';
    return {
-    prices:active?view?.marketPricing?.packs:undefined,balance:economy.global,packs:active?view?.packs:undefined,
+    housing:view?.me?.buildingPermit==='housing',prices:active?view?.marketPricing?.packs:undefined,balance:economy.global,packs:active?view?.packs:undefined,
     scope:view?.me?`${view.me.id}:${view.me.joinedAt??0}`:undefined,
     enabled:active&&!blocked&&!economy.bankrupt,
     warehouseFree:management.resources?orderSpace(management.resources,resourceLayout(b,management,snapshot).storage):0,
    };
   },remote);
+ if(page==='licenses'&&onlineView()?.me?.buildingPermit==='housing'){
+  const note=document.createElement('p');
+  note.className='manage-note';
+  note.textContent='Lisensi jenama tersedia untuk Menara Mall.';
+  root.append(note);
+  return ()=>{};
+ }
  if(page==='licenses')return mountBrandLicenses(root,()=>{
    const view=onlineView(),member=view?.me;
    return {
@@ -2384,7 +2402,17 @@ const hud=document.querySelector<HTMLElement>('.hud')!;new ResizeObserver(()=>do
 window.setInterval(tick,1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick();});
 
 let serverFingerprint='',serverScope='';
-function applyOnline(v:Projection){const p=v.me;if(visitor){const next=findVisitableTower(v,visitor);if(p?.status!=='active'){leaveVisitor();openDistrict(0);}else if(!next){returnToDistrict(visitor);}else if(refreshVisitor(next)){world?.draw();}}if(!p||p.status!=='active')return;setCurrencyDistrict(p.district);refreshNoticeScope('online:'+p.id);const first=!serverFingerprint||serverScope!==p.id;serverScope=p.id;if(first){$('dailyRecapShortcut').hidden=true;setDailyNotice(false);$('salePulse').hidden=true;}const fingerprint=JSON.stringify([p.district,p.game,p.management,p.economy,p.achievements,p.research,p.researchJob,p.blueprints,p.packUnlocks,v.packs,v.workers,v.rate,v.economicPolicy,v.people,v.brandLicenses]);if(!first&&serverFingerprint===fingerprint){if(economyPage==='exchange'&&$<HTMLDialogElement>('economyDialog').open)renderEconomy();shopHub.refresh();refreshWorld();renderStatistics();return;}serverFingerprint=fingerprint;const old=inspected,previousDay=first?p.economy.day:economy.day,previousAt=first?undefined:economy.liveDay?.at,previousCredit=first?0:economy.liveDay?.credited??0;game=p.game;b=game.building;management=p.management;economy=p.economy;economy.rate=v.rate;blocked=false;saveWarning='';inspected=old?(exactRoom(b,old.x,old.f,old.type)??(old.type===BUS_TERMINAL?exactRoom(b,old.x,old.f,LARGE_TERMINAL):undefined)):undefined;document.querySelector('.devtag')!.textContent='ONLINE · '+p.identity.name;$('reset').hidden=true;if(first){world?.home();setMode('view');}if(catalogResearchSignature!==catalogSignature(v))renderCatalog();renderContext();refreshManagement();world?.draw();stats();dailyFeedback(previousDay,previousAt,previousCredit);refreshWorld();if($<HTMLDialogElement>('achievementDialog').open)showAchievements();}
+function applyOnline(v:Projection){const p=v.me;if(visitor){const next=findVisitableTower(v,visitor);if(p?.status!=='active'){leaveVisitor();openDistrict(0);}else if(!next){returnToDistrict(visitor);}else if(refreshVisitor(next)){world?.draw();}}if(!p||p.status!=='active'){
+ if(v.relocation&&serverScope!=='relocation'){
+  serverScope='relocation';serverFingerprint='';
+  setMode('view');setPanel(false);
+  game=newGame();game.local=v.relocation.local;b=game.building;
+  management=newManagement();economy=newEconomy(v.now);economy.global=v.relocation.global;
+  blocked=true;inspected=undefined;
+  world?.home();world?.draw();stats();
+ }
+ return;
+ }setCurrencyDistrict(p.district);refreshNoticeScope('online:'+p.id);const first=!serverFingerprint||serverScope!==p.id;serverScope=p.id;if(first){$('dailyRecapShortcut').hidden=true;setDailyNotice(false);$('salePulse').hidden=true;}const fingerprint=JSON.stringify([p.district,p.buildingPermit,p.game,p.management,p.economy,p.achievements,p.research,p.researchJob,p.blueprints,p.packUnlocks,v.packs,v.workers,v.rate,v.economicPolicy,v.people,v.brandLicenses]);if(!first&&serverFingerprint===fingerprint){if(economyPage==='exchange'&&$<HTMLDialogElement>('economyDialog').open)renderEconomy();shopHub.refresh();refreshWorld();renderStatistics();return;}serverFingerprint=fingerprint;const old=inspected,previousDay=first?p.economy.day:economy.day,previousAt=first?undefined:economy.liveDay?.at,previousCredit=first?0:economy.liveDay?.credited??0;game=p.game;b=game.building;management=p.management;economy=p.economy;economy.rate=v.rate;blocked=false;saveWarning='';inspected=old?(exactRoom(b,old.x,old.f,old.type)??(old.type===BUS_TERMINAL?exactRoom(b,old.x,old.f,LARGE_TERMINAL):undefined)):undefined;document.querySelector('.devtag')!.textContent='ONLINE · '+p.identity.name;$('reset').hidden=true;if(first){world?.home();setMode('view');}if(catalogResearchSignature!==catalogSignature(v))renderCatalog();renderContext();refreshManagement();world?.draw();stats();dailyFeedback(previousDay,previousAt,previousCredit);refreshWorld();if($<HTMLDialogElement>('achievementDialog').open)showAchievements();}
 initOnline(applyOnline,message,enterVisitor);
 function localTower():PublicTower{const p=onlineView()?.me;return {id:p?.id??'local',slot:p?.slot??0,identity:p?.identity??{name:'Gedung uji',emblem:'◆',color:'#849b75'},land:b.land,cells:b.cells,rooms:b.rooms.map(r=>{const d=economy.report?.rooms[roomKey(r)],t=roomType(r.type)!;return {...r,customerQueue:liveQueue(economy,roomKey(r)),stockout:ownStockout(r),stockLive:!!economy.liveDay,stock:liveStore(economy,roomKey(r))?{remaining:liveStore(economy,roomKey(r))!.remaining,direct:liveStore(economy,roomKey(r))!.direct,reserve:liveStore(economy,roomKey(r))!.availableReserve??0}:undefined,active:!!snapshot.rooms.get(roomKey(r))?.active&&!economy.bankrupt,level:setting(management,r).level,price:['business','housing'].includes(t.kind)?price(economy,management,r):null,capacity:d?.capacity??0,activity:d?.sold??0,occupants:d?.occupants??0,productivity:d?.productivity??0};}),population:economy.bankrupt?0:economy.report?.population??0,height:Math.max(0,...b.cells.map(c=>c.f+1))};}
 initWorldview(onlineView,localTower,()=>world?.resumeView(),enterVisitor,()=>{

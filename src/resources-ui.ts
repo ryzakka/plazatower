@@ -605,6 +605,17 @@ export function renderInventoryStock(body:HTMLElement,c:StockControls,stockPage:
   pages.append(control);
  }
  body.append(metrics,pages);
+ if(state.relocationStock&&stockPage==='goods'){
+  const reserve=element('details',undefined,'permit-archive-summary');
+  const entries=Object.entries(state.relocationStock);
+  const count=entries.reduce((sum,[,quantity])=>sum+quantity,0);
+  reserve.append(element('summary',`Cadangan relokasi · ${fmt(count)} unit`),
+   element('p','Stok akan masuk secara otomatis ketika gudang aktif memiliki ruang.'));
+  const list=element('ul');
+  for(const [sku,quantity] of entries)list.append(element('li',`${productLabel(sku)} · ${fmt(quantity)}`));
+  reserve.append(list);
+  body.append(reserve);
+ }
  if(stockPage==='goods'){
   body.append(drawCombinedInventory(inventoryWarehouses(c.building,c.management,c.snapshot),c));
   return;

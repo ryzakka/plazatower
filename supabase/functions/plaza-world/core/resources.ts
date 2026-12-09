@@ -43,6 +43,7 @@ export interface Resources {
  starter:Record<string,number>;
  shelf:Record<string,number>;
  inventory:Record<string,Record<string,number>>;
+ relocationStock?:Record<string,number>;
  orders:Truck[];
  nextOrder:number;
  refills:Record<string,number>;
@@ -511,11 +512,42 @@ export function settleResources(b:Building,m:Management,s:ResourceSnapshot,repor
  }
 }
 
+export function packRelocationStock(b:Building,m:Management,previous?:Inventory){
+ const stock:Record<string,number>={};
+ const add=(sku:string,n:number)=>{if(Number.isSafeInteger(n)&&n>0)stock[sku]=(stock[sku]??0)+n;};
+ const state=m.resources;
+ if(!state){
+  for(const goods of Object.values(previous??{}))for(const [id,n] of Object.entries(goods))add(`legacy_${id}`,n);
+  return stock;
+ }
+ for(const goods of [...Object.values(state.inventory),state.relocationStock??{}])for(const [sku,n] of Object.entries(goods))add(sku,n);
+ for(const order of state.orders)for(const line of shipmentCargo(order))add(line.sku,line.quantity);
+ for(const room of b.rooms){
+  const sku=merchandise(room.type)?.products[0]?.id;
+  if(sku)add(sku,starterLeft(m,room)+(state.shelf[resourceKey(room)]??0));
+ }
+ return stock;
+}
+
 export function advanceResources(g:Game,m:Management,s:ResourceSnapshot,now:number){
  const state=m.resources;
  if(!state)return false;
  const {storage,docks,wasteCapacity}=resourceLayout(g.building,m,s);
  let changed=false;
+ if(state.relocationStock&&storage.length){
+  // Existing orders retain their warehouse reservations.
+  let free=orderSpace(state,storage);
+  for(const [sku,n] of Object.entries(state.relocationStock)){
+   if(free<=0)break;
+   const stored=storeStock(state,storage,sku,Math.min(free,n));
+   if(!stored)continue;
+   changed=true;
+   free-=stored;
+   if(stored===n)delete state.relocationStock[sku];
+   else state.relocationStock[sku]=n-stored;
+  }
+  if(!Object.keys(state.relocationStock).length)delete state.relocationStock;
+ }
  if(docks.length){
   for(const order of state.orders){
    if(order.arrives>now)continue;

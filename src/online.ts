@@ -4,6 +4,8 @@ import {renderDistrictProjects,renderProjectShortcuts,selectDistrictProject,upda
 import type {ProjectKind} from './district-projects';
 import {mountChat,updateChatBadge} from './chat-ui';
 import {renderJourney,resetJourney} from './first-journey';
+import {BUILDING_PERMITS} from './building-permits';
+import {permitArchivePanel,renderPermitNotice} from './permit-story';
 import {mergeHistory} from './competitive-history';
 import {refreshServerNotices} from './interface-ui';
 import './final-release.css';
@@ -188,7 +190,44 @@ function updateCampaignView(v:Projection|null){
  const list=root.querySelector<HTMLDetailsElement>('.campaign-contributors');
  if(list&&expanded)list.open=true;
 }
-function applyView(v:Projection){const hud=$("playerProfileOpen");hud.replaceChildren(avatar(v.playerProfile));hud.hidden=v.me?.status!=='active';$('menuFallback').hidden=!hud.hidden;const before=view?.me?.status??'none';const first=!view;if(v.competition&&Array.isArray(v.competition.history)){const previous=view?.me?.id===v.me?.id?view?.competition?.history??[]:[];v.competition.history=mergeHistory(previous,v.competition.history,v.competition.historyAfter,v.now);}view=v;setCurrencyDistrict(v.me?.district);updateCampaignView(v);updateChatBadge(v);refreshServerNotices();if(v.me?.status==='active')apply(v);else open();if(dialog().open&&(first||before!==(v.me?.status??'none')))render();if(serviceDialog().open&&(servicePage==='chat'||servicePage==='neighbors'&&neighborsSignature!==neighborSignature(v)))renderService();if(v.me?.status==='active'&&pendingService&&dialog().open){const page=pendingService;queueMicrotask(()=>openService(page));}}
+const permitDialog=()=>$<HTMLDialogElement>('permitNoticeDialog');
+let shownPermitNotice:string|undefined;
+function openPermitNotice(){
+ if(!view?.permitCase)return;
+ const modal=permitDialog();
+ if(modal.open)return;
+ $('permitNoticeTitle').textContent=view.permitCase.kind==='mixed'?'Surat pengambilalihan menara':'Tetapkan izin menara';
+ renderPermitNotice($('permitNoticeBody'),()=>view,remote,()=>modal.close(),()=>$('onlineStatus').textContent??'');
+ modal.showModal();
+}
+
+function applyView(v:Projection){
+ const hud=$('playerProfileOpen');
+ hud.replaceChildren(avatar(v.playerProfile));hud.hidden=v.me?.status!=='active';$('menuFallback').hidden=!hud.hidden;
+ const before=view?.me?.status??'none',first=!view;
+ if(v.competition&&Array.isArray(v.competition.history)){
+  const previous=view?.me?.id===v.me?.id?view?.competition?.history??[]:[];
+  v.competition.history=mergeHistory(previous,v.competition.history,v.competition.historyAfter,v.now);
+ }
+ view=v;
+ setCurrencyDistrict(v.me?.district??v.relocation?.archive.district);
+ updateCampaignView(v);updateChatBadge(v);refreshServerNotices();
+ if(v.me?.status==='active')apply(v);
+ else{
+  if(v.relocation)apply(v);
+  open();
+ }
+ if(dialog().open&&(first||before!==(v.me?.status??'none')))render();
+ if(serviceDialog().open&&(servicePage==='chat'||servicePage==='neighbors'&&neighborsSignature!==neighborSignature(v)))renderService();
+ if(v.me?.status==='active'&&pendingService&&dialog().open){const page=pendingService;queueMicrotask(()=>openService(page));}
+ $('permitNoticeOpen').hidden=!v.permitCase;
+ if(v.permitCase&&v.me&&shownPermitNotice!==v.me.id){
+  const id=v.me.id;
+  shownPermitNotice=id;
+  requestAnimationFrame(()=>{if(view?.me?.id===id&&view.permitCase)openPermitNotice();});
+ }
+}
+
 export async function remote(op:Record<string,unknown>,quiet=false){
  const mutation=op.action!=='snapshot';
  if(!client||!enabled){if(!quiet)notify('Mode online belum aktif.',true);return false;}
@@ -258,7 +297,14 @@ function openPlayerProfile(){
 }
 function renderLogin(mode:'login'|'signup'='login',savedEmail=''){const root=$('onlineBody');root.classList.remove('journey-screen');root.classList.add('auth-screen');root.replaceChildren();const isSignup=mode==='signup';const logo=document.createElement('img');logo.className='login-brand';logo.src='/assets/icon/icon-texthorizontal.png';logo.alt='Plaza Tower';const title=node('h3',isSignup?'Buat akun baru':'Masuk ke akun');const email=input('email','Email'),password=input('password','Kata sandi (minimal 8 karakter)');email.value=savedEmail;password.minLength=8;email.autocomplete='email';password.autocomplete=isSignup?'new-password':'current-password';email.required=true;password.required=true;const form=node('form');form.className='title-auth-form';const emailLabel=node('label','Alamat email');emailLabel.append(email);const passwordLabel=node('label','Kata sandi');passwordLabel.append(password);form.append(emailLabel,passwordLabel);const submit=btn(isSignup?'Daftar akun':'Masuk',()=>{});submit.type='submit';const swap=btn(isSignup?'Sudah punya akun? Masuk':'Belum punya akun? Daftar',()=>{status('');renderLogin(isSignup?'login':'signup',email.value);});swap.type='button';form.append(submit,swap);form.onsubmit=async e=>{e.preventDefault();if(!client||authBusy)return;authBusy=true;submit.disabled=swap.disabled=true;try{const credentials={email:email.value.trim(),password:password.value};status(isSignup?'Mendaftarkan akun…':'Memeriksa akun…');const {error}=isSignup?await client.auth.signUp(credentials):await client.auth.signInWithPassword(credentials);if(error){status(error.message);return;}if(isSignup){const {data}=await client.auth.getSession();if(!data.session){renderLogin('login',credentials.email);status('Periksa email untuk konfirmasi akun, kemudian masuk kembali.');return;}}await enter();}catch{status('Tidak dapat terhubung. Coba kembali.');}finally{authBusy=false;submit.disabled=swap.disabled=false;}};root.append(logo,title,form,node('p',isSignup?'Gunakan email yang dapat Anda akses untuk konfirmasi.':'Progres akun online tersimpan di server. Mode uji lokal terpisah.'));}
 function render(){const root=$('onlineBody');root.classList.remove('auth-screen','journey-screen');root.replaceChildren();if(!configured){root.append(node('p','Supabase belum dikonfigurasi. Isi .env.local sesuai README-04.md, lalu mulai ulang Vite. Mode lokal tetap tersedia.'));return;}if(!view){if(enabled){root.append(node('p','Belum ada data server.'),btn('Coba sinkron ulang',()=>void remote({action:'snapshot'})),btn('Keluar akun',logout));}else renderLogin();return;}const p=view.me;
- if(!p){renderJourney(root,()=>view,async(op,profile)=>{if(!await remote({action:'playerProfile',...profile},true))return false;if($<HTMLDialogElement>('homeDialog').open)homeIntent='start';return remote(op);},logout);return;}
+ if(!p){renderJourney(root,()=>view,async(op,profile)=>{
+  const relocating=!!view?.relocation;
+  if(!await remote({action:'playerProfile',...profile},true))return false;
+  if($<HTMLDialogElement>('homeDialog').open)homeIntent='start';
+  const ok=await remote(op);
+  if(ok&&relocating&&dialog().open)dialog().close();
+  return ok;
+ },logout);return;}
  resetJourney();
  const profile=btn('Lihat profil saya',openPlayerProfile);
  profile.id='accountProfile';
@@ -278,6 +324,7 @@ function render(){const root=$('onlineBody');root.classList.remove('auth-screen'
  const details=node('div');
  details.append(node('h3',p.identity.name),node('p',`${view.districts[p.district].name} · Lahan ${p.slot+1}`),
   node('p',live?'Sinkronisasi langsung aktif.':'Sinkronisasi berkala aktif.'));
+ if(p.buildingPermit)details.append(node('p',BUILDING_PERMITS[p.buildingPermit]));
  summary.append(districtLogo,details);
  const actions=node('div');
  actions.className='online-account-actions';
@@ -289,12 +336,22 @@ function render(){const root=$('onlineBody');root.classList.remove('auth-screen'
   btn('Mengundurkan diri',()=>{
    if(confirm('Seluruh progres gedung online akan hilang secara permanen. Lanjut?'))void remote({action:'resign'}).then(ok=>{if(ok)location.reload();});
   }));
- root.append(summary,actions,membership);
+ if(view.permitCase)actions.append(btn('Baca surat distrik',openPermitNotice));
+ root.append(summary,actions);
+ if(p.permitArchive){
+  const archive=node('details');
+  archive.className='permit-archive-summary';
+  archive.append(node('summary','Arsip gedung lama'),permitArchivePanel(p.permitArchive,view.districts[p.permitArchive.district].name));
+  root.append(archive);
+ }
+ root.append(membership);
 }
 async function logout(){resetJourney();stopLive();if(client)await client.auth.signOut();sessionStorage.removeItem('plaza-online');location.reload();}
 document.addEventListener('visibilitychange',()=>{if(enabled&&!document.hidden){signalRefresh();chat?.acknowledge();}});
 window.setInterval(()=>updateProjectCountdowns(Date.now()),1000);
 export function initOnline(onView:(v:Projection)=>void,onMessage:(s:string,error?:boolean)=>void,onVisit:(tower:PublicTower)=>void){apply=onView;notify=onMessage;visitNeighbor=onVisit;$('homeProfile').onclick=$('playerProfileAction').onclick=openPlayerProfile;$('servicesOpen').onclick=()=>openService(servicePage==='transfer'?'projects':servicePage);
+ $('permitNoticeOpen').onclick=openPermitNotice;
+ $('permitNoticeClose').onclick=()=>permitDialog().close();
  const back=()=>{
   if(returningToNeighbors()){
    const recipient=transferRecipient;openService('neighbors');

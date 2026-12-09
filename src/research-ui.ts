@@ -1,3 +1,4 @@
+import {permitAllows} from './building-permits';
 import {RESEARCH_TIERS,type MarketPricing} from './market-pricing';
 import {setMoneyText} from './currency-ui';
 import {districtCurrency,formatCurrency} from './currency';
@@ -50,7 +51,7 @@ function researchTools(label:string,content:HTMLElement){
  return panel;
 }
 
-type ResearchMember=Pick<Member,'research'|'researchJob'|'economy'|'game'|'district'|'blueprints'>;
+type ResearchMember=Pick<Member,'research'|'researchJob'|'economy'|'game'|'district'|'blueprints'|'buildingPermit'>;
 export type ResearchFilters={search:string;group:string;method:string;done:boolean};
 export function renderResearch(root:HTMLElement,p:ResearchMember,now:number,remote:(op:Record<string,unknown>)=>Promise<boolean>,district?:Pick<District,'projects'>,blueprintsEnabled=true,selection?:ResearchFilters,latestPrices?:()=>MarketPricing|undefined){
  const pricing=latestPrices?.();
@@ -94,7 +95,7 @@ export function renderResearch(root:HTMLElement,p:ResearchMember,now:number,remo
  upgrades.append(el('p','Teknologi mempercepat konstruksi dan Ekonomi mengurangi biaya langsung. Satu riset dapat berjalan dalam satu waktu.','manage-note'),branches);
  root.append(researchTools('Koleksi cetak biru',blueprintInventory(p.blueprints)),researchTools('Peningkatan Teknologi dan Ekonomi',upgrades));
 
- const available=CATALOG.filter(t=>isUnitResearch(t.id)).map(t=>{
+ const available=CATALOG.filter(t=>isUnitResearch(t.id)&&permitAllows(p.buildingPermit,t.id)).map(t=>{
   const path=facilityCatalogPath(facilityCatalogPlacement(t));
   return {t,path,group:path.length>2?path[1]:path[0],offer:unitResearchOffer(t,pricing)};
  });

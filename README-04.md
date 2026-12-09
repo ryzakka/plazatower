@@ -43,10 +43,19 @@ Ganti `<project-ref>` dengan ID proyek, tanpa tanda kurung sudut. CLI login dila
 4. Jalankan SQL dari `supabase/setup/cron.sql` melalui SQL Editor. Cron memanggil Edge Function setiap menit memakai header secret khusus. Cek Cron Jobs dan Edge Function logs; hasil POST seharusnya 200. Jika gateway meminta apikey, gunakan key server melalui Vault dan header apikey sesuai dokumentasi Supabase, jangan taruh key di SQL yang disimpan ke Git.
 5. Simulasi menutup hari setiap 600.000 ms. Jika cron mati, request pengguna melakukan catch-up terbatas 24 hari virtual per distrik per panggilan; request berikutnya meneruskan. Selama backlog belum selesai tindakan ditolak sementara supaya tidak mengubah sejarah. Jadwal dan waktu di server, bukan waktu browser. Proyek selesai sesuai waktu server, disinkron saat polling.
 
+### Izin Menara dan penempatan kembali
+
+Deploy ulang `plaza-world` untuk memberlakukan izin menara. Tanggal berlaku dicatat ketika fungsi yang diperbarui pertama menyimpan dunia. Izin dan data ganti rugi memakai state dunia yang sudah ada. Bagian ini tidak membutuhkan migrasi SQL.
+
+- Pemain baru memilih distrik terbuka dan mengambil izin Menara Mall atau Menara Hunian sebelum memilih lahan.
+- Gedung lama dengan satu fungsi mendapat izin sesuai unit yang sudah ada. Gedung yang baru memiliki fasilitas umum dapat memilih izin tanpa membongkar bangunan.
+- Pemilik gedung campuran menerima surat distrik. Konfirmasi pengosongan melepaskan lahan dan kontrak jenama serta mencatat ganti rugi satu kali. Ganti rugi aset terbangun memakai biaya dasar. Proyek konstruksi aktif memakai jumlah lokal yang dicatat pada proyek. Saldo tersimpan selama pemain memilih izin dan lahan kosong di distrik asal.
+- Stok yang dipindahkan muncul di **Inventaris → Stok** dan masuk secara otomatis saat gudang aktif memiliki kapasitas. Ringkasan gedung dan penilaiannya tersedia di arsip akun.
+
 ## 3. Pengujian dua akun
 
-- Masuk dengan email terkonfirmasi, pilih distrik dengan anggota paling sedikit, slot bebas, nama unik global, warna dan lambang permanen. Akun baru mulai L 100.000, G 0, lahan 6, tanpa struktur. Uji nama duplikat, refresh dan masuk dari browser lain.
-- Untuk dua akun dalam distrik sama, isi dulu satu akun di masing-masing dari lima distrik agar aturan pemerataan mengizinkan anggota kedua. Jangan buat akun palsu untuk memperoleh keuntungan; gunakan proyek testing dengan akun uji yang sah. Uji transfer L hanya dalam distrik, kuota musim dan saldo. Tidak ada transfer G.
+- Masuk dengan email terkonfirmasi. Pilih distrik terbuka, izin menara, lahan kosong, nama unik global, warna, dan lambang. Akun baru mulai dengan 100.000 dalam mata uang distrik, 0 G, dan lahan 6 blok tanpa struktur. Uji nama duplikat, refresh, dan masuk dari browser lain.
+- Buat dua akun uji di distrik terbuka yang sama. Uji kuota dan saldo transfer Lokal di distrik. Transfer Global antar pemain tidak tersedia.
 - Bangun hunian di satu gedung dan usaha di gedung lain, pastikan akses serta utilitas. Setelah hari virtual selesai, lihat laporan pasar bersama. Ekonomi online mengalokasikan tenaga kerja dan permintaan satu kali untuk seluruh distrik, sementara utilitas dan pembukuan tetap per gedung.
 - Uji pembangunan paralel, biaya dan konfirmasi pekerja internasional, penyelesaian saat tutup browser, konversi, penelitian, dan pendanaan proyek. Uji pesan publik, bisukan dan laporan. Jangan gunakan informasi pribadi dalam chat.
 - Cek RLS: dari klien anon/authenticated, akses tabel langsung harus ditolak. API Edge Function harus menolak JWT kosong/salah dan perintah tick tanpa secret. Buka dua browser dengan akun yang sama dan coba dua tindakan bersamaan; revision compare-and-swap mencegah lost update.
