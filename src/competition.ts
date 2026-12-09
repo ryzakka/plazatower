@@ -11,6 +11,7 @@ import {playerIdentity,type PlayerIdentity} from './player-identity';
 import type {World,Member} from './world';
 import {roomType} from './catalog';
 import {simulate,roomKey,setting} from './management';
+import {SAVANA_DISTRICT,savanaDimensions,savanaTower,savanaVacancies} from './savana-buildings';
 export const SEASON_MS=7*86400000;
 export const METRICS=['height','population','economy','development','prestige','tax','research','contribution'] as const;
 export type Metric=typeof METRICS[number];
@@ -78,14 +79,38 @@ export function publicTower(p:Member,now=Date.now()){
 }
 // Nonactive buildings are only a public silhouette in their district, not a visitable tower.
 export function inactivePlots(w:World,d:number){const occupied=new Set(w.members.filter(p=>p.district===d&&p.status==='active').map(p=>p.slot));const used=new Set<number>();return w.members.filter(p=>p.district===d&&p.status!=='active'&&!occupied.has(p.slot)).sort((a,b)=>(b.frozenAt??0)-(a.frozenAt??0)).filter(p=>{if(used.has(p.slot))return false;used.add(p.slot);return true;}).map(p=>({slot:p.slot,land:p.game.building.land,height:scores(p).height,status:p.status as 'dormant'|'bankrupt'}));}
-export function districtTowers(w:World,district:number,viewer:string,now=Date.now()){
- return w.members.filter(p=>p.status==='active'&&p.district===district).sort((a,b)=>a.slot-b.slot).map(p=>{
-  const likes=w.towerLikes?.[p.id]??[];
-  return {...publicTower(p,now),district,seasonChampion:buildingWon(w,p),playerProfile:playerIdentity(w.playerProfiles?.[p.id]),
-   likes:likes.length,liked:likes.includes(viewer),canLike:viewer!==p.id&&!(w.blocks?.[p.id]??[]).includes(viewer)&&!(w.blocks?.[viewer]??[]).includes(p.id)};
+export function districtTowers(w:World,district:number,viewer:string,now=Date.now()):DistrictTower[]{
+ const residents=w.members.filter(p=>p.status==='active'&&p.district===district);
+ const towers:DistrictTower[]=residents.map(p=>({...publicTower(p,now),district,seasonChampion:buildingWon(w,p),
+  playerProfile:playerIdentity(w.playerProfiles?.[p.id])}));
+ if(district===SAVANA_DISTRICT){
+  const nameKey=(name:string)=>name.normalize('NFKC').toLocaleLowerCase('id-ID');
+  const names=new Set(towers.map(t=>nameKey(t.identity.name)));
+  for(const slot of savanaVacancies(new Set(residents.map(p=>p.slot)))){
+   const tower=savanaTower(slot,w.districts[district]),original=tower.identity.name;
+   let name=original;
+   for(let suffix=2;names.has(nameKey(name));suffix++)name=original+' '+suffix;
+   names.add(nameKey(name));
+   towers.push({...tower,identity:{...tower.identity,name},seasonChampion:false});
+  }
+ }
+ return towers.sort((a,b)=>a.slot-b.slot).map(tower=>{
+  const id=tower.id,likes=w.towerLikes?.[id]??[];
+  return {...tower,likes:likes.length,liked:likes.includes(viewer),
+   canLike:viewer!==id&&!(w.blocks?.[id]??[]).includes(viewer)&&!(w.blocks?.[viewer]??[]).includes(id)};
  });
 }
-export function publicCompetition(w:World,p:Member|undefined,now:number,historyAfter?:number){if(!p||p.status!=='active')return null;const base=w.competition?.base??capture(w,now);const history=publicHistory(w,now),accepted=history.some(x=>x.at===historyAfter)?historyAfter!:null;return {historyAfter:accepted,history:accepted===null?history:history.filter(x=>x.at>accepted),season:base.season,baselineAt:base.at,ends:(base.season+1)*SEASON_MS,lastAward:w.competition?.lastAward??null,archive:w.competition?.archive??(w.competition?.lastAward?[w.competition.lastAward]:[]),...rankings(w,base),inactive:inactivePlots(w,p.district),skyline:w.districts.map((_,d)=>({district:d,rate:w.districts[d].rate,buildings:w.members.filter(x=>x.status==='active'&&x.district===d).sort((a,b)=>a.slot-b.slot).map(x=>({height:scores(x).height,land:x.game.building.land})),completed:w.districts[d].projects.filter(x=>x.complete).map(x=>x.id)})),towers:districtTowers(w,p.district,p.id,now)};}
+function districtSkyline(w:World,district:number){
+ const buildings=w.members.filter(p=>p.status==='active'&&p.district===district)
+  .map(p=>({slot:p.slot,height:scores(p).height,land:p.game.building.land}));
+ if(district===SAVANA_DISTRICT){
+  for(const slot of savanaVacancies(new Set(buildings.map(t=>t.slot))))buildings.push({slot,...savanaDimensions(slot)});
+ }
+ return buildings.sort((a,b)=>a.slot-b.slot).map(({height,land})=>({height,land}));
+}
+export function publicCompetition(w:World,p:Member|undefined,now:number,historyAfter?:number){if(!p||p.status!=='active')return null;const base=w.competition?.base??capture(w,now);const history=publicHistory(w,now),accepted=history.some(x=>x.at===historyAfter)?historyAfter!:null;return {historyAfter:accepted,history:accepted===null?history:history.filter(x=>x.at>accepted),season:base.season,baselineAt:base.at,ends:(base.season+1)*SEASON_MS,lastAward:w.competition?.lastAward??null,archive:w.competition?.archive??(w.competition?.lastAward?[w.competition.lastAward]:[]),...rankings(w,base),inactive:inactivePlots(w,p.district),skyline:w.districts.map((_,d)=>({district:d,rate:w.districts[d].rate,buildings:districtSkyline(w,d),completed:w.districts[d].projects.filter(x=>x.complete).map(x=>x.id)})),towers:districtTowers(w,p.district,p.id,now)};}
 export type PublicCompetition=NonNullable<ReturnType<typeof publicCompetition>>;
 type TowerProjection=ReturnType<typeof publicTower>;
 export type PublicTower={district?:number;likes?:number;liked?:boolean;canLike?:boolean}&Omit<TowerProjection,'buildingPermit'|'jobs'|'reportDay'|'rooms'|'brandAds'|'exterior'|'facade'|'publicHours'>&Partial<Pick<TowerProjection,'buildingPermit'|'jobs'|'reportDay'|'brandAds'|'exterior'|'facade'|'publicHours'>>&{rooms:(Omit<TowerProjection['rooms'][number],'staff'|'stockout'|'stockLive'|'stock'|'customerQueue'|'serviceHours'>&{serviceHours?:PublicServiceHours;customerQueue?:QueueStats;staff?:number;stockout?:boolean;stockLive?:boolean;stock?:{remaining:number;direct:number;reserve:number}})[]};
+
+type DistrictTower=PublicTower & {district:number;seasonChampion:boolean;playerProfile:PlayerIdentity;brandAds:string[]};
