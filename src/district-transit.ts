@@ -1,4 +1,5 @@
 import type {PublicTower} from './competition';
+import {publicGateOpen,type PublicBuildingHours} from './building-hours';
 import type {Room} from './building';
 import {regionKey} from './immersion';
 import {civilianNpc,npcBackgroundPosition,NPC_ASSET} from './npc';
@@ -23,7 +24,8 @@ const walkEnds=24_000;
 const starts=new Map<number,number>();
 
 interface Point {x:number;y:number}
-interface Stop {x:number;door?:Point;vehicle?:'angkot'|'bus'|'tram'}
+interface PublicEntrance {point:Point;clock?:PublicBuildingHours}
+interface Stop {x:number;entrance?:PublicEntrance;vehicle?:'angkot'|'bus'|'tram'}
 interface TransitView {
  scene:HTMLElement;
  land:HTMLElement;
@@ -174,7 +176,7 @@ export function mountDistrictTransit({scene,land,plaza,street,platform,destinati
   sign:decoration(layer,'district-stop-sign'),
   stops:[] as Stop[],
  }));
- let exits:Partial<Record<-1|1,Point>>={};
+ let exits:Partial<Record<-1|1,PublicEntrance>>={};
  let stairs:StationStairs;
  for(const {sprite} of people){
   sprite.style.width=sprite.style.height=`${npcSize}px`;
@@ -229,14 +231,15 @@ export function mountDistrictTransit({scene,land,plaza,street,platform,destinati
    if(!point)continue;
    const side=point.x<center?-1:1;
    const previous=exits[side];
-   if(!previous||Math.abs(point.x-center)<Math.abs(previous.x-center))exits[side]=point;
+   if(!previous||Math.abs(point.x-center)<Math.abs(previous.point.x-center))exits[side]={point,clock:t.publicHours};
   }
   for(const route of routes){
    route.stops=towers.flatMap(t=>t.rooms.flatMap<Stop>(room=>{
     if(!room.active||room.f!==0||(room.type!==CITY_STOP&&!isBusTerminal(room.type)))return [];
     const point=roomPoint(t,room);
     if(!point||(point.x-center)*route.side<50)return [];
-    const stop={x:point.x,door:door(t)??undefined};
+    const exit=door(t);
+    const stop={x:point.x,entrance:exit?{point:exit,clock:t.publicHours}:undefined};
     return room.type===CITY_STOP?[{...stop,vehicle:'angkot' as const},{...stop,vehicle:'tram' as const}]
      :[{...stop,vehicle:'bus' as const}];
    }));
@@ -271,7 +274,7 @@ export function mountDistrictTransit({scene,land,plaza,street,platform,destinati
   });
  }
 
- function drawTransfers(time:number,trip:number,still:boolean){
+ function drawTransfers(time:number,trip:number,still:boolean,now:number){
   const {center,streetY}=size;
   const sidewalk=streetY+13*zoom;
   const curb=streetY+27*zoom;
@@ -303,7 +306,9 @@ export function mountDistrictTransit({scene,land,plaza,street,platform,destinati
    people.slice(index*3,index*3+3).forEach(({sprite,character},i)=>{
     const elapsed=time-(index*3+i)*300;
     const transfer=i===0;
-    const exit=transfer?stop.door:exits[side];
+    const entrance=transfer?stop.entrance:exits[side];
+    const exit=entrance?.point;
+    const mayEnter=!!entrance&&(!entrance.clock||publicGateOpen(entrance.clock,now)===true);
     const endX=exit?.x??(transfer?stop.x+side*42*zoom:center+side*(135+i*36)*zoom);
     const footAt=flightEnd+900;
     const startX=center+side*(24+i*27)*zoom;
@@ -322,7 +327,7 @@ export function mountDistrictTransit({scene,land,plaza,street,platform,destinati
       const walk=progress(elapsed,stopsAt+850,leavesStop+3200);
       x=lerp(park,endX,walk);
       y=lerp(curb,sidewalk,progress(elapsed,stopsAt,stopsAt+850));
-      if(exit)y=lerp(y,exit.y,progress(elapsed,leavesStop+1100,leavesStop+3200));
+      if(exit&&mayEnter)y=lerp(y,exit.y,progress(elapsed,leavesStop+1100,leavesStop+3200));
       pose=endX<park?'left':'right';
      }else{
       const waitX=halt+side*5*zoom;
@@ -331,7 +336,7 @@ export function mountDistrictTransit({scene,land,plaza,street,platform,destinati
       x=lerp(stairs.foot.x,target,walk);
       y=lerp(stairs.foot.y,sidewalk,progress(elapsed,flightEnd,footAt));
       if(transfer)y=lerp(y,curb,progress(time,14_350,boarding));
-      else if(exit)y=lerp(y,exit.y,progress(elapsed,21_000,walkEnds));
+      else if(exit&&mayEnter)y=lerp(y,exit.y,progress(elapsed,21_000,walkEnds));
       pose=transfer&&elapsed>=13_700?'front':target<stairs.foot.x?'left':'right';
      }
     }
@@ -358,7 +363,7 @@ export function mountDistrictTransit({scene,land,plaza,street,platform,destinati
    const text=time<arrival?`Tiba dari ${DISTRICTS[from].name}`:time<departure?`Di peron · dari ${DISTRICTS[from].name}`:`Berangkat ke ${DISTRICTS[towards].name}`;
    if(text!==lastText){service.textContent=text;lastText=text;}
    drawTrain(time);
-   drawTransfers(time,trip,still);
+   drawTransfers(time,trip,still,Date.now());
   }
   raf=requestAnimationFrame(frame);
  }

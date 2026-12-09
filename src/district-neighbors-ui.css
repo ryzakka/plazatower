@@ -19,3 +19,7 @@
 #app .district-transfer label {display:grid;gap:.25rem}
 #app .district-transfer :is(select,input,button) {min-height:44px;width:100%;min-width:0}
 @media (max-width:690px){#app .neighbor-grid {grid-template-columns:minmax(0,1fr)}}
+@media (max-width:360px){
+ #app .neighbor-profile .player-avatar {width:36px;height:36px}
+ #app .neighbor-visit {font-size:.8rem;padding-inline:.45rem}
+}

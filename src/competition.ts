@@ -1,16 +1,16 @@
-import {buildingHoursAt} from './building-hours';
+import {buildingHoursAt,openingWindows,overlappingHours,type PublicServiceHours} from './building-hours';
+import {mallOpening,mallPolicyAt,mallUnitPolicy} from './mall-policy';
 import {facadeOnBuilding} from './facade-modules';
 import {readExterior} from './exterior-catalog';
 import {brandAds} from './brand-licenses';
 import {BASE_EXCHANGE_RATE} from './currency';
-import {liveQueue} from './economy';
+import {liveQueue,price,profile} from './economy';
 import type {QueueStats} from './customer-queue';
 import {publicHistory} from './competitive-history';
 import {playerIdentity,type PlayerIdentity} from './player-identity';
 import type {World,Member} from './world';
 import {roomType} from './catalog';
 import {simulate,roomKey,setting} from './management';
-import {price} from './economy';
 export const SEASON_MS=7*86400000;
 export const METRICS=['height','population','economy','development','prestige','tax','research','contribution'] as const;
 export type Metric=typeof METRICS[number];
@@ -40,9 +40,42 @@ export function closeSeason(w:World,base:Baseline):Awards{const r=rankings(w,bas
 export function districtWon(a: Awards|undefined|null,d:number){return a?.result?a.result.podium.some(x=>x.rank===1&&x.district===d):a?.districtWinners?a.districtWinners.includes(d):a?.district===d;}
 export function ensureCompetition(w:World,now:number){const s=Math.floor(now/SEASON_MS);if(!w.competition){w.competition={base:capture(w,now)};return;}const old=w.competition;if(old.base.season>=s)return;let lastAward=old.lastAward;let championMembers:CompetitionState['championMembers']=[];const archive=[...(old.archive??(old.lastAward?[old.lastAward]:[]))];if(old.base.season+1===s){lastAward=closeSeason(w,old.base);championMembers=w.members.filter(p=>p.status==='active'&&lastAward!.result!.players.some(x=>x.rank===1&&x.district===p.district&&x.name===p.identity.name)).map(p=>({id:p.id,joinedAt:p.joinedAt,district:p.district,name:p.identity.name}));if(!archive.some(a=>a.season===lastAward!.season))archive.push(lastAward);}else{lastAward=undefined;}w.competition={base:capture(w,now),lastAward,championMembers,archive:archive.map((a,i)=>i<archive.length-24&&a.result?{season:a.season,district:a.district,building:a.building,districtWinners:a.districtWinners,buildingWinners:a.buildingWinners}:a)};}
 export function buildingWon(w:World,p:Member){return p.status==='active'&&!!w.competition?.championMembers?.some(x=>x.id===p.id&&x.joinedAt===p.joinedAt&&x.district===p.district&&x.name===p.identity.name);}
-export function publicTower(p:Member,now=Date.now()){const snap=simulate(p.game.building,p.management,p.economy.activity,now);return {buildingPermit:p.buildingPermit,publicHours:p.management.buildingHours?{
- hours:buildingHoursAt(p.management.buildingHours,p.economy.day+1),nextAt:p.economy.nextAt,dayLengthMs:p.economy.dayLengthMs,
- }:undefined,facade:p.management.facade?.placements.length?facadeOnBuilding(p.game.building,p.management.facade):undefined,exterior:p.economy.bankrupt?undefined:readExterior(p.management.exterior),brandAds:p.economy.bankrupt?[]:brandAds(p.management.brandLicenses,now),id:p.id,slot:p.slot,identity:p.identity,land:p.game.building.land,cells:p.game.building.cells.map(c=>({...c})),rooms:p.game.building.rooms.map(r=>{const d=p.economy.report?.rooms[roomKey(r)],t=roomType(r.type)!,state=snap.rooms.get(roomKey(r));return {...r,customerQueue:liveQueue(p.economy,roomKey(r)),stockout:(!p.economy.liveDay?.sales[roomKey(r)]?.cancelled?p.economy.liveDay?.supply?.stores[roomKey(r)]?.outOfStock:undefined)??(!p.economy.liveDay&&p.economy.report?.supply?.stores[roomKey(r)]?.outOfStock===true),stockLive:!!p.economy.liveDay,stock:!p.economy.liveDay?.sales[roomKey(r)]?.cancelled&&p.economy.liveDay?.supply?.stores[roomKey(r)]?{remaining:p.economy.liveDay.supply.stores[roomKey(r)].remaining,direct:p.economy.liveDay.supply.stores[roomKey(r)].direct,reserve:p.economy.liveDay.supply.stores[roomKey(r)].availableReserve??0}:undefined,active:!!state?.active&&!p.economy.bankrupt,level:setting(p.management,r).level,price:['business','housing'].includes(t.kind)?price(p.economy,p.management,r):null,capacity:d?.capacity??0,activity:d?.sold??0,staff:d?.staff??0,occupants:d?.occupants??0,productivity:d?.productivity??0};}),population:p.economy.report?.population??0,height:scores(p).height,jobs:p.game.jobs.map(({id,target,started,ends})=>({id,target:{...target},started,ends})),reportDay:p.economy.report?.day??0};}
+export function publicTower(p:Member,now=Date.now()){
+ const {game:{building},management,economy,buildingPermit}=p;
+ const snap=simulate(building,management,economy.activity,now);
+ const day=economy.day+1;
+ const hours=buildingHoursAt(management.buildingHours,day);
+ const publicHours={hours,nextAt:economy.nextAt,dayLengthMs:economy.dayLengthMs};
+ const mall=buildingPermit==='mall'?mallPolicyAt(management.mallPolicy,day,management.agencyOptOut):undefined;
+ const live=economy.liveDay?.at===economy.nextAt?economy.liveDay:undefined;
+ const rooms=building.rooms.map(r=>{
+  const k=roomKey(r),type=roomType(r.type)!;
+  const state=snap.rooms.get(k),last=economy.report?.rooms[k],sale=live?.sales[k];
+  let serviceHours:PublicServiceHours|undefined;
+  if(type.kind==='business'){
+   const base=profile(type),rules=mall&&!base.office?mallUnitPolicy(mall,k,base.group):undefined;
+   const opening=mallOpening(rules?.shift??'standard',base);
+   const windows=live
+    ?sale&&!sale.cancelled?sale.windows??openingWindows(sale):[]
+    :overlappingHours(hours,opening);
+   serviceHours={windows,...(sale?.stockoutShift?.standby?{standby:true}:{})};
+  }
+  const supply=economy.liveDay?.sales[k]?.cancelled?undefined:economy.liveDay?.supply?.stores[k];
+  return {...r,serviceHours,customerQueue:liveQueue(economy,k),
+   stockout:supply?.outOfStock??(!economy.liveDay&&economy.report?.supply?.stores[k]?.outOfStock===true),
+   stockLive:!!economy.liveDay,stock:supply?{remaining:supply.remaining,direct:supply.direct,reserve:supply.availableReserve??0}:undefined,
+   active:!!state?.active&&!economy.bankrupt,level:setting(management,r).level,
+   price:['business','housing'].includes(type.kind)?price(economy,management,r):null,
+   capacity:last?.capacity??0,activity:last?.sold??0,staff:last?.staff??0,occupants:last?.occupants??0,productivity:last?.productivity??0};
+ });
+ return {buildingPermit,publicHours,
+  facade:management.facade?.placements.length?facadeOnBuilding(building,management.facade):undefined,
+  exterior:economy.bankrupt?undefined:readExterior(management.exterior),
+  brandAds:economy.bankrupt?[]:brandAds(management.brandLicenses,now),
+  id:p.id,slot:p.slot,identity:p.identity,land:building.land,cells:building.cells.map(c=>({...c})),rooms,
+  population:economy.report?.population??0,height:scores(p).height,
+  jobs:p.game.jobs.map(({id,target,started,ends})=>({id,target:{...target},started,ends})),reportDay:economy.report?.day??0};
+}
 // Nonactive buildings are only a public silhouette in their district, not a visitable tower.
 export function inactivePlots(w:World,d:number){const occupied=new Set(w.members.filter(p=>p.district===d&&p.status==='active').map(p=>p.slot));const used=new Set<number>();return w.members.filter(p=>p.district===d&&p.status!=='active'&&!occupied.has(p.slot)).sort((a,b)=>(b.frozenAt??0)-(a.frozenAt??0)).filter(p=>{if(used.has(p.slot))return false;used.add(p.slot);return true;}).map(p=>({slot:p.slot,land:p.game.building.land,height:scores(p).height,status:p.status as 'dormant'|'bankrupt'}));}
 export function districtTowers(w:World,district:number,viewer:string,now=Date.now()){
@@ -55,4 +88,4 @@ export function districtTowers(w:World,district:number,viewer:string,now=Date.no
 export function publicCompetition(w:World,p:Member|undefined,now:number,historyAfter?:number){if(!p||p.status!=='active')return null;const base=w.competition?.base??capture(w,now);const history=publicHistory(w,now),accepted=history.some(x=>x.at===historyAfter)?historyAfter!:null;return {historyAfter:accepted,history:accepted===null?history:history.filter(x=>x.at>accepted),season:base.season,baselineAt:base.at,ends:(base.season+1)*SEASON_MS,lastAward:w.competition?.lastAward??null,archive:w.competition?.archive??(w.competition?.lastAward?[w.competition.lastAward]:[]),...rankings(w,base),inactive:inactivePlots(w,p.district),skyline:w.districts.map((_,d)=>({district:d,rate:w.districts[d].rate,buildings:w.members.filter(x=>x.status==='active'&&x.district===d).sort((a,b)=>a.slot-b.slot).map(x=>({height:scores(x).height,land:x.game.building.land})),completed:w.districts[d].projects.filter(x=>x.complete).map(x=>x.id)})),towers:districtTowers(w,p.district,p.id,now)};}
 export type PublicCompetition=NonNullable<ReturnType<typeof publicCompetition>>;
 type TowerProjection=ReturnType<typeof publicTower>;
-export type PublicTower={district?:number;likes?:number;liked?:boolean;canLike?:boolean}&Omit<TowerProjection,'buildingPermit'|'jobs'|'reportDay'|'rooms'|'brandAds'|'exterior'|'facade'|'publicHours'>&Partial<Pick<TowerProjection,'buildingPermit'|'jobs'|'reportDay'|'brandAds'|'exterior'|'facade'|'publicHours'>>&{rooms:(Omit<TowerProjection['rooms'][number],'staff'|'stockout'|'stockLive'|'stock'|'customerQueue'>&{customerQueue?:QueueStats;staff?:number;stockout?:boolean;stockLive?:boolean;stock?:{remaining:number;direct:number;reserve:number}})[]};
+export type PublicTower={district?:number;likes?:number;liked?:boolean;canLike?:boolean}&Omit<TowerProjection,'buildingPermit'|'jobs'|'reportDay'|'rooms'|'brandAds'|'exterior'|'facade'|'publicHours'>&Partial<Pick<TowerProjection,'buildingPermit'|'jobs'|'reportDay'|'brandAds'|'exterior'|'facade'|'publicHours'>>&{rooms:(Omit<TowerProjection['rooms'][number],'staff'|'stockout'|'stockLive'|'stock'|'customerQueue'|'serviceHours'>&{serviceHours?:PublicServiceHours;customerQueue?:QueueStats;staff?:number;stockout?:boolean;stockLive?:boolean;stock?:{remaining:number;direct:number;reserve:number}})[]};

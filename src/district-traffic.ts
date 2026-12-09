@@ -3,6 +3,7 @@ import {DEFAULT_MOBILITY,filterMobilityRoutes,type MobilityDirection,type Mobili
 import {roomType} from './catalog';
 import {profile,DAY} from './economy';
 import {hourAt} from './life';
+import {ALWAYS_OPEN,overlappingHours,publicHourAt,trafficHoursPhase,type OpeningWindow,type PublicBuildingHours} from './building-hours';
 import type {PublicTower} from './competition';
 import {floorName} from './building';
 import {residentName,type PeopleView} from './people';
@@ -62,7 +63,7 @@ export function mountDistrictTraffic(input:TrafficInput){
   modeButtons.push(b);modes.append(b);
  }
  controls.append(modes,select);
- let svg:SVGSVGElement|null=null;let agents:{route:MobilityRoute;el:HTMLButtonElement;sprite:HTMLElement;index:number;character:number;point:Point|null;phase:string}[]=[];let raf=0;let disposed=false;let info:HTMLElement|null=null;let tracking:HTMLButtonElement|null=null;const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ let svg:SVGSVGElement|null=null;let agents:{route:MobilityRoute;el:HTMLButtonElement;sprite:HTMLElement;index:number;character:number;point:Point|null;phase:string;clock?:PublicBuildingHours;windows:readonly OpeningWindow[];standby:boolean}[]=[];let raf=0;let reducedTimer=0;let disposed=false;let info:HTMLElement|null=null;let tracking:HTMLButtonElement|null=null;const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
  const positions=new Map<string,Point>();let layoutWidth=0,layoutHeight=0;const measure=()=>{positions.clear();for(const t of towers){const p=door(t);if(p)positions.set(t.id,p);}layoutWidth=scene.clientWidth;layoutHeight=scene.clientHeight;};const point=(r:MobilityRoute,side:'from'|'to')=>positions.get(r[side])??null;
  const valid=(r:MobilityRoute)=>{const t=towerMap.get(r.to);return !!t&&!!towerMap.get(r.from)&&t.rooms.some(x=>x.active&&x.type===r.sample.type&&x.f===r.sample.f&&x.x===r.sample.x);};
  const currentRoutes=()=>day?.routes.filter(r=>towerMap.has(r.from)&&towerMap.has(r.to))??[];
@@ -153,12 +154,59 @@ export function mountDistrictTraffic(input:TrafficInput){
   info.append(make('small','traffic-muted',note));
  };
  function drawRoutes(){svg?.remove();svg=null;if(pref.mode==='normal'&&!pref.selected)return;const ns='http://www.w3.org/2000/svg';svg=document.createElementNS(ns,'svg');svg.classList.add('traffic-lines');svg.setAttribute('aria-hidden','true');const routes=filteredRoutes().filter(r=>r.from!==r.to&&point(r,'from')&&point(r,'to')&&(pref.mode!=='economy'||r.value>0));const chosen=routes.find(r=>key(r)===pref.selected);const ranked=[...routes].sort((a,b)=>(pref.mode==='economy'?b.value-a.value:b.count-a.count)).slice(0,12);const show=pref.mode==='normal'?(chosen?[chosen]:[]):chosen&&!ranked.includes(chosen)?[...ranked.slice(0,11),chosen]:ranked;const streetY=street.offsetTop;show.forEach((r,i)=>{const a=point(r,'from')!,b=point(r,'to')!,y=streetY+9+i%4*7,g=groups[r.group];const selected=key(r)===pref.selected;const path=document.createElementNS(ns,'path');path.setAttribute('d',`M${a.x} ${a.y} V${y} H${b.x} V${b.y}`);path.setAttribute('stroke',g.color);path.setAttribute('stroke-width',selected?'3':'1.7');path.setAttribute('stroke-dasharray',selected?'':'5 4');path.setAttribute('opacity',selected?'1':'.72');path.setAttribute('fill','none');svg!.append(path);const arrow=document.createElementNS(ns,'path');const mid=(a.x+b.x)/2,dir=Math.sign(b.x-a.x)||1;arrow.setAttribute('d',`M${mid-5*dir} ${y-4} L${mid+4*dir} ${y} L${mid-5*dir} ${y+4} Z`);arrow.setAttribute('fill',g.color);svg!.append(arrow);const t=document.createElementNS(ns,'text');t.setAttribute('x',String(mid));t.setAttribute('y',String(y-5));t.setAttribute('text-anchor','middle');t.setAttribute('fill','#fff7e2');t.setAttribute('stroke','#343b3b');t.setAttribute('stroke-width','2');t.setAttribute('paint-order','stroke');t.textContent=pref.mode==='economy'?`${ownCurrency().code} ${fmt(r.value)}`:fmt(r.count);svg!.append(t);});layer.prepend(svg);}
- function animate(){if(disposed||!strip.isConnected||strip.closest<HTMLElement>('#worldOverlay')?.hidden){disposed=true;return;}if(document.hidden){raf=requestAnimationFrame(animate);return;}if(scene.clientWidth!==layoutWidth||scene.clientHeight!==layoutHeight){measure();drawRoutes();}const now=Date.now();const hour=input.nextAt?hourAt(input.nextAt,now,input.dayLengthMs??DAY):((now%DAY)+DAY)%DAY/DAY*24;const sec=now/1000;const streetY=street.offsetTop;let tracked=false;for(const a of agents){const from=point(a.route,'from'),to=point(a.route,'to');if(!from||!to){a.el.style.visibility='hidden';continue;}const room=roomType(a.route.sample.type);if(!room){a.el.style.visibility='hidden';continue;}const p=profile(room),duration=Math.max(3,Math.min(19,Math.abs(to.x-from.x)/40+2)),lane=streetY+(9+(a.index%3)*4)*spriteSize/32;const cycle=2*duration+8+((a.index*17)%11);let elapsed=((sec+a.index*13.37)%cycle+cycle)%cycle;const opening=(hour-p.start+24)%24;let allowed=opening<p.hours;let returning=false;
- if(a.route.group==='work'){const toStart=((hour-p.start+24+1)%24);const toEnd=((hour-(p.start+p.hours)+24+1)%24);allowed=toStart<2.1||toEnd<2.1;returning=toEnd<2.1&&!(toStart<2.1);elapsed=((sec+a.index*13.37)%(duration+5)+(duration+5))%(duration+5);if(elapsed>=duration)allowed=false;}else if(!allowed&&opening<p.hours+1){allowed=true;elapsed=duration+8+((a.index*17)%11)+elapsed%(duration);}
- if(!allowed){a.el.style.visibility='hidden';continue;}const wait=8+((a.index*17)%11);if(a.route.group!=='work'){if(elapsed>=duration&&elapsed<duration+wait){a.el.style.visibility='hidden';continue;}returning=elapsed>=duration+wait;if(returning)elapsed-=duration+wait;}
- const start=returning?to:from,end=returning?from:to;const t=Math.max(0,Math.min(1,elapsed/duration));let x:number,y:number;const f=.15;if(t<f){x=start.x;y=start.y+(lane-start.y)*t/f;}else if(t>1-f){x=end.x;y=lane+(end.y-lane)*(t-1+f)/f;}else{x=start.x+(end.x-start.x)*(t-f)/(1-2*f);y=lane;}
- a.point={x,y};const newPhase=returning?'Pulang':'Berangkat';const changed=a.phase!==newPhase||!a.el.hasAttribute('aria-label');a.phase=newPhase;a.el.style.visibility='visible';a.el.style.transform=`translate(${Math.round(x-spriteSize/2)}px,${Math.round(y-spriteSize)}px)`;a.sprite.style.backgroundPosition=npcBackgroundPosition(a.character,end.x<start.x?'left':'right',spriteSize,Math.floor(sec*7));if(changed)a.el.setAttribute('aria-label',`${a.phase} · ${groups[a.route.group].name} · ${towerMap.get(returning?a.route.from:a.route.to)?.identity.name}`);const selected=key(a.route)===pref.selected;a.el.classList.toggle('traffic-selected',selected);if(pref.follow&&selected&&!tracked){tracked=true;strip.scrollLeft=Math.max(0,x-strip.clientWidth/2);}}
- raf=requestAnimationFrame(animate);}
+ function scheduleFrame(){
+  if(reduced)reducedTimer=window.setTimeout(animate,1000);
+  else raf=requestAnimationFrame(animate);
+ }
+ function animate(){
+  if(disposed||!strip.isConnected||strip.closest<HTMLElement>('#worldOverlay')?.hidden){disposed=true;return;}
+  if(document.hidden){scheduleFrame();return;}
+  if(scene.clientWidth!==layoutWidth||scene.clientHeight!==layoutHeight){measure();drawRoutes();}
+  const now=Date.now(),sec=now/1000,streetY=street.offsetTop;
+  const districtHour=input.nextAt?hourAt(input.nextAt,now,input.dayLengthMs??DAY):((now%DAY)+DAY)%DAY/DAY*24;
+  let tracked=false;
+  for(const a of agents){
+   const from=point(a.route,'from'),to=point(a.route,'to');
+   const hour=a.clock?publicHourAt(a.clock,now):districtHour;
+   const work=a.route.group==='work';
+   const phase=hour===undefined?undefined:trafficHoursPhase(a.windows,hour,work,a.standby);
+   if(!from||!to||!phase){a.el.style.visibility='hidden';a.point=null;continue;}
+   const duration=Math.max(3,Math.min(19,Math.abs(to.x-from.x)/40+2));
+   const lane=streetY+(9+(a.index%3)*4)*spriteSize/32;
+   const wait=8+(a.index*17)%11;
+   const cycle=work?duration+5:2*duration+wait;
+   let elapsed=((sec+a.index*13.37)%cycle+cycle)%cycle;
+   let returning=phase==='return';
+   if(reduced)elapsed=duration/2;
+   else if(work||phase==='return'){
+    if(elapsed>=duration){a.el.style.visibility='hidden';a.point=null;continue;}
+   }else{
+    if(elapsed>=duration&&elapsed<duration+wait){a.el.style.visibility='hidden';a.point=null;continue;}
+    returning=elapsed>=duration+wait;
+    if(returning)elapsed-=duration+wait;
+   }
+   const start=returning?to:from,end=returning?from:to;
+   const t=Math.max(0,Math.min(1,elapsed/duration)),f=.15;
+   let x:number,y:number;
+   if(t<f){x=start.x;y=start.y+(lane-start.y)*t/f;}
+   else if(t>1-f){x=end.x;y=lane+(end.y-lane)*(t-1+f)/f;}
+   else{x=start.x+(end.x-start.x)*(t-f)/(1-2*f);y=lane;}
+   a.point={x,y};
+   const newPhase=returning?'Pulang':'Berangkat';
+   if(a.phase!==newPhase||!a.el.hasAttribute('aria-label')){
+    a.phase=newPhase;
+    a.el.setAttribute('aria-label',`${a.phase} · ${groups[a.route.group].name} · ${towerMap.get(returning?a.route.from:a.route.to)?.identity.name}`);
+   }
+   a.el.style.visibility='visible';
+   a.el.style.transform=`translate(${Math.round(x-spriteSize/2)}px,${Math.round(y-spriteSize)}px)`;
+   a.sprite.style.backgroundPosition=reduced?npcBackgroundPosition(a.character,'front',spriteSize):
+    npcBackgroundPosition(a.character,end.x<start.x?'left':'right',spriteSize,Math.floor(sec*7));
+   const selected=key(a.route)===pref.selected;
+   a.el.classList.toggle('traffic-selected',selected);
+   if(pref.follow&&selected&&!tracked){tracked=true;strip.scrollLeft=Math.max(0,x-strip.clientWidth/2);}
+  }
+  scheduleFrame();
+ }
  function resetSelection(){pref.selected=null;pref.follow=false;}
  function selectDay(at:number,focus=false){
   if(!current)return;
@@ -263,7 +311,7 @@ export function mountDistrictTraffic(input:TrafficInput){
  }
 
  function render(){
- cancelAnimationFrame(raf);measure();disposed=false;layer.replaceChildren();svg=null;agents=[];
+ cancelAnimationFrame(raf);clearTimeout(reducedTimer);measure();disposed=false;layer.replaceChildren();svg=null;agents=[];
  modeButtons.forEach((b,i)=>b.setAttribute('aria-pressed',String(['flow','economy'][i]===pref.mode)));
  select.hidden=pref.mode==='normal'||!day;
  panel.dataset.mode=pref.mode;
@@ -274,14 +322,31 @@ export function mountDistrictTraffic(input:TrafficInput){
   return;
  }
  const routes=filteredRoutes();const sample=day===current?sampleRoutes(routes.filter(r=>valid(r)&&!!point(r,'from')&&!!point(r,'to')),Math.min(40,Math.ceil(Math.min(24,Math.sqrt(routes.reduce((n,r)=>n+(r.from!==r.to?r.count:0),0))*2)*policy.density))):[];
- for(const [index,route] of sample.entries()){const el=btn('',()=>{setSelected(route);if(!host.closest('dialog[open]'))host.dispatchEvent(new Event('plaza:show-flows',{bubbles:true}));},'traffic-agent');el.style.visibility=reduced?'visible':'hidden';el.style.setProperty('--traffic-color',groups[route.group].color);el.style.setProperty('--traffic-sprite-size',spriteSize+'px');
- const sprite=make('span','traffic-sprite'),bubble=make('span','traffic-bubble',groups[route.group].icon);el.append(sprite,bubble);layer.append(el);const type=roomType(route.sample.type);const character=route.group==='work'&&type?staffNpc(type,npcSeed(route.sample)+index):civilianNpc(index);agents.push({route,el,sprite,index,character,point:null,phase:'Berangkat'});if(reduced){const a=point(route,'from')!,b=point(route,'to')!;el.style.transform=`translate(${Math.round((a.x+b.x)/2-spriteSize/2)}px,${street.offsetTop+12+index%3*3-spriteSize}px)`;sprite.style.backgroundPosition=npcBackgroundPosition(character,'front',spriteSize);el.setAttribute('aria-label',groups[route.group].name);}}
+ for(const [index,route] of sample.entries()){
+  const tower=towerMap.get(route.to)!;
+  const room=tower.rooms.find(x=>x.type===route.sample.type&&x.f===route.sample.f&&x.x===route.sample.x);
+  const type=roomType(route.sample.type);
+  if(!room||!type)continue;
+  const clock=tower.publicHours;
+  const windows=room.serviceHours?.windows??overlappingHours(clock?.hours??ALWAYS_OPEN,profile(type));
+  const el=btn('',()=>{
+   setSelected(route);
+   if(!host.closest('dialog[open]'))host.dispatchEvent(new Event('plaza:show-flows',{bubbles:true}));
+  },'traffic-agent');
+  el.style.visibility='hidden';
+  el.style.setProperty('--traffic-color',groups[route.group].color);
+  el.style.setProperty('--traffic-sprite-size',spriteSize+'px');
+  const sprite=make('span','traffic-sprite'),bubble=make('span','traffic-bubble',groups[route.group].icon);
+  el.append(sprite,bubble);layer.append(el);
+  const character=route.group==='work'?staffNpc(type,npcSeed(route.sample)+index):civilianNpc(index);
+  agents.push({route,el,sprite,index,character,point:null,phase:'',clock,windows,standby:!!room.serviceHours?.standby});
+ }
  if(pref.selected&&!routes.some(r=>key(r)===pref.selected)){pref.selected=null;pref.follow=false;}if(day!==current)pref.follow=false;
  info=make('section','traffic-info');info.setAttribute('aria-label','Rincian rute');
  if(pref.mode!=='normal')dashboard(routes);
  else panel.append(info);
  updateSelection();drawRoutes();
- if(!reduced&&sample.length)raf=requestAnimationFrame(animate);
+ if(agents.length)scheduleFrame();
  }
  requestAnimationFrame(()=>{
   if(!strip.isConnected)return;
