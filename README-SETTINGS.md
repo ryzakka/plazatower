@@ -47,3 +47,5 @@ Setelah merge, jalankan [migrasi harga pasar](supabase/migrations/202612090001_m
 Kode tingkatan riset ialah `basic` (Biasa), `intermediate` (Menengah), `renowned` (Terkenal), dan `exclusive` (Eksklusif). Untuk menempatkan unit pada tingkat **Eksklusif**, isi `tier` dengan `exclusive` pada baris unitnya. `legendary_count` mengikuti tingkat tersebut jika kosong. Unit yang hanya tersedia sebagai hadiah Pasar Paket tetap mengikuti jalur hadiah.
 
 Harga baru dipakai untuk transaksi berikutnya. Kontrak baru membayar bonus satu kali ketika target tercapai. Kontrak yang sudah ditandatangani menyimpan nilai dan ketentuan pembayaran yang disetujui. Deposit dikembalikan saat kontrak berakhir sesuai syarat pembangunan.
+
+Untuk lisensi baru, `warn_virtual_days`, `build_virtual_days`, dan `ready_virtual_days` mengatur waktu peringatan, batas bangun, dan tambahan waktu untuk menyiapkan gerai. Nilai awal per lini adalah 3, 12, dan 3 hari virtual. Terapkan migrasi `202612090002_brand_contract_timing.sql` untuk mengubahnya lewat Supabase. Kontrak yang sudah ditandatangani memakai ketentuan yang tersimpan.

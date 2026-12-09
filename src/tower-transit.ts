@@ -73,9 +73,9 @@ export class TowerFrontage {
  private person(character:number){
   return this.scene.add.image(0,0,NPC_TEXTURE,npcFrame(character,'front')).setOrigin(.5,1).setDisplaySize(48,48).setVisible(false);
  }
- draw(b:Building,active:(r:Room)=>boolean,owner:boolean,glassOn:boolean,hasTravelers:boolean,ads:readonly string[]=[],exterior?:ExteriorSettings){
+ draw(b:Building,active:(r:Room)=>boolean,owner:boolean,glassOn:boolean,hasTravelers:boolean,ads:readonly string[]=[],exterior?:ExteriorSettings,promotion?:string){
   const {cell}=this;
-  this.exterior.draw(exteriorLayout(b,cell,owner,ads,exterior));
+  this.exterior.draw(exteriorLayout(b,cell,owner,ads,exterior,promotion));
   const wings=owner?b.rooms.filter(transitWingRoom):[];
   const lobby=b.rooms.find(r=>roomType(r.type)?.kind==='entry'&&active(r));
   const entryDoors=new Set(b.rooms.filter(r=>roomType(r.type)?.kind==='entry').map(r=>r.x));
@@ -184,6 +184,7 @@ export class TowerFrontage {
   person.setPosition(p.x,p.y).setFrame(npcFrame(character,p.pose,Math.floor(time/145))).setVisible(true);
  }
  update(now:number,motion:boolean){
+  this.exterior.update(now);
   for(const [key,trip] of this.trips){
    if(trip.retiring!==undefined&&(!motion||now>=trip.retiring)){
     trip.vehicle.destroy();trip.person.destroy();this.trips.delete(key);continue;

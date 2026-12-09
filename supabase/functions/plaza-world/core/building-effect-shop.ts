@@ -50,3 +50,10 @@ export function readBuildingEffects(raw:unknown):BuildingEffectState|undefined{
  }
  return state;
 }
+
+export function streetPromotion(state:BuildingEffectState|undefined,day:number){
+ if(campaignOn(state,'sale',day))return 'Obral Mal';
+ if(campaignOn(state,'concert',day))return 'Konser Mini';
+ if(campaignOn(state,'expo',day))return 'Pameran';
+ if(campaignOn(state,'discount',day))return 'Promo Toko';
+}

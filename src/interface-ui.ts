@@ -1,9 +1,11 @@
+import type {BrandStoryEvent} from './brand-licenses';
 import {setMoneyText} from './currency-ui';
 import {openGuide} from './player-guide';
 import {districtImage} from './immersion-ui';
 import type {Projection} from './world';
 type Warning={message:string;open?:()=>void};
 type Options={
+ brandStory?:(event:BrandStoryEvent)=>void;
  markRead:(ids:string[])=>Promise<boolean>;
  view:()=>Projection|null;
  warnings:()=>Warning[];
@@ -40,7 +42,7 @@ function renderNotices(){if(!options)return;const root=$('noticeBody');root.repl
   button.onclick=()=>{dialog('noticeDialog').close();w.open?.();};
   line.append(button);
  }else line.append(el('span',w.message));
- current.append(line);}root.append(current,el('h3','Aktivitas terbaru'));const list=currentNotices();if(!list.length)root.append(el('p','Belum ada aktivitas tercatat.'));for(const n of list){const line=el('article',undefined,'notice-line '+(n.read?'read':'unread'));const text=el('div');text.append(el('strong',n.message),el('small',new Date(n.at).toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})));line.append(image(hud+('error' in n&&n.error?'gagal.png':'informasi.png')),text);root.append(line);}}
+ current.append(line);}root.append(current,el('h3','Aktivitas terbaru'));const list=currentNotices();if(!list.length)root.append(el('p','Belum ada aktivitas tercatat.'));for(const n of list){const line=el('article',undefined,'notice-line '+(n.read?'read':'unread'));const text=el('div');text.append(el('strong',n.message),el('small',new Date(n.at).toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})));line.append(image(hud+('error' in n&&n.error?'gagal.png':'informasi.png')),text);if('brandStory' in n&&n.brandStory){const event=n.brandStory;const open=el('button','Baca percakapan') as HTMLButtonElement;open.type='button';open.onclick=()=>options?.brandStory?.(event);text.append(open);}root.append(line);}}
 function show(id:string){const d=dialog(id);if(!d.open)d.showModal();}
 function renderPlayerMenu(){
  if(!options)return;
