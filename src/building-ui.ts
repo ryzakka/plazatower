@@ -18,6 +18,7 @@ const icons={
  waste:hud+'sampah.png',
  operator:hud+'populasi.png',
  technician:hud+'pemeliharaan.png',
+ transport:'paket_ui_apartemen_jilid5/ikon/lift.png',
  housing:hud+'kapasitas_hunian.png',
  business:hud+'pengunjung_toko.png',
  relax:hud+'hati.png',

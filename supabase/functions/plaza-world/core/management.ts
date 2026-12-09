@@ -7,7 +7,7 @@ import {managerMultiplier,type ManagerRoster} from './manager-catalog.ts';
 import {facilityTheme} from './facility-category.ts';
 import {publicTransport,transportRole,validTransportRole,type TransportRole} from './transport-role.ts';
 import {readTutorial,type TutorialProgress} from './tutorial.ts';
-import {ELECTRICAL,DEPOT,WASTE_FACILITIES,assignedOperators,crewCapacity,conditionOf,canRepair,isPlant,patrolOf,repairOf,pruneResources,resourceKey,type Resources} from './resources.ts';
+import {ELECTRICAL,DEPOT,WASTE_FACILITIES,assignedOperators,crewCapacity,conditionOf,canRepair,isPlant,patrolOf,repairOf,maintenanceAccess,pruneResources,resourceKey,type Resources} from './resources.ts';
 import {BUS_TERMINAL,LARGE_TERMINAL,externalCapacity,externalRate,facility,facilityEffects,facilityUnits,goodsFamily,transitWingRoom,transitWingSlot,utilityScale} from './facilities.ts';
 import {transportPenalties} from './transport-comfort.ts';
 import {housingComfortBonus,utilityLoad,roomProfile} from './room-profile.ts';
@@ -84,7 +84,7 @@ export function displayRoomDemand(t:RoomType,central:boolean,status:RoomStatus,a
  const fallback=roomUtilityDemand(t,central,activity,status.level);
  return Object.fromEntries(UTILITIES.map(k=>[k,status.need[k]||fallback[k]])) as Vector;
 }
-export function simulate(b:Building,m:Management,activity?:Record<string,number>,at=Date.now()){const potential=accessCells(b,r=>!setting(m,r).off);const capacity=vec(),requested=vec(),used=vec(),rooms=new Map<string,RoomStatus>();const ordered=b.rooms.slice().sort((a,c)=>a.f-c.f||a.x-c.x);const floors=floorThemes(b);
+export function simulate(b:Building,m:Management,activity?:Record<string,number>,at=Date.now()){const potential=maintenanceAccess(b,m);const capacity=vec(),requested=vec(),used=vec(),rooms=new Map<string,RoomStatus>();const ordered=b.rooms.slice().sort((a,c)=>a.f-c.f||a.x-c.x);const floors=floorThemes(b);
  const resources=m.resources;
  const physicallyOpen=(r:Room)=>!setting(m,r).off&&reachable(r,potential);
  const operators=resources?assignedOperators(b,resources,physicallyOpen,crewCapacity(b,m,physicallyOpen).operator):new Set<string>();
@@ -123,7 +123,10 @@ export function simulate(b:Building,m:Management,activity?:Record<string,number>
  }
  for(const r of ordered){const t=roomType(r.type)!;const s=setting(m,r);const k=source(t,!!resources);if(!resources&&k&&!s.off&&reachable(r,potential))capacity[k]+=providerCapacity(t,k,s.level);const upgradeSteps=t.kind==='housing'?0:s.level-1;rooms.set(roomKey(r),{condition:resources&&canRepair(r)?conditionOf(resources,r):undefined,repairing:resources&&!!repairOf(resources,r),provider:k,active:false,reason:s.off?'Dinonaktifkan':'Belum mendapat akses',need:vec(),used:vec(),comfort:100,relax:0,synergy:0,level:s.level,capacityFactor:1+upgradeSteps*.25,qualityFactor:1+upgradeSteps*.1,priceFactor:1+upgradeSteps*.15,operatingFactor:1+upgradeSteps*.2});}
  // Infrastructure power is reserved before category allocations; providers use physical maintenance access to avoid circular dependencies.
- const transport=ordered.filter(r=>!setting(m,r).off&&reachable(r,potential)&&['lift','escalator'].includes(roomType(r.type)!.kind));
+ const transport=ordered.filter(r=>{
+  const st=rooms.get(roomKey(r))!;
+  return !setting(m,r).off&&reachable(r,potential)&&!st.repairing&&st.condition!==0&&['lift','escalator'].includes(roomType(r.type)!.kind);
+ });
  for(const r of transport){const t=roomType(r.type)!;const st=rooms.get(roomKey(r))!;st.need.power=roomUtilityDemand(t,!!resources,0,st.level).power;requested.power+=st.need.power;st.reason='Listrik atau akses transportasi tidak cukup';}
  const powered=new Set<string>();const poweredLifts=new Set<string>();const network=accessNetwork(b,r=>!setting(m,r).off&&!['lift','escalator'].includes(roomType(r.type)!.kind));const access=network.access;
  // Expand only from reachable landings; a disconnected upper segment cannot consume the entire supply first.
@@ -140,6 +143,8 @@ export function simulate(b:Building,m:Management,activity?:Record<string,number>
   }else if(st.provider){
    st.active=reachable(r,potential);
    st.reason=st.active?'Penyedia utilitas':'Tidak ada akses pemeliharaan';
+  }else if(st.repairing||st.condition===0){
+   st.reason=st.repairing?'Sedang diperbaiki':'Peralatan rusak';
   }else if(['entry','stairs','lift','escalator'].includes(t.kind)){
    st.active=reachable(r,access)&&(!['lift','escalator'].includes(t.kind)||powered.has(roomKey(r)));
    if(!st.active&&st.need.power>0&&(reachable(r,access)||t.kind==='lift'&&[r.f-1,r.f+1].some(f=>access.has(key(r.x,f))&&poweredLifts.has(key(r.x,f))))&&st.need.power>capacity.power-used.power)st.shortages=['power'];

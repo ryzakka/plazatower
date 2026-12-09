@@ -1,6 +1,6 @@
 import {effectStock,EXTRA_TRUCK_UNITS} from './building-effect-shop';
 import {managerAutomation,managerMultiplier} from './manager-catalog';
-import {accessCells,key as cellKey,MAX_FLOOR,MIN_FLOOR,type Building,type Result,type Room} from './building';
+import {accessCells,key as cellKey,landings,MAX_FLOOR,MIN_FLOOR,type Building,type Result,type Room} from './building';
 import {roomType} from './catalog';
 import {facility,facilityUnits} from './facilities';
 import {roomProfile} from './room-profile';
@@ -22,7 +22,11 @@ export const TRUCK_CAPACITY=20;
 export const TRUCKS_PER_DOCK=4;
 export const resourceKey=(r:Room)=>`${r.f}:${r.x}:${r.type}`;
 export const isPlant=(r:Room)=>r.type==='power'||r.type==='water';
-export const canRepair=isPlant;
+export function isMotorizedTransport(type:string){
+ const kind=roomType(type)?.kind;
+ return kind==='lift'||kind==='escalator';
+}
+export const canRepair=(r:Room)=>isPlant(r)||isMotorizedTransport(r.type);
 const level=(m:Management,r:Room)=>m.settings[resourceKey(r)]?.level??1;
 const total=(items:Record<string,number>)=>Object.values(items).reduce((n,v)=>n+v,0);
 
@@ -37,6 +41,7 @@ const cargoCost=(cargo:readonly Cargo[])=>cargo.reduce((n,line)=>n+line.quantity
 export interface Resources {
  crew:Record<string,PlantCrew>;
  repairs?:Record<string,RepairJob>;
+ completedRepairs?:{key:string;at:number}[];
  autoRepair?:Record<string,boolean>;
  patrols:Record<string,Patrol>;
  condition:Record<string,number>;
@@ -139,9 +144,9 @@ export function pruneResources(state:Resources,b:Building){
  for(const dict of [state.crew,state.patrols,state.starter,state.shelf,state.inventory,state.refills]){
   for(const key of Object.keys(dict))if(!keys.has(key))delete dict[key];
  }
- const plants=new Set(b.rooms.filter(canRepair).map(resourceKey));
+ const maintainable=new Set(b.rooms.filter(canRepair).map(resourceKey));
  for(const dict of [state.repairs,state.condition,state.autoRepair]){
-  if(dict)for(const key of Object.keys(dict))if(!plants.has(key))delete dict[key];
+  if(dict)for(const key of Object.keys(dict))if(!maintainable.has(key))delete dict[key];
  }
 }
 export function starterLeft(m:Management,r:Room){
@@ -408,7 +413,21 @@ export function repairOf(state:Resources,r:Room){
  return canRepair(r)?state.repairs?.[resourceKey(r)]:undefined;
 }
 export function techniciansBusy(state:Resources){
- return Object.entries(state.repairs??{}).reduce((sum,[key,repair])=>/:(power|water)$/.test(key)?sum+repair.technicians:sum,0);
+ return Object.entries(state.repairs??{}).reduce((sum,[key,repair])=>{
+  const type=key.split(':')[2];
+  return type==='power'||type==='water'||isMotorizedTransport(type??'')?sum+repair.technicians:sum;
+ },0);
+}
+export function maintenanceAccess(b:Building,m:Management){
+ const state=m.resources;
+ return accessCells(b,r=>!m.settings[resourceKey(r)]?.off&&
+  (!state||!isMotorizedTransport(r.type)||conditionOf(state,r)>0&&!repairOf(state,r)));
+}
+export function repairReachable(b:Building,m:Management,r:Room,access:ReadonlySet<string>=maintenanceAccess(b,m)){
+ if(access.has(cellKey(r.x,r.f)))return true;
+ const kind=roomType(r.type)?.kind;
+ if(kind==='escalator')return landings(r).some(p=>access.has(cellKey(p.x,p.f)));
+ return kind==='lift'&&b.rooms.some(p=>p.type===r.type&&p.x===r.x&&Math.abs(p.f-r.f)===1&&access.has(cellKey(p.x,p.f)));
 }
 export function repairQuote(b:Building,m:Management,s:ResourceSnapshot,r:Room){
  const state=m.resources;
@@ -438,10 +457,10 @@ export function startAutomaticRepairs(g:Game,m:Management,s:ResourceSnapshot,now
  const b=g.building;
  let free=crewCapacity(b,m,r=>roomActive(s,r)).technician-techniciansBusy(state);
  if(free<=0)return false;
- const access=accessCells(b,r=>!m.settings[resourceKey(r)]?.off);
+ const access=maintenanceAccess(b,m);
  const eligible=b.rooms.filter(r=>(autoRepairOn(state,r)&&conditionOf(state,r)<=REPAIR_WARNING||
   automatic&&canRepair(r)&&conditionOf(state,r)<=30)&&!m.settings[resourceKey(r)]?.off
-  &&access.has(cellKey(r.x,r.f))&&!repairOf(state,r));
+  &&repairReachable(b,m,r,access)&&!repairOf(state,r));
  eligible.sort((a,b)=>conditionOf(state,a)-conditionOf(state,b)||Number(b.type==='power')-Number(a.type==='power')||a.f-b.f||a.x-b.x);
  let changed=false;
  for(const r of eligible){
@@ -468,10 +487,14 @@ export function finishRepairs(b:Building,m:Management,now:number){
  const installed=new Set(b.rooms.filter(canRepair).map(resourceKey));
  const completed=Object.entries(state.repairs).filter(([key,job])=>!installed.has(key)||job.ends<=now);
  if(!completed.length)return false;
- for(const [key] of completed){
-  if(installed.has(key))state.condition[key]=100;
+ for(const [key,job] of completed){
+  if(installed.has(key)){
+   state.condition[key]=100;
+   (state.completedRepairs??=[]).push({key,at:job.ends});
+  }
   delete state.repairs[key];
  }
+ if(state.completedRepairs&&state.completedRepairs.length>80)state.completedRepairs=state.completedRepairs.slice(-80);
  return true;
 }
 function shiftWaste(state:Resources,type:string,limit:number){
@@ -490,7 +513,8 @@ export function settleResources(b:Building,m:Management,s:ResourceSnapshot,repor
   if(d&&(d.occupants||d.sold))state.floorWaste[r.f]=(state.floorWaste[r.f]??0)+Math.ceil((d.occupants+d.sold)/3);
   if(canRepair(r)){
    const before=conditionOf(state,r);
-   const after=active(r)&&!repairOf(state,r)?Math.max(0,before-4):before;
+   const wear=isMotorizedTransport(r.type)?2:4;
+   const after=active(r)&&!repairOf(state,r)?Math.max(0,before-wear):before;
    if(after!==before)state.condition[key]=after;
   }
   if(r.type==='clean'&&active(r)){
@@ -585,7 +609,7 @@ export function resourceCommand(g:Game,m:Management,s:ResourceSnapshot,op:Record
   state.crew[key]={operator:op.assigned};
  }else if(op.action==='setAutoRepair'){
   const r=b.rooms.find(r=>resourceKey(r)===op.key);
-  if(!r||!canRepair(r)||typeof op.enabled!=='boolean')return invalid('Perbaikan otomatis tersedia untuk genset dan pompa.');
+  if(!r||!canRepair(r)||typeof op.enabled!=='boolean')return invalid('Pilih unit yang mendukung perbaikan otomatis.');
   const settings=state.autoRepair??={};
   if(op.enabled)settings[resourceKey(r)]=true;
   else delete settings[resourceKey(r)];
@@ -595,8 +619,7 @@ export function resourceCommand(g:Game,m:Management,s:ResourceSnapshot,op:Record
   const quote=r&&repairQuote(b,m,s,r);
   if(!r||!quote)return invalid('Unit belum perlu diperbaiki atau sedang dikerjakan.');
   if(op.expectedCost!==quote.cost||op.expectedTechnicians!==quote.technicians||op.expectedMaterials!==quote.materials)return invalid('Rincian berubah. Buka ulang konfirmasi perbaikan.');
-  const access=accessCells(b,r=>!m.settings[resourceKey(r)]?.off);
-  if(!access.has(cellKey(r.x,r.f)))return invalid('Teknisi belum bisa menjangkau unit ini dari lobi.');
+  if(!repairReachable(b,m,r))return invalid('Teknisi belum bisa menjangkau unit ini dari lobi.');
   const capacity=crewCapacity(b,m,r=>roomActive(s,r)).technician;
   return beginRepair(g,m,r,quote,capacity-techniciansBusy(state),now);
  }else if(op.action==='assignPatrol'){

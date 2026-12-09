@@ -29,8 +29,9 @@ import {openStoreDetail,shopButton,shopTile} from './storefront-ui';
 import {confirmMoneyAction} from './money-confirm-ui';
 import {openGuide,roomEffect} from './player-guide';
 import './player-guide.css';
-import {canRepair,conditionOf,crewCapacity,isPlant,REPAIR_WARNING,repairOf,repairQuote,techniciansBusy,enableResources,inventoryWarehouses,orderSpace,reserveLeft,merchandise,resourceLayout,shopStockDetail,starterLeft,resourceCommand,stockedProductName,type StockCartItem,ELECTRICAL} from './resources';
-import {automaticRepairAction,maintenanceStatus,operatorAction,repairAction,renderResources,renderManagedStock,renderSupplierStore,renderInventoryStock} from './resources-ui';
+import {canRepair,conditionOf,crewCapacity,isPlant,REPAIR_WARNING,repairOf,repairQuote,repairReachable,techniciansBusy,enableResources,inventoryWarehouses,orderSpace,reserveLeft,merchandise,resourceLayout,shopStockDetail,starterLeft,resourceCommand,stockedProductName,type StockCartItem,ELECTRICAL} from './resources';
+import {maintenanceStatus,operatorAction,renderResources,renderManagedStock,renderSupplierStore,renderInventoryStock} from './resources-ui';
+import {focusMaintenance,renderMaintenance} from './maintenance-ui';
 import {mountManagerCatalog} from './manager-catalog-ui';
 import {mountBrandLicenses} from './brand-license-ui';
 import {brandAds,brandBuildProblem,brandMaterialSupport} from './brand-licenses';
@@ -113,7 +114,7 @@ import './world-navigation.css';
 import {newManagement,decodeManagement,simulate,setting,setTransportRole,transportRolePlan,canUpgrade,hasUpgrade,terminalExpansion,canToggle,upgrade,upgradeCost,toggle,prune,roomKey,source,theme,BALANCE,UTILITIES,PRIORITIES,type Priority,type Management} from './management';
 import type {Room} from './building';
 import {CATALOG,STRUCTURE_ASSET,roomType} from './catalog';
-import {type Building,type Result,MIN_FLOOR,MAX_FLOOR,MAX_LAND,emptyBuilding,decodeBuilding,checkStructure,checkRoom,addStructure,addRoom,removeRoom,expand,accessCells,key,floorName,roomAt,inLand,isFrontTransport,isTransportLayer,transportAt,exactRoom} from './building';
+import {type Building,type Result,MIN_FLOOR,MAX_FLOOR,MAX_LAND,emptyBuilding,decodeBuilding,checkStructure,checkRoom,addStructure,addRoom,removeRoom,expand,key,floorName,roomAt,inLand,isFrontTransport,isTransportLayer,transportAt,exactRoom} from './building';
 const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
 const asset=(path:string)=>`${import.meta.env.BASE_URL}assets/${path}`;
 const el=(tag:string,text?:string,cls?:string)=>{const node=document.createElement(tag);if(text!==undefined)setMoneyText(node,text);if(cls)node.className=cls;return node;};
@@ -146,7 +147,20 @@ if(visitor&&(!onlineMode()||onlineView()?.me?.status!=='active')){leaveVisitor()
 let statusTimer:ReturnType<typeof setTimeout>|undefined;
 function message(text:string,error=false){const status=$('status');setMoneyText(status,text);status.hidden=!text;status.classList.toggle('error',error);clearTimeout(statusTimer);if(text)statusTimer=setTimeout(()=>{status.hidden=true;},error?5000:3200);recordNotice(text,error);if(error)playCue('error');}
 function save(){if(onlineMode())return true;try{if(blocked)return false;observeTutorial(b,management);observeAchievements({game,management,economy},achievements);localStorage.setItem(STORE,JSON.stringify({version:4,game,management,economy,achievements}));saveWarning='';return true;}catch{message('Simpanan lokal gagal. Progres hanya berada dalam sesi ini.',true);return false;}}
-function stats(){renderStarterChecklist();updateEconomyHud();updateLandShortcut();const ov=onlineView();setHudMoney($('cashStat'),game.local,ownCurrency());$('workersStat').textContent=ov?`Pekerja ${ov.workers.available}/${ov.workers.capacity}`:`Pekerja ${availableWorkers(game)}/${RULES.localWorkers}`;refreshJobs();setMoneyText($('landCost'),landQuote(game,Number($<HTMLInputElement>('landCount').value))===null?'—':`${ownCurrency().code} ${fmt(landQuote(game,Number($<HTMLInputElement>('landCount').value))!)}`);$('landStat').textContent=`${b.land} / ${MAX_LAND} blok`;updateBuildCounts();$('floorStat').textContent=`${new Set(b.cells.filter(c=>c.f>=0).map(c=>c.f)).size} lantai`;$('roomStat').textContent=`${b.rooms.filter(r=>!isFrontTransport(r.type)).length} ruang`;$<HTMLButtonElement>('expand').disabled=blocked||economy.bankrupt||game.local<0||b.land>=MAX_LAND;}
+function updateMaintenanceAlert(){
+ const count=blocked||economy.bankrupt||visitor?0:b.rooms.filter(room=>{
+  const status=snapshot.rooms.get(roomKey(room));
+  return !setting(management,room).off&&status?.condition===0&&!status.repairing;
+ }).length;
+ const badge=$('maintenanceAlert');
+ badge.hidden=count===0;
+ badge.textContent=count?String(count):'';
+ const notice=$('noticeMaintenance');
+ notice.hidden=count===0;
+ notice.textContent=count?`Perbaikan · ${count} unit rusak`:'Perbaikan';
+ $('manageOpen').title=count?`${count} unit perlu perbaikan`:'Kelola';
+}
+function stats(){updateMaintenanceAlert();renderStarterChecklist();updateEconomyHud();updateLandShortcut();const ov=onlineView();setHudMoney($('cashStat'),game.local,ownCurrency());$('workersStat').textContent=ov?`Pekerja ${ov.workers.available}/${ov.workers.capacity}`:`Pekerja ${availableWorkers(game)}/${RULES.localWorkers}`;refreshJobs();setMoneyText($('landCost'),landQuote(game,Number($<HTMLInputElement>('landCount').value))===null?'—':`${ownCurrency().code} ${fmt(landQuote(game,Number($<HTMLInputElement>('landCount').value))!)}`);$('landStat').textContent=`${b.land} / ${MAX_LAND} blok`;updateBuildCounts();$('floorStat').textContent=`${new Set(b.cells.filter(c=>c.f>=0).map(c=>c.f)).size} lantai`;$('roomStat').textContent=`${b.rooms.filter(r=>!isFrontTransport(r.type)).length} ruang`;$<HTMLButtonElement>('expand').disabled=blocked||economy.bankrupt||game.local<0||b.land>=MAX_LAND;}
 type Mode='view'|'structure'|'room'|'remove'|'exterior';let mode:Mode='view';let removalTool:DemolitionTarget['kind']|undefined;let selected='entry';let transportVisible=true,transportSelect=false;let focusRoom:Room|undefined;let focusStructure:Cell|undefined;let choices:Room[]=[];let quickRemovalPending=false;
 let world:Tower|undefined;
 let facadeMode:FacadeMode='street';
@@ -1495,7 +1509,7 @@ function renderUnitDiagnosis(){
  }});
  if(kinds.includes('repair')){
   issues.push({kind:'repair',detail:'Kondisi 0%. Unit berhenti beroperasi sampai perbaikan selesai.',
-   actions:[next('Perbaiki unit','repair',openRepair)]});
+   actions:[next('Buka perbaikan','repair',openMaintenance)]});
  }
  if(kinds.includes('stock')){
   const stock=shopStockDetail(b,management,snapshot,r);
@@ -1657,12 +1671,16 @@ function appendUnitOperations(root:HTMLElement,r:Room,compact=false){
  if(isPlant(r)){
   const controls={management,dispatch:editResources};
   root.append(operatorAction(r,controls));
-  if(!compact)root.append(automaticRepairAction(r,controls));
  }
  const maintenance=maintenanceStatus(management,r);
  if(maintenance)root.append(maintenance);
- const repair=repairAction(r,{building:b,management,snapshot,openRepair},compact);
- if(repair)root.append(repair);
+ const status=snapshot.rooms.get(roomKey(r));
+ const interrupted=status&&!status.active&&(status.shortages?.length||/akses/i.test(status.reason));
+ if(maintenance||interrupted||!compact&&canRepair(r)){
+  const control=action('Perbaikan',()=>openMaintenance(r));
+  control.prepend(gameIcon('technician'));
+  root.append(control);
+ }
  if(!tab||compact&&isPlant(r))return;
  const support=facility(type);
  if(stock||support?.kind==='loading'){
@@ -1679,6 +1697,12 @@ function appendUnitOperations(root:HTMLElement,r:Room,compact=false){
   card?.scrollIntoView({block:'nearest'});
  }));
 }
+function openMaintenance(r?:Room){
+ if(visitor||blocked||economy.bankrupt)return;
+ $<HTMLDialogElement>('roomInfo').close();
+ focusMaintenance(b,r);
+ openManagement('technician');
+}
 function openRepair(r:Room){
  if(visitor||blocked||economy.bankrupt)return;
  const quote=repairQuote(b,management,snapshot,r);
@@ -1694,7 +1718,7 @@ function openRepair(r:Room){
   economyTile('money','Biaya',`${ownCurrency().code} ${fmt(quote.cost)}`,quote.materials?`Termasuk ${quote.materials} unit bahan daur ulang`:undefined),
   economyTile('truck','Durasi',`${quote.seconds} detik`),
  );
- const reachable=accessCells(b,room=>!setting(management,room).off).has(key(r.x,r.f));
+ const reachable=repairReachable(b,management,r);
  const disabled=!reachable||available<quote.technicians||game.local<quote.cost;
  confirm.disabled=disabled;
  feedback.textContent=!reachable?'Teknisi belum bisa menjangkau unit ini dari lobi.':available<quote.technicians?'Teknisi belum cukup. Cek ruang kelistrikan atau tunggu perbaikan lain selesai.':game.local<quote.cost?'Saldo tidak cukup.':'';
@@ -1774,7 +1798,20 @@ function renderManagement(tab?:GameIcon){
  renderResources(root,{building:b,management,snapshot,balance:game.local,dispatch:editResources,
   openInventory:()=>{$<HTMLDialogElement>('manage').close();inventory.open('goods');},
   toggleRoom:r=>changeResourceRoom(r,'toggle'),upgradeRoom:r=>changeResourceRoom(r,'upgrade'),
-  editLayout:renderManagementSettings,openRepair,drawPeople},tab);
+  editLayout:renderManagementSettings,openRepair,drawPeople,
+  drawMaintenance:panel=>renderMaintenance(panel,{
+   building:b,management,snapshot,balance:game.local,activity:economy.activity,editable:!blocked&&!economy.bankrupt,
+   openRepair,dispatch:editResources,locate:r=>locatePeopleRoom(peopleViewer(),r),
+   openUtility:(service,r)=>{
+    if(!b.rooms.some(room=>room.type===service||service==='power'&&room.type===ELECTRICAL)){
+     $<HTMLDialogElement>('manage').close();
+     showTutorialBuild(service);
+     return;
+    }
+    openManagement(service);
+    if(r)$('manageBody').querySelector(`[data-room-key="${CSS.escape(roomKey(r))}"]`)?.scrollIntoView({block:'nearest'});
+   },
+  })},tab);
 }
 function renderManagementSettings(root:HTMLElement){ root.append(el('h3','Prioritas distribusi'));root.append(el('p','Saat listrik atau air terbatas, kategori paling atas dilayani lebih dulu. Pompa, lift, dan eskalator mengambil bagian listrik untuk menjalankan infrastruktur.','manage-note'));management.priority.forEach((k,i)=>{const line=el('div',undefined,'priority-row');line.append(el('strong',`${i+1}. ${categoryLabels[k]}`),action('↑',()=>movePriority(i,-1),i===0),action('↓',()=>movePriority(i,1),i===3));root.append(line);});root.append(el('h3','Konsumsi dinamis'),el('p','Aktivitas dihitung otomatis dari tingkat hunian dan transaksi harian.','manage-note'),el('h3','Tema lantai'));for(const [f,v] of [...snapshot.floors].sort((a,c)=>c[0]-a[0])){const node=el('div',undefined,'floor-row');node.append(el('strong',`${floorName(f)} · ${v.theme} · +${v.bonus}%`));const field=document.createElement('input');field.maxLength=40;field.placeholder='Nama lantai opsional';field.value=management.floorNames[String(f)]??'';field.setAttribute('aria-label',`Nama ${floorName(f)}`);field.disabled=blocked||economy.bankrupt;field.onchange=()=>{if(onlineMode()){void remote({action:'floor',f,value:field.value.trim()});return;}management.floorNames[String(f)]=field.value.trim();save();};node.append(field);root.append(node);}if(!snapshot.floors.size)root.append(el('p','Belum ada ruangan fungsional.'));}
 function movePriority(i:number,delta:number){tick();const j=i+delta;if(j<0||j>=management.priority.length||blocked||economy.bankrupt)return;if(onlineMode()){const value=[...management.priority];[value[i],value[j]]=[value[j],value[i]];void remote({action:'priority',value});return;}[management.priority[i],management.priority[j]]=[management.priority[j],management.priority[i]];changed('Prioritas distribusi diperbarui.');}
@@ -1942,6 +1979,19 @@ function openDailyRecap(){
   dialog.close();
   openTowerDailyAction(action);
  }));
+ const completed=(management.resources?.completedRepairs??[])
+  .filter(job=>job.at>r.at-(economy.dayLengthMs??LEGACY_DAY)&&job.at<=r.at).length;
+ const needsRepair=b.rooms.filter(room=>{
+  const s=snapshot.rooms.get(roomKey(room));
+  return !setting(management,room).off&&(s?.repairing||s?.condition!==undefined&&s.condition<=REPAIR_WARNING);
+ }).length;
+ if(management.resources&&(completed||needsRepair)){
+  const repairs=action(`Perbaikan · ${completed} selesai · ${needsRepair} terbuka`,()=>{
+   dialog.close();openMaintenance();
+  },blocked||economy.bankrupt);
+  repairs.prepend(gameIcon('technician'));
+  body.append(repairs);
+ }
  $('dailyRecapShortcut').hidden=true;
  setDailyNotice(false);
  if(!dialog.open)dialog.showModal();
@@ -1964,6 +2014,7 @@ function dailyFeedback(previousDay:number,previousAt:number|undefined,previousCr
 }
 $('dailyRecapShortcut').onclick=openDailyRecap;
 $('noticeDaily').onclick=()=>{$<HTMLDialogElement>('noticeDialog').close();openDailyRecap();};
+$('noticeMaintenance').onclick=()=>{$<HTMLDialogElement>('noticeDialog').close();openMaintenance();};
 $('dailyRecapFinance').onclick=()=>{$<HTMLDialogElement>('dailyRecap').close();openEconomy('finance');};
 $('dailyRecapClose').onclick=$('dailyRecapOk').onclick=()=>$<HTMLDialogElement>('dailyRecap').close();
 function updateEconomyHud(){
