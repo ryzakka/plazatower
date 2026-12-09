@@ -111,7 +111,7 @@ import './tower-renaissance.css';
 import './home-screen.css';
 import './first-journey.css';
 import './open-tower-visit.css';
-import {buildingSign,loveBoard} from './building-sign';
+import {reputationBadge,buildingSign,loveBoard} from './building-sign';
 import {publicHoursBadge,updatePublicHoursBadge} from './public-hours-ui';
 import {basementAlpha,facadeModes,readFacadeMode,type FacadeMode} from './facade-view';
 import './build-market-ux.css';
@@ -315,6 +315,8 @@ function refreshVisitor(t:PublicTower){const sig=JSON.stringify(t);visitor=t;if(
  hoursBadge.setAttribute('role','status');
  updatePublicHoursBadge(hoursBadge,t.publicHours,Date.now());
  $('visitorBuilding').append(hoursBadge);
+ const reputation=reputationBadge(t);
+ if(reputation)$('visitorBuilding').append(reputation);
  const returnLabel='Kembali ke '+districtName(t.district??onlineView()?.me?.district??0);$('visitorReturnLabel').textContent=returnLabel;$('visitorReturn').setAttribute('aria-label',returnLabel);const board=$('visitorLove');board.replaceChildren(...(t.likes===undefined?[]:[loveBoard(t,setMallLike)]));renderStarterChecklist();renderContext();refreshVisitorRoom();return true;}
 function leaveVisitor(){if(!visitor)return;glassToggle.hidden=false;visitor=undefined;visitorData=undefined;visitorFocus=undefined;visitorSignature='';$('app').classList.remove('visiting');$('visitorBar').hidden=true;renderStarterChecklist();for(const selector of ['.hud .stats','.hud .hud-actions','#quickNav','.panel','#layerTools']){const e=document.querySelector<HTMLElement>(selector);if(e)e.inert=false;}$<HTMLDialogElement>('visitorRoomDialog').close();focusRoom=undefined;choices=[];renderContext();world?.draw();world?.home();}
 function enterVisitor(t:PublicTower){const v=onlineView();const fresh=v&&findVisitableTower(v,t);if(v?.me?.status!=='active'||!fresh||fresh.id===v.me.id)return;for(const d of document.querySelectorAll<HTMLDialogElement>('dialog[open]'))d.close();setPanel(false);setMode('view');setInspection('none');closeViewTools();visitorFocus=undefined;visitorSignature='';showVisitorFacade=true;refreshVisitor(fresh);glassToggle.hidden=true;$('app').classList.add('visiting');$('visitorBar').hidden=false;for(const selector of ['.hud .stats','.hud .hud-actions','#quickNav','.panel','#layerTools']){const e=document.querySelector<HTMLElement>(selector);if(e)e.inert=true;}changeScale('tower');world?.draw();world?.home();
@@ -3176,7 +3178,7 @@ function applyOnline(v:Projection){
  }
  if(catalogResearchSignature!==catalogSignature(v))renderCatalog();renderContext();refreshManagement();world?.draw();stats();dailyFeedback(previousDay,previousAt,previousCredit);refreshWorld();if($<HTMLDialogElement>('achievementDialog').open)showAchievements();}
 initOnline(applyOnline,message,enterVisitor,openDistrictFlows);
-function localTower():PublicTower{const p=onlineView()?.me;return {buildingPermit:p?.buildingPermit,facade:facadeOnBuilding(b,management.facade),id:p?.id??'local',slot:p?.slot??0,identity:p?.identity??{name:'Gedung uji',emblem:'◆',color:'#849b75'},land:b.land,cells:b.cells,rooms:b.rooms.map(r=>{const d=economy.report?.rooms[roomKey(r)],t=roomType(r.type)!;return {...r,customerQueue:liveQueue(economy,roomKey(r)),stockout:ownStockout(r),stockLive:!!economy.liveDay,stock:liveStore(economy,roomKey(r))?{remaining:liveStore(economy,roomKey(r))!.remaining,direct:liveStore(economy,roomKey(r))!.direct,reserve:liveStore(economy,roomKey(r))!.availableReserve??0}:undefined,active:!!snapshot.rooms.get(roomKey(r))?.active&&!economy.bankrupt,level:setting(management,r).level,price:['business','housing'].includes(t.kind)?price(economy,management,r):null,capacity:d?.capacity??0,activity:d?.sold??0,occupants:d?.occupants??0,productivity:d?.productivity??0};}),population:economy.bankrupt?0:economy.report?.population??0,height:Math.max(0,...b.cells.map(c=>c.f+1))};}
+function localTower():PublicTower{const p=onlineView()?.me;return {buildingPermit:p?.buildingPermit,reputation:onlineView()?.competition?.towers.find(t=>t.id===p?.id)?.reputation,facade:facadeOnBuilding(b,management.facade),id:p?.id??'local',slot:p?.slot??0,identity:p?.identity??{name:'Gedung uji',emblem:'◆',color:'#849b75'},land:b.land,cells:b.cells,rooms:b.rooms.map(r=>{const d=economy.report?.rooms[roomKey(r)],t=roomType(r.type)!;return {...r,customerQueue:liveQueue(economy,roomKey(r)),stockout:ownStockout(r),stockLive:!!economy.liveDay,stock:liveStore(economy,roomKey(r))?{remaining:liveStore(economy,roomKey(r))!.remaining,direct:liveStore(economy,roomKey(r))!.direct,reserve:liveStore(economy,roomKey(r))!.availableReserve??0}:undefined,active:!!snapshot.rooms.get(roomKey(r))?.active&&!economy.bankrupt,level:setting(management,r).level,price:['business','housing'].includes(t.kind)?price(economy,management,r):null,capacity:d?.capacity??0,activity:d?.sold??0,occupants:d?.occupants??0,productivity:d?.productivity??0};}),population:economy.bankrupt?0:economy.report?.population??0,height:Math.max(0,...b.cells.map(c=>c.f+1))};}
 initWorldview(onlineView,localTower,()=>world?.resumeView(),enterVisitor,()=>{
  unitDiagnosis.close();
  visitorInspection.close();

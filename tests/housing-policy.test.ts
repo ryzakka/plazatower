@@ -188,3 +188,11 @@ for(const timing of ['daily','before live plan','after live plan'] as const){
  check(!restored.economy.report!.haulExpense&&!restored.management.resources?.pendingHaulExpense,
   'the next day does not repost the previous haul');
 }
+
+const retention=renewed.tower.economy.history.at(-1)?.reputation?.retention;
+check(retention?.due===1&&retention.renewed===1,'the closed ledger records a due lease and its renewal');
+const departure=complaints.tower.economy.history.at(-1)?.reputation?.retention;
+check(departure?.due===1&&departure.renewed===0&&departure.recurring>0,
+ 'the closed ledger counts a departing resident and repeated complaints');
+check(reopened.economy.history.at(-1)?.reputation?.retention?.renewed===0,
+ 'planning and live close record a rejected renewal only in the settled ledger');

@@ -1,3 +1,4 @@
+import type {RetentionSample} from './building-reputation.ts';
 import type {QueueSeating} from './waiting-rooms.ts';
 import {buildingHoursAt,openingWindows,overlappingHours,hoursIn,opensAt,type OpeningWindow} from './building-hours.ts';
 import {mallOpening,mallPolicyAt,mallUnitPolicy,trackStockout,type StockoutShift} from './mall-policy.ts';
@@ -175,6 +176,7 @@ export function settleDistrict(members:DistrictMember[],at:number,policy:Settlem
    offerCost+=housingShare(meter,offer,sum(c));
    const issues=assessHome(r,s,offerCost/base);
    let total=0,count=0,complaints=0,departures=0;
+   const retention:RetentionSample={due:0,renewed:0,assessed:0,recurring:0};
    const departuresByReason:Partial<Record<HousingDepartureReason,number>>={};
    for(const person of households.get(k)??[]){
     if(!person.life)continue;
@@ -184,6 +186,9 @@ export function settleDistrict(members:DistrictMember[],at:number,policy:Settlem
     const contract=renewal?offer:existing;
     const totalCost=contract.rent+housingShare(meter,contract,sum(c));
     const assessment=assessResident(person.life,assessHome(r,s,totalCost/base),comfort,housingInterest,e.day+1,monitoring);
+    retention.assessed++;
+    if(assessment.life.complaints>=2)retention.recurring++;
+    if(renewal)retention.due++;
     const oldCost=existing.rent+housingShare(meter,existing,sum(c));
     const unaffordableRenewal=renewal&&totalCost>oldCost*1.18&&assessment.life.satisfaction<58;
     const reason=unaffordableRenewal?'rentIncrease':payment?.blocksRenewal?'arrears':assessment.leaving?'conditions':undefined;
@@ -195,13 +200,14 @@ export function settleDistrict(members:DistrictMember[],at:number,policy:Settlem
      if(payment?.paid)departurePayments.set(k,(departurePayments.get(k)??0)+payment.paid);
      continue;
     }
+    if(renewal)retention.renewed++;
     if(payment)renewalPayments.set(person.id,payment.paid);
     person.lease=contract;
     person.life=assessment.life;
     count++;total+=person.life.satisfaction;complaints+=Number(person.life.complaints>0);
    }
    d.housing={issues:(Object.keys(issues) as HousingIssue[]).filter(k=>!!issues[k]),
-    satisfaction:count?Math.round(total/count):0,complaints,departures,interest:housingInterest,
+    satisfaction:count?Math.round(total/count):0,complaints,departures,interest:housingInterest,retention,
     ...(departures?{departuresByReason}:undefined)};
   }
   if(s.active){

@@ -97,3 +97,38 @@
 @media(max-width: 560px) {
  #visitorLove .mall-love { padding-inline: 5px; }
 }
+
+#app .building-reputation-badge {
+ display: inline-grid;
+ place-items: center;
+ flex: 0 0 44px;
+ width: 44px;
+ min-height: 44px;
+ padding: 4px;
+ border: 1px solid #e8c588;
+ border-radius: 6px;
+ background: #5c3e33;
+ box-shadow: inset 0 0 0 2px #2d26314d;
+}
+#app .building-reputation-badge[data-kind="retention"] { background: #2d5655; border-color: #bce8cf; }
+#app .building-reputation-badge:hover { filter: brightness(1.18); }
+#app .building-reputation-badge:focus-visible { outline: 2px solid #ffe6af; outline-offset: 2px; }
+#app .building-reputation-badge .game-icon { width: 24px; height: 24px; }
+
+#app .reputation-dialog { width: min(410px, calc(100% - 20px)); box-sizing: border-box; }
+#app .reputation-dialog h2 { display: flex; align-items: center; gap: 6px; }
+#app .reputation-dialog h2 .game-icon { width: 22px; height: 22px; flex: none; }
+#app .reputation-dialog .dialog-head button { min-width: 44px; min-height: 44px; }
+#app .reputation-dialog > strong { display: block; margin-top: 8px; overflow-wrap: anywhere; }
+#app .reputation-period { margin: 4px 0; font-size: .82rem; }
+#app .reputation-dialog dl {
+ display: grid;
+ grid-template-columns: minmax(0,1fr) auto;
+ gap: 6px 8px;
+ margin: 10px 0;
+ padding: 8px;
+ border: 1px solid #bca174;
+ border-radius: 5px;
+ background: #f5e2bb;
+}
+#app .reputation-dialog dd { margin: 0; text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }

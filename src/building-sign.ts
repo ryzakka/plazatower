@@ -1,3 +1,4 @@
+import {REPUTATION_DAYS,type BuildingReputation} from './building-reputation';
 import type {PublicTower} from './competition';
 import {classifyUnitPermits,isBuildingPermit,type PermitClassification} from './building-permits';
 import {gameIcon,type GameIcon} from './building-ui';
@@ -88,4 +89,69 @@ export function loveBoard(tower:PublicTower,onLike:(tower:PublicTower,liked:bool
   };
  }else board.setAttribute('aria-label',board.title);
  return board;
+}
+
+
+const reputationLabels={
+ service:{label:'Pelayanan Lancar',icon:'clean'},
+ retention:{label:'Penghuni Betah',icon:'items'},
+} as const satisfies Record<BuildingReputation['kind'],{label:string;icon:GameIcon}>;
+const percent=(value:number,total:number)=>total>0
+ ?(100*value/total).toLocaleString('id-ID',{maximumFractionDigits:1})+'%':'—';
+
+export function reputationBadge(tower:PublicTower){
+ const reputation=tower.reputation;
+ if(!reputation)return;
+ const kind=reputationLabels[reputation.kind];
+ const button=document.createElement('button');
+ button.type='button';button.className='building-reputation-badge';
+ button.dataset.kind=reputation.kind;
+ button.setAttribute('aria-label',`${kind.label} · ${tower.identity.name}`);
+ button.setAttribute('aria-haspopup','dialog');
+ button.title=kind.label;
+ button.append(gameIcon(kind.icon));
+ button.onclick=()=>showReputation(tower.identity.name,reputation);
+ return button;
+}
+
+function showReputation(name:string,reputation:BuildingReputation){
+ const dialog=document.createElement('dialog');
+ dialog.className='manage-dialog reputation-dialog';
+ dialog.setAttribute('aria-labelledby','buildingReputationTitle');
+ const kind=reputationLabels[reputation.kind];
+ const header=document.createElement('header');header.className='dialog-head';
+ const title=document.createElement('h2');title.id='buildingReputationTitle';
+ title.append(gameIcon(kind.icon),kind.label);
+ const close=document.createElement('button');
+ close.type='button';close.textContent='×';close.setAttribute('aria-label','Tutup reputasi');
+ close.onclick=()=>dialog.close();header.append(title,close);
+
+ const building=document.createElement('strong');building.textContent=name;
+ const period=document.createElement('p');
+ period.className='reputation-period';
+ period.textContent=`H${reputation.from}–H${reputation.through} · ${reputation.days} dari ${REPUTATION_DAYS} hari tercatat`;
+ const list=document.createElement('dl');
+ const row=(label:string,value:number,total:number)=>{
+  const name=document.createElement('dt');name.textContent=label;
+  const amount=document.createElement('dd');amount.textContent=`${value.toLocaleString('id-ID')}/${total.toLocaleString('id-ID')} · ${percent(value,total)}`;
+  list.append(name,amount);
+ };
+ const rule=document.createElement('p');rule.className='reputation-period';
+ if(reputation.kind==='service'){
+  row('Antrean terlayani',reputation.served,reputation.arrived);
+  rule.textContent=`Target pelayanan ${reputation.goal}% dari antrean yang tercatat.`;
+ }else{
+  row('Kontrak diperpanjang',reputation.renewed,reputation.due);
+  row('Keluhan beruntun',reputation.recurring,reputation.assessed);
+  rule.textContent=`Target perpanjangan ${reputation.goal}%. Batas keluhan beruntun ${reputation.complaintLimit}% dari penilaian harian penghuni.`;
+ }
+ dialog.append(header,building,period,list,rule);
+ if(reputation.grace){
+  const note=document.createElement('p');
+  note.textContent='Ikon berlaku satu hari tambahan setelah hasil turun dari syarat.';
+  dialog.append(note);
+ }
+ document.getElementById('app')!.append(dialog);
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ dialog.showModal();close.focus();
 }

@@ -1,3 +1,4 @@
+import type {RetentionSample} from './building-reputation';
 import {roomType,type RoomType} from './catalog';
 import type {Building,Room} from './building';
 import {roomKey,type Management,type RoomStatus,type simulate} from './management';
@@ -65,7 +66,7 @@ export const HOUSING_DEPARTURE_REASONS={
 } as const;
 export type HousingDepartureReason=keyof typeof HOUSING_DEPARTURE_REASONS;
 export type HousingDay={issues:HousingIssue[];satisfaction:number;complaints:number;departures:number;interest:number;
- departuresByReason?:Partial<Record<HousingDepartureReason,number>>;
+ departuresByReason?:Partial<Record<HousingDepartureReason,number>>;retention?:RetentionSample;
  billing?:{power:number;water:number;wifi:number;rentPaid:number;feesPaid:number;arrears:number;arrearsPaid:number}};
 export type MallDay={zoning:number;passing:number;staffAgency:number;agencyCost:number;standby?:boolean;crowd:number;eventVisits:number;deliveryQueue:number};
 type Snapshot=ReturnType<typeof simulate>;

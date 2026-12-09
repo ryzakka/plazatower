@@ -28,7 +28,23 @@ export async function readPremiumStorePrices():Promise<MarketPricing['premium']>
  if(catalog.error)return;
  return Object.fromEntries(catalog.data.map(row=>[row.package_id as PremiumPackId,{coins:row.coins,rupiah:row.price_idr,visible:true}]));
 }
-type HomeIntent='start'|'login'|'signup';
+type HomeIntent='start'|'login'|'signup'|'forgot';
+type LoginMode='login'|'signup'|'forgot'|'new-password';
+const RECOVERY_SESSION='plaza-recovery-user';
+const {hasRecoveryLink,rejectedAuthLink}=(()=>{
+ const fragment=new URLSearchParams(location.hash.slice(1));
+ return {
+  hasRecoveryLink:fragment.get('type')==='recovery'&&fragment.has('access_token'),
+  rejectedAuthLink:fragment.has('error_code')||new URLSearchParams(location.search).has('error_code'),
+ };
+})();
+let recoveryUser:string|undefined;
+let recoveryUiReady=false;
+client?.auth.onAuthStateChange((event,session)=>{
+ if(!hasRecoveryLink||event!=='PASSWORD_RECOVERY'||!session)return;
+ recoveryUser=session.user.id;
+ if(recoveryUiReady)showRecovery(recoveryUser);
+});
 let homeIntent:HomeIntent|undefined;
 let authBusy=false;
 let view:Projection|null=null,busy=false,enabled=false,timer:ReturnType<typeof setInterval>|undefined;
@@ -311,6 +327,8 @@ export async function openOnlineFromHome(intent:HomeIntent){
  authBusy=true;
  try{
   const {data}=await client.auth.getSession();
+  if(recoveryUser){renderLogin('new-password');return;}
+  if(intent==='forgot'){renderLogin('forgot');status('');return;}
   if(data.session){
    if(intent==='login'){
     homeIntent=undefined;
@@ -327,7 +345,7 @@ export async function openOnlineFromHome(intent:HomeIntent){
  finally{authBusy=false;}
 }
 async function enter(){enabled=true;sessionStorage.setItem('plaza-online','yes');status('Menghubungkan ke server…');await remote({action:'snapshot'},true);render();startPolling();startLive();}
-function closeOnlineFromHome(){if(!$<HTMLDialogElement>('homeDialog').open)return false;if(busy||authBusy){status('Permintaan sedang berlangsung.');return true;}homeIntent=undefined;pendingService=undefined;resetJourney();if(view?.me?.status!=='active'){stopLive();view=null;sessionStorage.removeItem('plaza-online');}dialog().close();document.dispatchEvent(new Event('plaza:home-session'));return true;}
+function closeOnlineFromHome(){if(recoveryUser){void cancelRecovery(true);return true;}if(!$<HTMLDialogElement>('homeDialog').open)return false;if(busy||authBusy){status('Permintaan sedang berlangsung.');return true;}homeIntent=undefined;pendingService=undefined;resetJourney();if(view?.me?.status!=='active'){stopLive();view=null;sessionStorage.removeItem('plaza-online');}dialog().close();document.dispatchEvent(new Event('plaza:home-session'));return true;}
 
 function openPlayerProfile(){
  const p=onlineView()?.me;
@@ -338,7 +356,166 @@ function openPlayerProfile(){
  const summary=p?`${view.districts[p.district].name} · Lahan ${p.slot+1} · ${fmt(p.economy.report?.population??0)} jiwa`:'Belum bergabung ke distrik';
  showOwnProfile(view.playerProfile,p?.identity.name??'Akun Plaza Tower',summary,data=>remote({action:'playerProfile',...data},true));
 }
-function renderLogin(mode:'login'|'signup'='login',savedEmail=''){const root=$('onlineBody');root.classList.remove('journey-screen');root.classList.add('auth-screen');root.replaceChildren();const isSignup=mode==='signup';const logo=document.createElement('img');logo.className='login-brand';logo.src='/assets/icon/icon-texthorizontal.png';logo.alt='Plaza Tower';const title=node('h3',isSignup?'Buat akun baru':'Masuk ke akun');const email=input('email','Email'),password=input('password','Kata sandi (minimal 8 karakter)');email.value=savedEmail;password.minLength=8;email.autocomplete='email';password.autocomplete=isSignup?'new-password':'current-password';email.required=true;password.required=true;const form=node('form');form.className='title-auth-form';const emailLabel=node('label','Alamat email');emailLabel.append(email);const passwordLabel=node('label','Kata sandi');passwordLabel.append(password);form.append(emailLabel,passwordLabel);const submit=btn(isSignup?'Daftar akun':'Masuk',()=>{});submit.type='submit';const swap=btn(isSignup?'Sudah punya akun? Masuk':'Belum punya akun? Daftar',()=>{status('');renderLogin(isSignup?'login':'signup',email.value);});swap.type='button';form.append(submit,swap);form.onsubmit=async e=>{e.preventDefault();if(!client||authBusy)return;authBusy=true;submit.disabled=swap.disabled=true;try{const credentials={email:email.value.trim(),password:password.value};status(isSignup?'Mendaftarkan akun…':'Memeriksa akun…');const {error}=isSignup?await client.auth.signUp(credentials):await client.auth.signInWithPassword(credentials);if(error){status(error.message);return;}if(isSignup){const {data}=await client.auth.getSession();if(!data.session){renderLogin('login',credentials.email);status('Periksa email untuk konfirmasi akun, kemudian masuk kembali.');return;}}await enter();}catch{status('Tidak dapat terhubung. Coba kembali.');}finally{authBusy=false;submit.disabled=swap.disabled=false;}};root.append(logo,title,form,node('p',isSignup?'Gunakan email yang dapat Anda akses untuk konfirmasi.':'Progres akun online tersimpan di server. Mode uji lokal terpisah.'));}
+function clearRecovery(){
+ recoveryUser=undefined;
+ sessionStorage.removeItem(RECOVERY_SESSION);
+}
+function showRecovery(user:string){
+ recoveryUser=user;
+ sessionStorage.setItem(RECOVERY_SESSION,user);
+ homeIntent=undefined;
+ open();
+ status('');
+ renderLogin('new-password');
+}
+async function cancelRecovery(close=false){
+ if(!client||authBusy)return;
+ authBusy=true;
+ try{
+  const {error}=await client.auth.signOut({scope:'local'});
+  if(error){status('Sesi pemulihan belum bisa ditutup. Coba kembali.');return;}
+  clearRecovery();
+  if(close)dialog().close();
+  else renderLogin();
+  status('');
+  document.dispatchEvent(new Event('plaza:home-session'));
+ }catch{status('Sesi pemulihan belum bisa ditutup. Coba kembali.');}
+ finally{authBusy=false;}
+}
+function initPasswordRecovery(){
+ if(!client)return;
+ recoveryUiReady=true;
+ if(recoveryUser){showRecovery(recoveryUser);return;}
+ const auth=client.auth;
+ const storedUser=sessionStorage.getItem(RECOVERY_SESSION);
+ if(hasRecoveryLink||rejectedAuthLink){
+  void auth.initialize().then(({error})=>{
+   if(!error&&!rejectedAuthLink)return;
+   clearRecovery();
+   const clean=new URL(location.href);
+   for(const key of ['error','error_code','error_description'])clean.searchParams.delete(key);
+   clean.hash='';
+   history.replaceState(history.state,'',clean);
+   open();
+   renderLogin();
+   status('Tautan akun kedaluwarsa atau tidak berlaku. Minta tautan baru lewat Lupa sandi.');
+  });
+ }else if(storedUser){
+  void auth.getSession().then(({data})=>{
+   if(data.session?.user.id===storedUser)showRecovery(storedUser);
+   else clearRecovery();
+  });
+ }
+}
+
+function renderLogin(mode:LoginMode='login',savedEmail=''){
+ const root=$('onlineBody');
+ root.classList.remove('journey-screen');
+ root.classList.add('auth-screen');
+ root.replaceChildren();
+ const signup=mode==='signup',forgot=mode==='forgot',recovery=mode==='new-password';
+ const logo=document.createElement('img');
+ logo.className='login-brand';
+ logo.src=import.meta.env.BASE_URL+'assets/icon/icon-texthorizontal.png';
+ logo.alt='Plaza Tower';
+ const title=node('h3',{login:'Masuk ke akun',signup:'Buat akun baru',forgot:'Lupa sandi','new-password':'Atur kata sandi baru'}[mode]);
+ const email=input('email','Email');
+ email.value=savedEmail;
+ email.autocomplete='email';
+ email.required=true;
+ const password=input('password','Minimal 8 karakter');
+ password.minLength=8;
+ password.autocomplete=signup||recovery?'new-password':'current-password';
+ password.required=true;
+ const repeat=input('password','Ulangi kata sandi baru');
+ repeat.autocomplete='new-password';
+ repeat.required=true;
+ const form=node('form');
+ form.className='title-auth-form';
+ const field=(label:string,control:HTMLInputElement)=>{
+  control.setAttribute('aria-label',label);
+  const wrapper=node('label',label);
+  wrapper.append(control);form.append(wrapper);
+ };
+ if(!recovery)field('Alamat email',email);
+ if(!forgot)field(recovery?'Kata sandi baru':'Kata sandi',password);
+ if(recovery)field('Ulangi kata sandi baru',repeat);
+ const submit=btn({login:'Masuk',signup:'Daftar akun',forgot:'Kirim tautan pemulihan','new-password':'Simpan kata sandi'}[mode],()=>{});
+ submit.type='submit';
+ form.append(submit);
+ const changeMode=(next:LoginMode)=>{
+  status('');
+  renderLogin(next,email.value);
+  root.querySelector('input')?.focus();
+ };
+ const back=btn(signup?'Sudah punya akun? Masuk':forgot?'Kembali ke Masuk':recovery?'Batalkan pemulihan':'Belum punya akun? Daftar',
+  ()=>recovery?void cancelRecovery():changeMode(signup||forgot?'login':'signup'));
+ back.type='button';
+ if(mode==='login'){
+  const reset=btn('Lupa sandi?',()=>changeMode('forgot'));
+  reset.type='button';
+  form.append(reset);
+ }
+ form.append(back);
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  if(!client||authBusy)return;
+  if(recovery&&password.value!==repeat.value){status('Kata sandi baru dan ulangannya harus sama.');repeat.focus();return;}
+  const auth=client.auth;
+  const address=email.value.trim();
+  const controls=[...form.querySelectorAll('button')];
+  authBusy=true;controls.forEach(control=>control.disabled=true);
+  try{
+   if(forgot){
+    status('Mengirim tautan pemulihan…');
+    const redirectTo=location.origin+location.pathname;
+    const {error}=await auth.resetPasswordForEmail(address,{redirectTo});
+    if(error?.status===429){status('Terlalu banyak percobaan. Tunggu sebentar sebelum meminta tautan lagi.');return;}
+    if(error&&(!error.status||error.status>=500)){status('Tautan belum dikirim. Coba kembali.');return;}
+    renderLogin('login',address);
+    status('Jika alamat ini terdaftar, tautan pemulihan akan dikirim. Periksa kotak masuk atau folder spam.');
+    return;
+   }
+   if(recovery){
+    const {data}=await auth.getSession();
+    if(!recoveryUser||data.session?.user.id!==recoveryUser){
+     clearRecovery();renderLogin('forgot');
+     status('Sesi pemulihan berakhir. Minta tautan baru.');return;
+    }
+    const {error}=await auth.updateUser({password:password.value});
+    if(error){status(error.message);return;}
+    clearRecovery();
+    const {error:signOutError}=await auth.signOut({scope:'local'});
+    if(signOutError){
+     status('Kata sandi tersimpan. Tutup halaman ini lalu masuk kembali.');
+     renderLogin();return;
+    }
+    renderLogin();
+    status('Kata sandi sudah diperbarui. Masuk dengan kata sandi baru.');
+    document.dispatchEvent(new Event('plaza:home-session'));
+    return;
+   }
+   const credentials={email:address,password:password.value};
+   status(signup?'Mendaftarkan akun…':'Memeriksa akun…');
+   const {error}=signup?await auth.signUp(credentials):await auth.signInWithPassword(credentials);
+   if(error){status(error.message);return;}
+   if(signup){
+    const {data}=await auth.getSession();
+    if(!data.session){
+     renderLogin('login',address);
+     status('Periksa email untuk konfirmasi akun, kemudian masuk kembali.');
+     return;
+    }
+   }
+   await enter();
+  }catch{status('Tidak dapat terhubung. Coba kembali.');}
+  finally{authBusy=false;controls.forEach(control=>control.disabled=false);}
+ };
+ root.append(logo,title);
+ if(forgot)root.append(node('p','Masukkan email yang Anda pakai untuk akun Plaza Tower.'));
+ root.append(form);
+ if(signup)root.append(node('p','Gunakan email yang dapat Anda akses untuk konfirmasi.'));
+}
 function render(){const root=$('onlineBody');root.classList.remove('auth-screen','journey-screen');root.replaceChildren();if(!configured){root.append(node('p','Supabase belum dikonfigurasi. Isi .env.local sesuai README-04.md, lalu mulai ulang Vite. Mode lokal tetap tersedia.'));return;}if(!view){if(enabled){root.append(node('p','Belum ada data server.'),btn('Coba sinkron ulang',()=>void remote({action:'snapshot'})),btn('Keluar akun',logout));}else renderLogin();return;}const p=view.me;
  if(!p){renderJourney(root,()=>view,async(op,profile)=>{
   const relocating=!!view?.relocation;
@@ -396,7 +573,7 @@ window.setInterval(()=>{
  updateProjectCountdowns(now);
  if(view&&servicePage==='neighbors'&&serviceDialog().open)updateDistrictNeighborHours($('serviceBody'),view,now);
 },1000);
-export function initOnline(onView:(v:Projection)=>void,onMessage:(s:string,error?:boolean)=>void,onVisit:(tower:PublicTower)=>void,onNeighborFlows:()=>void){apply=onView;notify=onMessage;visitNeighbor=onVisit;showNeighborFlows=onNeighborFlows;$('homeProfile').onclick=$('playerProfileAction').onclick=openPlayerProfile;$('servicesOpen').onclick=()=>openService(servicePage==='transfer'?'projects':servicePage);
+export function initOnline(onView:(v:Projection)=>void,onMessage:(s:string,error?:boolean)=>void,onVisit:(tower:PublicTower)=>void,onNeighborFlows:()=>void){apply=onView;notify=onMessage;visitNeighbor=onVisit;showNeighborFlows=onNeighborFlows;queueMicrotask(initPasswordRecovery);$('homeProfile').onclick=$('playerProfileAction').onclick=openPlayerProfile;$('servicesOpen').onclick=()=>openService(servicePage==='transfer'?'projects':servicePage);
  $('permitNoticeOpen').onclick=openPermitNotice;
  $('permitReadOnlyOpen').onclick=openPermitNotice;
  $('permitNoticeClose').onclick=()=>{if(!onlinePermitPending())permitDialog().close();};

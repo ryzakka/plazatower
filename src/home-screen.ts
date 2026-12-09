@@ -27,7 +27,8 @@ export function initHome(startWorld:()=>void){
   $('homeProfile').hidden=!onlineView();
   $('homeOnline').hidden=!signed||(canResume&&!onlineMode());
   $('homeSignup').hidden=session!=='signed-out';
-  $('homeAuth').hidden=$('homeSignup').hidden&&$('homeProfile').hidden&&$('homeOnline').hidden;
+  $('homeForgot').hidden=session!=='signed-out';
+  $('homeAuth').hidden=$('homeSignup').hidden&&$('homeForgot').hidden&&$('homeProfile').hidden&&$('homeOnline').hidden;
   $('homeSession').textContent=canResume&&!onlineMode()?'Mode uji lokal sedang berjalan.'
    :signed?'Akun online tersambung.'
    :offline?'Mode uji lokal tersedia.'
@@ -82,6 +83,7 @@ export function initHome(startWorld:()=>void){
  resume.onclick=()=>{if(resumable())play();};
  $('homeOnline').onclick=()=>void openOnlineFromHome('login');
  $('homeSignup').onclick=()=>void openOnlineFromHome('signup');
+ $('homeForgot').onclick=()=>void openOnlineFromHome('forgot');
  $('homeOptions').onclick=settings;
  $('homeOptionsClose').onclick=()=>dialog('homeOptionsDialog').close();
  $('homeGuide').onclick=()=>open('guideDialog');
