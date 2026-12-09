@@ -25,7 +25,7 @@
   <button id="projectOpen" type="button" aria-label="Proyek konstruksi" hidden><img src="/assets/paket_ui_apartemen_jilid5/ikon/helm.png" alt=""><span id="projectCount">0</span></button>
   <button id="viewToolsToggle" type="button" aria-controls="layerTools" aria-expanded="false">Tampilan</button>
  </div>
-</nav><aside id="visitorBar" aria-label="Kunjungan gedung" hidden><div id="visitorBuilding"></div><div id="visitorLove"></div><nav class="visitor-actions" aria-label="Navigasi kunjungan"><button id="visitorReturn" type="button">Kembali ke distrik</button><button id="visitorHome" type="button">Gedung saya</button></nav></aside><section id="worldOverlay" aria-label="Jelajah dunia" hidden><div id="worldContent"></div></section><nav class="camera" aria-label="Kontrol kamera"><button id="zoomIn" aria-label="Perbesar">+</button><button id="zoomOut" aria-label="Perkecil">−</button><button id="home" title="Kembali ke lantai 1">L1</button><button id="floorJump" aria-label="Pilih lantai" title="Pilih lantai"><img src="/assets/paket_ui_apartemen_jilid5/ikon/tambah_lantai.png" alt="">Lantai</button><button id="up" aria-label="Naik lantai">↑</button><button id="down" aria-label="Turun lantai">↓</button></nav>
+</nav><aside id="visitorBar" aria-label="Kunjungan gedung" hidden><div id="visitorBuilding"></div><div id="visitorLove"></div><nav class="visitor-actions" aria-label="Navigasi kunjungan"><button id="visitorReturn" type="button">Kembali ke distrik</button><button id="visitorFacadeToggle" type="button" aria-pressed="true" hidden>Fasad</button><button id="visitorHome" type="button">Gedung saya</button></nav></aside><section id="worldOverlay" aria-label="Jelajah dunia" hidden><div id="worldContent"></div></section><nav class="camera" aria-label="Kontrol kamera"><button id="zoomIn" aria-label="Perbesar">+</button><button id="zoomOut" aria-label="Perkecil">−</button><button id="home" title="Kembali ke lantai 1">L1</button><button id="floorJump" aria-label="Pilih lantai" title="Pilih lantai"><img src="/assets/paket_ui_apartemen_jilid5/ikon/tambah_lantai.png" alt="">Lantai</button><button id="up" aria-label="Naik lantai">↑</button><button id="down" aria-label="Turun lantai">↓</button></nav>
 <aside class="tower-view-controls" aria-label="Panduan gedung sendiri">
   <div id="tutorialDock" hidden><details id="starterChecklist" class="starter-checklist" hidden>
     <summary><span id="tutorialTitle">Selamat datang</span><span id="tutorialStep"></span></summary>
@@ -36,6 +36,12 @@
     </div>
   </details><button id="tutorialDismiss" type="button" aria-label="Tutup panduan" aria-controls="starterChecklist">×</button></div>
 </aside>
+<dialog id="facadePicker" class="manage-dialog" aria-labelledby="facadePickerTitle">
+ <header class="dialog-head"><h2 id="facadePickerTitle">Koleksi fasad</h2><button id="facadePickerClose" type="button" aria-label="Tutup koleksi fasad">×</button></header>
+ <p id="facadePickerEmpty" class="manage-note" hidden>Belum ada modul yang siap dipasang.</p>
+ <div id="facadePickerGrid" class="store-grid facade-store-grid"></div>
+ <footer><button id="facadePickerShop" type="button" class="secondary">Buka Toko Kustomisasi</button></footer>
+</dialog>
 <dialog id="exteriorPicker" class="manage-dialog" aria-labelledby="exteriorPickerTitle">
   <header class="dialog-head"><h2 id="exteriorPickerTitle">Model papan iklan</h2><button type="button" id="exteriorPickerClose" aria-label="Tutup model papan iklan">×</button></header>
   <nav class="page-tabs" aria-label="Koleksi model">
@@ -70,7 +76,27 @@
       <button type="button" data-build-page="exterior" aria-label="Modifikasi luar bangunan">Luar</button>
     </nav>
     <div id="buildStatusSlot"></div>
-    <section id="exteriorPane" hidden aria-label="Modifikasi luar bangunan">
+    <nav id="exteriorTabs" aria-label="Bagian luar bangunan" hidden>
+     <button id="facadeTab" type="button" aria-controls="facadePane" aria-pressed="true">Fasad</button>
+     <button id="billboardTab" type="button" aria-controls="exteriorPane" aria-pressed="false">Papan iklan</button>
+    </nav>
+    <section id="facadePane" aria-label="Editor fasad" hidden>
+     <div class="facade-toolbar">
+      <button id="facadeChoose" type="button" aria-haspopup="dialog" aria-controls="facadePicker">Pilih modul</button>
+      <button id="facadeShop" type="button" class="secondary" aria-haspopup="dialog">Toko Kustomisasi</button>
+      <button id="facadeFocus" type="button" class="secondary">Sorot gedung</button>
+     </div>
+     <p id="facadeSelection" aria-live="polite"></p>
+     <label id="facadeInstalledLabel" hidden>Modul di petak <select id="facadeInstalled" aria-label="Modul di petak"></select></label>
+     <div class="facade-toolbar">
+      <button id="facadeMove" type="button" hidden>Pindah</button>
+      <button id="facadeRemove" type="button" class="secondary" hidden>Lepas</button>
+      <button id="facadeConfirm" type="button" hidden>Pasang</button>
+      <button id="facadeCancel" type="button" class="secondary" hidden>Batal</button>
+     </div>
+     <p id="facadeFeedback" role="status" hidden></p>
+    </section>
+    <section id="exteriorPane" hidden aria-label="Papan iklan">
      <div class="exterior-editor-heading">
       <div id="exteriorCurrentArt"></div>
       <div><h3>Papan iklan</h3><strong id="exteriorCurrentName"></strong>
@@ -154,7 +180,7 @@
     <span><strong>Tampilan gedung</strong><small id="facadeMode">Rubanah tersembunyi</small></span>
     <span id="facadeSwitchState" aria-hidden="true">1/3</span>
   </button>
-<button id="visitorInspectOpen" type="button" aria-haspopup="dialog">Pengunjung</button><button id="transportToggle" aria-pressed="true">Tangga: tampil</button><button id="layerSelect" aria-pressed="false">Pilih: Ruangan</button><select id="inspectionMode" aria-label="Mode pemeriksaan gedung"><option value="none">Pemeriksaan: mati</option><option value="attention">Perlu perhatian</option><option value="power">Listrik</option><option value="water">Air</option><option value="clean">Kebersihan</option><option value="security">Keamanan</option><option value="access">Akses</option><option value="productivity">Produktivitas</option><option value="profit">Laba ruangan</option><option value="occupancy">Keterisian / permintaan</option><option value="relax">Relaksasi</option><option value="synergy">Sinergi lantai</option></select></div><aside id="inspectionLegend" hidden aria-label="Legenda pemeriksaan"><header><strong>Pemeriksaan gedung</strong><button id="inspectionClose" aria-label="Tutup pemeriksaan">×</button></header><div class="inspect-key"><span class="good">Baik</span><span class="warn">Sebagian</span><span class="bad">Bermasalah</span><span class="provider">Sumber</span><span class="neutral">Tidak berlaku</span></div><small id="inspectionHint"></small></aside><p id="placementHint" hidden role="status"></p><div id="worldContextSlot"><section id="contextStrip" hidden aria-label="Objek terpilih"><img id="contextImage" alt=""><div class="context-copy"><strong id="contextName"></strong><small id="contextMeta"></small><select id="contextChoice" aria-label="Pilih segmen transportasi" hidden></select></div><div class="context-actions"><span id="contextStock" class="context-stock" hidden></span><span id="contextOperation" class="unit-operations" hidden></span><button id="contextDetail">Detail</button><button id="contextPrice" hidden>Atur harga</button><button id="contextRemove" hidden>Hancurkan</button></div><button id="contextClose" aria-label="Tutup pilihan">×</button></section></div><button id="dailyRecapShortcut" type="button" hidden></button>
+<button id="ownFacadeToggle" type="button" aria-pressed="true" hidden>Fasad</button><button id="visitorInspectOpen" type="button" aria-haspopup="dialog">Pengunjung</button><button id="transportToggle" aria-pressed="true">Tangga: tampil</button><button id="layerSelect" aria-pressed="false">Pilih: Ruangan</button><select id="inspectionMode" aria-label="Mode pemeriksaan gedung"><option value="none">Pemeriksaan: mati</option><option value="attention">Perlu perhatian</option><option value="power">Listrik</option><option value="water">Air</option><option value="clean">Kebersihan</option><option value="security">Keamanan</option><option value="access">Akses</option><option value="productivity">Produktivitas</option><option value="profit">Laba ruangan</option><option value="occupancy">Keterisian / permintaan</option><option value="relax">Relaksasi</option><option value="synergy">Sinergi lantai</option></select></div><aside id="inspectionLegend" hidden aria-label="Legenda pemeriksaan"><header><strong>Pemeriksaan gedung</strong><button id="inspectionClose" aria-label="Tutup pemeriksaan">×</button></header><div class="inspect-key"><span class="good">Baik</span><span class="warn">Sebagian</span><span class="bad">Bermasalah</span><span class="provider">Sumber</span><span class="neutral">Tidak berlaku</span></div><small id="inspectionHint"></small></aside><p id="placementHint" hidden role="status"></p><div id="worldContextSlot"><section id="contextStrip" hidden aria-label="Objek terpilih"><img id="contextImage" alt=""><div class="context-copy"><strong id="contextName"></strong><small id="contextMeta"></small><select id="contextChoice" aria-label="Pilih segmen transportasi" hidden></select></div><div class="context-actions"><span id="contextStock" class="context-stock" hidden></span><span id="contextOperation" class="unit-operations" hidden></span><button id="contextDetail">Detail</button><button id="contextPrice" hidden>Atur harga</button><button id="contextRemove" hidden>Hancurkan</button></div><button id="contextClose" aria-label="Tutup pilihan">×</button></section></div><button id="dailyRecapShortcut" type="button" hidden></button>
 <dialog id="dailyRecap" class="manage-dialog" aria-labelledby="dailyRecapTitle">
  <header class="dialog-head"><h2 id="dailyRecapTitle">Rekap harian</h2><button id="dailyRecapClose" aria-label="Tutup rekap">×</button></header>
  <div id="dailyRecapBody"></div><div class="actions"><button id="dailyRecapFinance">Lihat laba-rugi</button><button id="dailyRecapOk">Lanjut bermain</button></div>

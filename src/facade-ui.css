@@ -1,0 +1,39 @@
+#exteriorTabs,.facade-toolbar {
+ display:flex;
+ gap:5px;
+ flex-wrap:wrap;
+ align-items:center;
+}
+#exteriorTabs {
+ margin:0 4px;
+ padding:3px 0 6px;
+ border-bottom:1px solid #a78b6d;
+}
+#exteriorTabs button {flex:1;min-height:44px}
+#app #exteriorTabs button[aria-pressed=true] {background:#526c57;color:#fff6df;border-color:#415943}
+#facadePane {display:grid;gap:5px;padding:5px 4px;color:#51382d}
+#facadePane p {margin:0;font-size:.84rem;line-height:1.35}
+#facadeSelection {font-weight:700}
+#facadeFeedback {color:#674438}
+#facadePane :is(button,select),.facade-shop-tools select,#facadePickerShop {min-height:44px}
+#facadePane label {display:flex;align-items:center;gap:6px}
+#facadePane select,.facade-shop-tools select {
+ min-width:0;border:1px solid #a58160;border-radius:4px;background:#fff6e3;color:#51382d;padding:4px 7px
+}
+.facade-shop-tools {
+ display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap;margin:0 0 8px;
+}
+.facade-shop-tools label {display:flex;align-items:center;gap:6px}
+#app #facadePicker {width:min(660px,calc(100% - 12px));max-height:88dvh;padding:8px 10px}
+#app #facadePicker .dialog-head {position:static;margin:0 0 6px}
+#app #facadePicker .dialog-head button {min-width:44px;min-height:44px}
+#facadePicker footer {margin-top:7px}
+#app .facade-store-grid .store-art,#app .store-detail[data-tone=facade] .store-art {
+ background:linear-gradient(#a7c1c1,#698b92);
+}
+#app .facade-store-grid .store-art-image {object-fit:contain}
+#app .facade-ownership {font-weight:700}
+@media(max-width:480px){
+ #facadePane .facade-toolbar button {padding-inline:6px;font-size:.78rem}
+ .facade-shop-tools label {font-size:.82rem}
+}

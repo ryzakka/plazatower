@@ -6,6 +6,7 @@ const departments=[
  {name:'Gedung',shops:[
   {id:'supplier',name:'Katalog Pemasok',art:'building-effects/pasokan_ekstra.webp',tone:'stock'},
   {id:'effects',name:'Toko Efek Gedung',art:'building-effects/voucher_diskon.webp',tone:'effect'},
+  {id:'customization',name:'Toko Kustomisasi',art:'exterior/facades/balkon-tanaman-lebar-2x1.png',wide:true,tone:'facade'},
   {id:'research',name:'Pasar Riset',art:'blueprints/legendaris.webp',tone:'research'},
  ]},
  {name:'Pasar Global',shops:[
