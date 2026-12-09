@@ -1,3 +1,4 @@
+import {buildingHoursAt,readOperatingHours} from './building-hours.ts';
 import {mallAgency,mallGroup,mallPolicyAt,mallShift,mallUnitPolicy,queueMallPolicy,readMallOverride,readMallRestock,stockoutMode,type MallPolicy} from './mall-policy.ts';
 import {housingPolicyAt} from './housing-policy.ts';
 import {BUILDING_PERMITS,classifyBuilding,isBuildingPermit,permitAllows,permitCompensation,permitForUnit,type BuildingPermit,type PermitCompensation} from './building-permits.ts';
@@ -500,6 +501,13 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number,p
    m.mallPolicy=queueMallPolicy(m.mallPolicy,e.day+1,!!m.agencyOptOut,{agency:op.enabled?'all':'none'});
   }else if(op.enabled)delete m.agencyOptOut;
   else m.agencyOptOut=true;
+  result=yes;
+ }
+ else if(a==='buildingHours'){
+  if(!p.buildingPermit||e.bankrupt)return no('Jam gedung tersedia untuk menara dengan izin aktif.');
+  const hours=readOperatingHours(op.value);
+  if(!hours)return no('Pilih jadwal buka dan tutup yang valid.');
+  m.buildingHours={current:buildingHoursAt(m.buildingHours,e.day+1),pending:{day:e.day+2,hours}};
   result=yes;
  }
  else if(a==='mallPolicy'){
