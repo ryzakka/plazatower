@@ -60,6 +60,13 @@ check(order.join()==='toilet,rest,cash,shop','urgent toilet then seating and cas
 check(trails.some(t=>t.goal==='toilet'&&t.path.at(-1)?.f===toilet.f&&t.kinds.includes('stairs')),'walk uses public stairs to reach the actual toilet');
 check(trails.some(t=>t.goal==='rest'&&t.path.length===1&&t.until-t.from===6),'the visitor occupies a seat during the rest');
 check(trails.filter(t=>t.goal==='cash'&&t.path.length===1&&t.until-t.from===3).length===1,'cash is withdrawn once at the selected ATM');
+const cashWalk=trails.find(t=>t.goal==='cash'&&t.phase==='walk');
+const returnWalk=trails.find(t=>t.goal==='shop');
+check(cashWalk?.inspection?.site===roomKey(atm)&&cashWalk.inspection.cash===0&&cashWalk.inspection.reserve===price,
+ 'inspection shows the ATM destination and original wallet during the outward walk');
+check(returnWalk?.inspection?.cash===price&&returnWalk.inspection.reserve===0&&!returnWalk.inspection.needs.length
+ &&returnWalk.inspection.started===arrival&&trails[0].inspection?.needs.includes('toilet'),
+ 'inspection preserves past needs and shows the transferred funds on the return walk');
 check(Number(trip.cash)===price&&Number(trip.reserve)===0&&credit===price&&live.served===1&&live.arrived===1,'one withdrawal and one sale preserve total cash and the customer count');
 check(paidAt>trails.at(-1)!.until,'sale follows shopping service after the return walk');
 finishQueue(live);

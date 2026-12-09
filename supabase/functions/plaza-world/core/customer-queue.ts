@@ -3,7 +3,7 @@ import {roomType} from './catalog.ts';
 import type {Building,Room} from './building.ts';
 import type {VisitorQueue,VisitorTrip} from './visitor-needs.ts';
 export type CustomerClass=0|1|2;
-type Customer={since:number;cls:CustomerClass;retry:boolean;external?:true;arrival?:number;visit?:string};
+export type Customer={since:number;cls:CustomerClass;retry:boolean;external?:true;arrival?:number;visit?:string};
 type Serving=Customer&{done:number};
 export type QueueStats={arrived:number;served:number;waiting:number;serving:number;left:number;redirected:number;incoming:number;slots:number;inside:number;queueLimit:number;progress:number;overflow:number;peakOverflow:number;overflowSeconds:number;waitTotal:number;started:number;slow:boolean;staffShort:boolean;duration:number};
 export type CustomerQueue={cursor:number;seconds:number;slots:number;inside:number;corridor:number;patience:number;staffShort:boolean;remaining:[number,number,number];classesSold:[number,number,number];redirectable:[number,number,number];wait:Customer[];service:Serving[];arrived:number;served:number;left:number;redirected:number;incoming:number;peakOverflow:number;overflowSeconds:number;waitTotal:number;started:number;trips?:{customer:Customer;trip:VisitorTrip}[]};
@@ -18,7 +18,7 @@ function join(q:CustomerQueue,c:Customer,eligible:boolean){if(!eligible||q.slots
 const tripSpace=(q:CustomerQueue)=>(q.trips?.length??0)<q.inside+q.corridor+q.slots+8;
 function add(q:CustomerQueue,c:Customer,eligible:boolean,visitors?:VisitorQueue,cost=0){
  q.arrived++;
- if(eligible&&visitors)c.arrival=q.arrived;
+ if(eligible)c.arrival=q.arrived;
  const trip=c.arrival!==undefined&&q.slots>0&&tripSpace(q)?visitors?.begin(c.arrival,c.since,cost):undefined;
  if(trip==='leave'){abandon(q,c);return;}
  if(trip){

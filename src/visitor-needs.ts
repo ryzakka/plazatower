@@ -12,10 +12,11 @@ type Need='toilet'|'rest'|'cash';
 type Goal=Need|'shop';
 type Step={goal:Goal;site:string;cell:Cell;phase:'walk'|'wait'|'use';until:number};
 export type VisitorTrip={
- id:string;position:Cell;needs:Need[];cash:number;reserve:number;deadline:number;
+ id:string;position:Cell;needs:Need[];cash:number;reserve:number;deadline:number;started?:number;
  step?:Step;missed?:string[];
 };
-export type VisitorMovement={id:string;goal:Goal;phase:Step['phase'];from:number;until:number;path:Cell[];kinds:LegKind[]};
+export type VisitorNeedsSnapshot={site:string;needs:Need[];cash:number;reserve:number;started:number;deadline:number};
+export type VisitorMovement={id:string;goal:Goal;phase:Step['phase'];from:number;until:number;path:Cell[];kinds:LegKind[];inspection?:VisitorNeedsSnapshot};
 export type VisitorQueue={
  begin:(arrival:number,second:number,price:number)=>VisitorTrip|'leave'|undefined;
  takeBreak?:(arrival:number,second:number,wait:number,price:number)=>VisitorTrip|undefined;
@@ -30,6 +31,7 @@ export const VISITOR_REPLAY_SECONDS=10;
 const TRAIL_HISTORY=VISITOR_REPLAY_SECONDS+12;
 const MAX_TRAILS=96;
 const roomCell=(r:Room):Cell=>({x:r.x+Math.floor((roomType(r.type)!.width-1)/2),f:r.f});
+export const visitorId=(shop:string,arrival:number)=>`${shop}/${arrival}`;
 export function visitorFacility(type:string):Need|undefined{
  const room=roomType(type);
  if(!room)return;
@@ -81,7 +83,9 @@ export function visitorNeeds(building:Building,status:ReadonlyMap<string,Status>
   cancel(trip,second);
   const until=second+travel;
   trip.step={goal,site,cell:path[path.length-1],phase,until};
-  const movement={id:trip.id,goal,phase,from:second,until,path,kinds};
+  trip.started??=second;
+  const inspection={site,needs:[...trip.needs],cash:trip.cash,reserve:trip.reserve,started:trip.started,deadline:trip.deadline};
+  const movement={id:trip.id,goal,phase,from:second,until,path,kinds,inspection};
   trails.push(movement);
   recent.set(trip.id,movement);
  }
@@ -98,7 +102,6 @@ export function visitorNeeds(building:Building,status:ReadonlyMap<string,Status>
    const route=travelTo(cell,destination);
    if(route&&(!entrance||route.seconds<entrance.walk))entrance={cell,walk:route.seconds};
   }
-  const visitId=(arrival:number)=>`${shop}/${arrival}`;
   const visitSeed=(id:string)=>personSeed(`${id}/${dayStart}`);
 
   function next(trip:VisitorTrip,second:number):ReturnType<VisitorQueue['advance']>{
@@ -165,7 +168,7 @@ export function visitorNeeds(building:Building,status:ReadonlyMap<string,Status>
    cancel,advance,
    begin(arrival,second,price){
     if(!entrance||!installed)return;
-    const id=visitId(arrival),seed=visitSeed(id);
+    const id=visitorId(shop,arrival),seed=visitSeed(id);
     const needs:Need[]=[];
     const away=3+(seed%19)+entrance.walk;
     if((away>=26&&seed%3===0)||((seed>>>5)%15===0))needs.push('toilet');
@@ -178,7 +181,7 @@ export function visitorNeeds(building:Building,status:ReadonlyMap<string,Status>
    },
    takeBreak(arrival,second,wait,price){
     if(wait<6||!entrance)return;
-    const id=visitId(arrival),seed=visitSeed(id);
+    const id=visitorId(shop,arrival),seed=visitSeed(id);
     const needs:Need[]=[];
     if(wait+entrance.walk+3+(seed%19)>=27&&(seed>>>4)%4===0)needs.push('toilet');
     if(wait+entrance.walk>=12+((seed>>>9)%8))needs.push('rest');
