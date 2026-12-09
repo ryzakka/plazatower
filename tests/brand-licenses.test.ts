@@ -121,7 +121,7 @@ a.lastSeen=b.lastSeen=expiry-1000;
 / aNO/
 reach(expiry);
 const partial=status(a,lenovo,expiry)?.outcome;
-check(partial?.kind==='partial'&&partial.refund===2&&partial.bonus===Math.floor(terms.bonus*period.partnership!.sold/terms.target),'partial sales pay a proportionate bonus and refund the full deposit');
+check(partial?.kind==='partial'&&partial.refund===2&&partial.bonus===0,'new contracts below target refund the deposit without paying a bonus');
 check(a.game.local===beforeClose+partial!.bonus&&a.economy.global===depositHeld+3,'settlement pays the calculated amounts');
 reach(expiry+1);
 check(a.game.local===beforeClose+partial!.bonus,'settlement cannot pay twice');

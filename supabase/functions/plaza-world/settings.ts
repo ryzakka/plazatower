@@ -1,3 +1,4 @@
+import type {MarketPricing} from './core/market-pricing.ts';
 import type {SupabaseClient} from 'npm:@supabase/supabase-js@2.49.0';
 import {BASE_EXCHANGE_RATE} from './core/currency.ts';
 import {readMobilityPolicy} from './core/district-mobility.ts';
@@ -30,6 +31,7 @@ interface EconomyRow {
 }
 
 interface Snapshot {
+ pricing?:MarketPricing;
  world:{revision:number;state:World}|null;
  game:ReturnType<typeof legacyGameSettings>|null;
  economy:EconomyRow|null;
@@ -39,7 +41,7 @@ interface Snapshot {
 export async function readWorldSettings(admin:SupabaseClient){
  const {data,error}=await admin.rpc('plaza_read_world_settings_v1');
  if(error)throw error;
- const {world,game,economy,districts}=data as Snapshot;
+ const {world,game,economy,districts,pricing}=data as Snapshot;
  if(!game&&!economy&&!districts.length)return;
  if(!game||!economy||districts.length!==DISTRICTS.length)throw Error('Pengaturan Plaza Tower tidak lengkap.');
  const updatedAt=Date.parse(economy.updated_at);
@@ -53,7 +55,7 @@ export async function readWorldSettings(admin:SupabaseClient){
   taxRate:economy.tax_rate,
  };
  return {
-  world,game,economy:{policy,updatedAt,baseExchangeRate:economy.base_exchange_rate??BASE_EXCHANGE_RATE},
+  world,game,pricing,economy:{policy,updatedAt,baseExchangeRate:economy.base_exchange_rate??BASE_EXCHANGE_RATE},
   openDistricts:districts.filter(district=>district.registration_open).map(district=>district.district_id),
  };
 }

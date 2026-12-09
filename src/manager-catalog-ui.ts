@@ -1,7 +1,8 @@
+import {MANAGER_RANKS,type MarketPricing} from './market-pricing';
 import {openStoreDetail,shopButton,shopTile} from './storefront-ui';
 import {setMoneyText,globalMoney} from './currency-ui';
 import {avatar} from './player-identity-ui';
-import {MANAGER_CATALOG,MANAGER_FIELDS,managerEffectLabel,managerTargetPath,type ManagerCandidate,type ManagerRoster} from './manager-catalog';
+import {MANAGER_CATALOG,MANAGER_FIELDS,managerEffectLabel,managerTargetPath,recruitmentPrice,type ManagerCandidate,type ManagerRoster} from './manager-catalog';
 import './manager-catalog.css';
 
 function node<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string,cls?:string){
@@ -21,9 +22,7 @@ function managerCard(candidate:ManagerCandidate,showField:boolean,control:HTMLBu
  card.setAttribute('aria-labelledby',label.id);
  name.append(label,node('p',candidate.specialty));
  profile.append(avatar(candidate.portrait,'large'),name);
- const price=node('span',undefined,'manager-price');
- setMoneyText(price,globalMoney(candidate.costG));
- profile.append(price);
+ profile.append(node('small',MANAGER_RANKS[candidate.rank],'manager-price'));
  const effect=node('p',managerEffectLabel(candidate.effect),'manager-effect');
  const target=node('p',managerTargetPath(candidate.target).join(' › '),'manager-target');
  const details=node('details',undefined,'manager-details');
@@ -38,7 +37,7 @@ function managerCard(candidate:ManagerCandidate,showField:boolean,control:HTMLBu
  return card;
 }
 
-type CatalogState={roster?:ManagerRoster;global:number;enabled:boolean;unavailable:string};
+type CatalogState={prices?:MarketPricing['managers'];roster?:ManagerRoster;global:number;enabled:boolean;unavailable:string};
 type CatalogOptions={
  mode:'market'|'manage';
  state:()=>CatalogState;
@@ -69,11 +68,15 @@ export function mountManagerCatalog(root:HTMLElement,options:CatalogOptions){
  const field=node('select');
  field.id='managerField';
  field.append(new Option('Semua bidang','all'),...fields.map(([id,label])=>new Option(label,id)));
+ const rank=node('select');
+ rank.append(new Option('Semua tingkat','all'),...Object.entries(MANAGER_RANKS).map(([id,label])=>new Option(label,id)));
  const sort=node('select');
  sort.id='managerSort';
- sort.append(new Option('Menurut bidang','field'),new Option('Biaya G terendah','cost'));
- for(const [control,label] of [[search,'Cari kandidat'],[field,'Bidang'],[sort,'Urutkan']] as const){
+ sort.append(new Option(market?'Menurut tingkat':'Menurut bidang','group'));
+ if(market)sort.add(new Option('Biaya G terendah','cost'));
+ for(const [control,label] of [[search,'Cari kandidat'],[field,'Bidang'],[rank,'Tingkat'],[sort,'Urutkan']] as const){
   const wrapper=node('label');
+  control.setAttribute('aria-label',label);
   wrapper.append(node('span',label),control);
   filters.append(wrapper);
  }
@@ -82,7 +85,7 @@ export function mountManagerCatalog(root:HTMLElement,options:CatalogOptions){
  const results=node('div',undefined,'manager-results');
  const data=MANAGER_CATALOG.map(candidate=>({
   candidate,
-  searchable:[candidate.name,candidate.specialty,MANAGER_FIELDS[candidate.field],...managerTargetPath(candidate.target),
+  searchable:[candidate.name,candidate.specialty,MANAGER_FIELDS[candidate.field],MANAGER_RANKS[candidate.rank],...managerTargetPath(candidate.target),
    managerEffectLabel(candidate.effect),candidate.condition].join(' ').toLocaleLowerCase('id'),
  }));
  let busy=false,updateDetail:(()=>void)|undefined;
@@ -91,33 +94,36 @@ export function mountManagerCatalog(root:HTMLElement,options:CatalogOptions){
   const artwork=()=>avatar(candidate.portrait,'large');
   const current=options.state();
   const hired=current.roster?.hired.includes(candidate.id);
-  const tile=shopTile({id:'manager-'+candidate.id,name:candidate.name,art:artwork,price:globalMoney(candidate.costG),
-   mark:hired?'Direkrut':undefined,tone:'manager'});
+  const tile=shopTile({id:'manager-'+candidate.id,name:candidate.name,art:artwork,price:globalMoney(recruitmentPrice(candidate,current.prices)),
+   mark:hired?'Direkrut':MANAGER_RANKS[candidate.rank],tone:'manager'});
   tile.root.dataset.manager=candidate.id;
   tile.trigger.onclick=()=>{
    const detail=openStoreDetail(tile.trigger,{name:candidate.name,art:artwork,tone:'manager'});
-   detail.body.append(node('strong',candidate.specialty),node('p',managerEffectLabel(candidate.effect)),
+   detail.body.append(node('strong',candidate.specialty),node('p',MANAGER_RANKS[candidate.rank]),node('p',managerEffectLabel(candidate.effect)),
     node('p',managerTargetPath(candidate.target).join(' › ')));
    if(candidate.effect.kind==='automation')detail.body.append(node('p',candidate.effect.trigger));
    detail.body.append(node('p',candidate.condition));
    let failure='';
-   const recruit=shopButton(`Rekrut · ${globalMoney(candidate.costG)}`,()=>void hire(),'manager-action');
+   let shownPrice=recruitmentPrice(candidate,current.prices);
+   const recruit=shopButton('',()=>void hire(),'manager-action');
    detail.actions.append(recruit);
    async function hire(){
     if(busy||recruit.disabled)return;
+    const expectedGlobal=shownPrice;
     busy=true;failure='';update();
     try{
-     if(!await options.submit({action:'hireManager',id:candidate.id,expectedGlobal:candidate.costG}))
+     if(!await options.submit({action:'hireManager',id:candidate.id,expectedGlobal}))
       failure='Rekrutmen belum selesai. Periksa saldo dan coba kembali.';
     }finally{busy=false;refresh();update(true);}
    }
    function refresh(){
-    const {roster,global,enabled,unavailable}=options.state();
+    const {roster,global,enabled,unavailable,prices}=options.state();
     const already=roster?.hired.includes(candidate.id)??false;
-    recruit.disabled=busy||!enabled||already||global<candidate.costG;
-    setMoneyText(recruit,already?'Sudah direkrut':`Rekrut · ${globalMoney(candidate.costG)}`);
+    shownPrice=recruitmentPrice(candidate,prices);
+    recruit.disabled=busy||!enabled||already||global<shownPrice;
+    setMoneyText(recruit,already?'Sudah direkrut':`Rekrut · ${globalMoney(shownPrice)}`);
     detail.status.textContent=failure||(already?'Atur penugasan di Kelola → Manajer.'
-     :!enabled?unavailable:global<candidate.costG?'Saldo G kurang.':'');
+     :!enabled?unavailable:global<shownPrice?'Saldo G kurang.':'');
    }
    updateDetail=refresh;
    detail.modal.addEventListener('close',()=>{if(updateDetail===refresh)updateDetail=undefined;},{once:true});
@@ -132,14 +138,15 @@ export function mountManagerCatalog(root:HTMLElement,options:CatalogOptions){
   }else grid.append(...candidates.map(candidate=>managerCard(candidate,showField,controlFor(candidate),options.mode)));
  }
  function render(){
-  const {roster,global,enabled,unavailable}=options.state();
+  const {roster,global,enabled,unavailable,prices}=options.state();
   const activeManager=MANAGER_CATALOG.find(candidate=>candidate.id===roster?.active);
   setMoneyText(status,market?(enabled?'Saldo '+globalMoney(global):unavailable)
    :activeManager?'Bertugas · '+activeManager.name:'Belum ada manajer bertugas');
   filters.hidden=!market&&!roster?.hired.length;
   const term=search.value.trim().toLocaleLowerCase('id').split(/\s+/).filter(Boolean);
   const candidates=data.filter(({candidate,searchable})=>
-   (market||roster?.hired.includes(candidate.id))&&(field.value==='all'||candidate.field===field.value)&&term.every(word=>searchable.includes(word)))
+   (market||roster?.hired.includes(candidate.id))&&(field.value==='all'||candidate.field===field.value)
+   &&(rank.value==='all'||candidate.rank===rank.value)&&term.every(word=>searchable.includes(word)))
    .map(({candidate})=>candidate);
   count.textContent=`${candidates.length} kandidat`;
   const focus=results.querySelector<HTMLElement>(':focus')?.dataset.storeKey;
@@ -151,13 +158,14 @@ export function mountManagerCatalog(root:HTMLElement,options:CatalogOptions){
   }
   if(sort.value==='cost'){
    const grid=node('div',undefined,'manager-grid');
-   candidates.sort((a,b)=>a.costG-b.costG||a.name.localeCompare(b.name,'id'));
+   candidates.sort((a,b)=>recruitmentPrice(a,prices)-recruitmentPrice(b,prices)||a.name.localeCompare(b.name,'id'));
    setCards(grid,candidates,field.value==='all',controlFor);
    results.append(grid);
    return;
   }
-  for(const [id,label] of fields){
-   const group=candidates.filter(candidate=>candidate.field===id);
+  const groups=market?Object.entries(MANAGER_RANKS):fields;
+  for(const [id,label] of groups){
+   const group=candidates.filter(candidate=>(market?candidate.rank:candidate.field)===id);
    if(!group.length)continue;
    const section=node('section',undefined,'manager-section');
    const grid=node('div',undefined,'manager-grid');
@@ -196,6 +204,7 @@ export function mountManagerCatalog(root:HTMLElement,options:CatalogOptions){
  }
  search.addEventListener('input',render);
  field.addEventListener('change',render);
+ rank.addEventListener('change',render);
  sort.addEventListener('change',render);
  root.append(intro,filters,count,results);
  update();

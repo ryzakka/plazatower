@@ -1,3 +1,4 @@
+import type {MarketPricing} from './market-pricing';
 import {BUILDING_EFFECTS,EFFECT_DAYS,FAST_REPAIR_RATE,effectStock,isBuildingEffect,serviceGroup,type BuildingEffectId} from './building-effect-shop';
 import {roomType} from './catalog';
 import type {Result} from './building';
@@ -44,11 +45,11 @@ export function effectVisitEstimate(g:Game,s:Snapshot,e:Economy){
 }
 
 const invalid=(reason:string):Result=>({ok:false,reason});
-export function buildingEffectCommand(g:Game,m:Management,e:Economy,s:Snapshot,op:Record<string,unknown>,now:number):Result{
+export function buildingEffectCommand(g:Game,m:Management,e:Economy,s:Snapshot,op:Record<string,unknown>,now:number,prices?:MarketPricing['effects']):Result{
  const {action,id,target}=op;
  if(e.bankrupt||!isBuildingEffect(id))return invalid('Item efek tidak tersedia.');
  if(action==='buyBuildingEffect'){
-  const {price}=BUILDING_EFFECTS[id],count=effectStock(m.effects,id);
+  const price=prices?.[id]??BUILDING_EFFECTS[id].price,count=effectStock(m.effects,id);
   if(op.expectedCost!==price)return invalid('Harga item berubah. Periksa kembali.');
   if(g.local<price)return invalid('Saldo Lokal belum cukup.');
   if(!Number.isSafeInteger(count+1))return invalid('Inventaris item sudah penuh.');

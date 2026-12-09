@@ -1,15 +1,16 @@
+import {DEFAULT_BRAND_PRICE,type BrandPrice} from './market-pricing.ts';
 import {licensedStore} from './specialty-stores.ts';
 import type {Room} from './building.ts';
 import type {Game} from './construction.ts';
 
 export const BRAND_CONTRACT_DAYS=7;
 export const BRAND_BUILD_HOURS=48;
-export const BRAND_DEPOSIT_G=2;
-export const BRAND_MISSED_BUILD_G=1;
+export const BRAND_DEPOSIT_G=DEFAULT_BRAND_PRICE.deposit_g;
+export const BRAND_MISSED_BUILD_G=DEFAULT_BRAND_PRICE.missed_build_g;
 export const BRAND_AD_SHARE=.25;
 const contractLength=BRAND_CONTRACT_DAYS*86_400_000;
-export type PartnershipTerms={deposit:number;support:number;bonus:number;target:number};
-export type Partnership={terms:PartnershipTerms;buildBy:number;openedAt?:number;outlet?:string;sold:number};
+export type PartnershipTerms={deposit:number;support:number;bonus:number;target:number;missedBuildG?:number;targetOnly?:true};
+export type Partnership={terms:PartnershipTerms;buildBy:number;openedAt?:number;outlet?:string;sold:number;bonusPaidAt?:number};
 export type BrandLicensePeriod={startsAt:number;endsAt:number;partnership?:Partnership};
 export type BrandLicensePeriods=Partial<Record<string,BrandLicensePeriod>>;
 export type BrandContract={startsAt:number;endsAt:number;room:string;district:number;owner:string;joinedAt?:number};
@@ -34,15 +35,20 @@ export function licenseView(contracts:readonly BrandContract[],owner:LicenseOwne
  return {room,status:'available'};
 }
 
-export function partnershipTerms(material:number,capacity:number,demand:number,hasOutlet:boolean):PartnershipTerms{
+export function partnershipTerms(material:number,capacity:number,demand:number,hasOutlet:boolean,price:BrandPrice=DEFAULT_BRAND_PRICE):PartnershipTerms{
  const target=Math.min(300,Math.max(60,Math.round(capacity*.9+8*Math.sqrt(demand))));
- return {deposit:BRAND_DEPOSIT_G,support:hasOutlet?0:Math.floor(material*.25),bonus:Math.floor(material*.15),target};
+ return {
+  deposit:price.deposit_g,missedBuildG:Math.min(price.missed_build_g,price.deposit_g),targetOnly:true,
+  support:hasOutlet?0:Math.floor(material*price.support_percent/100),
+  bonus:price.bonus_local??Math.floor(material*price.bonus_percent/100),target,
+ };
 }
 
 export function samePartnershipTerms(value:unknown,terms:PartnershipTerms){
  if(!value||typeof value!=='object')return false;
  const quote=value as Partial<PartnershipTerms>;
- return quote.deposit===terms.deposit&&quote.support===terms.support&&quote.bonus===terms.bonus&&quote.target===terms.target;
+ return quote.deposit===terms.deposit&&quote.support===terms.support&&quote.bonus===terms.bonus&&quote.target===terms.target
+  &&quote.missedBuildG===terms.missedBuildG&&quote.targetOnly===terms.targetOnly;
 }
 
 export function createBrandPartnership(owner:LicenseOwner,room:string,now:number,terms:PartnershipTerms){
@@ -65,9 +71,10 @@ export function openBrandOutlet(contract:BrandContract,period:BrandLicensePeriod
 export function partnershipOutcome(period:BrandLicensePeriod,endedAt=period.endsAt):PartnershipOutcome|undefined{
  const p=period.partnership;
  if(!p)return;
- const {target,deposit,bonus}=p.terms;
- if(p.openedAt===undefined)return {endedAt,kind:'missedBuild',sold:0,target,refund:Math.max(0,deposit-BRAND_MISSED_BUILD_G),bonus:0};
- return {endedAt,kind:p.sold>=target?'met':'partial',sold:p.sold,target,refund:deposit,bonus:Math.floor(bonus*Math.min(1,p.sold/target))};
+ const {target,deposit,bonus,missedBuildG=BRAND_MISSED_BUILD_G,targetOnly}=p.terms;
+ if(p.openedAt===undefined)return {endedAt,kind:'missedBuild',sold:0,target,refund:Math.max(0,deposit-missedBuildG),bonus:0};
+ const met=p.sold>=target;
+ return {endedAt,kind:met?'met':'partial',sold:p.sold,target,refund:deposit,bonus:met?bonus:targetOnly?0:Math.floor(bonus*p.sold/target)};
 }
 
 export function hasBrandLicense(periods:BrandLicensePeriods|undefined,room:string,at:number){

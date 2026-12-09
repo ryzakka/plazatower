@@ -1,24 +1,21 @@
+import {PREMIUM_PACKAGES,type MarketPricing} from './market-pricing';
 import {openStoreDetail,shopButton,shopNode,shopTile} from './storefront-ui';
 import {setMoneyText} from './currency-ui';
 
-const packages=[
- {coins:1000,rupiah:3000,art:'currency/premium/tier-1.webp'},
- {coins:2000,rupiah:5000,art:'currency/premium/tier-2.webp'},
- {coins:5000,rupiah:8000,art:'currency/premium/tier-3.webp'},
- {coins:10000,rupiah:12500,art:'currency/premium/tier-4.webp'},
- {coins:50000,rupiah:50000,art:'currency/premium/tier-5.webp'},
- {coins:500000,rupiah:250000,art:'currency/premium/tier-6.webp'},
-] as const;
 const rupiah=new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0});
 const amount=new Intl.NumberFormat('id-ID');
 
-export function renderTopUp(root:HTMLElement){
+export function renderTopUp(root:HTMLElement,prices?:MarketPricing['premium'],onlyListed=false){
  const cards=shopNode('div',undefined,'store-grid');
- for(const pack of packages){
+ for(const item of PREMIUM_PACKAGES){
+  const configured=prices?.[item.id];
+  if(onlyListed&&!configured||configured?.visible===false)continue;
+  const pack=configured??item;
+  const art=`currency/premium/${item.id}.webp`;
   const name=`${amount.format(pack.coins)} Koin Premium`,price=rupiah.format(pack.rupiah);
-  const tile=shopTile({id:'premium-'+pack.coins,name,art:pack.art,price,tone:'premium'});
+  const tile=shopTile({id:'premium-'+item.id,name,art,price,tone:'premium'});
   tile.trigger.onclick=()=>{
-   const detail=openStoreDetail(tile.trigger,{name,art:pack.art,tone:'premium'});
+   const detail=openStoreDetail(tile.trigger,{name,art,tone:'premium'});
    const facts=shopNode('dl');
    const coins=shopNode('dd');
    setMoneyText(coins,name);
@@ -31,5 +28,6 @@ export function renderTopUp(root:HTMLElement){
   };
   cards.append(tile.root);
  }
- root.append(shopNode('p','Pembayaran belum tersedia.','manage-note'),cards);
+ root.replaceChildren(shopNode('p','Pembayaran belum tersedia.','manage-note'),cards);
+ if(!cards.childElementCount)cards.append(shopNode('p','Belum ada paket yang ditampilkan.','manage-note'));
 }

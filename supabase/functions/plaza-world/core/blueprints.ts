@@ -1,3 +1,4 @@
+import {DEFAULT_RESEARCH_PRICES,type MarketPricing,type ResearchTier} from './market-pricing.ts';
 import {nationalRestaurant} from './specialty-stores.ts';
 import {facilityCatalogPlacement} from './facility-catalog-category.ts';
 import {roomType,type RoomType} from './catalog.ts';
@@ -13,7 +14,7 @@ export const BLUEPRINT_FIELDS={
 export type BlueprintField=keyof typeof BLUEPRINT_FIELDS;
 export const LEGENDARY_BLUEPRINT={label:'Legendaris',asset:'blueprints/legendaris.webp',source:'Tutup hari dengan laba bersih positif dan kegiatan di sedikitnya tiga bidang.'} as const;
 export const BLUEPRINT_DAYS=3, LEGENDARY_BLUEPRINT_DAYS=30;
-export type BlueprintRecipe={field:BlueprintField;ordinary:number;legendary:number};
+export type BlueprintRecipe={field?:BlueprintField;ordinary:number;legendary:number};
 export interface BlueprintInventory{
  ordinary:Partial<Record<BlueprintField,number>>;
  progress:Partial<Record<BlueprintField,number>>;
@@ -33,7 +34,7 @@ function roomField(t:RoomType):BlueprintField|undefined{
  return 'operations';
 }
 
-export function unitBlueprintRecipe(t:RoomType):BlueprintRecipe|undefined{
+export function unitBlueprintRecipe(t:RoomType):(BlueprintRecipe&{field:BlueprintField})|undefined{
  if(nationalRestaurant(t.id))return {field:'culinary',ordinary:t.width===2?5:10,legendary:1};
  const field=roomField(t);
  if(!field||t.width===1)return;
@@ -43,8 +44,26 @@ export function unitBlueprintRecipe(t:RoomType):BlueprintRecipe|undefined{
  return {field,ordinary:t.width===4?10:t.width===3?8:5,legendary:t.width===4?1:0};
 }
 
+export function unitResearchPayment(t:RoomType,complexity:number,pricing?:MarketPricing){
+ const standard=unitBlueprintRecipe(t);
+ const override=pricing?.researchUnits?.[t.id];
+ const tier=override?.tier??(standard?.legendary?'renowned':standard?'intermediate':'basic');
+ const price=pricing?.research?.[tier]??DEFAULT_RESEARCH_PRICES[tier];
+ let blueprint:BlueprintRecipe|undefined;
+ let cost=0;
+ if(tier==='basic')cost=override?.local_price??Math.round(price.local_per_tile*t.width*complexity);
+ else{
+  const byWidth=t.width===4?price.ordinary_width4:t.width===3?price.ordinary_width3:null;
+  const ordinary=tier==='exclusive'?0:override?.ordinary_count??byWidth??price.ordinary_count;
+  const legendary=tier==='intermediate'?0:override?.legendary_count??price.legendary_count;
+  blueprint={field:ordinary?(standard?.field??roomField(t)??'operations'):undefined,ordinary,legendary};
+ }
+ return {tier,cost,blueprint};
+}
+
 export function canUseBlueprints(inventory:BlueprintInventory|undefined,recipe:BlueprintRecipe){
- return (inventory?.ordinary[recipe.field]??0)>=recipe.ordinary&&(inventory?.legendary??0)>=recipe.legendary;
+ return (!recipe.ordinary||!!recipe.field&&(inventory?.ordinary[recipe.field]??0)>=recipe.ordinary)
+  &&(inventory?.legendary??0)>=recipe.legendary;
 }
 
 export function earnBlueprints(inventory:BlueprintInventory,report:Report){
