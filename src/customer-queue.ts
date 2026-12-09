@@ -34,11 +34,11 @@ function add(q:CustomerQueue,c:Customer,eligible:boolean,visitors?:VisitorQueue,
  }
  join(q,c,eligible);
 }
-export function advanceQueue(q:CustomerQueue,through:number,daySeconds:number,dueAt:(second:number)=>number|{local:number;external:number},isOpen:(second:number)=>boolean,eligible:boolean,hasStock:()=>boolean,complete:(cls:CustomerClass,external?:true,customer?:Customer)=>boolean,visitor?:{queue:VisitorQueue;price:(external?:true)=>number},claim?:(cls:CustomerClass)=>ResidentPurchase|undefined){
+export function advanceQueue(q:CustomerQueue,through:number,daySeconds:number,dueAt:(second:number)=>number|{local:number;external:number},isOpen:(second:number)=>boolean,eligible:boolean,hasStock:()=>boolean,complete:(cls:CustomerClass,external:true|undefined,customer:Customer,second:number)=>boolean,visitor?:{queue:VisitorQueue;price:(external?:true)=>number},claim?:(cls:CustomerClass)=>ResidentPurchase|undefined){
  const end=Math.min(daySeconds,Math.max(-1,Math.floor(through)));let changed=false;
  for(let s=q.cursor+1;s<=end;s++){
   const open=eligible&&s<daySeconds&&isOpen(s);
-  for(const c of q.service){if(!eligible||c.done>s&&!open){abandon(q,c);changed=true;}else if(c.done<=s){if(complete(c.cls,c.external,c)){q.served++;if(!c.external)q.classesSold[c.cls]++;}else abandon(q,c);changed=true;}}
+  for(const c of q.service){if(!eligible||c.done>s&&!open){abandon(q,c);changed=true;}else if(c.done<=s){if(complete(c.cls,c.external,c,s)){q.served++;if(!c.external)q.classesSold[c.cls]++;}else abandon(q,c);changed=true;}}
   q.service=q.service.filter(c=>eligible&&c.done>s&&open);
   const prior=q.wait.length;
   let readyToServe=Math.max(0,q.slots-q.service.length);

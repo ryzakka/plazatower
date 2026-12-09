@@ -327,11 +327,11 @@ function district(root:HTMLElement,v:Projection|null){
  statistics.id='districtStatisticsOpen';
  statistics.setAttribute('aria-label',resume?'Kembali ke Statistik':'Statistik distrik');
  actions.append(statistics);
- if(home){
-  const market=worldControl(pageButton('Pasar','market',()=>document.dispatchEvent(new Event('plaza:district-market'))),'district-market');
+ if(home||visit){
+  const market=worldControl(pageButton('Pasar','market',()=>document.dispatchEvent(new CustomEvent('plaza:district-market',{detail:selectedDistrict}))),'district-market');
   market.setAttribute('aria-label','Pasar distrik');
   actions.append(market);
-  if(v?.me?.status==='active'){
+  if(home&&v?.me?.status==='active'){
    const projects=worldControl(pageButton('Proyek','build',()=>openDistrictProject()),'district-projects');
    projects.setAttribute('aria-label','Proyek distrik');
    actions.append(projects);
