@@ -11,11 +11,12 @@ export const FACILITY_CATALOG_GROUPS:Readonly<Record<FacilityCategory,readonly C
  housing:[
   {id:'residence',name:'Hunian berdasarkan tipe',sections:[
    {id:'simple',name:'Hunian sederhana',roomIds:['home1']},
-   {id:'compact',name:'Kos & kapsul',roomIds:['home_kos','home_kapsul']},
+   {id:'compact',name:'Kos & kapsul',roomIds:['home_kos','home_kapsul','home3_kos','home3_kapsul']},
    {id:'middle',name:'Hunian menengah',roomIds:['home_menengah']},
    {id:'studio',name:'Apartemen studio',roomIds:['home2']},
    {id:'themed',name:'Apartemen tematik',roomIds:['home2_ringkas','home2_feminin','home2_maskulin','home2_tradisional','home2_gothic','home2_pasangan']},
    {id:'family',name:'Apartemen keluarga',roomIds:['home3','toko4_apartemen_keluarga']},
+   {id:'private',name:'Kamar privat & mewah',roomIds:['home3_privat','home3_mewah']},
   ]},
  ],
  business:[
@@ -32,7 +33,7 @@ export const FACILITY_CATALOG_GROUPS:Readonly<Record<FacilityCategory,readonly C
    ]},
    {id:'cafes',name:'Kedai & minuman',roomIds:[
     'drink','toko1_kios_kopi','toko2_kedai_jus','toko2_kedai_kopi',
-    'toko2_kedai_teh','toko3_kedai_kopi',NIGHT_CAFE.id,
+    'toko2_kedai_teh','toko3_kedai_kopi','toko3_kafe_ringan',NIGHT_CAFE.id,
    ]},
    {id:'bakeries',name:'Roti, kue & jajanan',roomIds:[
     'toko1_kios_donat','toko1_kios_jajanan','toko1_kios_kue','toko1_kios_roti',
@@ -146,7 +147,7 @@ export const FACILITY_CATALOG_GROUPS:Readonly<Record<FacilityCategory,readonly C
  public:[
   {id:'visitors',name:'Layanan pengunjung',sections:[
    {id:'lobby',name:'Lobi & pintu masuk',roomIds:['entry','toko3_lobi_apartemen','toko4_lobi_apartemen']},
-   {id:'information',name:'Pusat informasi',roomIds:['toko1_loket_informasi','toko2_informasi','relax1_pusat_informasi']},
+   {id:'information',name:'Pusat informasi',roomIds:['toko1_loket_informasi','toko2_informasi','relax1_pusat_informasi','relax3_informasi_saran']},
    {id:'toilet',name:'Toilet & sanitasi',roomIds:['toko1_toilet','relax1_toilet','relax1_kamar_mandi','relax2_toilet_pria','relax2_toilet_wanita']},
   ]},
  ],
@@ -163,10 +164,10 @@ export const FACILITY_CATALOG_GROUPS:Readonly<Record<FacilityCategory,readonly C
    ]},
    {id:'reading',name:'Ruang baca',roomIds:[
     'relax1_ruang_baca','relax1_sudut_baca','relax2_lounge_perpustakaan','relax3_ruang_baca_santai',
-    'relax4_ruang_baca_luas',
+    'relax4_ruang_baca_luas','relax3_pojok_baca',
    ]},
    {id:'meditation',name:'Yoga & meditasi',roomIds:[
-    'relax1_ruang_relaksasi','relax1_yoga_dan_meditasi','relax2_ruang_meditasi_zen','relax3_ruang_relaksasi_jepang',
+    'relax1_ruang_relaksasi','relax1_yoga_dan_meditasi','relax2_ruang_meditasi_zen','relax3_ruang_relaksasi_jepang','relax3_pojok_merenung',
    ]},
   ]},
   {id:'nature',name:'Relaksasi alam',sections:[
@@ -184,9 +185,9 @@ export const FACILITY_CATALOG_GROUPS:Readonly<Record<FacilityCategory,readonly C
    {id:'game-room',name:'Ruang gim & hobi',roomIds:['relax1_ruang_gim','relax1_ruang_hobi']},
    {id:'media-room',name:'Film & karaoke',roomIds:['relax1_bioskop_mini','relax1_karaoke_mini']},
    {id:'art-room',name:'Seni, musik & observasi',roomIds:['relax1_observatorium','relax1_ruang_musik','relax1_ruang_seni']},
-   {id:'exercise',name:'Ruang olahraga',roomIds:['relax1_gym_mini','relax2_gym']},
+   {id:'exercise',name:'Ruang olahraga',roomIds:['relax1_gym_mini','relax2_gym','relax3_fasilitas_senam']},
    {id:'events',name:'Acara & ruang serbaguna',roomIds:['relax1_ruang_event','relax1_ruang_serbaguna']},
-   {id:'work',name:'Ruang kerja & rapat',roomIds:['relax1_ruang_kerja_bersama','relax1_ruang_rapat']},
+   {id:'work',name:'Ruang kerja & rapat',roomIds:['relax1_ruang_kerja_bersama','relax1_ruang_rapat','relax3_pojok_studi']},
   ]},
   {id:'amenities',name:'Penunjang kenyamanan',sections:[
    {id:'drinks',name:'Minuman & tempat minum',roomIds:[
@@ -194,7 +195,7 @@ export const FACILITY_CATALOG_GROUPS:Readonly<Record<FacilityCategory,readonly C
    ]},
    {id:'visitor-health',name:'Klinik & apotek penunjang',roomIds:['relax1_apotek_mini','relax1_klinik_mini']},
    {id:'personal-services',name:'Ruang ganti, loker & laundry',roomIds:[
-    'relax1_loker_penyimpanan','relax1_ruang_ganti','relax1_ruang_laundry',
+    'relax1_loker_penyimpanan','relax1_ruang_ganti','relax1_ruang_laundry','relax3_konter_penitipan',
    ]},
    {id:'family-worship',name:'Keluarga & ibadah',roomIds:['relax1_musala','relax1_ruang_ibu_dan_anak']},
   ]},
