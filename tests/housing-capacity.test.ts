@@ -28,6 +28,14 @@ for(const [id,base,mix] of [
  ['home3_privat',2,[50,40,10]],
  ['home3_kos',4,[90,10,0]],
  ['home3_kapsul',6,[95,5,0]],
+ ['home4_eksklusif',2,[10,40,50]],
+ ['home4_bangsawan',2,[5,30,65]],
+ ['home4_kos_privat',2,[25,55,20]],
+ ['home4_jepang',4,[50,40,10]],
+ ['home4_tiongkok',4,[50,40,10]],
+ ['home4_indonesia',4,[50,40,10]],
+ ['home4_thailand',4,[50,40,10]],
+ ['home4_arab',4,[50,40,10]],
 ] as const){
  const type=roomType(id)!;
  check(housingMix(type).join()===mix.join(),`${id} has the requested class weights`);

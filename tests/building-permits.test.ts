@@ -41,6 +41,8 @@ for(const id of ['home_kos','home_kapsul','home_menengah','home3_mewah','home3_p
 check(permitForUnit('relax1_loker_penyimpanan')===undefined,'Existing locker keeps its shared facility access');
 check(permitForUnit('toko3_kafe_ringan')==='mall'&&permitForUnit('relax3_konter_penitipan')===undefined
  &&permitForUnit('relax3_informasi_saran')===undefined,'Cafe follows commerce permits while both counters are shared');
+check(permitForUnit('home4_bangsawan')==='housing'&&permitForUnit('toko4_kompleks_vending')==='mall'
+ &&permitForUnit('toko4_gudang_besar')===undefined,'Four-block housing and vending use their permits and storage is shared');
 b.land=7;
 mixed.game.local=8000;
 mixed.economy.global=39;
