@@ -1,3 +1,4 @@
+import {buildingReputation} from './building-reputation';
 import {buildingHoursAt,openingWindows,overlappingHours,type PublicServiceHours} from './building-hours';
 import {mallOpening,mallPolicyAt,mallUnitPolicy} from './mall-policy';
 import {facadeOnBuilding} from './facade-modules';
@@ -70,6 +71,7 @@ export function publicTower(p:Member,now=Date.now()){
    capacity:last?.capacity??0,activity:last?.sold??0,staff:last?.staff??0,occupants:last?.occupants??0,productivity:last?.productivity??0};
  });
  return {buildingPermit,publicHours,
+  reputation:economy.bankrupt?undefined:buildingReputation(buildingPermit,economy.history,economy.day),
   facade:management.facade?.placements.length?facadeOnBuilding(building,management.facade):undefined,
   exterior:economy.bankrupt?undefined:readExterior(management.exterior),
   brandAds:economy.bankrupt?[]:brandAds(management.brandLicenses,now),
@@ -111,6 +113,6 @@ function districtSkyline(w:World,district:number){
 export function publicCompetition(w:World,p:Member|undefined,now:number,historyAfter?:number){if(!p||p.status!=='active')return null;const base=w.competition?.base??capture(w,now);const history=publicHistory(w,now),accepted=history.some(x=>x.at===historyAfter)?historyAfter!:null;return {historyAfter:accepted,history:accepted===null?history:history.filter(x=>x.at>accepted),season:base.season,baselineAt:base.at,ends:(base.season+1)*SEASON_MS,lastAward:w.competition?.lastAward??null,archive:w.competition?.archive??(w.competition?.lastAward?[w.competition.lastAward]:[]),...rankings(w,base),inactive:inactivePlots(w,p.district),skyline:w.districts.map((_,d)=>({district:d,rate:w.districts[d].rate,buildings:districtSkyline(w,d),completed:w.districts[d].projects.filter(x=>x.complete).map(x=>x.id)})),towers:districtTowers(w,p.district,p.id,now)};}
 export type PublicCompetition=NonNullable<ReturnType<typeof publicCompetition>>;
 type TowerProjection=ReturnType<typeof publicTower>;
-export type PublicTower={district?:number;likes?:number;liked?:boolean;canLike?:boolean}&Omit<TowerProjection,'buildingPermit'|'jobs'|'reportDay'|'rooms'|'brandAds'|'exterior'|'facade'|'publicHours'>&Partial<Pick<TowerProjection,'buildingPermit'|'jobs'|'reportDay'|'brandAds'|'exterior'|'facade'|'publicHours'>>&{rooms:(Omit<TowerProjection['rooms'][number],'staff'|'stockout'|'stockLive'|'stock'|'customerQueue'|'serviceHours'>&{serviceHours?:PublicServiceHours;customerQueue?:QueueStats;staff?:number;stockout?:boolean;stockLive?:boolean;stock?:{remaining:number;direct:number;reserve:number}})[]};
+export type PublicTower={district?:number;likes?:number;liked?:boolean;canLike?:boolean}&Omit<TowerProjection,'buildingPermit'|'jobs'|'reportDay'|'rooms'|'brandAds'|'exterior'|'facade'|'publicHours'|'reputation'>&Partial<Pick<TowerProjection,'buildingPermit'|'jobs'|'reportDay'|'brandAds'|'exterior'|'facade'|'publicHours'|'reputation'>>&{rooms:(Omit<TowerProjection['rooms'][number],'staff'|'stockout'|'stockLive'|'stock'|'customerQueue'|'serviceHours'>&{serviceHours?:PublicServiceHours;customerQueue?:QueueStats;staff?:number;stockout?:boolean;stockLive?:boolean;stock?:{remaining:number;direct:number;reserve:number}})[]};
 
 type DistrictTower=PublicTower & {district:number;seasonChampion:boolean;playerProfile:PlayerIdentity;brandAds:string[]};

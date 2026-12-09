@@ -13,7 +13,7 @@ import {memberShares,rankedDistricts} from './rivalry-ui-model';
 import './rivalry-globe.css';
 import {avatar,showPublicProfile} from './player-identity-ui';
 import {setOnlineBrowseDistrict,remote,openDistrictProject} from './online';
-import {buildingSign,buildingSignKind,buildingSignLabel,buildingTypeBadge,loveBoard} from './building-sign';
+import {reputationBadge,buildingSign,buildingSignKind,buildingSignLabel,buildingTypeBadge,loveBoard} from './building-sign';
 import {DISTRICT_POINTS,HOME_CAMERA,PLOT_ZOOM,plotPoint,type GlobePoint} from './globe-geometry';
 import {mountGlobe,type GlobeMotion} from './globe-surface';
 import {DISTRICT_SHEET_MEDIA,mountDistrictSheet,type DistrictSheetState} from './globe-district-sheet';
@@ -453,7 +453,7 @@ function district(root:HTMLElement,v:Projection|null){
     const x=Math.ceil(SHELL_PADDING.left*districtZoom/SHELL_UNIT)+Math.max(0,...tower.rooms.filter(transitWingRoom).map(r=>-r.x*districtZoom+STREET_WING_OFFSET*districtZoom/SHELL_UNIT))+(entry.x+(roomType(entry.type)?.width??1)/2)*districtZoom;
     plot.style.setProperty('--district-door-x',x+'px');
    }
-   plot.style.minWidth=`${Math.max(172,tower.land*districtZoom)}px`;
+   plot.style.minWidth=`${Math.max(tower.reputation?214:172,tower.land*districtZoom)}px`;
    const artButton=make('div',undefined,'tower-art-button');
    artButton.setAttribute('aria-hidden','true');
    artButton.onclick=visit;
@@ -477,6 +477,8 @@ function district(root:HTMLElement,v:Projection|null){
    signs.dataset.kind=buildingSignKind(tower);
    signs.style.setProperty('--building-sign-color',tower.identity.color);
    signs.append(signButton);
+   const reputation=reputationBadge(tower);
+   if(reputation)signs.append(worldControl(reputation,'tower-reputation-'+tower.id));
    if(tower.likes!==undefined)signs.append(worldControl(loveBoard(tower,setMallLike),'tower-like-'+tower.id));
    plot.append(signs);
    if(own)plot.classList.add('own-plot');
