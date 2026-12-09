@@ -51,6 +51,12 @@ const roomSizes=[
   'relax3_fasilitas_senam','relax3_pojok_studi','relax3_pojok_merenung','relax3_pojok_baca',
   'toko3_kafe_ringan','relax3_informasi_saran','relax3_konter_penitipan',
  ]},
+ {width:4,ids:[
+  'home4_eksklusif','home4_bangsawan','home4_kos_privat',
+  'home4_jepang','home4_tiongkok','home4_indonesia','home4_thailand','home4_arab',
+  'relax4_spa_dan_pijat','relax4_kompleks_gym','relax4_perpustakaan_kompleks',
+  'relax4_ruang_kerja','relax4_ruang_view','toko4_kompleks_vending','toko4_gudang_besar',
+ ]},
 ];
 for(const {width,ids} of roomSizes){
  for(const id of ids){

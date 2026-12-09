@@ -4,10 +4,21 @@ import {addStructure,addRoom,roomAt} from '../src/building';
 import {newManagement,simulate,roomKey,toggle,upgrade,providerCapacity} from '../src/management';
 import {newEconomy,settleDistrict,DAY} from '../src/economy';
 import {roomType} from '../src/catalog';
+import {inventoryWarehouses,merchandise} from '../src/resources';
 import {createWorld,command,projection,blockedPair} from '../src/world';
 import {transportTexture,TRANSPORT_TEXTURES} from '../src/transport-style';
 function ok(x:unknown,n:string){if(!x)throw Error(n);console.log('OK '+n);}
 const now=DAY*100;
+const storageGame=newGame(),storageManagement=newManagement();
+storageGame.building.land=8;
+for(let x=0;x<8;x++)addStructure(storageGame.building,x,0);
+for(const [type,x] of [['entry',0],['power',2],['toko4_gudang_besar',4]] as const){
+ ok(addRoom(storageGame.building,type,x,0).ok,'large warehouse placement '+type);
+}
+const storage=()=>inventoryWarehouses(storageGame.building,storageManagement,simulate(storageGame.building,storageManagement))[0];
+ok(storage()?.active&&storage().capacity===400,'large warehouse provides 400 usable stock slots');
+ok(upgrade(storageGame,storageManagement,storage().room).ok&&storage().capacity===600,'large warehouse upgrade expands shared stock');
+ok(merchandise('toko4_kompleks_vending')?.commodity==='food','vending complex can sell stocked goods');
 const g=newGame();g.building.land=20;const b=g.building,m=newManagement();
 for(let f=0;f<2;f++)for(let x=0;x<20;x++)addStructure(b,x,f);
 for(const [id,x,f] of [['entry',0,0],['power',2,0],['water',4,0],['clean',6,0],['security',7,0],['home1',8,0],['grocery',9,0],['toko1_gudang',10,0],['util_loading_dock',11,0],['util_halte_kota',13,0],['lift',15,0],['lift',15,1],['util_stasiun_kota',16,1]] as const)ok(addRoom(b,id,x,f,true).ok,'facility fixture '+id+'/'+f);

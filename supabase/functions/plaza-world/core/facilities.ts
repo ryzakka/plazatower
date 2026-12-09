@@ -32,6 +32,7 @@ export type FacilityProfile={kind:'storage'|'loading'|'transit';label:string;uni
 export const FACILITIES:Readonly<Record<string,FacilityProfile>>={
  toko1_gudang:{kind:'storage',label:'Penyimpanan barang',units:4,daily:8,power:1,water:0},
  toko2_gudang:{kind:'storage',label:'Penyimpanan barang',units:10,daily:16,power:2,water:0},
+ toko4_gudang_besar:{kind:'storage',label:'Penyimpanan barang',units:20,daily:30,power:3,water:0},
  util_loading_dock:{kind:'loading',label:'Distribusi barang',units:16,daily:18,power:3,water:0,groundOnly:true},
  [CITY_STOP]:{kind:'transit',label:'Angkot dan tram',units:2,daily:8,power:1,water:0,groundOnly:true},
  [TICKET_OFFICE]:{kind:'transit',label:'Akses Stasiun Induk',units:5,daily:24,power:4,water:1,groundOnly:true},

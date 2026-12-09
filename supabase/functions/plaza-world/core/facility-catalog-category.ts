@@ -14,9 +14,12 @@ export const FACILITY_CATALOG_GROUPS:Readonly<Record<FacilityCategory,readonly C
    {id:'compact',name:'Kos & kapsul',roomIds:['home_kos','home_kapsul','home3_kos','home3_kapsul']},
    {id:'middle',name:'Hunian menengah',roomIds:['home_menengah']},
    {id:'studio',name:'Apartemen studio',roomIds:['home2']},
-   {id:'themed',name:'Apartemen tematik',roomIds:['home2_ringkas','home2_feminin','home2_maskulin','home2_tradisional','home2_gothic','home2_pasangan']},
+   {id:'themed',name:'Apartemen tematik',roomIds:[
+    'home2_ringkas','home2_feminin','home2_maskulin','home2_tradisional','home2_gothic','home2_pasangan',
+    'home4_jepang','home4_tiongkok','home4_indonesia','home4_thailand','home4_arab',
+   ]},
    {id:'family',name:'Apartemen keluarga',roomIds:['home3','toko4_apartemen_keluarga']},
-   {id:'private',name:'Kamar privat & mewah',roomIds:['home3_privat','home3_mewah']},
+   {id:'private',name:'Kamar privat & mewah',roomIds:['home3_privat','home3_mewah','home4_eksklusif','home4_bangsawan','home4_kos_privat']},
   ]},
  ],
  business:[
@@ -55,7 +58,7 @@ export const FACILITY_CATALOG_GROUPS:Readonly<Record<FacilityCategory,readonly C
     'grocery','supermarket','toko1_kios_umum','toko2_minimarket',
     'toko2_toko_kelontong','toko3_supermarket',
    ]},
-   {id:'vending',name:'Mesin penjual otomatis',roomIds:['toko1_mesin_penjual_otomatis','toko2_vending']},
+   {id:'vending',name:'Mesin penjual otomatis',roomIds:['toko1_mesin_penjual_otomatis','toko2_vending','toko4_kompleks_vending']},
   ]},
   {id:'retail',name:'Belanja & gaya hidup',sections:[
    {id:'brand-fashion',name:'Butik fesyen berlisensi',roomIds:licensedStoreIds('fashion')},
@@ -160,11 +163,11 @@ export const FACILITY_CATALOG_GROUPS:Readonly<Record<FacilityCategory,readonly C
    ]},
    {id:'lounge',name:'Lounge',roomIds:[
     'relax1_lounge','relax2_lounge_vip','relax3_lounge_lengkung_bunga','relax4_lounge_eksekutif',
-    'relax4_lounge_keluarga','relax4_lounge_taman_kaca',
+    'relax4_lounge_keluarga','relax4_lounge_taman_kaca','relax4_ruang_view',
    ]},
    {id:'reading',name:'Ruang baca',roomIds:[
     'relax1_ruang_baca','relax1_sudut_baca','relax2_lounge_perpustakaan','relax3_ruang_baca_santai',
-    'relax4_ruang_baca_luas','relax3_pojok_baca',
+    'relax4_ruang_baca_luas','relax3_pojok_baca','relax4_perpustakaan_kompleks',
    ]},
    {id:'meditation',name:'Yoga & meditasi',roomIds:[
     'relax1_ruang_relaksasi','relax1_yoga_dan_meditasi','relax2_ruang_meditasi_zen','relax3_ruang_relaksasi_jepang','relax3_pojok_merenung',
@@ -178,16 +181,16 @@ export const FACILITY_CATALOG_GROUPS:Readonly<Record<FacilityCategory,readonly C
   ]},
   {id:'body',name:'Perawatan tubuh',sections:[
    {id:'massage-seats',name:'Kursi pijat',roomIds:['relax1_kursi_pijat','relax2_relaksasi_kursi_pijat']},
-   {id:'massage',name:'Spa & pijat',roomIds:['relax1_spa_dan_pijat']},
+   {id:'massage',name:'Spa & pijat',roomIds:['relax1_spa_dan_pijat','relax4_spa_dan_pijat']},
    {id:'baths',name:'Sauna & kolam hangat',roomIds:['relax1_kolam_air_hangat','relax1_sauna','relax2_kolam_hangat']},
   ]},
   {id:'activities',name:'Aktivitas & ruang bersama',sections:[
    {id:'game-room',name:'Ruang gim & hobi',roomIds:['relax1_ruang_gim','relax1_ruang_hobi']},
    {id:'media-room',name:'Film & karaoke',roomIds:['relax1_bioskop_mini','relax1_karaoke_mini']},
    {id:'art-room',name:'Seni, musik & observasi',roomIds:['relax1_observatorium','relax1_ruang_musik','relax1_ruang_seni']},
-   {id:'exercise',name:'Ruang olahraga',roomIds:['relax1_gym_mini','relax2_gym','relax3_fasilitas_senam']},
+   {id:'exercise',name:'Ruang olahraga',roomIds:['relax1_gym_mini','relax2_gym','relax3_fasilitas_senam','relax4_kompleks_gym']},
    {id:'events',name:'Acara & ruang serbaguna',roomIds:['relax1_ruang_event','relax1_ruang_serbaguna']},
-   {id:'work',name:'Ruang kerja & rapat',roomIds:['relax1_ruang_kerja_bersama','relax1_ruang_rapat','relax3_pojok_studi']},
+   {id:'work',name:'Ruang kerja & rapat',roomIds:['relax1_ruang_kerja_bersama','relax1_ruang_rapat','relax3_pojok_studi','relax4_ruang_kerja']},
   ]},
   {id:'amenities',name:'Penunjang kenyamanan',sections:[
    {id:'drinks',name:'Minuman & tempat minum',roomIds:[
@@ -215,7 +218,7 @@ export const FACILITY_CATALOG_GROUPS:Readonly<Record<FacilityCategory,readonly C
    {id:'recycling',name:'Daur ulang',roomIds:['util_pusat_daur_ulang']},
   ]},
   {id:'logistics',name:'Logistik gedung',sections:[
-   {id:'storage',name:'Gudang',roomIds:['toko1_gudang','toko2_gudang']},
+   {id:'storage',name:'Gudang',roomIds:['toko1_gudang','toko2_gudang','toko4_gudang_besar']},
    {id:'loading',name:'Bongkar muat',roomIds:['util_loading_dock']},
   ]},
  ],
