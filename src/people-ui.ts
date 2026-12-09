@@ -4,6 +4,7 @@ import {roomType} from './catalog';
 import {npcBackgroundPosition,NPC_ASSET,residentNpc} from './npc';
 import {residentName,type PeopleView} from './people';
 import {localMoney,setMoneyText} from './currency-ui';
+import {RESIDENT_CLASSES,RESIDENT_PROFILES} from './tower-operations';
 import './people.css';
 
 const pages=[['residents','Penduduk gedung'],['district','Tenaga kerja distrik'],['shops','Pegawai per toko']] as const;
@@ -15,6 +16,7 @@ type Controls={
  locate:(building:string,room:Room|string)=>void;
  edit:(room:Room,action:string,resident?:string)=>Promise<boolean>;
  openFlows?:()=>void;
+ agency?:{enabled:boolean;change:()=>Promise<boolean>};
  operations:{label:string;status:string;room:Room}[];
 };
 let page:Page='residents',shopKey='',focusUnit='',scope='';
@@ -80,6 +82,13 @@ function profile(c:Controls,p:Person,shop?:Shop){
   header.append(avatar(p.id),node('h3',residentName(p.id)));
   body.append(header,node('h4','Tempat tinggal'),node('p',origin(c,p)));
   if(p.building===c.viewer)body.append(button('Lihat unit hunian',()=>{close();c.locate(p.building,p.home);}));
+  if(own?.life){
+   const life=own.life,identity=RESIDENT_PROFILES[life.profile];
+   body.append(node('h4','Profil penyewa'),
+    node('p',`${identity.label} · Daya beli ${RESIDENT_CLASSES[life.class]}`),node('p',identity.needs,'manage-note'),
+    node('p',`Kepuasan ♥ ${life.satisfaction}/100 · Perpanjangan hari ${life.renewal}`));
+   if(life.complaints)body.append(node('p',`Keluhan beruntun selama ${life.complaints} hari virtual.`,'manage-note'));
+  }
   body.append(node('h4','Pekerjaan'));
   if(job){
    body.append(node('p',`${roomTitle(job.room)} · ${roomLocation(job.room)} · ${destination??'Gedung sendiri'}`),
@@ -142,7 +151,10 @@ function renderResidents(root:HTMLElement,c:Controls){
    contents.append(node('p',roomTitle(room),'manage-note'));
    for(const person of residents){
     const job=person.job;
-    contents.append(personRow(person,job?`Bekerja di ${roomTitle(job.room)}`:person.pending?'Penempatan dijadwalkan':person.eligible?'Tersedia bekerja':'Di luar tenaga kerja aktif',()=>profile(c,person)));
+    const work=job?`Bekerja di ${roomTitle(job.room)}`:person.pending?'Penempatan dijadwalkan':person.eligible?'Tersedia bekerja':'Di luar tenaga kerja aktif';
+    const life=person.life;
+    const description=life?`${RESIDENT_PROFILES[life.profile].label} · ${RESIDENT_CLASSES[life.class]} · ${work}`:work;
+    contents.append(personRow(person,description,()=>profile(c,person)));
    }
    contents.append(button('Lihat unit',()=>c.locate(c.viewer,room)));
   };
@@ -234,6 +246,15 @@ function renderShops(root:HTMLElement,c:Controls){
  root.append(node('h3','Kepegawaian toko'),
   node('p','Sistem mengisi posisi secara otomatis. Pilihan manual diprioritaskan mulai hari virtual berikutnya.','manage-note'),
   node('p',`${active.reduce((n,s)=>n+s.staff.length,0)} pegawai · ${active.reduce((n,s)=>n+s.need-s.staff.length,0)} posisi kosong di toko aktif`,'people-vacancy'));
+ if(c.agency){
+  const agency=c.agency;
+  const control=button(agency.enabled?'Hentikan perekrutan agensi':'Izinkan perekrutan agensi',()=>{
+   control.disabled=true;
+   void agency.change().finally(()=>{control.disabled=false;});
+  });
+  control.disabled=!c.editable;
+  root.append(node('p',agency.enabled?'Agensi bisa mengisi sebagian posisi kosong dengan upah lebih tinggi.':'Toko hanya merekrut tenaga kerja distrik.','manage-note'),control);
+ }
  const layout=node('div',undefined,'people-shops');
  const list=node('div',undefined,'people-shop-list');
  const detail=node('section',undefined,'people-card people-shop-detail');

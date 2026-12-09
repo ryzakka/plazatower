@@ -16,16 +16,23 @@ export const BUILDING_EFFECTS={
  floor:{name:'Kupon Jelajah Lantai',price:70,icon:'building-effects/kupon_jelajah_lantai.webp',description:'Hingga 20% kunjungan dari luar diarahkan ke toko yang bisa dijangkau di lantai pilihan.'},
  truck:{name:'Pasokan Ekstra',price:80,icon:'building-effects/pasokan_ekstra.webp',description:'+5 unit kapasitas pada truk pertama dalam satu pesanan manual.'},
  repair:{name:'Paket Perawatan Cepat',price:140,icon:'inventory-items/umum/kotak_perkakas.webp',description:'Pangkas 25% dari sisa waktu satu perbaikan yang sedang berjalan.'},
+ expo:{name:'Pameran Musiman',price:180,icon:'inventory-items/umum/kotak_hadiah.webp',description:'Undang pengunjung luar ke ruang acara atau ruang serbaguna aktif di Mal. Kunjungan tambahan bergantung pada kapasitas toko, toilet, dan ruang duduk.'},
+ concert:{name:'Konser Mini',price:240,icon:'paket_ruang_relaksasi_59/128x128/ruang_musik.png',description:'Undang lebih banyak pengunjung luar selama satu hari virtual. Gunakan ruang acara, ruang serbaguna, atau ruang musik aktif di Mal.'},
+ sale:{name:'Obral Mal',price:150,icon:'building-effects/voucher_diskon.webp',description:'Diskon 20% untuk pengunjung luar di seluruh toko aktif selama dua hari virtual. Kunjungan tambahan berbagi stok dan kapasitas dengan pelanggan biasa.'},
 } as const;
 export type BuildingEffectId=keyof typeof BUILDING_EFFECTS;
 export const isBuildingEffect=(value:unknown):value is BuildingEffectId=>typeof value==='string'&&Object.hasOwn(BUILDING_EFFECTS,value);
-export type CampaignEffect='discount'|'double'|'service'|'floor';
+export type MallEvent='expo'|'concert'|'sale';
+export type CampaignEffect='discount'|'double'|'service'|'floor'|MallEvent;
+export const MALL_EVENTS=['expo','concert','sale'] as const;
+export const isMallEvent=(id:string):id is MallEvent=>id==='expo'||id==='concert'||id==='sale';
+export const effectDuration=(id:BuildingEffectId)=>id==='concert'?1:id==='sale'?2:EFFECT_DAYS;
 export type EffectCampaign={fromDay:number;target?:string};
 export type BuildingEffectState={items:Partial<Record<BuildingEffectId,number>>;campaigns:Partial<Record<CampaignEffect,EffectCampaign>>};
 export function effectStock(state:BuildingEffectState|undefined,id:BuildingEffectId){return state?.items[id]??0;}
 export function campaignOn(state:BuildingEffectState|undefined,id:CampaignEffect,day:number){
  const campaign=state?.campaigns[id];
- return campaign&&day>=campaign.fromDay&&day<campaign.fromDay+EFFECT_DAYS?campaign:undefined;
+ return campaign&&day>=campaign.fromDay&&day<campaign.fromDay+effectDuration(id)?campaign:undefined;
 }
 export function serviceGroup(room:RoomType){return facilityCatalogPlacement(room).group;}
 export function readBuildingEffects(raw:unknown):BuildingEffectState|undefined{
@@ -36,7 +43,7 @@ export function readBuildingEffects(raw:unknown):BuildingEffectState|undefined{
   const count=source.items?.[id];
   if(typeof count==='number'&&Number.isSafeInteger(count)&&count>0)state.items[id]=count;
  }
- for(const id of ['discount','double','service','floor'] as const){
+ for(const id of ['discount','double','service','floor',...MALL_EVENTS] as const){
   const campaign=source.campaigns?.[id];
   if(campaign&&Number.isSafeInteger(campaign.fromDay)&&campaign.fromDay>=0&&
    (campaign.target===undefined||typeof campaign.target==='string'))state.campaigns[id]={fromDay:campaign.fromDay,target:campaign.target};
