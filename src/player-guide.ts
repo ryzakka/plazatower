@@ -31,7 +31,7 @@ export const GUIDE_TOPICS = {
    'Pilih fungsi jalur saat membangun atau lewat Detail. Jalur Umum menghubungkan toko dan hunian ke lobi. Jalur Servis khusus petugas operasional. Perubahan fungsi lift berlaku untuk satu rangkaian yang tersambung.',
    'Bangun Ruang kelistrikan dari Bangun → Fasilitas → Utilitas dan hubungkan ke lobi. Setiap level aktif menyediakan 2 slot operator dan 1 slot teknisi. Tempatkan operator di Kelola → Operasional → Utilitas untuk genset dan pompa. Pompa juga membutuhkan listrik.',
    'Kapasitas adalah pasokan yang tersedia. Permintaan adalah kebutuhan ruangan yang terjangkau. Jika listrik atau air kurang, lihat prioritas distribusi di Kelola dan kapasitas fasilitas aktif.',
-   'Hanya genset dan pompa yang aus. Pilih Perbaiki untuk menugaskan teknisi, atau aktifkan Perbaikan otomatis agar teknisi berangkat saat kondisi 80% atau lebih rendah jika teknisi dan saldo tersedia.',
+   'Genset, pompa, lift, dan eskalator bisa aus. Buka Kelola → Operasional → Perbaikan untuk menugaskan teknisi atau mengaktifkan perbaikan otomatis saat kondisi 80% atau lebih rendah.',
    'Di Kebersihan dan Keamanan, tentukan lantai awal dan akhir. Pilih lantai yang sama untuk fokus di satu lantai.',
   ],
  },
@@ -48,7 +48,7 @@ export const GUIDE_TOPICS = {
   steps:[
    'Hunian dan transaksi menghasilkan sampah di lantainya. Tempatkan petugas kebersihan pada lantai itu dan sediakan depo aktif dengan ruang yang cukup.',
    'Di Kelola → Operasional → Pengelolaan → Sampah, jadwalkan truk ketika depo berisi sampah. Insinerator dan pusat daur ulang mengolah sampah dari depo saat aktif.',
-   'Jual hasil daur ulang dari depo. Hasil daur ulang juga bisa mengurangi biaya perbaikan genset dan pompa saat depo aktif.',
+   'Jual hasil daur ulang dari depo. Hasil daur ulang juga bisa mengurangi biaya perbaikan saat depo aktif.',
   ],
  },
  economy: {

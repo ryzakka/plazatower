@@ -40,6 +40,7 @@ type RoomControls=View&{
 type Controls=RoomControls&{
  editLayout:(root:HTMLElement)=>void;
  drawPeople:(root:HTMLElement)=>void;
+ drawMaintenance:(root:HTMLElement)=>void;
  openInventory:()=>void;
 };
 type StockControls=RoomControls&{
@@ -787,7 +788,7 @@ function crewHelp(){
  help.append(title('Cara mendapatkan petugas','operator'),
   element('p','Buka Bangun → Ruangan → Utilitas dan pilih Ruang kelistrikan. Hubungkan ruang itu ke lobi dan aktifkan. Setiap level menyediakan 2 slot operator dan 1 slot teknisi.'),
   element('p','Pilih Tempatkan operator pada genset dan pompa. Pompa juga memerlukan listrik dari genset.'),
-  element('p',`Hanya genset dan pompa yang aus. Pilih Perbaiki untuk menugaskan teknisi, atau aktifkan Perbaikan otomatis pada unit. Pada kondisi ${REPAIR_WARNING}% atau lebih rendah, teknisi berangkat saat unit terjangkau, teknisi tersedia, dan saldo cukup. Biaya dibayar saat mulai dan unit berhenti selama 30–60 detik.`));
+  element('p',`Genset, pompa, lift, dan eskalator bisa aus. Buka Perbaikan untuk menugaskan teknisi atau mengaktifkan perbaikan otomatis saat kondisi ${REPAIR_WARNING}% atau lebih rendah.`));
  return help;
 }
 const disclosureKey=(node:HTMLDetailsElement)=>`${node.closest<HTMLElement>('[data-room-key]')?.dataset.roomKey??''}/${node.dataset.disclosure}`;
@@ -799,7 +800,10 @@ export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon)
  const generators=rooms.filter(r=>r.type==='power');
  const pumps=rooms.filter(r=>r.type==='water');
  const waste=rooms.filter(r=>WASTE_FACILITIES.includes(r.type));
- const panels:Panel[]=[{id:'housing',label:'Penduduk & Pegawai',note:'Penghuni, tenaga kerja distrik, dan penempatan pegawai',draw:c.drawPeople}];
+ const panels:Panel[]=[
+  {id:'technician',label:'Perbaikan',note:'Transportasi, utilitas, dan fasilitas',draw:c.drawMaintenance},
+  {id:'housing',label:'Penduduk & Pegawai',note:'Penghuni, tenaga kerja distrik, dan penempatan pegawai',draw:c.drawPeople},
+ ];
  const add=(id:GameIcon,label:string,group:Room[],note:string,draw:Panel['draw'])=>{
   if(!group.length)return;
   const active=group.filter(r=>roomActive(c.snapshot,r)).length;
@@ -857,6 +861,7 @@ export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon)
  selectedPanel=current.id;
  const groups=[
   {label:'Utilitas',ids:['power','water','clean','security']},
+  {label:'Perbaikan',ids:['technician']},
   {label:'Stok & gudang',ids:['stock']},
   {label:'Penduduk & pegawai',ids:['housing']},
   {label:'Pengelolaan',ids:['overview','waste','settings']},
@@ -868,6 +873,7 @@ export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon)
   const available=panels.filter(p=>item.ids.includes(p.id));
   const stock=item.ids.includes('stock');
   const control=button(item.label,stock?c.openInventory:()=>{if(available[0])select(available[0].id);},!stock&&!available.length);
+  if(item.ids.includes('technician'))control.prepend(gameIcon('technician'));
   control.setAttribute('aria-pressed',String(item===group));
   groupTabs.append(control);
  }
