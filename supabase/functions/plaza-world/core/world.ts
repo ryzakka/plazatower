@@ -23,6 +23,7 @@ import {demolish,checkTransportBuild,constructionTarget,unlockTransit,newGame,ch
 import {roomAt,exactRoom,removeRoom,key,type Result,type Room} from './building.ts';
 import {setTransportRole,newManagement,upgrade,toggle,canToggle,prune,PRIORITIES,roomKey,setting,simulate,type Management,type Priority} from './management.ts';
 import {LEGACY_DAY,nextDay} from './day-clock.ts';
+import {readExterior} from './exterior-catalog.ts';
 import {residentAccounts} from './resident-finances.ts';
 import {newEconomy,upgradeEconomyRate,settleDistrict,prepareLiveDistrict,advanceLiveSales,redirectLiveCustomers,closeLiveDistrict,DAY,INSOLVENCY,updateDebt,exchange,exchangeQuote,setPrice,pruneEconomy,profile,GROUPS,type Economy,type MarketLine} from './economy.ts';
 import {roomType,CATALOG} from './catalog.ts';
@@ -293,6 +294,15 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number):
  if(a==='block'&&typeof op.to==='string'&&op.to!==id){if(!w.members.some(x=>x.id===op.to)&&!w.chat.some(x=>x.sender===op.to))return no('Pemain tidak ditemukan.');const blocks=w.blocks??={};const list=blocks[id]??=[];if(list.includes(op.to))return yes;if(list.length>=100)return no('Daftar blokir penuh.');list.push(op.to);return yes;}
  if(a==='resign'){const d=p.district;if(w.brandContracts)w.brandContracts=w.brandContracts.filter(contract=>!isBrandHolder(contract,p)||!p.management.brandLicenses?.[contract.room]?.partnership);if(w.towerLikes)delete w.towerLikes[id];saveTransferHistory(w,p,now);w.members=w.members.filter(x=>x.id!==id);refreshDistrictRate(w,d);return yes;}
  if(a==='resume'){if(p.status!=='dormant')return no('Gedung tidak dalam status dorman.');const used=new Set(active(w,p.district).map(x=>x.slot));if(used.size>=10)return no('Distrik penuh; mulai ulang diperlukan.');const elapsed=now-(p.frozenAt??now);if(used.has(p.slot))p.slot=Array.from({length:10},(_,i)=>i).find(i=>!used.has(i))!;for(const j of p.game.jobs){j.started+=elapsed;j.ends+=elapsed;}if(p.researchJob)p.researchJob.ends+=elapsed;if(p.management.resources){for(const job of Object.values(p.management.resources.repairs??{}))job.ends+=elapsed;for(const order of p.management.resources.orders)order.arrives+=elapsed;if(p.management.resources.haulAt!==undefined)p.management.resources.haulAt+=elapsed;}if(p.economy.negativeSince!==null)p.economy.negativeSince+=elapsed;p.economy.lastAt=now;p.economy.nextAt=w.districts[p.district].nextAt;p.economy.dayLengthMs=w.districts[p.district].dayLengthMs??LEGACY_DAY;p.status='active';p.frozenAt=null;p.lastSeen=now;refreshDistrictRate(w,p.district);return yes;}
+ if(a==='editExterior'){
+  if(p.status!=='active'||p.economy.bankrupt)return no('Gedung tidak aktif.');
+  const exterior=readExterior(op.exterior);
+  if(op.exterior!==null&&!exterior)return no('Model atau lokasi papan iklan tidak valid.');
+  if(exterior)p.management.exterior=exterior;
+  else delete p.management.exterior;
+  p.lastSeen=now;
+  return yes;
+ }
  if(a==='snapshot'){if(p.status==='active'&&now-p.lastSeen>=60000)p.lastSeen=now;return yes;}
  if(p.status!=='active')return no('Gedung tidak aktif.');p.lastSeen=now;roll(p,now);const g=p.game,e=p.economy,m=p.management;const r=integer(op.x)&&integer(op.f)?(typeof op.type==='string'?exactRoom(g.building,Number(op.x),Number(op.f),op.type):roomAt(g.building,Number(op.x),Number(op.f))):undefined;let result:Result=no('Tindakan tidak dikenal.');
  if(a==='setTowerLike'){

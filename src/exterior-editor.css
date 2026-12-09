@@ -1,0 +1,120 @@
+#exteriorPane {
+ display:grid;
+ gap:6px;
+ padding:4px;
+}
+#exteriorPane[hidden]{display:none}
+.exterior-editor-heading{
+ display:grid;
+ grid-template-columns:96px minmax(0,1fr);
+ align-items:center;
+ gap:10px;
+ padding:8px;
+ border:1px solid #aa875f;
+ border-radius:7px;
+ background:#ffefd3;
+ color:#50382e;
+}
+.exterior-editor-heading h3{margin:0 0 4px;font-size:1rem}
+.exterior-editor-heading strong{display:block;margin-bottom:2px}
+#app #exteriorModel{margin-top:4px}
+#exteriorBrands,#exteriorFeedback{margin:0;line-height:1.35;font-size:.84rem}
+#exteriorPositions,.exterior-actions{display:flex;flex-wrap:wrap;gap:5px}
+#app #exteriorPane button{min-height:42px}
+#app #exteriorPane #exteriorPositions button{flex:1 1 125px}
+#app #exteriorPositions button[aria-pressed=true]{background:#526c57;color:#fff6df;border-color:#415943}
+.exterior-preview-board{
+ display:block;
+ position:relative;
+ height:100%;
+ max-width:100%;
+}
+.exterior-preview-board img{
+ position:absolute;
+ inset:0;
+ width:100%;
+ height:100%;
+ object-fit:fill;
+ image-rendering:pixelated;
+}
+.exterior-preview-board img.exterior-preview-paper{right:auto;bottom:auto}
+.exterior-current-art,.exterior-tile-art{
+ display:flex;
+ justify-content:center;
+ align-items:center;
+ height:112px;
+ overflow:hidden;
+ background:linear-gradient(#b6d9e0 76%,#bc9b79 76%,#bc9b79 82%,#e8d0a9 82%);
+ border-radius:5px;
+}
+#app #exteriorPicker{
+ width:min(655px,calc(100% - 16px));
+ max-height:88dvh;
+ padding:0;
+ overflow:hidden;
+}
+#app #exteriorPicker[open]{display:flex;flex-direction:column}
+#app #exteriorPicker .dialog-head{
+ position:static;
+ display:flex;
+ flex:none;
+ align-items:center;
+ justify-content:space-between;
+ gap:6px;
+ margin:0;
+ padding:6px 10px;
+}
+#app #exteriorPicker .dialog-head button{min-width:44px;min-height:44px}
+#app #exteriorPicker .page-tabs{
+ display:flex;
+ flex:none;
+ gap:4px;
+ margin:0;
+ padding:4px 8px 7px;
+}
+#app #exteriorPicker .page-tabs button{min-width:0;flex:1;min-height:44px;white-space:normal}
+#exteriorPickerGrid{
+ min-height:0;
+ overflow:auto;
+ overscroll-behavior:contain;
+ padding:6px 9px 12px;
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(112px,1fr));
+ grid-auto-rows:max-content;
+ gap:6px;
+}
+#exteriorPickerGrid button{
+ display:grid;
+ gap:4px;
+ min-width:0;
+ padding:5px;
+ align-content:start;
+ border:1px solid #b48b62;
+ border-radius:6px;
+ box-shadow:none;
+ text-align:left;
+ background:#fff0d6;
+}
+#exteriorPickerGrid button[aria-pressed=true]{outline:2px solid #526c57;outline-offset:-2px;background:#e7ebcb}
+#exteriorPickerGrid .exterior-tile-art{height:100px}
+#exteriorPickerGrid strong{font-size:.8rem;line-height:1.15}
+#exteriorPickerGrid small{font-size:.72rem;color:#6e5137}
+@media(max-width:600px){
+ .exterior-editor-heading{grid-template-columns:70px minmax(0,1fr);gap:7px;padding:5px}
+ .exterior-editor-heading h3{margin-bottom:1px}
+ .exterior-current-art{height:78px}
+ .exterior-actions button{padding-inline:6px}
+}
+@media(min-width:601px) and (max-height:520px){
+ #exteriorPane{grid-template-columns:minmax(200px,1fr) minmax(0,2fr);align-items:center}
+ .exterior-editor-heading{grid-row:span 2;grid-template-columns:52px minmax(0,1fr);gap:5px;padding:3px}
+ .exterior-editor-heading h3{display:none}
+ .exterior-current-art{height:58px}
+ #app #exteriorModel{margin-top:2px}
+ #app #exteriorPane button{min-height:36px}
+ #exteriorFeedback{grid-column:1/-1}
+}
+@media(max-width:600px),(max-height:460px){
+ #app #exteriorPicker{max-height:92dvh}
+ #exteriorPickerGrid{padding-bottom:max(12px,env(safe-area-inset-bottom))}
+}

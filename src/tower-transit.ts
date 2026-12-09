@@ -1,4 +1,6 @@
-import {licensedStore} from './specialty-stores';
+import {ExteriorSigns} from './exterior-signs';
+import {exteriorLayout} from './exterior-layout';
+import type {ExteriorSettings} from './exterior-catalog';
 import {STREET_WING_OFFSET} from './building-shell';
 import type * as Phaser from 'phaser';
 import {roomType} from './catalog';
@@ -12,18 +14,6 @@ export const streetFleet={
  tram:{frameWidth:320,frameHeight:192,width:156,height:94},
  bus:{frameWidth:320,frameHeight:192,width:148,height:89},
 } as const;
-const billboardSkins={
- single:{key:'billboard-single',frame:[215,22,594,1495],width:78,height:196,labelY:-128,labelWidth:48},
- wide:{key:'billboard-wide',frame:[16,60,1054,1345],width:154,height:196,labelY:-118,labelWidth:118},
-} as const;
-const billboardSkin=(count:number)=>count>1?billboardSkins.wide:billboardSkins.single;
-export function billboardLeft(b:Building,cell:number,owner:boolean,count:number){
- const wing=b.rooms.filter(transitWingRoom).map(r=>r.x);
- const left=owner?LEFT_TRANSIT_EDGE:Math.min(0,...wing);
- // The locked terminal price stays readable at low zoom and can extend beyond its plot.
- const gap=owner&&!wing.includes(LEFT_TRANSIT_EDGE)?106:10;
- return left*cell-(left<0?STREET_WING_OFFSET:0)-gap-billboardSkin(count).width;
-}
 type Mode=keyof typeof streetFleet;
 type RoadTrip=ReturnType<typeof roadTrip>;
 type StreetTrip={mode:Mode;route:RoadTrip;lane:number;started:number;retiring?:number;vehicle:Phaser.GameObjects.Image;person:Phaser.GameObjects.Image;character:number;index:number};
@@ -66,34 +56,26 @@ export class TowerFrontage {
  private vehicles:Phaser.GameObjects.Container;
  private insidePeople:Phaser.GameObjects.Container;
  private pedestrians:Phaser.GameObjects.Container;
- private billboard:Phaser.GameObjects.Container;
- private billboardArt:Phaser.GameObjects.Image;
- private billboardName:Phaser.GameObjects.Text;
- private billboardSignature='';
+ private readonly exterior:ExteriorSigns;
  private signature='';
  private trips=new Map<string,StreetTrip>();
  private ticket?:{person:Phaser.GameObjects.Image;x:number;character:number};
  private door=0;
  private right=0;
- constructor(private scene:Phaser.Scene,private cell:number){
+ constructor(private scene:Phaser.Scene,private cell:number,asset:(file:string)=>string){
   this.paving=scene.add.graphics().setDepth(.16);
   this.vehicles=scene.add.container().setDepth(4.92);
   this.glass=scene.add.graphics().setDepth(4.7);
   this.insidePeople=scene.add.container().setDepth(4.6);
   this.pedestrians=scene.add.container().setDepth(4.88);
-  for(const {key,frame:[x,y,width,height]} of Object.values(billboardSkins)){
-   if(scene.textures.exists(key))scene.textures.get(key).add('sign',0,x,y,width,height);
-  }
-  this.billboardArt=scene.add.image(0,0,'billboard-single','sign').setOrigin(.5,1);
-  this.billboardName=scene.add.text(0,0,'',{align:'center',fontFamily:'system-ui',fontSize:'17px',color:'#392c3a',fontStyle:'bold'}).setOrigin(.5);
-  this.billboard=scene.add.container(0,0,[this.billboardArt,this.billboardName]).setDepth(4.96).setVisible(false);
+  this.exterior=new ExteriorSigns(scene,asset);
  }
  private person(character:number){
   return this.scene.add.image(0,0,NPC_TEXTURE,npcFrame(character,'front')).setOrigin(.5,1).setDisplaySize(48,48).setVisible(false);
  }
- draw(b:Building,active:(r:Room)=>boolean,owner:boolean,glassOn:boolean,hasTravelers:boolean,ads:readonly string[]=[]){
+ draw(b:Building,active:(r:Room)=>boolean,owner:boolean,glassOn:boolean,hasTravelers:boolean,ads:readonly string[]=[],exterior?:ExteriorSettings){
   const {cell}=this;
-  this.drawBillboard(b,owner,ads);
+  this.exterior.draw(exteriorLayout(b,cell,owner,ads,exterior));
   const wings=owner?b.rooms.filter(transitWingRoom):[];
   const lobby=b.rooms.find(r=>roomType(r.type)?.kind==='entry'&&active(r));
   const entryDoors=new Set(b.rooms.filter(r=>roomType(r.type)?.kind==='entry').map(r=>r.x));
@@ -200,20 +182,6 @@ export class TowerFrontage {
   const layer=p.outside?this.pedestrians:this.insidePeople;
   if(person.parentContainer!==layer)layer.add(person);
   person.setPosition(p.x,p.y).setFrame(npcFrame(character,p.pose,Math.floor(time/145))).setVisible(true);
- }
- private drawBillboard(b:Building,owner:boolean,ads:readonly string[]){
-  const names=ads.flatMap(id=>{const store=licensedStore(id);return store?[store.brand]:[];});
-  const {key,width,height,labelY,labelWidth}=billboardSkin(names.length);
-  const visible=names.length>0&&this.scene.textures.exists(key);
-  this.billboard.setVisible(visible);
-  if(!visible)return;
-  this.billboard.setPosition(billboardLeft(b,this.cell,owner,names.length)+width/2,12);
-  const label=names.join('\n');
-  if(label===this.billboardSignature)return;
-  this.billboardSignature=label;
-  this.billboardArt.setTexture(key,'sign').setDisplaySize(width,height);
-  this.billboardName.setY(labelY).setScale(1).setWordWrapWidth(labelWidth).setText(label);
-  this.billboardName.setScale(Math.min(1,labelWidth/this.billboardName.width,58/this.billboardName.height));
  }
  update(now:number,motion:boolean){
   for(const [key,trip] of this.trips){
