@@ -1,7 +1,7 @@
 import {floorName,type Building,type Cell,type Result} from './building';
 import {localMoney,setMoneyText} from './currency-ui';
 import {FACADE_CATEGORIES,FACADE_MODULES,facadeModule,type FacadeModule} from './facade-catalog';
-import {encodeFacadeEdit,facadeAvailable,facadeContains,facadeOrder,facadeOwned,facadePlacementKey,planBaseWalls,planFacadeEdit,type FacadeEdit,type FacadePlacement,type FacadeState} from './facade-modules';
+import {encodeFacadeEdit,facadeAvailable,facadeContains,facadeOrder,facadeOwned,facadePlacementKey,planBaseWalls,planFacadeEdit,planFacadeReplacement,type FacadeEdit,type FacadePlacement,type FacadeState} from './facade-modules';
 import {openStoreDetail,shopButton,shopNode,shopTile} from './storefront-ui';
 import type {FacadePreview} from './tower-facade';
 import './facade-ui.css';
@@ -86,6 +86,19 @@ function facadeOperation(edit:FacadeEdit){
  if(to&&!from)return {action:'placeFacade',...to};
  return encodeFacadeEdit(edit);
 }
+function replacementNotice(remove:readonly FacadePlacement[],extending:readonly FacadePlacement[]){
+ const [first]=remove;
+ if(!first)return '';
+ const module=facadeModule(first.id)!;
+ const count=remove.length===1?`Lepas ${module.name} (${size(module)})`:`Lepas ${remove.length} modul`;
+ if(!extending.length)return count+' · Kembali ke Koleksi.';
+ if(remove.length===1)return count+' · Melampaui area pilihan.';
+ if(extending.length===1){
+  const outside=facadeModule(extending[0].id)!;
+  return `${count} · ${outside.name} (${size(outside)}) melampaui area pilihan.`;
+ }
+ return `${count} · ${extending.length} modul melampaui area pilihan.`;
+}
 
 export function mountFacadeEditor(state:()=>EditState,paint:()=>void,submit:Submit,openShop:()=>void,focusBuilding:()=>void,focusedFloor:()=>number){
  const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
@@ -98,6 +111,7 @@ export function mountFacadeEditor(state:()=>EditState,paint:()=>void,submit:Subm
  const confirm=$<HTMLButtonElement>('facadeConfirm'),cancel=$<HTMLButtonElement>('facadeCancel'),undo=$<HTMLButtonElement>('facadeUndo');
  const details=$<HTMLDetailsElement>('facadeBulk'),whole=$<HTMLButtonElement>('facadeWhole'),floor=$<HTMLButtonElement>('facadeFloor');
  const floors=$<HTMLSelectElement>('facadeFloorNumber'),replace=$<HTMLInputElement>('facadeReplace');
+ const includeGlass=$<HTMLInputElement>('facadeIncludeGlass'),replacement=$('facadeReplacement');
  const selection=$('facadeSelection'),feedback=$('facadeFeedback'),art=$<HTMLImageElement>('facadeSelectionArt');
  const selectedGroup=new Map<string,FacadePlacement>();
  let active=false,pending=false,session=0,tool:Tool='pan',notice='',pickerStamp='',installedStamp='',floorStamp='';
@@ -157,7 +171,7 @@ export function mountFacadeEditor(state:()=>EditState,paint:()=>void,submit:Subm
   layerLabel.hidden=tool!=='select'||!!moving;
   layers.disabled=pending;
   details.hidden=!material;
-  for(const control of [whole,floor,replace,floors])control.disabled=!editable;
+  for(const control of [whole,floor,replace,includeGlass,floors])control.disabled=!editable;
   whole.setAttribute('aria-pressed',String(scope==='whole'));
   floor.setAttribute('aria-pressed',String(scope==='floor'));
   floors.hidden=scope!=='floor';
@@ -186,9 +200,10 @@ export function mountFacadeEditor(state:()=>EditState,paint:()=>void,submit:Subm
   undo.disabled=!editable;
   pendingEdit=undefined;
   previews=[];
-  let summary='',warning='',label='Pasang';
+  let summary='',warning='',label='Pasang',replacementText='';
   const cell=drag?.last??selected??hovered;
   const ghost=(p:FacadePlacement,valid:boolean):FacadePreview=>({cell:p,id:p.id,ghost:true,valid});
+  const removals=(edit:FacadeEdit):FacadePreview[]=>edit.remove.map(p=>({cell:p,id:p.id,removing:true}));
   if(moving){
    previews=moving.parts.filter(p=>present.has(facadePlacementKey(p))).map(p=>({cell:p,id:p.id}));
    let problem='';
@@ -206,25 +221,37 @@ export function mountFacadeEditor(state:()=>EditState,paint:()=>void,submit:Subm
    label=`Pindahkan ${moving.parts.length}`;
   }else if(tool==='place'&&chosen){
    const area=drag??range;
-   if(material&&(area||scope||selected)){
-    const cells=current.building.cells.filter(c=>c.f>=0&&(area?within(c,area):scope==='whole'||(scope==='floor'?c.f===currentFloor():cellEqual(c,selected))));
-    const plan=planBaseWalls(current.facade,chosen,cells,replace.checked);
+   if(material&&(area||scope)){
+    const cells=current.building.cells.filter(c=>c.f>=0&&(area?within(c,area):scope==='whole'||c.f===currentFloor()));
+    const plan=planBaseWalls(current.facade,chosen,cells,replace.checked,includeGlass.checked);
     const count=plan.edit.place.length;
     if(count&&facadeAvailable(current.facade,chosen))pendingEdit=plan.edit;
     previews=plan.edit.place.map(p=>ghost(p,!!pendingEdit));
+    if(pendingEdit){previews.push(...removals(plan.edit));replacementText=replacementNotice(plan.edit.remove,plan.extending);}
     const info=[count+' siap',plan.protectedGlass&&plan.protectedGlass+' panel kaca tetap',plan.skipped&&plan.skipped+' dinding tetap'].filter(Boolean);
     summary=`${chosen.name} · ${info.join(' · ')}`;
     if(!count)warning='Tidak ada petak yang bisa dilapisi pada pilihan ini.';
-    label=`Pasang ${count} petak`;
+    label=plan.edit.remove.length?`Ganti & pasang ${count}`:`Pasang ${count} petak`;
    }else{
-    summary=chosen.name+(material?' · Seret area atau ketuk petak':' · Ketuk petak tujuan');
+    summary=chosen.name+(selected?` · ${floorName(selected.f)} / ${selected.x+1}`:
+     material?' · Seret area atau ketuk petak':' · Ketuk petak tujuan');
     if(cell){
-     const place=[{id:chosen.id,x:cell.x,f:cell.f}];
-     const edit={remove:[],place};
-     const check=planFacadeEdit(current.building,current.facade,edit);
-     previews=[ghost(place[0],check.ok)];
-     if(selected&&check.ok)pendingEdit=edit;
-     if(selected&&!check.ok)warning=check.reason;
+     const target={id:chosen.id,x:cell.x,f:cell.f};
+     const {edit,unchanged,extending}=planFacadeReplacement(current.facade,target);
+     if(unchanged){
+      previews=[{cell,id:chosen.id}];
+      if(selected)warning='Modul ini sudah terpasang di petak ini.';
+     }else{
+      const check=planFacadeEdit(current.building,current.facade,edit);
+      previews=[ghost(target,check.ok)];
+      if(check.ok)previews.push(...removals(edit));
+      if(selected&&check.ok){
+       pendingEdit=edit;
+       replacementText=replacementNotice(edit.remove,extending);
+       if(edit.remove.length)label='Ganti & pasang';
+      }
+      if(selected&&!check.ok)warning=check.reason;
+     }
     }
    }
   }else if(tool==='select'){
@@ -251,6 +278,9 @@ export function mountFacadeEditor(state:()=>EditState,paint:()=>void,submit:Subm
   confirm.hidden=!pendingEdit&&!moving;
   confirm.disabled=!pendingEdit||!editable||!!drag;
   confirm.textContent=label;
+  confirm.classList.toggle('is-replacement',!!replacementText);
+  if(replacement.textContent!==replacementText)replacement.textContent=replacementText;
+  replacement.hidden=!replacementText;
   cancel.hidden=!(selected||selectedGroup.size||moving||range||scope);
   cancel.disabled=pending;
   actions.hidden=[move,remove,confirm,cancel,undo].every(button=>button.hidden);
@@ -269,6 +299,7 @@ export function mountFacadeEditor(state:()=>EditState,paint:()=>void,submit:Subm
   if(!active||pending)return;
   chosen=module;
   replace.checked=false;
+  includeGlass.checked=false;
   setTool('place');
  }
  async function commit(edit:FacadeEdit,text:string,reverting=false){
@@ -324,7 +355,7 @@ export function mountFacadeEditor(state:()=>EditState,paint:()=>void,submit:Subm
  layers.onchange=()=>{selectedGroup.clear();notice='';redraw();};
  whole.onclick=()=>setScope('whole');
  floor.onclick=()=>setScope('floor');
- floors.onchange=replace.onchange=()=>{notice='';redraw();};
+ floors.onchange=replace.onchange=includeGlass.onchange=()=>{notice='';redraw();};
  move.onclick=()=>{
   const parts=tool==='select'?[...selectedGroup.values()]:inspected?[inspected]:[];
   if(!parts.length)return;
@@ -337,7 +368,9 @@ export function mountFacadeEditor(state:()=>EditState,paint:()=>void,submit:Subm
  };
  confirm.onclick=()=>{
   const edit=pendingEdit;
-  if(edit)void commit(edit,moving?`${edit.place.length} modul dipindahkan.`:`${edit.place.length} modul terpasang.`);
+  if(!edit)return;
+  const result=moving?`${edit.place.length} modul dipindahkan.`:`${edit.place.length} modul terpasang.`;
+  void commit(edit,!moving&&edit.remove.length?`${result} ${edit.remove.length} modul kembali ke Koleksi.`:result);
  };
  cancel.onclick=()=>{resetDraft();redraw();};
  undo.onclick=()=>{if(undoEdit)void commit(undoEdit,'Perubahan terakhir diurungkan.',true);};

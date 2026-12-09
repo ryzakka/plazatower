@@ -1,7 +1,7 @@
 import {addStructure,MAX_FLOOR,MAX_LAND} from '../src/building';
 import {newGame} from '../src/construction';
 import {FACADE_MODULES,facadeModule} from '../src/facade-catalog';
-import {encodeFacadeEdit,facadeAvailable,facadeCommand,facadeOnBuilding,facadePlacementKey,planBaseWalls,readFacade,type FacadeState} from '../src/facade-modules';
+import {encodeFacadeEdit,facadeAvailable,facadeCommand,facadeOnBuilding,facadePlacementKey,planBaseWalls,planFacadeReplacement,readFacade,type FacadeState} from '../src/facade-modules';
 import {decodeManagement,newManagement,prune} from '../src/management';
 import {command,createWorld,projection} from '../src/world';
 
@@ -87,6 +87,36 @@ const maxFill=encodeFacadeEdit(planBaseWalls(maxManagement.facade,wall,maxGame.b
 check(facadeCommand(maxGame,maxManagement,maxFill).ok&&maxManagement.facade.placements.length===MAX_LAND*(MAX_FLOOR+1),'bulk fill supports a fully built maximum-size tower');
 const maxReplace=encodeFacadeEdit(planBaseWalls(maxManagement.facade,stone,maxGame.building.cells,true).edit);
 check(JSON.stringify(maxReplace).length<12000&&facadeCommand(maxGame,maxManagement,maxReplace).ok,'maximum wall replacement uses a bounded request and applies all cells');
+
+const replaceGame=newGame(),wideGlass=facadeModule('kaca-lebar-2x1')!;
+for(let f=0;f<=1;f++)for(let x=0;x<4;x++)addStructure(replaceGame.building,x,f);
+const oldPanel={id:atrium.id,x:0,f:0},oldBrick={id:wall.id,x:2,f:0},oldCanopy={id:canopy.id,x:1,f:0};
+const replaceManagement={facade:{owned:{[atrium.id]:1,[wall.id]:1,[canopy.id]:1,[stone.id]:1,[wideGlass.id]:1},
+ placements:[oldPanel,oldBrick,oldCanopy]} as FacadeState};
+const replacementKeys=()=>replaceManagement.facade.placements.map(facadePlacementKey).sort().join(',');
+const initialKeys=replacementKeys();
+const applyReplacement=(edit:ReturnType<typeof planFacadeReplacement>['edit'])=>facadeCommand(replaceGame,replaceManagement,encodeFacadeEdit(edit));
+const plan=planFacadeReplacement(replaceManagement.facade,{id:wideGlass.id,x:1,f:0});
+check(plan.edit.remove.length===2&&plan.extending.length===1&&plan.extending[0].id===atrium.id&&!plan.unchanged,
+ 'wide glass previews both blockers, including the entire partially covered atrium');
+check(applyReplacement(plan.edit).ok&&facadeAvailable(replaceManagement.facade,atrium)===1&&facadeAvailable(replaceManagement.facade,wideGlass)===0
+ &&replaceManagement.facade.placements.some(p=>p.id===canopy.id),'replacement returns removed glass to stock and keeps the overlapping canopy');
+check(applyReplacement({remove:plan.edit.place,place:plan.edit.remove}).ok&&replacementKeys()===initialKeys,'undo restores both blockers with their original footprints');
+const invalid=planFacadeReplacement(replaceManagement.facade,{id:wideGlass.id,x:0,f:1});
+const unowned=planFacadeReplacement(replaceManagement.facade,{id:panoramic.id,x:0,f:0});
+check(!applyReplacement(unowned.edit).ok&&replacementKeys()===initialKeys,'a replacement without available stock leaves all blockers intact');
+replaceGame.building.cells=replaceGame.building.cells.filter(c=>c.x!==1||c.f!==1);
+check(!applyReplacement(invalid.edit).ok&&replacementKeys()===initialKeys,'an unsupported replacement footprint leaves all blockers intact');
+addStructure(replaceGame.building,1,1);
+check(planFacadeReplacement(replaceManagement.facade,oldPanel).unchanged,'clicking an identical module at the same origin is a no-op');
+const row=replaceGame.building.cells.filter(c=>c.f===1);
+const guarded=planBaseWalls(replaceManagement.facade,stone,row,false);
+const optedIn=planBaseWalls(replaceManagement.facade,stone,row,false,true);
+check(guarded.protectedGlass===1&&guarded.edit.remove.length===0&&guarded.edit.place.length===2,'bulk wall placement protects glass by default');
+check(optedIn.edit.remove.length===1&&optedIn.edit.place.length===4&&optedIn.extending.length===1,'bulk opt-in removes a spanning panel once and only fills selected cells');
+check(applyReplacement(optedIn.edit).ok&&replaceManagement.facade.placements.some(p=>p.id===wall.id)&&facadeAvailable(replaceManagement.facade,atrium)===1,
+ 'the glass opt-in leaves the separate wall replacement setting independent');
+check(applyReplacement({remove:optedIn.edit.place,place:optedIn.edit.remove}).ok&&replacementKeys()===initialKeys,'undo for one floor also restores the panel across both floors');
 
 const now=Date.UTC(2026,11,10),world=createWorld(now);
 for(const [i,id] of ['facade-owner','facade-visitor'].entries()){

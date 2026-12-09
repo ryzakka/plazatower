@@ -25,6 +25,10 @@ export function facadeContains(p:FacadePlacement,module:FacadeModule,c:Cell){
 function overlaps(a:FacadePlacement,am:FacadeModule,b:FacadePlacement,bm:FacadeModule){
  return a.x<b.x+bm.width&&b.x<a.x+am.width&&a.f<b.f+bm.height&&b.f<a.f+am.height;
 }
+function sameLayerOverlap(p:FacadePlacement,module:FacadeModule,other:FacadePlacement){
+ const installed=facadeModule(other.id)!;
+ return layer(installed)===layer(module)&&overlaps(p,module,other,installed);
+}
 function footprint(p:FacadePlacement,module:FacadeModule){
  const keys:string[]=[];
  for(let f=p.f;f<p.f+module.height;f++)for(let x=p.x;x<p.x+module.width;x++)keys.push(key(x,f));
@@ -45,8 +49,7 @@ export function checkFacadePlacement(b:Building,state:FacadeState|undefined,p:Fa
  if(!validSurface(b,p,module,new Set(b.cells.map(c=>key(c.x,c.f)))))return no('Seluruh modul membutuhkan struktur yang sudah selesai di atas tanah.');
  const occupied=state?.placements.some(other=>{
   if(from&&sameFacadePlacement(other,from))return false;
-  const installed=facadeModule(other.id)!;
-  return layer(installed)===layer(module)&&overlaps(p,module,other,installed);
+  return sameLayerOverlap(p,module,other);
  });
  return occupied?no('Lapisan ini sudah terisi. Pindahkan atau lepas modul yang menempatinya.'):yes;
 }
@@ -125,25 +128,42 @@ export function planFacadeEdit(b:Building,state:FacadeState|undefined,edit:Facad
  return {ok:true,placements:[...keep,...edit.place]};
 }
 
-export function planBaseWalls(state:FacadeState|undefined,material:FacadeModule,cells:readonly Cell[],replace:boolean){
+function extendingModules(remove:readonly FacadePlacement[],place:readonly FacadePlacement[]){
+ if(!remove.length)return [];
+ const target=new Set(place.flatMap(p=>footprint(p,facadeModule(p.id)!)));
+ return remove.filter(p=>footprint(p,facadeModule(p.id)!).some(cell=>!target.has(cell)));
+}
+
+export function planFacadeReplacement(state:FacadeState|undefined,placement:FacadePlacement){
+ const module=facadeModule(placement.id)!;
+ const remove=(state?.placements??[]).filter(p=>sameLayerOverlap(placement,module,p));
+ if(remove.some(p=>sameFacadePlacement(p,placement)))return {edit:{remove:[],place:[]},unchanged:true,extending:[]};
+ const place=[placement];
+ return {edit:{remove,place},unchanged:false,extending:extendingModules(remove,place)};
+}
+
+export function planBaseWalls(state:FacadeState|undefined,material:FacadeModule,cells:readonly Cell[],replace:boolean,includeGlass=false){
  const surface=new Map<string,FacadePlacement>();
  for(const p of state?.placements??[]){
   const module=facadeModule(p.id)!;
   if(layer(module)==='material')for(const cell of footprint(p,module))surface.set(cell,p);
  }
- const remove:FacadePlacement[]=[],place:FacadePlacement[]=[],glass=new Set<string>();
+ const removed=new Map<string,FacadePlacement>(),place:FacadePlacement[]=[],glass=new Set<string>();
  let skipped=0;
  for(const c of cells){
   if(c.f<0)continue;
   const old=surface.get(key(c.x,c.f));
   if(old){
-   if(facadeModule(old.id)?.category==='glass'){glass.add(facadePlacementKey(old));continue;}
-   if(!replace||old.id===material.id){skipped++;continue;}
-   remove.push(old);
+   const id=facadePlacementKey(old);
+   if(facadeModule(old.id)?.category==='glass'){
+    if(!includeGlass){glass.add(id);continue;}
+   }else if(!replace||old.id===material.id){skipped++;continue;}
+   removed.set(id,old);
   }
   place.push({id:material.id,x:c.x,f:c.f});
  }
- return {edit:{remove,place},protectedGlass:glass.size,skipped};
+ const remove=[...removed.values()];
+ return {edit:{remove,place},protectedGlass:glass.size,skipped,extending:extendingModules(remove,place)};
 }
 export function readFacade(value:unknown):FacadeState|undefined{
  if(!value||typeof value!=='object')return;

@@ -104,6 +104,7 @@
        <select id="facadeFloorNumber" aria-label="Lantai untuk pelapisan" hidden></select>
       </div>
       <label><input id="facadeReplace" type="checkbox"> Ganti bahan dinding lama</label>
+      <label><input id="facadeIncludeGlass" type="checkbox"> Sertakan panel kaca</label>
      </details>
      <p id="facadeFeedback" role="status" hidden></p>
     </section>
@@ -170,6 +171,7 @@
     </section>
   </div>
      <div id="facadeActions" class="facade-toolbar facade-actions" role="group" aria-label="Tindakan fasad" hidden>
+      <p id="facadeReplacement" role="status" hidden></p>
       <button id="facadeMove" type="button" data-game-icon="transport" hidden>Pindah</button>
       <button id="facadeRemove" type="button" class="secondary" data-game-icon="demolish" hidden>Lepas</button>
       <button id="facadeConfirm" type="button" hidden>Pasang</button>
