@@ -1,0 +1,208 @@
+{
+  "cellSize": 128,
+  "currency": "local",
+  "ownership": {
+    "material": "unlock",
+    "ornament": "per-piece"
+  },
+  "assets": [
+    {
+      "id": "dinding-bata-terakota",
+      "name": "Bata Terakota",
+      "category": "material",
+      "asset": "dinding-bata-terakota.png",
+      "cells": [
+        1,
+        1
+      ],
+      "anchor": "cell"
+    },
+    {
+      "id": "dinding-batu-kapur",
+      "name": "Batu Kapur",
+      "category": "material",
+      "asset": "dinding-batu-kapur.png",
+      "cells": [
+        1,
+        1
+      ],
+      "anchor": "cell"
+    },
+    {
+      "id": "dinding-beton",
+      "name": "Beton Abu",
+      "category": "material",
+      "asset": "dinding-beton.png",
+      "cells": [
+        1,
+        1
+      ],
+      "anchor": "cell"
+    },
+    {
+      "id": "dinding-logam-hijau",
+      "name": "Panel Logam Hijau",
+      "category": "material",
+      "asset": "dinding-logam-hijau.png",
+      "cells": [
+        1,
+        1
+      ],
+      "anchor": "cell"
+    },
+    {
+      "id": "kaca-bening-1x1",
+      "name": "Kaca Bening",
+      "category": "glass",
+      "asset": "kaca-bening-1x1.png",
+      "cells": [
+        1,
+        1
+      ],
+      "anchor": "cell"
+    },
+    {
+      "id": "kaca-gelap-1x1",
+      "name": "Kaca Gelap",
+      "category": "glass",
+      "asset": "kaca-gelap-1x1.png",
+      "cells": [
+        1,
+        1
+      ],
+      "anchor": "cell"
+    },
+    {
+      "id": "kaca-rangka-perunggu-1x1",
+      "name": "Kaca Rangka Perunggu",
+      "category": "glass",
+      "asset": "kaca-rangka-perunggu-1x1.png",
+      "cells": [
+        1,
+        1
+      ],
+      "anchor": "cell"
+    },
+    {
+      "id": "kaca-lebar-2x1",
+      "name": "Kaca Lebar",
+      "category": "glass",
+      "asset": "kaca-lebar-2x1.png",
+      "cells": [
+        2,
+        1
+      ],
+      "anchor": "cell"
+    },
+    {
+      "id": "kaca-vertikal-1x2",
+      "name": "Kaca Vertikal",
+      "category": "glass",
+      "asset": "kaca-vertikal-1x2.png",
+      "cells": [
+        1,
+        2
+      ],
+      "anchor": "cell"
+    },
+    {
+      "id": "lis-batu-1x1",
+      "name": "Lis Batu",
+      "category": "trim",
+      "asset": "lis-batu-1x1.png",
+      "cells": [
+        1,
+        1
+      ],
+      "anchor": "floor-line"
+    },
+    {
+      "id": "lis-logam-1x1",
+      "name": "Lis Logam",
+      "category": "trim",
+      "asset": "lis-logam-1x1.png",
+      "cells": [
+        1,
+        1
+      ],
+      "anchor": "floor-line"
+    },
+    {
+      "id": "lis-art-deco-2x1",
+      "name": "Lis Art Deco",
+      "category": "trim",
+      "asset": "lis-art-deco-2x1.png",
+      "cells": [
+        2,
+        1
+      ],
+      "anchor": "floor-line"
+    },
+    {
+      "id": "kanopi-kain-2x1",
+      "name": "Kanopi Kain",
+      "category": "canopy",
+      "asset": "kanopi-kain-2x1.png",
+      "cells": [
+        2,
+        1
+      ],
+      "anchor": "top"
+    },
+    {
+      "id": "kanopi-perunggu-2x1",
+      "name": "Kanopi Perunggu",
+      "category": "canopy",
+      "asset": "kanopi-perunggu-2x1.png",
+      "cells": [
+        2,
+        1
+      ],
+      "anchor": "top"
+    },
+    {
+      "id": "lampu-lentera-1x1",
+      "name": "Lampu Lentera",
+      "category": "light",
+      "asset": "lampu-lentera-1x1.png",
+      "cells": [
+        1,
+        1
+      ],
+      "anchor": "center"
+    },
+    {
+      "id": "lampu-panel-1x1",
+      "name": "Lampu Panel",
+      "category": "light",
+      "asset": "lampu-panel-1x1.png",
+      "cells": [
+        1,
+        1
+      ],
+      "anchor": "center"
+    },
+    {
+      "id": "balkon-tanaman-1x1",
+      "name": "Balkon Tanaman",
+      "category": "planter",
+      "asset": "balkon-tanaman-1x1.png",
+      "cells": [
+        1,
+        1
+      ],
+      "anchor": "bottom"
+    },
+    {
+      "id": "balkon-tanaman-lebar-2x1",
+      "name": "Balkon Tanaman Lebar",
+      "category": "planter",
+      "asset": "balkon-tanaman-lebar-2x1.png",
+      "cells": [
+        2,
+        1
+      ],
+      "anchor": "bottom"
+    }
+  ]
+}
