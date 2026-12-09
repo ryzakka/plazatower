@@ -71,7 +71,10 @@ export function mountUnitInspector(dialog:HTMLDialogElement,body:HTMLElement,tit
  let renderDetails:(section:string)=>void;
  let cached='';
  let detailTabs:HTMLElement|undefined,tabSignature='';
- const focusMain=()=>body.querySelector<HTMLElement>('[data-unit-focus]')?.focus({preventScroll:true});
+ const focusMain=()=>{
+  const target=body.querySelector<HTMLElement>('[data-unit-focus]')??(!back.hidden?back:undefined);
+  target?.focus({preventScroll:true});
+ };
  function navigate(next:Selection){
   selection=next;
   cached='';
@@ -89,6 +92,7 @@ export function mountUnitInspector(dialog:HTMLDialogElement,body:HTMLElement,tit
   const {pane}=selection;
   title.textContent=summary.name;
   back.hidden=pane==='summary';
+  back.setAttribute('aria-label',pane==='person'&&selection.fromRoster?'Kembali ke daftar orang':'Kembali ke ringkasan unit');
   body.dataset.pane=pane;
   if(pane==='details'){
    const section=summary.details.find(entry=>entry.label===selection.detail)?.label??summary.details[0].label;
