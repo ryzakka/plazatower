@@ -37,11 +37,15 @@
 }
 #app .panel .build-toolbar { flex-wrap:wrap;gap:.35rem; }
 #app .panel .build-toolbar p { flex:1 1 100%;font-size:.83rem; }
-#app .panel .build-toolbar .worker-wrap {
- margin-inline-start:auto;display:flex;gap:.35rem;align-items:center;
+#app .panel .panel-head #buildProjects {
+ display:inline-flex;align-items:center;gap:.32rem;flex:none;width:auto;height:auto;min-height:44px;padding:.25rem .46rem;
+ border:1px solid #a58265;background:#fff2d6;color:#493440;white-space:nowrap;
 }
-#app .panel .build-toolbar .worker-wrap[hidden] { display:none; }
-#app .build-toolbar .worker-wrap input { width:52px; }
+#app .panel .panel-head #buildProjects img { width:19px;height:19px;object-fit:contain;image-rendering:pixelated; }
+#app .panel .panel-head #buildProjectCount { min-width:1.4em;text-align:center;color:#fdf0ce;background:#674c54;border-radius:.35rem;font-variant-numeric:tabular-nums; }
+@media(max-width:420px) {
+ #buildProjects > span { position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%); }
+}
 #app .build-filter-more > div {
  position:static;width:auto;margin-top:.25rem;box-shadow:none;
 }

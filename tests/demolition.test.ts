@@ -23,8 +23,8 @@ check(demolish(game,{kind:'room',x:2,f:1,type:'home1'}).ok&&hasCell(b,2,1),'room
 check(demolish(game,structure(2,1)).ok&&!hasCell(b,2,1),'empty endpoint can be removed');
 check(!demolish(game,structure(2,0)).ok,'basement support protected separately');
 check(demolish(game,{kind:'layer',x:5,f:1,type:'lift'}).ok&&hasCell(b,5,1),'lift removed by layer tool');
-check(start(game,structure(0,2),1,now).ok&&!demolish(game,structure(0,1)).ok,'support for unfinished structure protected');
-check(start(game,{kind:'room',type:'home1',x:1,f:1},1,now).ok&&!demolish(game,structure(1,1)).ok,'room project reserves existing structure');
+check(start(game,structure(0,2),now).ok&&!demolish(game,structure(0,1)).ok,'support for unfinished structure protected');
+check(start(game,{kind:'room',type:'home1',x:1,f:1},now).ok&&!demolish(game,structure(1,1)).ok,'room project reserves existing structure');
 check(decodeGame(JSON.stringify(game)).jobs.length===2,'demolished save remains valid');
 
 const world=createWorld(now);

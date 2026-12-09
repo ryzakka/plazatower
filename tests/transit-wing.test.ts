@@ -1,5 +1,5 @@
 import {addRoom,addStructure,emptyBuilding,roomAt} from '../src/building';
-import {checkStart,decodeGame,newGame,quote,settle,unlockTransit} from '../src/construction';
+import {checkStart,decodeGame,newGame,legacyCrewQuote,settle,unlockTransit} from '../src/construction';
 import {advanceLiveSales,closeLiveDistrict,DAY,newEconomy,prepareLiveDistrict,settleDay} from '../src/economy';
 import {BUS_TERMINAL,CITY_STOP,LARGE_TERMINAL,TICKET_OFFICE} from '../src/facilities';
 import {externalVisits,hasUpgrade,newManagement,roomKey,setting,simulate,toggle,upgrade} from '../src/management';
@@ -21,16 +21,16 @@ function fixture(){
  return {game:newGame(building),management:newManagement(),economy:newEconomy(now)};
 }
 const owner=fixture(),g=owner.game,b=g.building,m=owner.management;
-check(!checkStart(g,{...halt,x:10},1).ok&&!checkStart(g,{...halt,f:1},1).ok,'new stop only fits its roadside plot');
-check(!checkStart(g,{...small,type:LARGE_TERMINAL},1).ok,'large terminal is upgrade only');
-check(!checkStart(g,halt,1).ok,'preinstalled stop uses purchase rather than construction');
+check(!checkStart(g,{...halt,x:10}).ok&&!checkStart(g,{...halt,f:1}).ok,'new stop only fits its roadside plot');
+check(!checkStart(g,{...small,type:LARGE_TERMINAL}).ok,'large terminal is upgrade only');
+check(!checkStart(g,halt).ok,'preinstalled stop uses purchase rather than construction');
 const before=g.local;
 check(!unlockTransit(g,halt.type,14999).ok&&g.local===before,'stale price leaves the balance intact');
 check(unlockTransit(g,halt.type,15000).ok&&unlockTransit(g,small.type,25000).ok,'stop and terminal unlock separately at fixed prices');
 check(g.local===before-40000&&!g.jobs.length&&b.cells.every(c=>c.x>=0),'purchase opens both plots immediately without foundation cells or workers');
 check(!unlockTransit(g,halt.type,15000).ok&&g.local===before-40000,'repeat request cannot charge the same fixed plot');
 const oldGame=fixture().game;
-const historical=quote(small,1);
+const historical=legacyCrewQuote(small,1);
 oldGame.jobs.push({id:oldGame.nextId++,target:small,workers:1,cost:historical.cost,started:now,ends:now+historical.seconds*1000});
 const pending=decodeGame(JSON.stringify(oldGame));
 check(!unlockTransit(pending,small.type,25000).ok&&settle(pending,now+DAY).finished===1,'existing wing project finishes without an extra charge');

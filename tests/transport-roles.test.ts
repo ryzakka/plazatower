@@ -43,11 +43,11 @@ check(verticalX(routeFinder(b,()=>true,true)(from,to))===1,'operational NPC pref
 check(verticalX(routeFinder(b,r=>r!==stair,true)(from,to))===10,'operational NPC falls back to public route');
 
 const lift={x:11,f:0,kind:'room',type:'lift',role:'service'} as const;
-check(start(g,lift,1,1000).ok&&settle(g,100_000).finished===1,'build a service lift');
+check(start(g,lift,1000).ok&&settle(g,100_000).finished===1,'build a service lift');
 const upper={...lift,f:1};
 check(!checkTransportBuild(g,{...upper,role:'public'}).ok,'adjacent construction cannot override shaft role');
-check(start(g,upper,1,100_000).ok,'extend the service shaft');
-check(start(g,{...upper,f:2},1,100_000).ok,'pending floor also inherits the shaft');
+check(start(g,upper,100_000).ok,'extend the service shaft');
+check(start(g,{...upper,f:2},100_000).ok,'pending floor also inherits the shaft');
 const bottom=exactRoom(b,11,0,'lift')!;
 const shaftPlan=transportRolePlan(g,m,{},bottom,'public');
 check(shaftPlan.units.length===3&&setTransportRole(g,m,{},bottom,'public',shaftPlan.stamp).ok,'convert installed and pending lift units together');
