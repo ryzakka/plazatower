@@ -1,5 +1,7 @@
 import {avatar,showPublicProfile} from './player-identity-ui';
 import {districtImage} from './immersion-ui';
+import {gameIcon,type GameIcon} from './building-ui';
+import type {NeighborActivity} from './district-mobility';
 import {localMoney} from './currency-ui';
 import {shopButton,shopNode} from './storefront-ui';
 import {publicHoursBadge,updatePublicHoursBadge} from './public-hours-ui';
@@ -7,8 +9,36 @@ import type {PublicTower} from './competition';
 import type {Projection} from './world';
 import './district-neighbors-ui.css';
 
-type Actions={visit:(tower:PublicTower)=>void;transfer:(id:string)=>void;block:(id:string,blocked:boolean)=>void};
+type Actions={visit:(tower:PublicTower)=>void;transfer:(id:string)=>void;block:(id:string,blocked:boolean)=>void;flows:()=>void};
 const fmt=(value:number)=>value.toLocaleString('id-ID');
+const clock=(hour:number)=>String(hour).padStart(2,'0')+'.00';
+
+function routeActivity(label:string,activity:NeighborActivity){
+ const section=shopNode('div',undefined,'neighbor-route-direction');
+ section.append(shopNode('strong',label));
+ const list=shopNode('dl',undefined,'neighbor-route-metrics');
+ const metric=(icon:GameIcon,label:string,value:number)=>{
+  const item=shopNode('div'),name=shopNode('dt',label);
+  name.prepend(gameIcon(icon));
+  item.append(name,shopNode('dd',fmt(value)));list.append(item);
+ };
+ metric('operator','Bekerja',activity.workers);
+ metric('market','Transaksi',activity.transactions);
+ section.append(list);
+ if(activity.peak){
+  const [from,to]=activity.peak;
+  const text=`Jam ramai belanja ${clock(from)}–${clock(to)}`;
+  const tied=activity.tiedPeaks?` · +${activity.tiedPeaks} rentang setara`:'';
+  const hours=shopNode('small',text+tied,'neighbor-route-hours');hours.prepend(gameIcon('clock'));
+  section.append(hours);
+ }else if(activity.transactions){
+  section.append(shopNode('small','Jam belanja belum tercatat.','neighbor-route-coverage'));
+ }
+ if(activity.timed>0&&activity.timed<activity.transactions){
+  section.append(shopNode('small',`Jam tercatat pada ${fmt(activity.timed)} dari ${fmt(activity.transactions)} transaksi.`,'neighbor-route-coverage'));
+ }
+ return section;
+}
 
 export function renderDistrictNeighbors(root:HTMLElement,view:Projection,actions:Actions){
  const me=view.me!,district=view.districts[me.district];
@@ -20,7 +50,22 @@ export function renderDistrictNeighbors(root:HTMLElement,view:Projection,actions
  const towers=new Map((view.competition?.towers??[]).map(tower=>[tower.id,tower]));
  const blocked=new Set(view.blocked?.map(player=>player.id));
  const neighbors=view.neighbors.filter(neighbor=>neighbor.id!==me.id).sort((a,b)=>a.slot-b.slot);
- root.replaceChildren(overview,shopNode('h3','Tetangga','neighbor-list-title'));
+ root.replaceChildren(overview);
+ const routes=view.neighborRoutes;
+ const header=shopNode('header',undefined,'neighbor-route-header');
+ const title=shopNode('div');
+ title.append(shopNode('h3','Rute Tetangga'));
+ if(routes)title.append(shopNode('small','Penempatan kerja dan transaksi warga · Laporan terakhir'));
+ header.append(title);
+ if(view.mobilityPolicy?.enabled&&routes){
+  const flows=shopButton('Peta arus',actions.flows,'neighbor-flows');
+  flows.id='neighbor-flows';
+  flows.prepend(gameIcon('overview'));header.append(flows);
+ }
+ root.append(header);
+ if(!view.mobilityPolicy?.enabled)root.append(shopNode('p','Pencatatan rute distrik sedang nonaktif.','neighbor-route-note'));
+ else if(!routes)root.append(shopNode('p','Rute tercatat akan tampil setelah penutupan hari virtual.','neighbor-route-note'));
+ else if(!neighbors.some(n=>routes.neighbors[n.id]))root.append(shopNode('p','Belum ada warga yang tercatat bekerja atau berbelanja antargedung pada laporan terakhir.','neighbor-route-note'));
  if(!neighbors.length){root.append(shopNode('p','Belum ada tetangga aktif di distrik ini.','manage-note'));return;}
  for(const n of neighbors){
   const card=shopNode('li',undefined,'neighbor-card');
@@ -47,7 +92,16 @@ export function renderDistrictNeighbors(root:HTMLElement,view:Projection,actions
   visit.dataset.towerName=n.identity.name;
   visit.setAttribute('aria-label',`Kunjungi ${n.identity.name}`);
   visit.disabled=!tower;
-  card.append(profile,visit);list.append(card);
+  card.append(profile,visit);
+  const routesToNeighbor=routes?.neighbors[n.id];
+  if(routesToNeighbor&&!isBlocked){
+   const routePanel=shopNode('section',undefined,'neighbor-routes');
+   routePanel.setAttribute('aria-label',`Rute dengan ${n.identity.name}`);
+   if(routesToNeighbor.outgoing)routePanel.append(routeActivity('Warga Anda → Tetangga',routesToNeighbor.outgoing));
+   if(routesToNeighbor.incoming)routePanel.append(routeActivity('Warga tetangga → Anda',routesToNeighbor.incoming));
+   card.append(routePanel);
+  }
+  list.append(card);
  }
  root.append(list);
  updateDistrictNeighborHours(root,view,Date.now());

@@ -1,8 +1,9 @@
-import {DEFAULT_MOBILITY,readMobilityPolicy,splitVisits,filterMobilityRoutes,mobilityRecorder,keepMobility,visibleMobility} from '../src/district-mobility';
+import {residentAccounts} from '../src/resident-finances';
+import {DEFAULT_MOBILITY,readMobilityPolicy,splitVisits,filterMobilityRoutes,mobilityRecorder,keepMobility,visibleMobility,summarizeNeighborRoutes} from '../src/district-mobility';
 import {newGame} from '../src/construction';
 import {addRoom,addStructure} from '../src/building';
-import {newManagement} from '../src/management';
-import {newEconomy,settleDistrict,DAY,GROUPS} from '../src/economy';
+import {newManagement,roomKey,toggle} from '../src/management';
+import {advanceLiveSales,closeLiveDistrict,newEconomy,prepareLiveDistrict,settleDistrict,DAY,GROUPS} from '../src/economy';
 import {createWorld,command,advanceWorld,projection} from '../src/world';
 const ok=(v:unknown,l:string)=>{if(!v)throw Error(l);console.log('OK mobility '+l);};
 const now=500*DAY;
@@ -40,3 +41,50 @@ ok(shopping.length===1&&shopping[0].destinations?.reduce((n,r)=>n+r.count,0)===1
 ok(filterMobilityRoutes(routes,{tower:null,direction:'internal',activity:'shopping'}).every(r=>r.from===r.to),'district internal view omits cross-building routes');
 ok(filterMobilityRoutes(routes,{tower:null,direction:'cross',activity:'shopping'}).length===1,'district cross-building view omits internal transactions');
 ok(visibleMobility([{at:now,routes:[{...shopping[0],destinations:undefined}]}],new Set(['A','B']),now,7)[0].routes[0].count===17,'older summary-only routes remain readable');
+
+
+const measured=mobilityRecorder([{id:'A',population:12,budgets:[1,0,0]},{id:'B',population:3,budgets:[0,0,0]}],now);
+const desk={type:'drink',f:0,x:12};
+measured.work('B',desk,3,['A','A']);
+measured.sale('B','food',desk,30,4,0);
+measured.confirmedSale('A','B','food',desk,4,{count:3,hours:{17:1,18:2}});
+measured.confirmedSale('A','B','daily',desk,4,{count:4,hours:{17:3}});
+measured.confirmedSale('B','A','services',desk,4,{count:2});
+const exact=visibleMobility([measured.finish()],new Set(['A','B']),now,7).at(-1);
+const pair=summarizeNeighborRoutes(exact,'A')?.neighbors.B;
+ok(pair?.incoming?.transactions===2&&pair.incoming.peak===undefined&&pair.outgoing?.workers===2&&
+ pair.outgoing.transactions===7&&pair.outgoing.timed===6&&pair.outgoing.peak?.join()==='15,18','confirmed pair excludes estimated origins, aggregates measured hours and preserves direction');
+ok(summarizeNeighborRoutes({at:now,routes:exact!.routes},'A')===null,'legacy period is not shown as verified');
+ok(!summarizeNeighborRoutes(exact,'C')?.neighbors.A,'third-party activity is not an own-neighbor route');
+
+const funded=[layout('Home','home'),layout('Mall','business')];
+for(let i=1;i<=8;i++)settleDistrict(funded,now+i*DAY,undefined,false,true,false,now+i*DAY-1,true);
+const daily=structuredClone(funded),start=now+8*DAY,end=start+DAY;
+const catchup=settleDistrict(daily,end,undefined,true,true,false,end-1,true);
+const catchupRoute=summarizeNeighborRoutes(catchup.mobility,'Home')?.neighbors.Mall?.outgoing;
+ok(catchupRoute&&catchupRoute.workers>0&&catchupRoute.transactions>0&&!catchupRoute.peak,'daily catch-up confirms wallets and work without inventing transaction hours');
+
+prepareLiveDistrict(funded,start,end,undefined,true,true,true,true);
+const store=funded[1].game.building.rooms.find(r=>r.type==='drink')!;
+const sale=funded[1].economy.liveDay?.sales[roomKey(store)]!;
+ok(sale.purchases?.flat().some(order=>order.origin==='Home')&&!sale.observedSales,'reservations carry provenance and do not count before checkout');
+toggle(funded[1].management,store);
+const poll=structuredClone(funded);
+function run(members:typeof funded,at:number){
+ const accounts=residentAccounts(members);
+ for(const member of members)advanceLiveSales(member,at,true,accounts);
+}
+for(let at=start+15000;at<end;at+=15000)run(poll,at);
+run(funded,end);run(poll,end);
+const closed=closeLiveDistrict(funded,end,true)!,polled=closeLiveDistrict(poll,end,true)!;
+const route=summarizeNeighborRoutes(closed.mobility,'Home')?.neighbors.Mall?.outgoing;
+ok(route&&route.workers>0&&route.transactions>0&&route.timed===route.transactions&&route.peak,'completed live purchases carry the actual resident origin and checkout hour');
+ok(closed.mobility?.routes.every(r=>r.group==='work'||r.destinations?.every(d=>d.room.type!=='drink')),'closed store reservations never become reported transactions');
+ok(JSON.stringify(closed.mobility)===JSON.stringify(polled.mobility)&&funded[1].game.local===poll[1].game.local,'recorded routes are stable across frequent polls and catch-up');
+const result=closed.mobility!;
+w.districts[0].mobility=[{...result,routes:result.routes.map(r=>({...r,from:r.from==='Home'?'A':'C',to:r.to==='Home'?'A':'C'}))}];
+w.districts[0].lastSettledAt=end;
+w.mobilityPolicy={...DEFAULT_MOBILITY};
+ok(!!projection(w,'A',end).neighborRoutes?.neighbors.C,'projection exposes the verified neighboring pair');
+w.blocks={C:['A']};
+ok(!projection(w,'A',end).neighborRoutes?.neighbors.C,'mutual blocking suppresses the pair on the neighbor card');
