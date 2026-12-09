@@ -1,0 +1,60 @@
+import {addStructure} from '../src/building';
+import {newGame} from '../src/construction';
+import {FACADE_MODULES,facadeModule} from '../src/facade-catalog';
+import {facadeAvailable,facadeCommand,facadeOnBuilding,readFacade,type FacadeState} from '../src/facade-modules';
+import {decodeManagement,newManagement,prune} from '../src/management';
+import {command,createWorld,projection} from '../src/world';
+
+function check(condition:unknown,message:string){if(!condition)throw Error(message);console.log('OK '+message);}
+const wall=facadeModule('dinding-bata-terakota')!,glass=facadeModule('kaca-vertikal-1x2')!,canopy=facadeModule('kanopi-kain-2x1')!;
+const game=newGame(),management=newManagement();
+for(const c of [{x:1,f:0},{x:1,f:1},{x:2,f:0},{x:2,f:1},{x:3,f:0},{x:4,f:0}])addStructure(game.building,c.x,c.f);
+const run=(action:string,id:string,extra:Record<string,unknown>={})=>facadeCommand(game,management,{action,id,...extra});
+const buy=(id:string,expectedCost=facadeModule(id)?.price)=>run('buyFacade',id,{expectedCost});
+check(FACADE_MODULES.length===18&&new Set(FACADE_MODULES.map(module=>module.id)).size===18,'facade registers all 18 unique samples');
+check(!buy(wall.id,0).ok&&!management.facade,'stale or altered facade price leaves inventory untouched');
+let local=game.local;
+check(buy(wall.id).ok&&game.local===local-wall.price,'facade material purchase charges Local');
+local=game.local;
+check(!buy(wall.id).ok&&game.local===local,'an unlocked wall material cannot be charged twice');
+check(run('placeFacade',wall.id,{x:1,f:0}).ok&&run('placeFacade',wall.id,{x:4,f:0}).ok,'unlocked walls can be applied repeatedly');
+check(!run('placeFacade',wall.id,{x:1,f:-1}).ok&&!run('placeFacade',wall.id,{x:-1,f:0}).ok,'facade rejects basement and transit wing coordinates');
+check(!run('placeFacade',glass.id,{x:2,f:0}).ok,'an unowned ornament cannot be placed');
+check(buy(glass.id).ok&&buy(canopy.id).ok,'ornaments can be acquired individually');
+check(!run('placeFacade',glass.id,{x:4,f:0}).ok,'tall glass requires both built floors');
+check(!run('placeFacade',glass.id,{x:1,f:0}).ok,'glass and opaque walls cannot occupy the same surface');
+check(run('placeFacade',glass.id,{x:2,f:0}).ok&&facadeAvailable(management.facade,glass)===0,'placing one piece reserves it from stock');
+check(run('placeFacade',canopy.id,{x:1,f:0}).ok,'canopy can be layered over wall and glass');
+const held=()=>management.facade!.placements.find(p=>p.id===glass.id);
+check(!run('moveFacade',glass.id,{fromX:0,fromF:0,x:3,f:0}).ok&&held()?.x===2,'invalid source preserves the installed module');
+check(!run('moveFacade',glass.id,{fromX:2,fromF:0,x:3,f:0}).ok&&held()?.x===2,'invalid destination preserves the installed module');
+check(run('removeFacade',wall.id,{fromX:1,fromF:0}).ok,'wall material can be detached');
+check(run('moveFacade',glass.id,{fromX:2,fromF:0,x:1,f:0}).ok&&held()?.x===1&&facadeAvailable(management.facade,glass)===0,
+ 'move keeps the same piece and requires no stock or charge');
+check(run('removeFacade',glass.id,{fromX:1,fromF:0}).ok&&facadeAvailable(management.facade,glass)===1,'removal makes the piece available again');
+check(run('placeFacade',glass.id,{x:2,f:0}).ok,'released module can be installed again');
+const save=decodeManagement(JSON.parse(JSON.stringify(management)));
+check(JSON.stringify(save.facade)===JSON.stringify(management.facade),'local save roundtrips facade stock and placements');
+const malformed=structuredClone(management.facade!) as FacadeState;
+malformed.placements.push({id:glass.id,x:0,f:0},{id:wall.id,x:999,f:0});
+check(readFacade(malformed)?.placements.length===management.facade!.placements.length,'save ignores invalid and surplus placements');
+game.building.cells=game.building.cells.filter(cell=>cell.x!==2||cell.f!==1);
+prune(management,game.building);
+check(facadeAvailable(management.facade,glass)===1&&facadeOnBuilding(game.building,management.facade).every(p=>p.id!==glass.id),'demolishing a support returns the whole module to stock');
+
+const now=Date.UTC(2026,11,10),world=createWorld(now);
+for(const [i,id] of ['facade-owner','facade-visitor'].entries()){
+ check(command(world,id,{action:'join',district:0,slot:i,name:id,color:'#b57c78',emblem:'☀'},now).ok,'facade network fixture joins');
+}
+const [owner,guest]=world.members;
+addStructure(owner.game.building,0,0);
+check(command(world,owner.id,{action:'buyFacade',id:wall.id,expectedCost:wall.price},now).ok,'online owner buys with Local');
+check(command(world,owner.id,{action:'placeFacade',id:wall.id,x:0,f:0},now).ok,'online owner places material');
+const outside=projection(world,guest.id,now).competition?.towers.find(tower=>tower.id===owner.id);
+check(outside?.facade?.[0]?.id===wall.id&&!('owned' in (outside.facade[0]??{})),'visitor sees only installed facade placements');
+check(!command(world,guest.id,{action:'removeFacade',id:wall.id,owner:owner.id,fromX:0,fromF:0},now).ok,'a visitor cannot detach another owner’s module');
+const global=owner.economy.global;
+owner.game.local=0;
+check(!command(world,owner.id,{action:'buyFacade',id:canopy.id,expectedCost:canopy.price},now).ok&&owner.economy.global===global,'insufficient Local does not spend Global');
+check(command(world,owner.id,{action:'demolish',kind:'structure',x:0,f:0},now).ok&&owner.management.facade?.placements.length===0,
+ 'online demolition clears unsupported facade placements');
