@@ -18,3 +18,15 @@ ok(cheap.economy.report!.participation!.food.priceWeight/cheap.economy.report!.p
 const equalA=layout(['drink']),equalB=layout(['drink']),smallHome=layout(['home1']);let salesA=0,salesB=0;for(let i=1;i<=20;i++){settleDistrict([smallHome,equalA,equalB],now+i*DAY);salesA+=equalA.economy.report!.participation!.food.sold;salesB+=equalB.economy.report!.participation!.food.sold;}ok(salesA>0&&salesB>0&&Math.abs(salesA-salesB)<=Math.max(4,(salesA+salesB)*.15),`similar outlets both receive demand (${salesA} vs ${salesB})`);
 const w=createWorld(now);for(let i=0;i<5;i++)ok(command(w,'user'+i,{action:'join',district:i,slot:0,name:'Tower '+i,color:'#b57c78',emblem:'☀'},now).ok,'world join '+i);ok(command(w,'rival',{action:'join',district:0,slot:1,name:'Rival tower',color:'#b57c78',emblem:'☀'},now).ok,'local rival joins');Object.assign(w.members[0],home);Object.assign(w.members.find(p=>p.id==='rival')!,cheap);const at=now+13*DAY;const res=settleDistrict([home,cheap],at);w.districts[0].market=res.market;w.districts[0].nextAt=at+DAY;const view=projection(w,'user0',at);ok(view.districtMarket?.sellers.length===2&&view.districtMarket.complete,'district market matches last settlement');ok(view.districtMarket!.sellers.every(x=>!('economy' in x)&&!('game' in x)&&!('revenue' in x.groups.food)&&!('expense' in x.groups.food)),'rivals never receive private balances or profit');ok(projection(w,'user1',at).districtMarket===null&&projection(w,'unknown',at).districtMarket===null,'cross district isolation');delete cheap.economy.report!.participation;ok(publicDistrictMarket(w,'user0')?.complete===false,'legacy partial report not invented');settleDistrict([home,cheap],at);w.districts[0].market=home.economy.report!.market;w.members.find(p=>p.id==='rival')!.status='dormant';ok(publicDistrictMarket(w,'user0')?.complete===false&&publicDistrictMarket(w,'user0')?.sellers.length===1,'departed seller excluded, historical denominator retained');ok(publicDistrictMarket(w,'rival')===null,'dormant viewer cannot access market');
 toggle(expensive.management,expRoom);settleDistrict([home,cheap,expensive],at+DAY);ok(expensive.economy.report!.participation!.food.outlets===0&&expensive.economy.report!.participation!.food.sold===0,'closed outlet excluded');
+
+const sourceReport=home.economy.report!;
+const mallReport=cheap.economy.report!;
+w.districts[0].lastSettledAt=sourceReport.at;
+w.districts[0].market=sourceReport.market;
+w.members.find(p=>p.id==='rival')!.status='active';
+const foreign=projection(w,'user1',sourceReport.at,undefined,0).visitDistrict?.marketAnalysis;
+ok(foreign?.market.food?.sold===sourceReport.market.food.sold&&foreign?.sellers.length===0&&foreign.ownTrade===undefined,
+ 'Visited districts expose aggregate demand without seller detail');
+ok(foreign?.trade?.food?.hourly===undefined,'Batch and older reports have no invented shopping hours');
+const buyers=mallReport.participation!.food.classSales.reduce((n,x)=>n+x,0);
+ok(foreign?.trade?.food?.buyers.reduce((n,x)=>n+x,0)===buyers&&buyers>0,'Public aggregate retains actual buyer segments');

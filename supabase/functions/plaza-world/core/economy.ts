@@ -36,7 +36,8 @@ export interface RoomDay {occupants:number;classes:Classes;staff:number;jobs:num
 export interface MarketParticipation {outlets:number;capacity:number;sold:number;priceWeight:number;classSales:Classes}
 export type MarketParticipationMap=Record<Group,MarketParticipation>;
 export const emptyParticipation=():MarketParticipationMap=>Object.fromEntries(GROUPS.map(k=>[k,{outlets:0,capacity:0,sold:0,priceWeight:0,classSales:[0,0,0]}])) as MarketParticipationMap;
-export interface Report {residentProfiles?:Partial<Record<ResidentProfile,number>>;supply?:SupplyReport;taxRate?:number;participation?:MarketParticipationMap;day:number;at:number;population:number;classes:Classes;jobs:number;employed:number;housingCapacity:number;satisfaction:number;income:number;expenses:number;utility:number;utilityCosts?:Record<Utility,number>;relaxation:number;haulExpense?:number;tax:number;net:number;market:Record<Group,MarketLine>;rooms:Record<string,RoomDay>;rate:number;districtConsumption?:{classes:Classes;spent:Classes;remaining:Classes;primaryFulfillment:Classes;primaryRequested?:Classes}}
+export type HourlySales=Partial<Record<Group,number[]>>;
+export interface Report {salesByHour?:HourlySales;residentProfiles?:Partial<Record<ResidentProfile,number>>;supply?:SupplyReport;taxRate?:number;participation?:MarketParticipationMap;day:number;at:number;population:number;classes:Classes;jobs:number;employed:number;housingCapacity:number;satisfaction:number;income:number;expenses:number;utility:number;utilityCosts?:Record<Utility,number>;relaxation:number;haulExpense?:number;tax:number;net:number;market:Record<Group,MarketLine>;rooms:Record<string,RoomDay>;rate:number;districtConsumption?:{classes:Classes;spent:Classes;remaining:Classes;primaryFulfillment:Classes;primaryRequested?:Classes}}
 export type RoomLedger={day:number;revenue:number;expense:number;sold:number;occupants:number};
 export interface Economy {housingRents?:Record<string,number>;people?:People;liveDay?:LiveDay;dayLengthMs?:number;inventory?:Inventory;roomHistory?:Record<string,RoomLedger[]>;version:1;global:number;day:number;nextAt:number;lastAt:number;negativeSince:number|null;bankrupt:boolean;residents:Record<string,Classes>;prices:Record<string,number>;activity:Record<string,number>;report:Report|null;history:DayLedger[];totalTax:number;taxGlobal?:number;rate:number;skippedMs:number}
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n));
@@ -661,8 +662,14 @@ function advanceLiveSalesThrough(p:DistrictMember,now:number,allow:boolean,deliv
   return {local:due-external,external:externalOpen?external:0};
  };
  const stockLeft=()=>managed&&quota?(room?starterLeft(p.management,room)+reserveLeft(p.management,storage,room):0):quota?Math.max(0,quota.direct-s.sold)+Math.min(Math.max(0,quota.reserved-quota.used),available(quota.commodity)):Infinity;
- const book=(due:number,external=false)=>{let count=Math.min(due,stockLeft());if(quota&&managed&&room){const refill=sellFromStock(p.management,storage,room,count).refill;quota.used+=refill;day.supply!.issued+=refill;}
+ const book=(due:number,external=false,second?:number)=>{let count=Math.min(due,stockLeft());if(quota&&managed&&room){const refill=sellFromStock(p.management,storage,room,count).refill;quota.used+=refill;day.supply!.issued+=refill;}
  else if(quota){let refill=Math.max(0,count-Math.max(0,quota.direct-s.sold));for(const [wk,v] of Object.entries(e.inventory??{})){if(!keys.has(wk)||!active.get(wk)?.active)continue;const n=Math.min(refill,v[quota.commodity]??0);if(!n)continue;v[quota.commodity]=(v[quota.commodity]??0)-n;refill-=n;quota.used+=n;const w=day.supply!.warehouses[wk];if(w){w.issued+=n;w.stock=structuredClone(v);}day.supply!.issued+=n;if(!refill)break;}}
+ // Only record an hour when the simulation processed that sale at a specific tick.
+ if(count&&!s.office&&second!==undefined){
+  const hour=Math.max(0,Math.min(23,Math.floor(second*24/seconds)));
+  const hours=(day.report.salesByHour??={})[s.group]??=Array<number>(24).fill(0);
+  hours[hour]+=count;
+ }
  if(count&&room)recordBrandSales(p.management.brandLicenses,room,now,count);
  s.sold+=count;if(external)s.externalSold=(s.externalSold??0)+count;const amount=count*(external?s.externalUnit??s.unit:s.unit);p.game.local+=amount;day.credited+=amount;return count;};
  const windows=s.windows??openingWindows(s),hours=hoursIn(windows);
@@ -678,9 +685,9 @@ function advanceLiveSalesThrough(p:DistrictMember,now:number,allow:boolean,deliv
  const travel=visitors&&(room&&!visitorFacility(room.type)?visitors.forShop(room)
   :queue.trips?.length?{begin:()=>undefined,advance:()=> 'leave' as const,cancel:visitors.cancel}:undefined);
  const run=(second:number)=>{
-  const changed=advanceQueue(queue,second,seconds,dueAt,open,eligible,()=>stockLeft()>0,(_,external,customer)=>{
+  const changed=advanceQueue(queue,second,seconds,dueAt,open,eligible,()=>stockLeft()>0,(_,external,customer,second)=>{
    if(customer?.purchase&&(stockLeft()<1||!payResidentPurchase(accounts,customer.purchase,s.unit)))return false;
-   return book(1,external)===1;
+   return book(1,external,second)===1;
   },travel?{queue:travel,price:external=>external?s.externalUnit??s.unit:s.unit}:undefined,
   s.purchases?cls=>s.purchases?.[cls]?.shift():undefined);
   if(queue.refunds){
@@ -699,7 +706,7 @@ function advanceLiveSalesThrough(p:DistrictMember,now:number,allow:boolean,deliv
    const due=Math.max(0,Math.min(s.planned,Math.floor(pace*openFraction(windows,second/seconds*24,hours)+1e-9))-s.attempted);
    if(due){
     const arrivals=arrivalSplit(due);
-    if(operating){book(arrivals.local);book(arrivals.external,true);}
+    if(operating){book(arrivals.local,false,second);book(arrivals.external,true,second);}
    }
    changed=true;
   }
