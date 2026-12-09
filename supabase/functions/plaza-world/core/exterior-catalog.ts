@@ -53,6 +53,7 @@ export const BILLBOARD_DEFAULT='05_berdiri_dua_tiang';
 export const EXTERIOR_SLOTS={
  transit:'Trotoar dekat halte',
  right:'Trotoar sisi kanan',
+ front:'Di depan pintu masuk',
  facadeLeft:'Fasad kiri',
  facadeRight:'Fasad kanan',
 };

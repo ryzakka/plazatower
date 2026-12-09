@@ -1,3 +1,4 @@
+import {showBrandStory} from './brand-story';
 import {BRAND_BUILD_HOURS,BRAND_CONTRACT_DAYS,BRAND_MISSED_BUILD_G,type BrandLicenseView} from './brand-licenses';
 import {ownCurrency,setMoneyText} from './currency-ui';
 import {BRAND_LINES,LICENSED_STORES,type BrandLine} from './specialty-stores';
@@ -40,9 +41,9 @@ export function mountBrandLicenses(
   const facts=shopNode('div',undefined,'brand-contract-facts');
   const help=shopNode('details',undefined,'store-detail-section');
   help.append(shopNode('summary','Cara kerja kemitraan'),
-   shopNode('p',`Satu kontrak per lini di tiap gedung. Selesaikan gerai dalam ${BRAND_BUILD_HOURS} jam nyata. Masa operasi berlangsung ${BRAND_CONTRACT_DAYS} hari nyata.`),
-   shopNode('p','Papan iklan muncul saat Anda menandatangani kontrak. Setelah gerai beroperasi, gerai mendapat prioritas untuk hingga 25% kunjungan dari halte atau terminal aktif, sesuai kapasitas dan daya beli pengunjung.'),
-   shopNode('p','Jaminan dikembalikan saat kontrak berakhir apabila gerai selesai sebelum tenggat bangun.'));
+   shopNode('p',`Satu kontrak per lini di tiap gedung. Tenggat bangun dan kesiapan tercantum dalam penawaran. Masa operasi ${BRAND_CONTRACT_DAYS} hari nyata dimulai saat gerai siap melayani.`),
+   shopNode('p','Papan iklan muncul saat Anda menandatangani kontrak. Setelah gerai beroperasi, gerai mendapat prioritas untuk hingga 25% kunjungan dari halte atau terminal aktif, dibagi antar gerai berlisensi, sesuai kapasitas dan daya beli pengunjung.'),
+   shopNode('p','Jaminan dikembalikan saat kontrak berakhir jika gerai siap sebelum tenggat yang berlaku.'));
   const action=shopButton('',()=>void activate());
   action.dataset.license=store.id;
   detail.body.append(facts,help);detail.actions.append(action);
@@ -52,11 +53,14 @@ export function mountBrandLicenses(
    if(!offer||pending||action.disabled)return;
    if(offer.status==='yours'){detail.close();build(store.id);return;}
    if(!offer.terms)return;
-   pending=true;detail.status.textContent='';render(true);
-   try{
-    const claimed=await submit({action:'claimBrandLicense',id:store.id,expectedTerms:offer.terms});
-    detail.status.textContent=claimed?`Kontrak ${store.brand} berhasil ditandatangani.`:'Kontrak belum berhasil. Periksa penawaran terbaru.';
-   }finally{pending=false;render(true);}
+   const terms=offer.terms;
+   showBrandStory({room:store.id,stage:'signed',text:''},{label:'Tanda tangani',run:async()=>{
+    pending=true;detail.status.textContent='';render(true);
+    try{
+     const claimed=await submit({action:'claimBrandLicense',id:store.id,expectedTerms:terms});
+     detail.status.textContent=claimed?`Kontrak ${store.brand} berhasil ditandatangani.`:'Kontrak belum berhasil. Periksa penawaran terbaru.';
+    }finally{pending=false;render(true);}
+   }},terms);
   }
 
   function update(){
@@ -71,9 +75,12 @@ export function mountBrandLicenses(
      [terms.targetOnly?'Bonus jika target tercapai':'Bonus maksimum',local(terms.bonus)],['Target',`${terms.target} transaksi`],
      ['Potongan jika tenggat bangun terlewat',`G ${terms.missedBuildG??BRAND_MISSED_BUILD_G}`],
     ]){const field=shopNode('dd');setMoneyText(field,value);table.append(shopNode('dt',name),field);}
+    if(terms.schedule)for(const [name,days] of [['Peringatan jika belum mulai',terms.schedule.warning],['Tenggat bangun',terms.schedule.build],['Tambahan waktu kesiapan',terms.schedule.ready]] as const)
+     table.append(shopNode('dt',name),shopNode('dd',`${days} hari virtual`));
+    if(!terms.schedule)table.append(shopNode('dt','Tenggat bangun'),shopNode('dd',`${BRAND_BUILD_HOURS} jam nyata`));
     facts.append(table);
    }
-   if(offer?.endsAt)facts.append(shopNode('p',(partnership&&partnership.openedAt===undefined?'Tenggat bangun ':'Berakhir ')+deadline.format(offer.endsAt)));
+   if(offer?.endsAt)facts.append(shopNode('p',(partnership&&partnership.openedAt===undefined?(partnership.builtAt===undefined?'Tenggat bangun ':'Tenggat siap melayani '):'Berakhir ')+deadline.format(offer.endsAt)));
    if(owns)facts.append(shopNode('p','Papan iklan tampil di luar gedung.'));
    if(partnership)facts.append(shopNode('p',
     partnership.openedAt===undefined?'Prioritas kunjungan dimulai setelah gerai beroperasi dan halte atau terminal aktif.'
@@ -84,6 +91,7 @@ export function mountBrandLicenses(
     progress.max=partnership.terms.target;progress.value=Math.min(partnership.sold,progress.max);
     progress.setAttribute('aria-label',`Target transaksi ${store.brand}`);
     facts.append(progress,shopNode('p',`${partnership.sold} / ${progress.max} transaksi`));
+    facts.append(shopNode('p',`Dari iklan · ${partnership.adDirected??0} diarahkan · ${partnership.adSales??0} transaksi`));
     if(partnership.bonusPaidAt!==undefined)facts.append(shopNode('p','Target tercapai. Bonus sudah diterima.'));
    }
    if(offer?.outcome&&!partnership){
@@ -92,10 +100,11 @@ export function mountBrandLicenses(
     const caption=result.kind==='missedBuild'?'Tenggat bangun terlewat':`Hasil terakhir ${result.sold}/${result.target} transaksi`;
     setMoneyText(outcome,`${caption} · G kembali ${result.refund} · Bonus ${local(result.bonus)}`);
     facts.append(outcome);
+    if(result.adDirected)facts.append(shopNode('p',`Dari iklan · ${result.adDirected} diarahkan · ${result.adSales??0} transaksi`));
    }
    if(offer?.status==='available'&&terms&&latest.enabled&&latest.balance<terms.deposit)facts.append(shopNode('p','Saldo G belum cukup untuk jaminan.'));
    if(offer?.status==='available'&&!terms)facts.append(shopNode('p','Penawaran kemitraan belum tersedia.'));
-   action.textContent=owns?(partnership?.openedAt!==undefined?'Kontrak berjalan':hasOutlet?'Gerai sudah ada atau dibangun':'Pilih untuk dibangun'):'Tanda tangani kontrak';
+   action.textContent=owns?(partnership?.openedAt!==undefined?'Kontrak berjalan':hasOutlet?'Gerai sudah ada atau dibangun':'Pilih untuk dibangun'):'Tinjau dan tanda tangani';
    action.disabled=pending||!latest.enabled||!offer||(owns?hasOutlet||partnership?.openedAt!==undefined:offer.status!=='available'||!terms||latest.balance<terms.deposit);
   }
   updateDetail=update;

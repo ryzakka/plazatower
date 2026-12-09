@@ -1,8 +1,8 @@
 import {addRoom,addStructure} from '../src/building';
-import {brandAds,BRAND_BUILD_HOURS,BRAND_CONTRACT_DAYS,BRAND_DEPOSIT_G} from '../src/brand-licenses';
+import {brandAds,BRAND_VIRTUAL_DEFAULTS,BRAND_CONTRACT_DAYS,BRAND_DEPOSIT_G} from '../src/brand-licenses';
 import {roomType} from '../src/catalog';
 import {type Target} from '../src/construction';
-import {advanceLiveSales,DAY,prepareLiveDistrict,settleDistrict} from '../src/economy';
+import {advanceLiveSales,closeLiveDistrict,DAY,prepareLiveDistrict,settleDistrict} from '../src/economy';
 import {roomKey,simulate} from '../src/management';
 import {LICENSED_STORES,NATIONAL_RESTAURANTS} from '../src/specialty-stores';
 import {advanceWorld,command,constructionQuote,createWorld,isUnitResearch,projection,researchQuote,researchRequirement,unlocked,type Member} from '../src/world';
@@ -59,7 +59,7 @@ check(!claim(b,acer).ok,'insufficient Global rejects signing');
 b.economy.global=12;
 check(claim(c,lenovo).ok,'same brand is available in a different district');
 check(!claim(a,lenovo).ok,'repeating claim cannot extend an active contract');
-const buildBy=now+BRAND_BUILD_HOURS*3_600_000;
+const buildBy=now+BRAND_VIRTUAL_DEFAULTS.build*DAY;
 const ownOffer=status(a,lenovo)!;
 check(ownOffer.status==='yours'&&ownOffer.endsAt===buildBy&&ownOffer.partnership?.terms.target===terms.target&&!('owner' in ownOffer),'projection exposes deadline and terms only to the right player');
 check(constructionQuote(world,a,{kind:'room',type:lenovo,x:12,f:0},1,now).support===terms.support&&terms.support>0,'construction quote deducts the brand material support');
@@ -72,6 +72,12 @@ const outlet=a.game.building.rooms.find(room=>room.type===lenovo)!;
 const outletKey=roomKey(outlet);
 check(outlet&&simulate(a.game.building,a.management,undefined,finish).rooms.get(outletKey)?.active,'finished outlet activates the partnership');
 check(status(a,lenovo,finish)?.endsAt===expiry,'seven days begin at the actual construction completion');
+const warnAt=now+BRAND_VIRTUAL_DEFAULTS.warning*DAY;
+reach(warnAt);
+reach(warnAt+1000);
+check(world.notices?.[a.id]?.filter(n=>n.brandStory?.stage==='warning'&&n.brandStory.room===gucci).length===1,
+ 'one RPG warning for an idle contract before the virtual deadline');
+
 check(brandAds(a.management.brandLicenses,finish).includes(lenovo),'billboard stays up when the outlet opens');
 check(brandAds(a.management.brandLicenses,buildBy).join(',')===lenovo,'a missed deadline removes only its own advertisement');
 check(!brandAds(a.management.brandLicenses,expiry).length,'all signs disappear when their licenses end');
@@ -99,6 +105,7 @@ const noAds=structuredClone(withAds);
 delete noAds.management.brandLicenses![lenovo]!.partnership;
 check(simulate(noAds.game.building,noAds.management,undefined,finish).rooms.get(outletKey)?.active,'legacy period still permits operation');
 check(brandAds(noAds.management.brandLicenses,finish).includes(lenovo),'an unexpired legacy license still gets signage');
+const transitLive=structuredClone(withAds);
 settleDistrict([withAds],finish+DAY,undefined,false,false);
 settleDistrict([noAds],finish+DAY,undefined,false,false);
 const preferred=withAds.economy.report!.rooms[outletKey];
@@ -106,6 +113,29 @@ const baseline=noAds.economy.report!.rooms[outletKey];
 check((preferred.externalSales??0)>(baseline.externalSales??0),'billboard redirects a share of real transit arrivals to the branded outlet');
 check(withAds.economy.report!.market.shopping.sold===noAds.economy.report!.market.shopping.sold,'advertisement does not add more district shoppers');
 check(withAds.management.brandLicenses?.[lenovo]?.partnership?.sold===preferred.sold,'daily settlement also counts completed sales');
+const advert=withAds.management.brandLicenses?.[lenovo]?.partnership;
+check((advert?.adDirected??0)>0&&advert?.adSales===preferred.adSales&&advert?.adSales===advert?.adDirected,
+ 'daily settlement records ad redirection and paid conversions separately');
+prepareLiveDistrict([transitLive],finish,finish+DAY,undefined,false,false);
+advanceLiveSales(transitLive,finish+DAY);
+const liveAd=transitLive.management.brandLicenses?.[lenovo]?.partnership;
+check(liveAd?.adDirected===advert?.adDirected&&liveAd?.adSales===advert?.adSales,
+ 'live simulation credits the same ad conversions as daily settlement');
+
+const event=structuredClone(a);
+event.buildingPermit='mall';
+event.management.effects={items:{},campaigns:{sale:{fromDay:event.economy.day}}};
+const eventBatch=structuredClone(event);
+settleDistrict([eventBatch],finish+DAY,undefined,false,false);
+prepareLiveDistrict([event],finish,finish+DAY,undefined,false,false);
+advanceLiveSales(event,finish+DAY);
+closeLiveDistrict([event],finish+DAY);
+const batchVisits=eventBatch.economy.report!.rooms[outletKey].externalSales;
+check((batchVisits??0)>0&&event.economy.report!.rooms[outletKey].externalSales===batchVisits,
+ 'event customers can shop without active transit in daily and live simulation');
+check(!event.management.brandLicenses?.[lenovo]?.partnership?.adDirected,
+ 'event attendees without transit do not count as ad referrals');
+
 
 check(command(world,'gamma',{action:'resign'},finish+1000).ok,'building can resign');
 const replacement=join('gamma',1,0,finish+2000);
@@ -144,3 +174,19 @@ for(const restaurant of NATIONAL_RESTAURANTS){
  check(quote?.cost===0&&quote.blueprint?.field==='culinary'&&quote.blueprint.ordinary===(type.width===2?5:10)&&quote.blueprint.legendary===1,'culinary and legendary recipe '+type.id);
  if(type.width===4)check(researchRequirement(type).room===restaurant.prerequisite&&!researchQuote({research:{technology:2}},'room:'+type.id,world.districts[0]),'large restaurant requires smaller restaurant of its own country '+type.id);
 }
+
+
+const readiness=join('delta',2,0,now);
+readiness.game.building.land=18;
+readiness.economy.global=12;
+for(let x=0;x<18;x++)addStructure(readiness.game.building,x,0);
+check(addRoom(readiness.game.building,'entry',0,0).ok&&claim(readiness,lenovo).ok&&build(readiness,lenovo,10).ok,'build fixture with no electricity');
+const built=readiness.game.jobs[0].ends;
+reach(built);
+const waiting=readiness.management.brandLicenses?.[lenovo]?.partnership;
+check(waiting?.builtAt===built&&waiting.openedAt===undefined&&waiting.readyBy===buildBy+BRAND_VIRTUAL_DEFAULTS.ready*DAY,
+ 'construction completion holds the license through the separate readiness deadline');
+check(world.notices?.[readiness.id]?.some(n=>n.brandStory?.stage==='ready'),'unfinished utility setup gets a story notice');
+check(addRoom(readiness.game.building,'power',2,0).ok,'power installed');
+reach(built+1000);
+check(waiting?.openedAt===built+1000,'operating term begins once the existing outlet can serve');

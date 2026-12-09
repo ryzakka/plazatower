@@ -1,3 +1,4 @@
+import {showBrandStory} from './brand-story';
 import {canLinkWaitingRoom,linkedWaitingRoom,waitingRoomChoices,waitingSeats} from './waiting-rooms';
 import {mountUnitInspector,unitButton,unitCue,type UnitAction,type UnitCue,type UnitMetric,type UnitSummary,type UnitRoster,type UnitPerson,type UnitSection} from './unit-inspector-ui';
 import './tower-navigation.css';
@@ -7,7 +8,7 @@ import {focusMallPolicy,renderMallPolicies} from './mall-policy-ui';
 import {mallOpening,mallPolicyAt,mallUnitPolicy} from './mall-policy';
 import {BUILDING_PERMITS,permitAllows,permitForUnit} from './building-permits';
 import {mountBuildingEffectShop} from './building-effect-ui';
-import {serviceGroup} from './building-effect-shop';
+import {serviceGroup,streetPromotion} from './building-effect-shop';
 import {mountUnitDiagnosis,mountUnitMarkers,UNIT_ISSUES,type IssueKind,type UnitIssue} from './unit-diagnosis';
 import {buildingEffectCommand,effectTargets,effectVisitEstimate} from './building-effect-orders';
 import {mountPackMarket} from './pack-market-ui';
@@ -43,7 +44,7 @@ import {focusHousingRent,renderHousingPolicy,renderHousingRents} from './housing
 import {housingPolicyAt} from './housing-policy';
 import {mountManagerCatalog} from './manager-catalog-ui';
 import {mountBrandLicenses} from './brand-license-ui';
-import {brandAds,brandBuildProblem,brandMaterialSupport} from './brand-licenses';
+import {brandAds,brandBuildProblem,brandMaterialSupport,hasBrandLicense} from './brand-licenses';
 import {licensedStore,nationalRestaurant,type BrandLine} from './specialty-stores';
 import {initBuildResize} from './build-panel';
 import './resources.css';
@@ -61,7 +62,7 @@ import {atmosphere,applyAtmosphere,colorMix,hex} from './atmosphere';
 import {sampleEntryJourney} from './entry-motion';
 import {TowerFrontage,streetFleet} from './tower-transit';
 import {preloadExterior} from './exterior-signs';
-import {exteriorLayout} from './exterior-layout';
+import {exteriorLayout,type SignRole} from './exterior-layout';
 import {EXTERIOR_SLOTS,billboardModel,fitsExteriorSlot,type ExteriorSlot} from './exterior-catalog';
 import {mountExteriorEditor} from './exterior-editor';
 import {facadeCommand,facadeOnBuilding} from './facade-modules';
@@ -393,6 +394,52 @@ const exteriorEditor=mountExteriorEditor($('exteriorPane'),$<HTMLDialogElement>(
  return false;
 });
 const displayExterior=()=>visitor?visitor.exterior:economy.bankrupt?undefined:exteriorEditor.preview()??management.exterior;
+const displayPromotion=()=>visitor?visitor.streetPromotion:economy.bankrupt?undefined:streetPromotion(management.effects,economy.day);
+function openLicensePage(id:string){
+ const store=licensedStore(id);
+ if(!store)return;
+ selectedLicenseLine=store.line;
+ shopHub.open('licenses');
+ const tile=document.querySelector<HTMLElement>(`[data-brand-store="${CSS.escape(id)}"] button`);
+ tile?.scrollIntoView({block:'nearest'});
+ tile?.focus({preventScroll:true});
+ tile?.click();
+}
+function readStreetSign(role:SignRole){
+ const dialog=document.createElement('dialog');
+ dialog.className='manage-dialog brand-sign-dialog';
+ const labels={brand:'Layar jenama',access:'Akses gedung',promotion:'Promosi di gedung',directory:'Direktori gerai'};
+ dialog.setAttribute('aria-label',labels[role]);
+ const header=el('header',undefined,'dialog-head');
+ const close=action('×',()=>dialog.close());close.setAttribute('aria-label','Tutup papan');
+ header.append(el('h2',labels[role]),close);
+ dialog.append(header);
+ const list=el('div',undefined,'brand-sign-list');
+ const rooms=displayBuilding().rooms;
+ const locate=(room:Room)=>{
+  dialog.close();
+  world?.jumpRoom(room);
+  if(visitor)showVisitorRoom(room);
+  else showRoom(room);
+ };
+ if(role==='access'){
+  list.append(el('p','Pintu masuk, halte, dan terminal menghubungkan pengunjung dengan gerai yang siap melayani.'));
+  for(const room of rooms.filter(r=>transitWingRoom(r)||r.f===0&&roomType(r.type)?.kind==='entry'))
+   list.append(action(roomType(room.type)!.name,()=>locate(room)));
+ }
+ if(role==='promotion')list.append(el('p',displayPromotion()??'Promosi gedung belum dijadwalkan.'));
+ for(const id of displayBrandAds()){
+  const store=licensedStore(id);if(!store)continue;
+  const room=rooms.find(r=>r.type===id);
+  const publicRoom=visitor&&room?visitRoom(visitor,room):undefined;
+  const open=room&&(visitor?publicRoom?.active:snapshot.rooms.get(roomKey(room))?.active);
+  const label=room?`${store.brand} · ${floorName(room.f)} · ${open?'Siap melayani':'Sedang tutup'}`:`${store.brand} · Segera buka`;
+  if(room)list.append(action(label,()=>locate(room)));
+  else list.append(el('p',label));
+ }
+ dialog.append(list);
+ $('app').append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
+}
 function openExteriorTab(tab:typeof exteriorTab){
  facadeEditor.end();exteriorEditor.end();exteriorTab=tab;
  $('facadeTab').setAttribute('aria-pressed',String(tab==='facade'));
@@ -1095,7 +1142,7 @@ class Tower extends Phaser.Scene {
   c.centerOn(x,-CELL/2+rise);
   this.clampCamera();
  }
- private billboards(){return exteriorLayout(displayBuilding(),CELL,!visitor,displayBrandAds(),displayExterior());}
+ private billboards(){return exteriorLayout(displayBuilding(),CELL,!visitor,displayBrandAds(),displayExterior(),displayPromotion());}
  previewFacade(){this.modularFacade?.preview(editingFacade()?facadeEditor.preview():undefined);}
  facadeFloor(){
   const camera=this.cameras.main;
@@ -1113,19 +1160,19 @@ class Tower extends Phaser.Scene {
  }
  private billboardHit(p:ScreenPoint){
   const signs=this.billboards(),point=this.cameras.main.getWorldPoint(p.x,p.y);
-  return !!signs&&point.x>=signs.left&&point.x<=signs.right&&point.y>=signs.top&&point.y<=signs.bottom;
+  return signs?.signs.find(sign=>point.x>=sign.x&&point.x<=sign.x+sign.width&&point.y>=sign.y&&point.y<=sign.y+sign.height);
  }
  private billboardZoneAt(p:ScreenPoint){
   const {x,y}=this.cameras.main.getWorldPoint(p.x,p.y);
   const pad=CELL*.4;
-  return this.billboardZones().find(({layout})=>x>=layout.left-pad&&x<=layout.right+pad
-   &&y>=layout.top-pad&&y<=layout.bottom+pad)?.slot;
+  return this.billboardZones().find(({layout:{main}})=>x>=main.x-pad&&x<=main.x+main.width+pad
+   &&y>=main.y-pad&&y<=main.y+main.height+pad)?.slot;
  }
  private previewBillboardZones(p:ScreenPoint){
   this.clearPreview();
   const over=this.billboardZoneAt(p);
-  for(const {slot,layout} of this.billboardZones()){
-   this.brackets(this.highlight,layout.left,layout.top,layout.right-layout.left,layout.bottom-layout.top,
+  for(const {slot,layout:{main}} of this.billboardZones()){
+   this.brackets(this.highlight,main.x,main.y,main.width,main.height,
     over===slot?0x60e2b1:0xffdd8d,true);
   }
  }
@@ -1200,7 +1247,7 @@ class Tower extends Phaser.Scene {
    if(slot)exteriorEditor.selectSlot(slot);
   }
   return;
- }if(visitor){const {x,f,wingX,slot}=this.location(p);const building=displayBuilding();choices=x<0&&slot===undefined?[]:candidates(x<0?wingX:x,f,building);visitorFocus=choices[0];renderContext();this.draw();return;}if(onlineMode()&&onlineView()?.me?.status!=='active'){message('Gedung online belum aktif.',true);return;}tick();const {x,f,wingX,slot}=this.location(p);if(mode!=='remove'&&expansionCell({x,f})){this.tapExpansion(x,at);return;}if(this.lastLandTap){this.lastLandTap=undefined;this.drawLandGrid();}if(!floorVisible(f))return;
+ }const board=this.billboardHit(p);if(mode==='view'&&board){readStreetSign(board.role);return;}if(visitor){const {x,f,wingX,slot}=this.location(p);const building=displayBuilding();choices=x<0&&slot===undefined?[]:candidates(x<0?wingX:x,f,building);visitorFocus=choices[0];renderContext();this.draw();return;}if(onlineMode()&&onlineView()?.me?.status!=='active'){message('Gedung online belum aktif.',true);return;}tick();const {x,f,wingX,slot}=this.location(p);if(mode!=='remove'&&expansionCell({x,f})){this.tapExpansion(x,at);return;}if(this.lastLandTap){this.lastLandTap=undefined;this.drawLandGrid();}if(!floorVisible(f))return;
  if(mode==='remove'){chooseDemolition(slot===undefined?x:wingX,f);return;}
  if(slot!==undefined){const existing=roomAt(b,wingX,f);if(existing){chooseAt(wingX,f);return;}const plot=TRANSIT_PLOTS.find(p=>p.x===slot);if(plot)showTransitUnlock(plot.type);return;}
 if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;focusStructure=undefined;choices=[];renderContext();this.draw();return;}message('Pilih blok di dalam lahan.',true);return;}if(mode==='view'){chooseAt(x,f);return;}if(mode==='room'&&transitPlot(selected)){showTransitUnlock(selected);return;}if(blocked||economy.bankrupt){message(economy.bankrupt?'Gedung bangkrut. Buka Pengaturan → Mode uji untuk memulai kembali.':saveWarning,true);return;}const t=target(x,f),workers=workersFor(t),q=quote(t,workers),check=placementCheck(t,workers);if(!check.ok){message(check.reason,true);return;}showOrder(t,workers,q);}
@@ -1212,7 +1259,7 @@ if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;focusStructure=undefine
   const adLabel=ads.length?'Papan iklan: '+ads.map(id=>licensedStore(id)?.brand).join(', '):'';
   if($('brandAdInfo').textContent!==adLabel)$('brandAdInfo').textContent=adLabel;
   this.drawModularFacade();
-  this.frontage.draw(b,active,!visitor,streetVisible(),!!report&&(report.population>0||Object.values(report.rooms).some(r=>r.staff>0)),ads,displayExterior());
+  this.frontage.draw(b,active,!visitor,streetVisible(),!!report&&(report.population>0||Object.values(report.rooms).some(r=>r.staff>0)),ads,displayExterior(),displayPromotion());
   if(!visitor)for(const plot of TRANSIT_PLOTS){
    if(roomAt(b,plot.x,plot.f)||game.jobs.some(j=>j.target.x===plot.x&&j.target.f===plot.f))continue;
    const inset=streetFacilityInset(plot);
@@ -1254,6 +1301,16 @@ if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;focusStructure=undefine
   }
   for(const r of visibleRooms.filter(room=>room.type===TICKET_OFFICE)){
    const label=this.add.text((r.x+1)*CELL,yFor(r.f)+20,'LOKET TIKET STASIUN',{fontFamily:'monospace',fontStyle:'bold',fontSize:'13px',backgroundColor:'#25384e',color:'#fff3cf',padding:{x:7,y:3}}).setOrigin(.5);
+   this.overlay.add(label);
+  }
+  for(const room of visibleRooms){
+   if(!licensedStore(room.type))continue;
+   const expired=visitor?visitRoom(visitor,room)?.licenseExpired:!hasBrandLicense(management.brandLicenses,room.type,Date.now());
+   if(!expired)continue;
+   const width=roomType(room.type)!.width;
+   const label=this.add.text((room.x+width/2)*CELL,yFor(room.f)+24,'LISENSI HABIS',{
+    fontFamily:'system-ui',fontSize:'20px',fontStyle:'bold',color:'#fff4d5',backgroundColor:'#7c3e3b',padding:{x:9,y:4},
+   }).setOrigin(.5,0);
    this.overlay.add(label);
   }
   this.drawUnitMarkers(visibleRooms);
@@ -2096,7 +2153,8 @@ function queueCue(queue:QueueStats){
 }
 function publicUnitStatus(room:VisitedUnit):UnitStatus{
  const issues:UnitCue[]=[];
- if(!room.active)issues.push({icon:'access',label:'Nonaktif',tone:'warn'});
+ if(room.licenseExpired)issues.push({icon:'brand',label:'Lisensi Habis',tone:'warn'});
+ else if(!room.active)issues.push({icon:'access',label:'Nonaktif',tone:'warn'});
  else if(roomType(room.type)?.kind==='business'&&visitor?.publicHours){
   const clock=visitor.publicHours,hour=publicHourAt(clock,Date.now());
   if(hour!==undefined){
@@ -2122,6 +2180,8 @@ function ownUnitStatus(room:Room):UnitStatus{
   issues.push(cue);
  };
  if(economy.bankrupt)add({icon:'money',label:'Gedung bangkrut',tone:'bad'});
+ else if(licensedStore(room.type)&&!hasBrandLicense(management.brandLicenses,room.type,Date.now()))
+  add({icon:'brand',label:'Lisensi Habis',tone:'warn'},unitAction('brand','Lihat kontrak',()=>{close();openLicensePage(room.type);}));
  else if(state?.repairing)add({icon:'technician',label:'Sedang diperbaiki',tone:'warn'},unitAction('technician','Lihat perbaikan',()=>openMaintenance(room)));
  else if(state?.condition===0)add({...UNIT_ISSUES.repair,tone:'bad',detail:'Kondisi 0%. Unit menunggu perbaikan.'},unitAction('technician','Perbaikan',()=>openMaintenance(room)));
  else if(shortage?.length||state?.reason==='Butuh listrik untuk pompa'){
@@ -3192,7 +3252,17 @@ initPolish(showAchievements,()=>world?.home(),()=>onlineMode());
 initExperience();
 
 initInterface({
- view:onlineView,markRead:ids=>remote({action:'readNotices',ids}),
+ view:onlineView,brandStory:event=>{
+  const partnership=onlineView()?.me?.management.brandLicenses?.[event.room]?.partnership;
+  const canBuild=event.stage==='warning'&&partnership&&Date.now()<partnership.buildBy
+   &&!partnership.openedAt&&!brandedOutlets().includes(event.room);
+  showBrandStory(event,canBuild?{label:'Bangun gerai',run:()=>{
+   $('noticeClose').click();
+   if(visitor)leaveVisitor();
+   if(viewScale()!=='tower')changeScale('tower');
+   setPanel(true);selectBuildRoom(event.room);
+  }}:{label:'Lihat kontrak',run:()=>{$('noticeClose').click();openLicensePage(event.room);}});
+ },markRead:ids=>remote({action:'readNotices',ids}),
  warnings:()=>{
   const list:{message:string;open?:()=>void}[]=[];
   if(economy.bankrupt)list.push({message:'Gedung bangkrut. Operasi dihentikan.'});

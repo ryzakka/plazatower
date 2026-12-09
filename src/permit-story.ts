@@ -7,7 +7,7 @@ import type {PermitArchive,Projection} from './world';
 import './permit-story.css';
 
 type Line={speaker:'official'|'player';text:string};
-type Scene={official:string;role:string;portrait:PlayerIdentity['avatarId'];welcome:boolean;lines:Line[]};
+type Scene={official:string;role:string;portrait:PlayerIdentity['avatarId'];welcome:boolean;location?:string;finishLabel?:string;lines:Line[]};
 type Assessment={official:string;role:string;animate:boolean};
 const countDuration=420;
 const official=(text:string):Line=>({speaker:'official',text});
@@ -71,7 +71,7 @@ export function renderPermitLine(scene:Scene,index:number,district:string,advanc
   portrait.decoding='async';
   cast.append(portrait);
  }
- cast.append(el('small',`Kantor Distrik ${district}`,'permit-location'));
+ cast.append(el('small',scene.location??`Kantor Distrik ${district}`,'permit-location'));
  const dialog=el('div','','permit-speech');
  dialog.id=scene.welcome?'permit-welcome-speech':'permit-takeover-speech';
  const speaker=el('div','','permit-speaker');
@@ -89,10 +89,10 @@ export function renderPermitLine(scene:Scene,index:number,district:string,advanc
  const nav=el('div','','permit-controls');
  const back=permitButton('Sebelumnya',move(previous,'.permit-previous:enabled'),'permit-previous');
  back.disabled=index===0;
- const next=permitButton(index===scene.lines.length-1?(scene.welcome?'Pilih izin':'Tinjau penilaian'):'Lanjut bicara',move(advance,'.permit-stage .permit-primary'),'permit-primary');
+ const next=permitButton(index===scene.lines.length-1?(scene.finishLabel??(scene.welcome?'Pilih izin':'Tinjau penilaian')):'Lanjut bicara',move(advance,'.permit-stage .permit-primary'),'permit-primary');
  back.setAttribute('aria-describedby',dialog.id);
  next.setAttribute('aria-describedby',dialog.id);
- nav.append(back,next,permitButton(scene.welcome?'Lewati ke pilihan':'Lewati ke penilaian',move(skip,'.permit-choice, .permit-assessment-heading'),'permit-skip'));
+ nav.append(back,next,permitButton(scene.finishLabel?'Lewati dialog':scene.welcome?'Lewati ke pilihan':'Lewati ke penilaian',move(skip,'.permit-choice, .permit-assessment-heading'),'permit-skip'));
  stage.append(cast,dialog,nav);
  return stage;
 }

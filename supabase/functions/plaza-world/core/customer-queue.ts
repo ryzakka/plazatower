@@ -5,7 +5,7 @@ import type {VisitorQueue,VisitorTrip} from './visitor-needs.ts';
 import type {QueueSeating,WaitingSeat} from './waiting-rooms.ts';
 import type {ResidentPurchase} from './resident-finances.ts';
 export type CustomerClass=0|1|2;
-export type Customer={since:number;cls:CustomerClass;retry:boolean;external?:true;arrival?:number;visit?:string;purchase?:ResidentPurchase;seat?:WaitingSeat};
+export type Customer={since:number;cls:CustomerClass;retry:boolean;external?:true;advertised?:true;arrival?:number;visit?:string;purchase?:ResidentPurchase;seat?:WaitingSeat};
 type Serving=Customer&{done:number};
 export type QueueStats={arrived:number;served:number;waiting:number;serving:number;left:number;redirected:number;incoming:number;slots:number;inside:number;queueLimit:number;progress:number;overflow:number;peakOverflow:number;overflowSeconds:number;waitTotal:number;started:number;slow:boolean;staffShort:boolean;duration:number;seated?:number;waitingRoom?:{room:string;capacity:number;available:number}};
 export type CustomerQueue={cursor:number;seconds:number;slots:number;inside:number;corridor:number;patience:number;staffShort:boolean;remaining:[number,number,number];classesSold:[number,number,number];redirectable:[number,number,number];wait:Customer[];service:Serving[];arrived:number;served:number;left:number;redirected:number;incoming:number;peakOverflow:number;overflowSeconds:number;waitTotal:number;started:number;trips?:{customer:Customer;trip:VisitorTrip}[];refunds?:ResidentPurchase[];residentRedirects?:ResidentPurchase[];waitingRoom?:QueueStats['waitingRoom']};
@@ -43,7 +43,7 @@ function add(q:CustomerQueue,c:Customer,eligible:boolean,visitors?:VisitorQueue,
  }
  join(q,c,eligible,area);
 }
-export function advanceQueue(q:CustomerQueue,through:number,daySeconds:number,dueAt:(second:number)=>number|{local:number;external:number},isOpen:(second:number)=>boolean,eligible:boolean,hasStock:()=>boolean,complete:(cls:CustomerClass,external:true|undefined,customer:Customer,second:number)=>boolean,visitor?:{queue:VisitorQueue;price:(external?:true)=>number},claim?:(cls:CustomerClass)=>ResidentPurchase|undefined,seating?:{area?:QueueSeating;release:(seat:WaitingSeat)=>void}){
+export function advanceQueue(q:CustomerQueue,through:number,daySeconds:number,dueAt:(second:number)=>number|{local:number;external:number;advertised?:number},isOpen:(second:number)=>boolean,eligible:boolean,hasStock:()=>boolean,complete:(cls:CustomerClass,external:true|undefined,customer:Customer,second:number)=>boolean,visitor?:{queue:VisitorQueue;price:(external?:true)=>number},claim?:(cls:CustomerClass)=>ResidentPurchase|undefined,seating?:{area?:QueueSeating;release:(seat:WaitingSeat)=>void}){
  const end=Math.min(daySeconds,Math.max(-1,Math.floor(through)));let changed=false;
  const area=seating?.area;
  const stand=(c:Customer)=>{
@@ -91,7 +91,7 @@ export function advanceQueue(q:CustomerQueue,through:number,daySeconds:number,du
    else add(q,{since:s,cls,retry:false,...(purchase?{purchase}:undefined)},open&&hasStock(),visitor?.queue,visitor?.price(),area);
    changed=true;
   }
-  for(let i=0;i<external;i++){add(q,{since:s,cls:0,retry:false,external:true},open&&hasStock(),visitor?.queue,visitor?.price(true),area);changed=true;}
+  for(let i=0;i<external;i++){add(q,{since:s,cls:0,retry:false,external:true,...(typeof due!=='number'&&i<(due.advertised??0)?{advertised:true as const}:undefined)},open&&hasStock(),visitor?.queue,visitor?.price(true),area);changed=true;}
   while(open&&q.service.length<q.slots&&q.wait.length&&hasStock()){const c=q.wait.shift()!;stand(c);q.waitTotal+=s-c.since;q.started=(q.started??0)+1;q.service.push({...c,done:s+q.seconds});changed=true;}
   const overflow=Math.max(0,standingCustomers(q)-q.inside);if(overflow){q.peakOverflow=Math.max(q.peakOverflow,overflow);q.overflowSeconds++;changed=true;}
  }

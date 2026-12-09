@@ -1,12 +1,13 @@
+import type {BrandStoryEvent} from './brand-licenses';
 import {PROJECT_VALUE_SCALE} from './district-projects';
 import type {World,Member,Chat} from './world';
 import {playerIdentity} from './player-identity';
-export type ServerNotice={id:string;message:string;at:number;read:boolean};
+export type ServerNotice={id:string;message:string;at:number;read:boolean;brandStory?:BrandStoryEvent};
 export type Contributor={id:string;name:string;amount:number;localAmount?:number};
 export type ModerationReport={reporter:string;messageId:string;at:number;text:string;reason?:string;resolved?:boolean};
 export type PendingChat=Chat;
 export const NOTICE_TTL=30*86400000;
-export function pushNotice(w:World,id:string,message:string,at:number){const all=w.notices??={};const list=all[id]??=[];list.push({id:crypto.randomUUID(),message,at,read:false});all[id]=list.slice(-60);}
+export function pushNotice(w:World,id:string,message:string,at:number,brandStory?:BrandStoryEvent){const all=w.notices??={};const list=all[id]??=[];list.push({id:crypto.randomUUID(),message,at,read:false,...(brandStory?{brandStory}:undefined)});all[id]=list.slice(-60);}
 export function noticesFor(w:World,id:string,now:number){return (w.notices?.[id]??[]).filter(x=>now-x.at<NOTICE_TTL).slice(-60).reverse();}
 export function pruneSocial(w:World,now:number){for(const [id,list] of Object.entries(w.notices??{})){const keep=list.filter(x=>now-x.at<NOTICE_TTL).slice(-60);if(keep.length)w.notices![id]=keep;else delete w.notices![id];}for(const [id,at] of Object.entries(w.lastChatAt??{}))if(now-at>=86400000)delete w.lastChatAt![id];for(const x of w.pendingChat??[])if(now-x.at>=86400000)pushNotice(w,x.sender,'Pesan kedaluwarsa sebelum ditinjau moderator.',now);w.pendingChat=(w.pendingChat??[]).filter(x=>now-x.at<86400000);w.reports=w.reports.filter(x=>!x.resolved||now-x.at<7*86400000);}
 export function markNotices(w:World,id:string,ids:unknown){if(!Array.isArray(ids)||ids.length>60||!ids.every(x=>typeof x==='string'))return false;const selected=new Set(ids);for(const n of w.notices?.[id]??[])if(selected.has(n.id))n.read=true;return true;}

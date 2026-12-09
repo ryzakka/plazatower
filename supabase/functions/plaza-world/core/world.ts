@@ -6,7 +6,7 @@ import {FACADE_ACTIONS,facadeCommand} from './facade-modules.ts';
 import {DEFAULT_BRAND_PRICE,DEFAULT_RESEARCH_PRICES,type MarketPricing} from './market-pricing.ts';
 import {BUILDING_EFFECT_ACTIONS,buildingEffectCommand} from './building-effect-orders.ts';
 import {drawPack,EPIC_RESEARCH_UNITS,EXCLUSIVE_UNIT_ID,PACK_OFFERS,packSize,prunePackHistory,publicPacks,type PackMarket,type PackReward} from './pack-catalog.ts';
-import {brandBuildProblem,brandMaterialSupport,createBrandPartnership,hasBrandLicense,isBrandHolder,licenseView,openBrandOutlet,partnershipOutcome,partnershipTerms,samePartnershipTerms,type BrandContract,type PartnershipOutcome} from './brand-licenses.ts';
+import {brandBuildProblem,brandMaterialSupport,createBrandPartnership,hasBrandLicense,isBrandHolder,licenseView,openBrandOutlet,partnershipOutcome,partnershipTerms,samePartnershipTerms,type BrandContract,type BrandStoryEvent,type PartnershipOutcome} from './brand-licenses.ts';
 import {LICENSED_STORES,licensedStore,nationalRestaurant} from './specialty-stores.ts';
 import {managerAutomation,managerCandidate,recruitmentPrice} from './manager-catalog.ts';
 import {canUseBlueprints,earnBlueprints,emptyBlueprints,unitResearchPayment,type BlueprintInventory,type BlueprintRecipe} from './blueprints.ts';
@@ -164,13 +164,34 @@ function brandOffer(w:World,p:Member,id:string,pricing?:MarketPricing){
  const category=pricing?.brandCategories?.[store.line]??DEFAULT_BRAND_PRICE;
  const brand=pricing?.brands?.[id];
  const price={...category,...brand,bonus_local:brand?.bonus_local??(brand?.bonus_percent===undefined?category.bonus_local:null)};
- return partnershipTerms(material,market.capacity*room.width,w.districts[p.district].market[market.group]?.demand??0,hasOutlet,price);
+ return partnershipTerms(material,market.capacity*room.width,w.districts[p.district].market[market.group]?.demand??0,hasOutlet,price,w.districts[p.district].dayLengthMs??DAY);
+}
+function brandMessage(w:World,p:Member,room:string,stage:BrandStoryEvent['stage'],text:string,at:number){
+ pushNotice(w,p.id,text,at,{room,stage,text});
 }
 function activateBrandOutlet(w:World,p:Member,room:Room,at:number){
- const period=p.management.brandLicenses?.[room.type];
+ const period=p.management.brandLicenses?.[room.type],partnership=period?.partnership;
  const contract=period&&w.brandContracts?.find(entry=>isBrandHolder(entry,p)&&entry.room===room.type&&entry.startsAt===period.startsAt);
- if(contract&&period&&openBrandOutlet(contract,period,room,at))
-  pushNotice(w,p.id,`Gerai ${licensedStore(room.type)?.brand} siap. Masa operasi kontrak dimulai.`,at);
+ if(!contract||!period||!partnership||partnership.openedAt!==undefined||at<period.startsAt)return;
+ const brand=licensedStore(room.type)?.brand??room.type;
+ const schedule=partnership.terms.schedule;
+ if(schedule){
+  if(at>(partnership.readyBy??partnership.buildBy))return;
+  const finished=partnership.builtAt===undefined;
+  if(finished){
+   partnership.builtAt=at;
+   partnership.readyBy=partnership.buildBy+schedule.ready*schedule.dayMs;
+   period.endsAt=contract.endsAt=partnership.readyBy;
+  }
+  const prospect={...p.management,brandLicenses:{...p.management.brandLicenses,[room.type]:{startsAt:period.startsAt,endsAt:period.endsAt+1}}};
+  const status=simulate(p.game.building,prospect,p.economy.activity,at).rooms.get(roomKey(room));
+  if(!status?.active){
+   if(finished)brandMessage(w,p,room.type,'ready',`Gerai ${brand} sudah dibangun. Siapkan akses dan utilitas sebelum tenggat kesiapan.`,at);
+   return;
+  }
+ }
+ if(openBrandOutlet(contract,period,room,at))
+  brandMessage(w,p,room.type,'opened',`Gerai ${brand} siap melayani. Masa operasi kontrak dimulai.`,at);
 }
 function settleBrandPartnerships(w:World,p:Member,at:number){
  const periods=p.management.brandLicenses;
@@ -181,11 +202,19 @@ function settleBrandPartnerships(w:World,p:Member,at:number){
   const brand=licensedStore(id)?.brand??id;
   const local=(amount:number)=>formatCurrency(amount,districtCurrency(p.district));
   if(period.endsAt>at){
+   const schedule=partnership.terms.schedule;
+   const warnAt=schedule?period.startsAt+schedule.warning*schedule.dayMs:Infinity;
+   const building=p.game.jobs.some(j=>j.target.kind==='room'&&j.target.type===id);
+   if(at>=warnAt&&!building&&partnership.builtAt===undefined&&partnership.openedAt===undefined&&partnership.warnedAt===undefined){
+    partnership.warnedAt=at;
+    const left=Math.ceil((partnership.buildBy-at)/schedule!.dayMs);
+    brandMessage(w,p,id,'warning',`Gerai ${brand} wajib dibangun. Sisa ${left} hari virtual. Potongan jaminan jika gugur: G ${partnership.terms.missedBuildG??0}.`,at);
+   }
    if(partnership.terms.targetOnly&&partnership.openedAt!==undefined&&partnership.sold>=partnership.terms.target&&partnership.bonusPaidAt===undefined){
     const bonus=partnership.terms.bonus;
     p.game.local+=bonus;
     partnership.bonusPaidAt=at;
-    pushNotice(w,p.id,`Target kontrak ${brand} tercapai.${bonus?` Bonus ${local(bonus)} diterima.`:''}`,at);
+    brandMessage(w,p,id,'bonus',`Target kontrak ${brand} tercapai.${bonus?` Bonus ${local(bonus)} diterima.`:''}`,at);
    }
    continue;
   }
@@ -194,9 +223,9 @@ function settleBrandPartnerships(w:World,p:Member,at:number){
   p.economy.global+=outcome.refund;
   if(partnership.bonusPaidAt===undefined)p.game.local+=outcome.bonus;
   delete periods[id];
-  const result=outcome.kind==='missedBuild'?'tenggat bangun terlewat':`${outcome.sold}/${outcome.target} transaksi`;
+  const result=outcome.kind==='missedBuild'?(partnership.builtAt===undefined?'tenggat bangun terlewat':'tenggat kesiapan terlewat'):`${outcome.sold}/${outcome.target} transaksi`;
   const bonus=outcome.bonus?` Bonus ${local(outcome.bonus)} ${partnership.bonusPaidAt===undefined?'diterima':'sudah diterima'}.`:'';
-  pushNotice(w,p.id,`Kontrak ${brand} selesai · ${result}. Kembali G ${outcome.refund}.${bonus}`,outcome.endedAt);
+  brandMessage(w,p,id,'ended',`Kontrak ${brand} selesai · ${result}. Kembali G ${outcome.refund}.${bonus}`,outcome.endedAt);
  }
 }
 function finalize(w:World,p:Member,at:number){initializePeople(p);const oldStatus=p.status;if(p.researchJob&&p.researchJob.ends<=at){const id=p.researchJob.id;p.research[id]=(p.research[id]??0)+1;
@@ -208,6 +237,11 @@ function finalize(w:World,p:Member,at:number){initializePeople(p);const oldStatu
  for(const job of openingJobs)if(job.target.kind==='room'){
   const room=exactRoom(p.game.building,job.target.x,job.target.f,job.target.type);
   if(room)activateBrandOutlet(w,p,room,job.ends);
+ }
+ for(const room of p.game.building.rooms){
+  const partnership=p.management.brandLicenses?.[room.type]?.partnership;
+  if(partnership?.terms.schedule&&partnership.builtAt!==undefined&&partnership.openedAt===undefined)
+   activateBrandOutlet(w,p,room,at);
  }
  if(w.centralResources&&!p.economy.liveDay)enableResources(p.management,p.game.building,p.economy.inventory);
  if(!p.economy.liveDay&&!p.economy.bankrupt)finishRepairs(p.game.building,p.management,at);
@@ -600,6 +634,7 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number,p
   (m.brandLicenses??={})[store.id]=period;
   e.global-=terms.deposit;
   const existing=g.building.rooms.find(room=>room.type===store.id);
+  brandMessage(w,p,store.id,'signed',`Kontrak ${store.brand} ditandatangani. Jaminan G ${terms.deposit} ditahan.`,now);
   if(existing)activateBrandOutlet(w,p,existing,now);
   result=yes;
  }

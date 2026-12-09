@@ -32,7 +32,7 @@ export const DEFAULT_RESEARCH_PRICES:Record<ResearchTier,ResearchTierPrice>={
  exclusive:{local_per_tile:0,upgrade_local_per_level:0,ordinary_count:0,ordinary_width3:null,ordinary_width4:null,legendary_count:1},
 };
 
-export type BrandPrice={deposit_g:number;missed_build_g:number;support_percent:number;bonus_percent:number;bonus_local:number|null};
+export type BrandPrice={deposit_g:number;missed_build_g:number;support_percent:number;bonus_percent:number;bonus_local:number|null;warn_virtual_days?:number;build_virtual_days?:number;ready_virtual_days?:number};
 export const DEFAULT_BRAND_PRICE:BrandPrice={deposit_g:2,missed_build_g:1,support_percent:25,bonus_percent:15,bonus_local:null};
 
 export type MarketPricing={
