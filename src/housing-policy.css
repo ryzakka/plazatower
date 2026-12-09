@@ -1,0 +1,31 @@
+.housing-panels { display:grid; gap:.65rem; min-width:0; padding:.18rem 0 .6rem; }
+.housing-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr)); gap:.6rem; align-items:start; }
+.housing-hint, .housing-summary-label small, .housing-card-body small { color:#65504b; font-size:.8rem; }
+.housing-hint { margin:0 0 .2rem; }
+.housing-disclosure { display:block; min-width:0; border:1px solid #c5a784; border-radius:.6rem; background:#fff4df; }
+.housing-card-summary {
+ display:flex; align-items:center; gap:.55rem; min-height:52px; padding:.55rem .65rem;
+ list-style:none; cursor:pointer;
+}
+.housing-card-summary::-webkit-details-marker { display:none; }
+.housing-card-summary::after { content:'›'; margin-inline-start:auto; font-size:1.2rem; line-height:1; }
+.housing-disclosure[open] > .housing-card-summary::after { transform:rotate(90deg); }
+.housing-card-summary:focus-visible { outline:2px solid #4d6f58; outline-offset:-2px; }
+.housing-card-summary .game-icon { width:1.6rem; height:1.6rem; object-fit:contain; flex:none; }
+.housing-summary-label { min-width:0; overflow-wrap:anywhere; }
+.housing-summary-label strong,.housing-summary-label small { display:block; }
+.housing-tag { margin-inline-start:auto; padding:.2rem .38rem; border-radius:.3rem; color:#2b513a; background:#e0ebd8; font-size:.75rem; white-space:nowrap; }
+.housing-tag + span { margin-inline-start:0; }
+.housing-card-body { display:grid; gap:.5rem; padding:.6rem .65rem .75rem; border-top:1px solid #dfc8a7; }
+.housing-card-body .housing-disclosure { background:#f9ecd4; }
+.housing-card-body .housing-card-summary { min-height:46px; }
+.housing-field { display:grid; gap:.2rem; font-size:.82rem; }
+.housing-field select,.housing-rent-fields input { min-height:44px; min-width:0; width:100%; color:#3d2c2b; }
+.housing-panels :is(button.housing-save,button.secondary) { min-height:44px; min-width:0; overflow-wrap:anywhere; }
+.housing-panels button.housing-save { background:#4d6e52; color:#fff9eb; border-color:#39553d; }
+.housing-panels button:disabled { opacity:.64; }
+.housing-rent-fields { display:grid; grid-template-columns:minmax(4.5rem,1fr) auto auto; align-items:stretch; gap:.35rem; }
+@media (max-width:390px){
+ .housing-rent-fields { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+ .housing-rent-fields .secondary { grid-column:1/-1; }
+}

@@ -32,6 +32,8 @@ import './player-guide.css';
 import {canRepair,conditionOf,crewCapacity,isPlant,REPAIR_WARNING,repairOf,repairQuote,repairReachable,techniciansBusy,enableResources,inventoryWarehouses,orderSpace,reserveLeft,merchandise,resourceLayout,shopStockDetail,starterLeft,resourceCommand,stockedProductName,type StockCartItem,ELECTRICAL} from './resources';
 import {maintenanceStatus,operatorAction,renderResources,renderManagedStock,renderSupplierStore,renderInventoryStock} from './resources-ui';
 import {focusMaintenance,renderMaintenance} from './maintenance-ui';
+import {focusHousingRent,renderHousingPolicy,renderHousingRents} from './housing-policy-ui';
+import {housingPolicyAt} from './housing-policy';
 import {mountManagerCatalog} from './manager-catalog-ui';
 import {mountBrandLicenses} from './brand-license-ui';
 import {brandAds,brandBuildProblem,brandMaterialSupport} from './brand-licenses';
@@ -70,7 +72,7 @@ import {publicTransport,roleLabel,transportRole,transportRoles,type TransportRol
 import {BUS_TERMINAL,LARGE_TERMINAL,TICKET_OFFICE,LEFT_TRANSIT_EDGE,TRANSIT_PLOTS,externalCapacity,externalRate,facility,facilityUnits,goodsFamily,transitWingRoom,transitPlot,transitWingSlot,transitWingSlotAt} from './facilities';
 import {GOODS,GOODS_LABEL,stockCommodity,stockTotal,warehouseCapacity,loadingBonus} from './supply-chain';
 import {housingCapacity,housingComfortBonus,housingMix,housingPowerFactor} from './room-profile';
-import {HOUSING_ISSUES} from './tower-operations';
+import {HOUSING_DEPARTURE_REASONS,HOUSING_ISSUES,type HousingDepartureReason} from './tower-operations';
 import {roomAdvice} from './akbar-ui';
 import {ACHIEVEMENTS,observeAchievements,claimAchievement,decodeAchievements,type AchievementState} from './achievements';
 import {initPolish,renderAchievements} from './polish';
@@ -1795,13 +1797,24 @@ function renderManagement(tab?:GameIcon){
  const root=$('manageBody');
  if(!tab&&root.contains(document.activeElement)&&document.activeElement?.matches('input, select'))return;
  if(economy.bankrupt){root.replaceChildren(el('p','Gedung bangkrut. Utilitas dan operasional telah dihentikan.','debt-notice'));return;}
+ const member=onlineView()?.me;
+ const housing=onlineMode()&&member?.buildingPermit==='housing'?{
+  building:b,management,economy,research:member.research,operatingCost:currentPolicy().operatingCost,
+  editable:!blocked&&member.status==='active',available:(id:string)=>unlocked(member,id),
+  dispatch:editResources,openMaintenance:()=>openMaintenance(),
+  openWaste:()=>openManagement('waste'),
+ }:undefined;
  renderResources(root,{building:b,management,snapshot,balance:game.local,dispatch:editResources,
   openInventory:()=>{$<HTMLDialogElement>('manage').close();inventory.open('goods');},
   toggleRoom:r=>changeResourceRoom(r,'toggle'),upgradeRoom:r=>changeResourceRoom(r,'upgrade'),
   editLayout:renderManagementSettings,openRepair,drawPeople,
+  housing:housing?{policy:panel=>renderHousingPolicy(panel,housing),rents:panel=>renderHousingRents(panel,housing)}:undefined,
+  maintenanceMode:housing?housingPolicyAt(management.housingPolicy,economy.day+1).maintenance.mode:undefined,
   drawMaintenance:panel=>renderMaintenance(panel,{
    building:b,management,snapshot,balance:game.local,activity:economy.activity,editable:!blocked&&!economy.bankrupt,
    openRepair,dispatch:editResources,locate:r=>locatePeopleRoom(peopleViewer(),r),
+   maintenanceMode:housing?housingPolicyAt(management.housingPolicy,economy.day+1).maintenance.mode:undefined,
+   openPolicy:housing?()=>openManagement('housingPolicy'):undefined,
    openUtility:(service,r)=>{
     if(!b.rooms.some(room=>room.type===service||service==='power'&&room.type===ELECTRICAL)){
      $<HTMLDialogElement>('manage').close();
@@ -2035,6 +2048,13 @@ function updateEconomyHud(){
  $('debtStat').textContent=economy.bankrupt?'Bangkrut':`Defisit · ${Math.max(0,Math.ceil((INSOLVENCY-(now-(economy.negativeSince??now)))/3600000))} jam tersisa`;
 }
 function appendRoomOperations(root:HTMLElement,r:Room){
+ if(roomType(r.type)?.kind==='housing'&&onlineView()?.me?.buildingPermit==='housing'&&!blocked){
+  const tariff=action('Atur tarif sewa',()=>{
+   $<HTMLDialogElement>('roomInfo').close();
+   focusHousingRent(r);openManagement('housingRents');
+  });
+  tariff.prepend(gameIcon('housingRents'));root.append(tariff);
+ }
  const d=(economy.liveDay?.report??economy.report)?.rooms[roomKey(r)];
  if(d?.housing){
   const home=d.housing;
@@ -2043,7 +2063,17 @@ function appendRoomOperations(root:HTMLElement,r:Room){
    row('Kepuasan penghuni',home.satisfaction?`♥ ${home.satisfaction}/100`:'—'),
    row('Penghuni dengan keluhan',fmt(home.complaints)),
    row('Pindah saat perpanjangan',fmt(home.departures)));
+  if(home.departuresByReason){
+   for(const reason of Object.keys(HOUSING_DEPARTURE_REASONS) as HousingDepartureReason[]){
+    const count=home.departuresByReason[reason];
+    if(count)root.append(row(HOUSING_DEPARTURE_REASONS[reason],fmt(count)));
+   }
+  }
   if(home.issues.length)root.append(el('p',home.issues.map(issue=>HOUSING_ISSUES[issue]).join(' · '),'manage-note'));
+  if(home.billing){
+   root.append(row('Iuran dibayar',localMoney(home.billing.feesPaid)),row('Tunggakan penghuni',localMoney(home.billing.arrears)));
+   if(home.billing.arrearsPaid)root.append(row('Tunggakan dibayar',localMoney(home.billing.arrearsPaid)));
+  }
  }
  if(d?.mall){
   const mall=d.mall;

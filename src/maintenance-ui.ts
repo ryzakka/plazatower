@@ -5,12 +5,14 @@ import {ownCurrency,setMoneyText} from './currency-ui';
 import {roomKey,setting,type Management,type simulate} from './management';
 import {maintenanceCategory,maintenanceIssues,maintenanceMatches,type MaintenanceIssue,type MaintenanceCategory} from './maintenance';
 import {autoRepairOn,canRepair,crewCapacity,maintenanceAccess,repairOf,repairQuote,repairReachable,techniciansBusy} from './resources';
+import type {HousingPolicy} from './housing-policy';
 import './maintenance-ui.css';
 
 type Filter='all'|MaintenanceCategory;
 type Controls={
  building:Building;management:Management;snapshot:ReturnType<typeof simulate>;balance:number;
  activity:Record<string,number>;editable?:boolean;
+ maintenanceMode?:HousingPolicy['maintenance']['mode'];openPolicy?:()=>void;
  openRepair:(room:Room)=>void;
  locate:(room:Room)=>void;
  openUtility:(key:'power'|'water',room?:Room)=>void;
@@ -109,7 +111,9 @@ function card(issue:MaintenanceIssue,c:Controls,free:number,access:ReadonlySet<s
   if(reason)article.append(node('small',reason,'maintenance-note'));
   controls.append(repair);
  }
- if(room&&state&&canRepair(room)){
+ if(room&&state&&canRepair(room)&&c.maintenanceMode&&c.maintenanceMode!=='perUnit'&&c.openPolicy){
+  controls.append(button('settings',c.maintenanceMode==='auto'?'Otomatis gedung':'Manual gedung',c.openPolicy));
+ }else if(room&&state&&canRepair(room)){
   const enabled=autoRepairOn(state,room);
   const auto=button('settings','Otomatis',()=>{
    auto.disabled=true;

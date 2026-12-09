@@ -102,7 +102,7 @@ function profile(c:Controls,p:Person,shop?:Shop){
    const facts=node('dl');
    const missing=node('p','Belum ada catatan keuangan untuk penghuni ini.','manage-note');
    const amounts:HTMLElement[]=[];
-   for(const label of ['Gaji harian','Saldo rekening','Tunai','Dicadangkan untuk belanja','Sewa dibayar']){
+   for(const label of ['Gaji harian','Saldo rekening','Tunai','Dicadangkan untuk belanja','Sewa dibayar','Iuran dibayar','Tunggakan','Pembayaran tunggakan']){
     const row=node('div'),value=node('dd');
     row.append(node('dt',label),value);
     facts.append(row);
@@ -116,7 +116,7 @@ function profile(c:Controls,p:Person,shop?:Shop){
     facts.hidden=!account;
     missing.hidden=!!account;
     if(!account)return;
-    const values=[account.salary,account.bank,account.cash,account.bankHeld+account.cashHeld,account.rentPaid];
+    const values=[account.salary,account.bank,account.cash,account.bankHeld+account.cashHeld,account.rentPaid,account.feesPaid??0,account.arrears??0,account.arrearsPaid??0];
     const signature=values.join(',');
     if(signature===displayed)return;
     displayed=signature;
