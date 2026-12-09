@@ -33,6 +33,8 @@ export function currencyAmount(amount:number|string,currency:Currency){
  const value=typeof amount==='number'?amount.toLocaleString('id-ID'):amount;
  return resourceAmount(currencyLabel(value,currency),currencyArt(currency),`${value} ${currency.name}`);
 }
+const hudCompactOptions={notation:'compact',maximumSignificantDigits:3,roundingMode:'trunc'} as const;
+const hudCompact=new Intl.NumberFormat('id-ID',hudCompactOptions);
 export function setHudMoney(node:HTMLElement,value:number,currency:Currency){
  const digits=value.toLocaleString('id-ID');
  const description=`${digits} ${currency.name} · Buka Dompet`;
@@ -42,11 +44,15 @@ export function setHudMoney(node:HTMLElement,value:number,currency:Currency){
  const amount=document.createElement('bdi');
  amount.className='hud-currency-amount';
  amount.textContent=digits;
- node.replaceChildren(currencyIcon(currency),amount);
+ if(digits.length>6)amount.dataset.width=digits.length>9?'wide':'medium';
+ const compact=document.createElement('bdi');
+ compact.className='hud-currency-compact';
+ compact.textContent=hudCompact.format(value).replace(/\s/g,'');
+ node.replaceChildren(currencyIcon(currency),amount,compact);
  if(currency!==GLOBAL_CURRENCY){
   const code=document.createElement('small');
   code.textContent=currency.code;
-  node.append(' ',code);
+  node.append(code);
  }
 }
 export function conversionImage(currency:Currency,direction:'LG'|'GL'){

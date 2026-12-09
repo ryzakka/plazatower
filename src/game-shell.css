@@ -84,7 +84,9 @@
  border-bottom-color: var(--game-gold);
 }
 #app .hud .world-nav > button:hover { color: var(--game-light); }
-#app .hud #balancesToggle { display: none; }
+#app .hud .hud-currency-compact,
+#app .hud #menuNoticeDot,
+#app #playerMenu .hub-quick-links { display: none; }
 #app > .map-activities {
  position: absolute;
  inset: calc(var(--hud-height, 50px) + 7px) max(7px, env(safe-area-inset-right)) auto auto;
@@ -196,53 +198,102 @@
 #app .manage-dialog.unit-inspector::backdrop { background: #19152b38; }
 #app .manage-dialog :is(button,select,input):focus-visible { outline-color: #6e4779; }
 @media (max-width:1140px) {
- #app .hud #balancesToggle { display: inline-flex; gap: 2px; padding-inline: 4px; }
- #app .hud #balancesToggle img { width: 16px; height: 16px; object-fit: contain; }
+ #app > .hud.game-chrome { gap: 5px; }
+ #app .hud .devtag { display: none; }
+ #app .hud .logo { width: 86px; }
  #app .hud #hudBalances {
-  display: none;
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  min-width: 0;
   gap: 0;
-  position: absolute;
-  inset: calc(100% + 4px) max(5px, env(safe-area-inset-right)) auto auto;
-  width: min(260px, calc(100% - 12px));
-  padding: 5px;
-  background: var(--game-deep);
-  border: 1px solid var(--game-edge);
-  border-radius: 6px;
-  box-shadow: 0 6px 18px #1a162c80;
+  padding: 0;
+  border: 0;
   overflow: visible;
+  container: hud-balances / inline-size;
  }
- #app .hud:has(#balancesToggle[aria-expanded=true]) #hudBalances { display: grid; }
- #app .hud #hudBalances > button {
+ #app .hud #hudBalances > .hud-currency {
+  justify-content: center;
+  flex: 1 1 0;
   max-width: none;
-  justify-content: flex-start;
-  min-height: 40px;
-  padding-inline: 9px !important;
-  border: none;
-  text-align: start;
+  min-width: 0;
+  gap: 3px;
+  min-height: 44px;
+  padding-inline: 3px !important;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
  }
- #app .hud #hudBalances .hud-currency-amount { overflow: visible; text-overflow: clip; }
- #app .hud #hudBalances .hud-day-phase { display: inline; }
- #app .hud .hud-actions { margin-inline-start: auto; }
+ #app .hud #hudBalances > #premiumStat { border-inline-end: 0; }
+ #app .hud #hudBalances .currency-icon { width: 15px; height: 15px; flex: none; }
+ #app .hud #hudBalances .hud-currency-amount[data-width=wide] { display: none; }
+ #app .hud #hudBalances :has(> .hud-currency-amount[data-width=wide]) > .hud-currency-compact { display: inline; }
+}
+@media (max-width:900px) {
+ #app .hud #dayStat { display: none; }
+ #app #playerMenu .hub-quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-block: 7px;
+ }
+ #app #playerMenu .hub-quick-links > button { flex: 1 1 auto; }
+ #app #playerMenu :is(#playerShop,#playerNotices) { display: none; }
+}
+@container hud-balances (max-width:240px) {
+ #app .hud #hudBalances .hud-currency > small,
+ #app .hud #hudBalances .hud-currency-amount[data-width] { display: none; }
+ #app .hud #hudBalances :has(> .hud-currency-amount[data-width]) > .hud-currency-compact { display: inline; }
+}
+@container hud-balances (max-width:185px) {
+ #app .hud #hudBalances > .hud-currency { font-size: 10px; padding-inline: 2px !important; gap: 2px; }
+ #app .hud #hudBalances .currency-icon { width: 13px; height: 13px; }
+ #app .hud #hudBalances :has(> .hud-currency-compact) > .hud-currency-amount { display: none; }
+ #app .hud #hudBalances :has(> .hud-currency-compact) > .hud-currency-compact { display: inline; }
+}
+@media (max-width:760px) {
+ #app > .hud.game-chrome .logo { display: none; }
+ #app .hud #shopOpen > span { display: none; }
 }
 @media (max-width:560px) {
- #app > .hud.game-chrome { padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right)); gap: 1px; }
- #app > .hud.game-chrome .logo { display: none; }
- #app .hud .hud-actions { gap: 0; }
- #app .hud .hud-actions :is(button,.hud-menu) {
-  min-width: 40px;
-  width: 40px;
+ #app > .hud.game-chrome { padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right)); gap: 2px; }
+ #app .hud #districtHud { display: none; }
+ #app .hud .hud-actions #menuOpen {
+  position: relative;
+  width: 44px;
+  min-width: 44px;
   padding: 0;
-  border-color: transparent;
  }
- #app .hud #balancesToggle { width: auto; padding-inline: 4px; }
- #app .hud #balancesToggle img { width: 14px; height: 14px; }
- #app .hud .world-nav > button[data-scale] { min-width: 43px; padding-inline: 2px; font-size: 10px; }
- #app .hud :is(#shopOpen > span,.devtag,#districtHud) { display: none; }
+ #app .hud .world-nav > button[data-scale] { min-width: 36px; padding-inline: 2px; font-size: 10px; }
+}
+@media (max-width:420px) {
+ #app .hud :is(#shopOpen,#noticeOpen) { display: none; }
+ #app .hud #menuNoticeDot:not([hidden]) {
+  display: block;
+  position: absolute;
+  inset: 4px 4px auto auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ecc47f;
+  box-shadow: 0 0 0 1px var(--game-deep);
+ }
+ #app #playerMenu :is(#playerShop,#playerNotices) { display: flex; }
+ #app #playerMenu #playerNoticeTotal:not([hidden]) {
+  padding-inline: 4px;
+  border-radius: 4px;
+  background: #99495d;
+  color: #fff3d9;
+  font-size: 11px;
+ }
 }
 @media (max-width:320px) {
- #app .hud .hud-actions :is(button,.hud-menu) { min-width: 36px; }
- #app .hud .hud-actions #menuOpen { min-width: 36px; width: 36px; }
+ #app .hud .world-nav > button[data-scale] { min-width: 34px; padding-inline: 0; font-size: 9px; }
+}
+@media (max-width:300px) {
+ #app .hud .world-nav > button[data-scale] { min-width: 32px; }
+ #app .hud .hud-actions #menuOpen { width: 40px; min-width: 40px; }
+ #app .hud #hudBalances > .hud-currency { gap: 1px; font-size: 9px; padding-inline: 1px !important; }
+ #app .hud #hudBalances .currency-icon { width: 11px; height: 11px; }
 }
 @media (min-width:760px) and (orientation:landscape) {
  #app.building-open > .map-activities { inset-inline-end: calc(var(--workbench-width) + 7px); }
