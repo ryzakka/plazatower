@@ -19,6 +19,8 @@ import {districtCurrency,formatCurrency,GLOBAL_CURRENCY,LOCAL_CURRENCY} from './
 import {renderCurrencyExchange,renderWallet,type ComparisonDraft} from './currency-exchange-ui';
 import {currencyArt,currencyLabel,localMoney,ownCurrency,saleIndicator,setCurrencyDistrict,setHudMoney,setMoneyText} from './currency-ui';
 import {renderBuildingStatistics,renderComparisonStatistics,renderDistrictStatistics,renderUnitUtilities} from './statistics-ui';
+import {renderTowerDaily} from './tower-daily-ui';
+import type {TowerDailyAction} from './tower-daily';
 import {peopleCommand,peopleView} from './people';
 import {openPeoplePage,renderPeople} from './people-ui';
 import {economyTile,renderMarketOverview} from './market-overview-ui';
@@ -1916,6 +1918,13 @@ $('manageStatistics').onclick=()=>openStatistics();
 $('manageClose').onclick=()=>$<HTMLDialogElement>('manage').close();
 $('roomClose').onclick=()=>$<HTMLDialogElement>('roomInfo').close();
 let salePulseTimer:ReturnType<typeof setTimeout>|undefined;
+function openTowerDailyAction(action:TowerDailyAction){
+ if(action==='housing'){
+  openPeoplePage(peopleViewer(),'residents');
+  openManagement('housing');
+ }else if(action==='stock')inventory.open('goods');
+ else openEconomy('competition');
+}
 function openDailyRecap(){
  const r=economy.report;
  if(!r)return;
@@ -1924,9 +1933,14 @@ function openDailyRecap(){
  body.replaceChildren(row('Pendapatan kotor',localMoney(r.income)),row('Biaya operasional & utilitas',localMoney(r.expenses)),
   row('Pajak',localMoney(r.tax)),row(r.net<0?'Rugi bersih':'Laba bersih',localMoney(r.net)),
   row('Saldo penutupan',localMoney(economy.history.find(day=>day.day===r.day)?.balance??game.local)));
+ const permit=onlineView()?.me?.buildingPermit;
+ const dialog=$<HTMLDialogElement>('dailyRecap');
+ if(permit&&!blocked)body.prepend(renderTowerDaily(permit,economy,action=>{
+  dialog.close();
+  openTowerDailyAction(action);
+ }));
  $('dailyRecapShortcut').hidden=true;
  setDailyNotice(false);
- const dialog=$<HTMLDialogElement>('dailyRecap');
  if(!dialog.open)dialog.showModal();
 }
 function dailyFeedback(previousDay:number,previousAt:number|undefined,previousCredit:number){
@@ -2278,7 +2292,7 @@ function renderStatistics(force=false){
  const canShowFlows=statisticsPage==='district'&&statisticsDistrict===own&&v?.me?.status==='active'&&v.mobilityPolicy.enabled;
  flow.hidden=!canShowFlows;
  const signature=JSON.stringify(statisticsPage==='building'
-  ?[statisticsPage,b.rooms,snapshot.used,snapshot.capacity,[...snapshot.rooms],management.resources?.inventory,
+  ?[statisticsPage,v?.me?.buildingPermit,blocked,b.rooms,snapshot.used,snapshot.capacity,[...snapshot.rooms],management.resources?.inventory,
    management.resources?.waste,management.resources?.recycled,management.resources?.starter,management.resources?.shelf,
    economy.liveDay?.report.day,economy.liveDay?.supply?.stores,economy.report?.day,economy.bankrupt,game.local,v?.people]
   :[statisticsPage,statisticsDistrict,v?.districts[statisticsDistrict],v?.people?.district,v?.visitDistrict?.id,v?.visitDistrict?.towers,
@@ -2300,6 +2314,8 @@ function renderStatistics(force=false){
    openUtilities:k=>statsAction(()=>openManagement(k)),
    openFinance:()=>statsAction(()=>openEconomy('finance')),
   });
+  const permit=v?.me?.buildingPermit;
+  if(permit&&!blocked)root.prepend(renderTowerDaily(permit,economy,action=>statsAction(()=>openTowerDailyAction(action))));
  }else if(statisticsPage==='district'){
   renderDistrictStatistics(root,v,statisticsDistrict,!!canShowFlows);
   if(canShowFlows)prepareDistrictFlows(statisticsDistrict);

@@ -1,0 +1,39 @@
+.tower-daily {
+ --daily-accent:#4d5b47;
+ --daily-surface:#e7ecd8;
+}
+.tower-daily[data-permit=mall] {
+ --daily-accent:#67462d;
+ --daily-surface:#f5e4c5;
+}
+.tower-daily-task {
+ display:grid;
+ gap:.3rem;
+ padding:.6rem .75rem;
+ border-inline-start:3px solid var(--daily-accent);
+ border-radius:4px;
+ background:var(--daily-surface);
+}
+.tower-daily-task > strong { color:var(--daily-accent); }
+.tower-daily-task > button { justify-self:start;margin-top:.2rem;min-height:40px; }
+.tower-daily-result {
+ display:flex;
+ flex-wrap:wrap;
+ align-items:baseline;
+ justify-content:space-between;
+ gap:.3rem .65rem;
+ font-weight:700;
+}
+.tower-daily-state { color:#6d482b; }
+.tower-daily-state[data-state=met] { color:#35604a; }
+.tower-daily-state[data-state=unavailable] { color:#675b50; }
+.tower-daily-metrics {
+ display:grid;
+ grid-template-columns:minmax(0,1fr) auto;
+ gap:.3rem .65rem;
+ margin:0;
+ padding-top:.45rem;
+ border-top:1px solid #ccb48e;
+}
+.tower-daily-metrics dd { margin:0;text-align:right;font-weight:700; }
+#dailyRecapBody .tower-daily { margin:.65rem 0; }
