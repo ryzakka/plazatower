@@ -3,7 +3,7 @@ import type {RoomType} from './catalog';
 import {externalCapacity,externalRate,TICKET_OFFICE,facility,facilityUnits} from './facilities';
 import {BALANCE,providerCapacity,roomUtilityDemand,UTILITIES,source,type Utility} from './management';
 import {BURNER,DEPOT,ELECTRICAL,RECYCLER} from './resources';
-import {roomProfile} from './room-profile';
+import {housingCapacity,housingComfortBonus,housingPowerFactor,roomProfile} from './room-profile';
 import {warehouseCapacity} from './supply-chain';
 
 const hud='paket_ui_apartemen_jilid2_HUD/ikon/';
@@ -76,7 +76,13 @@ export function buildingIdentity(t:RoomType,level=1,central=true):BuildingIdenti
  }
  const factor=1+(level-1)*.25;
  const profile=roomProfile(t);
- if(t.kind==='housing')return {category,benefits:[benefit('housing',`+${Math.floor(profile.housing*factor)}`,'Kapasitas penghuni')]};
+ if(t.kind==='housing')return {category,benefits:[
+  benefit('housing',`${housingCapacity(t,level)} orang`,'Kapasitas penghuni'),
+  ...(level>1?[
+   benefit('relax',`+${housingComfortBonus(level)} poin`,'Kenyamanan dari upgrade'),
+   benefit('power',`−${Math.round((1-housingPowerFactor(level))*100)}%`,'Kebutuhan listrik sebelum pembulatan'),
+  ]:[]),
+ ]};
  if(t.kind==='business')return {category,benefits:[
   benefit('operator',`+${Math.round(t.width*profile.staff*factor)}`,'Lapangan kerja'),
   benefit(profile.office?'money':'business',profile.office?'Pendapatan':'Penjualan',profile.office?'Dari pekerja':'Dari pelanggan'),

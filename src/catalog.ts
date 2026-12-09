@@ -1110,7 +1110,7 @@ const additional: RoomType[] = [
  },
  {
   "id": "toko4_apartemen_keluarga",
-  "name": "Apartemen keluarga",
+  "name": "Apartemen keluarga besar",
   "width": 4,
   "kind": "housing",
   "asset": "paket_aset_toko_4_blok_36/512x128/apartemen_keluarga.png"

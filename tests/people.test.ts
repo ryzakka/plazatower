@@ -14,11 +14,17 @@ function owner(id:string,tower:string,n:number,business=true){
  const game=newGame(),management=newManagement(),economy=newEconomy(at);
  game.building.land=20;
  for(let x=0;x<20;x++)addStructure(game.building,x,0);
- for(const [type,x] of [['entry',0],['power',2],['water',4],['home3',7],['home3',10]] as const){
+ for(const [type,x] of [['entry',0],['power',2],['water',4],['clean',6],['home3',7],['home3',10],['security',19]] as const){
   assert(addRoom(game.building,type,x,0).ok,'roster fixture '+type);
  }
  if(business)for(const [type,x] of [['restaurant',13],['grocery',16]] as const)assert(addRoom(game.building,type,x,0).ok,'roster fixture '+type);
- economy.residents['0:7:home3']=[n,0,0];
+ else for(const x of [13,16])assert(addRoom(game.building,'home3',x,0).ok,'extra housing for cross-tower hiring');
+ let remaining=n;
+ for(const home of game.building.rooms.filter(room=>room.type==='home3')){
+  const occupants=Math.min(remaining,5);
+  economy.residents[roomKey(home)]=[occupants,0,0];
+  remaining-=occupants;
+ }
  return {id,identity:{name:tower,emblem:'◆',color:'#849b75'},joinedAt:at,game,management,economy};
 }
 const a=owner('a','Mall A',8),b=owner('b','Mall B',13,false),c=owner('c','Mall C',5);

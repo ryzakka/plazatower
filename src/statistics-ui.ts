@@ -8,6 +8,7 @@ import {displayRoomDemand,providerCapacity,roomKey,UTILITIES,type Management,typ
 import {gameIcon,utilityLabels,type GameIcon} from './building-ui';
 import {inventoryWarehouses} from './resources';
 import {profile,type Economy} from './economy';
+import {housingCapacity} from './room-profile';
 import type {PeopleView} from './people';
 import {districtCompetition} from './district-competition-ui';
 import {DISTRICTS,PROJECTS,type Projection} from './world';
@@ -130,7 +131,7 @@ export function renderBuildingStatistics(root:HTMLElement,c:BuildingData){
  const home=c.people?.district.find(d=>d.id===c.viewer);
  const housing=c.economy.bankrupt?0:c.building.rooms.reduce((n,r)=>{
   const type=roomType(r.type)!,status=c.snapshot.rooms.get(roomKey(r));
-  return type.kind==='housing'&&status?.active?n+Math.floor(profile(type).housing*status.capacityFactor):n;
+  return type.kind==='housing'&&status?.active?n+housingCapacity(type,status.level):n;
  },0);
  const employed=home?.employed??c.people?.residents.filter(p=>p.job).length??current?.employed??0;
  const available=home?.available??null;
