@@ -62,6 +62,7 @@ const serviceLabels:Record<ServicePage,string>={
 const walletDialog=()=>$<HTMLDialogElement>('economyDialog');
 let transferRecipient:string|undefined;
 let neighborsSignature='';
+let showNeighborFlows=()=>{};
 function returningToWallet(){return servicePage==='transfer'&&!transferRecipient&&walletDialog().open;}
 const returningToNeighbors=()=>servicePage==='transfer'&&!!transferRecipient;
 export function openService(page:ServicePage,recipient?:string){
@@ -113,6 +114,7 @@ function renderService(){
   neighborsSignature=neighborSignature(view);
   renderDistrictNeighbors(root,view,{
    visit:visitNeighbor,
+   flows:()=>{panel.close();showNeighborFlows();},
    transfer:id=>openService('transfer',id),
    block:(id,blocked)=>void remote({action:blocked?'unblock':'block',to:id}),
   });
@@ -128,7 +130,7 @@ function renderService(){
 }
 
 function neighborSignature(v:Projection){
- return JSON.stringify([v.me?.id,v.districts[v.me?.district??0]?.name,v.neighbors,v.workers,v.rate,v.blocked,v.transferTargets,v.competition?.towers?.map(tower=>tower.id)]);
+ return JSON.stringify([v.me?.id,v.districts[v.me?.district??0]?.name,v.neighbors,v.workers,v.rate,v.blocked,v.transferTargets,v.mobilityPolicy?.enabled,v.neighborRoutes,v.competition?.towers?.map(tower=>tower.id)]);
 }
 function renderTransfer(root:HTMLElement,v:Projection,p:NonNullable<Projection['me']>,recipient?:string){
  const targets=v.neighbors.filter(n=>n.id!==p.id&&!(v.blocked??[]).some(block=>block.id===n.id)&&(!v.transferTargets||v.transferTargets.includes(n.id)));
@@ -394,7 +396,7 @@ window.setInterval(()=>{
  updateProjectCountdowns(now);
  if(view&&servicePage==='neighbors'&&serviceDialog().open)updateDistrictNeighborHours($('serviceBody'),view,now);
 },1000);
-export function initOnline(onView:(v:Projection)=>void,onMessage:(s:string,error?:boolean)=>void,onVisit:(tower:PublicTower)=>void){apply=onView;notify=onMessage;visitNeighbor=onVisit;$('homeProfile').onclick=$('playerProfileAction').onclick=openPlayerProfile;$('servicesOpen').onclick=()=>openService(servicePage==='transfer'?'projects':servicePage);
+export function initOnline(onView:(v:Projection)=>void,onMessage:(s:string,error?:boolean)=>void,onVisit:(tower:PublicTower)=>void,onNeighborFlows:()=>void){apply=onView;notify=onMessage;visitNeighbor=onVisit;showNeighborFlows=onNeighborFlows;$('homeProfile').onclick=$('playerProfileAction').onclick=openPlayerProfile;$('servicesOpen').onclick=()=>openService(servicePage==='transfer'?'projects':servicePage);
  $('permitNoticeOpen').onclick=openPermitNotice;
  $('permitReadOnlyOpen').onclick=openPermitNotice;
  $('permitNoticeClose').onclick=()=>{if(!onlinePermitPending())permitDialog().close();};
