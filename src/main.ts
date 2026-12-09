@@ -1022,15 +1022,15 @@ if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;focusStructure=undefine
   if(count>=96||!hasSprites)return;
   count++;
   const id=customer?.visit??(customer?.arrival===undefined?undefined:visitorId(k,customer.arrival));
-  const character=id?visitingNpc(id):civilianNpc(npcSeed(r)+index);
+  const character=id?visitingNpc(id,customer?.purchase?.resident):civilianNpc(npcSeed(r)+index);
   const image=this.npcImage(x,y,character,40).setFrame(npcFrame(character,'back'));
   this.queueLayer.add(image);
   if(id&&customer&&sale&&occupants){
    this.queueVisitors.set(id,{image,card:{
-    id,shop:t.name,activity:serving?'Sedang dilayani':'Mengantre di toko',
+    id,shop:t.name,resident:customer.purchase?.resident,activity:serving?'Sedang dilayani':'Mengantre di toko',
     knownNeeds:!!customer.visit,
     patience:serving?undefined:Math.max(0,1-(occupants.cursor-customer.since)/occupants.patience),
-    cash:customer.external?sale.externalUnit??sale.unit:sale.unit,reserve:0,
+    cash:customer.purchase?.cash??(customer.external?sale.externalUnit??sale.unit:sale.unit),reserve:customer.purchase?.bank??0,
    }});
    image.setVisible(!this.visitorWalkers.isVisible(id));
   }
@@ -1094,7 +1094,7 @@ if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;focusStructure=undefine
    const activity=move.goal==='shop'?'Kembali ke '+shop
     :move.phase==='use'?(move.goal==='rest'?'Beristirahat di ':'Menggunakan ')+location
     :move.phase==='wait'?'Menunggu di '+location:'Menuju '+location;
-   cards.set(id,{id,shop,activity,knownNeeds:!!info,
+   cards.set(id,{id,shop,activity,resident:info?.resident,knownNeeds:!!info,
     energy:info?.needs.includes('rest')?'rest':undefined,toilet:info?.needs.includes('toilet')?'toilet':undefined,
     cash:info?.cash,reserve:info?.reserve,
     patience:info?Math.min(1,Math.max(0,(info.deadline-second)/Math.max(1,info.deadline-info.started))):undefined,

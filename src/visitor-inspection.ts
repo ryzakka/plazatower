@@ -1,11 +1,12 @@
 import {gameIcon} from './building-ui';
 import {localMoney,setMoneyText} from './currency-ui';
 import {npcBackgroundPosition} from './npc';
+import {residentName} from './people';
 import {visitingNpc} from './visitor-walkers';
 import './visitor-inspection.css';
 
 export type VisitorCard={
- id:string;shop:string;activity:string;
+ id:string;shop:string;activity:string;resident?:string;
  energy?:'rest';toilet?:'toilet';knownNeeds:boolean;
  patience?:number;cash?:number;reserve?:number;
 };
@@ -21,7 +22,7 @@ export function mountVisitorInspection(dialog:HTMLDialogElement,getVisitors:()=>
  let signature='';
  let lastRefresh=0;
  const patienceLevel=(value:number)=>value>.66?3:value>.33?2:value>0?1:0;
- const displayName=(id:string)=>'Pengunjung '+(id.split('/').at(-1)??'');
+ const displayName=(card:VisitorCard)=>card.resident?residentName(card.resident):'Pengunjung '+(card.id.split('/').at(-1)??'');
 
  function node<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string,classes?:string){
   const el=document.createElement(tag);
@@ -39,9 +40,9 @@ export function mountVisitorInspection(dialog:HTMLDialogElement,getVisitors:()=>
   cell.append(node('strong',label),node('span',description),bar);
   return cell;
  }
- function avatar(id:string){
+ function avatar(card:VisitorCard){
   const face=node('span',undefined,'visitor-inspect-avatar');
-  face.style.backgroundPosition=npcBackgroundPosition(visitingNpc(id),'front',48);
+  face.style.backgroundPosition=npcBackgroundPosition(visitingNpc(card.id,card.resident),'front',48);
   face.setAttribute('aria-hidden','true');
   return face;
  }
@@ -72,8 +73,8 @@ export function mountVisitorInspection(dialog:HTMLDialogElement,getVisitors:()=>
     button.type='button';
     button.dataset.visitorChoice=card.id;
     const name=node('span');
-    name.append(node('strong',displayName(card.id)),node('small',card.shop));
-    button.append(avatar(card.id),name);
+    name.append(node('strong',displayName(card)),node('small',card.shop));
+    button.append(avatar(card),name);
     button.onclick=()=>{inspect(card.id,scope);content.scrollTop=0;title.focus();};
     const item=node('li');
     item.append(button);
@@ -84,8 +85,8 @@ export function mountVisitorInspection(dialog:HTMLDialogElement,getVisitors:()=>
   }else if(last){
    const identity=node('section',undefined,'visitor-inspect-identity');
    const detail=node('div');
-   detail.append(node('h3',displayName(last.id)),node('p',last.activity),node('small','Tujuan belanja · '+last.shop));
-   identity.append(avatar(last.id),detail);
+   detail.append(node('h3',displayName(last)),node('p',last.activity),node('small','Tujuan belanja · '+last.shop));
+   identity.append(avatar(last),detail);
    content.append(identity);
    if(!current)content.append(node('p','Catatan terakhir pengunjung ini.','visitor-inspect-muted'));
    const meters=node('ul',undefined,'visitor-meters');
@@ -101,7 +102,7 @@ export function mountVisitorInspection(dialog:HTMLDialogElement,getVisitors:()=>
    if(!last.knownNeeds)content.append(node('p','Kondisi energi dan toilet tersedia saat kebutuhan mulai memengaruhi rute.','visitor-inspect-muted'));
    if(last.cash!==undefined&&last.reserve!==undefined){
     const budget=node('dl',undefined,'visitor-inspect-budget');
-    for(const [label,value] of [['Tunai dibawa',last.cash],['Cadangan untuk ditarik',last.reserve],['Sisa anggaran',last.cash+last.reserve]] as const){
+    for(const [label,value] of [[last.resident?'Tunai untuk kunjungan':'Tunai dibawa',last.cash],['Cadangan untuk ditarik',last.reserve],['Sisa anggaran',last.cash+last.reserve]] as const){
      const row=node('div');
      const amount=node('dd');
      setMoneyText(amount,localMoney(value));

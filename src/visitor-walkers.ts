@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import {personSeed} from './people';
-import {civilianNpc,npcFrame,NPC_TEXTURE} from './npc';
+import {civilianNpc,npcFrame,NPC_TEXTURE,residentNpc} from './npc';
 import {doorMotion,journey,sampleJourney} from './tower-motion';
 import {key} from './building';
 import {VISITOR_REPLAY_SECONDS,type VisitorMovement} from './visitor-needs';
@@ -10,7 +10,7 @@ export const VISITOR_ICONS={
  rest:'visitor-needs/rest.png',
  cash:'visitor-needs/cash.png',
 };
-export const visitingNpc=(id:string)=>civilianNpc(personSeed(id));
+export const visitingNpc=(id:string,resident?:string)=>resident?residentNpc(resident):civilianNpc(personSeed(id));
 const MAX_WALKERS=28;
 type Track={move:VisitorMovement;route:ReturnType<typeof journey>};
 type Sprite={person:Phaser.GameObjects.Image;icon:Phaser.GameObjects.Image};
@@ -64,7 +64,7 @@ export class VisitorWalkers{
     }
    }
    this.visible.add(move.id);
-   const character=visitingNpc(move.id);
+   const character=visitingNpc(move.id,move.inspection?.resident);
    let sprite=this.sprites.get(move.id);
    if(!sprite){
     const person=this.scene.add.image(0,0,NPC_TEXTURE,npcFrame(character,'front')).setOrigin(.5,1).setDisplaySize(46,46);

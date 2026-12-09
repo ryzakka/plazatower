@@ -7,20 +7,21 @@ import {roomProfile} from './room-profile';
 import {publicTransport} from './transport-role';
 import {routeFinder,routeLegKind} from './tower-routes';
 import {journey,type LegKind} from './tower-motion';
+import type {ResidentPurchase} from './resident-finances';
 
 type Need='toilet'|'rest'|'cash';
 type Goal=Need|'shop';
 type Step={goal:Goal;site:string;cell:Cell;phase:'walk'|'wait'|'use';until:number};
 export type VisitorTrip={
- id:string;position:Cell;needs:Need[];cash:number;reserve:number;deadline:number;started?:number;
+ id:string;position:Cell;needs:Need[];cash:number;reserve:number;deadline:number;started?:number;resident?:string;
  step?:Step;missed?:string[];
 };
-export type VisitorNeedsSnapshot={site:string;needs:Need[];cash:number;reserve:number;started:number;deadline:number};
+export type VisitorNeedsSnapshot={site:string;needs:Need[];cash:number;reserve:number;started:number;deadline:number;resident?:string};
 export type VisitorMovement={id:string;goal:Goal;phase:Step['phase'];from:number;until:number;path:Cell[];kinds:LegKind[];inspection?:VisitorNeedsSnapshot};
 export type VisitorQueue={
- begin:(arrival:number,second:number,price:number)=>VisitorTrip|'leave'|undefined;
- takeBreak?:(arrival:number,second:number,wait:number,price:number)=>VisitorTrip|undefined;
- advance:(trip:VisitorTrip,second:number,price:number)=>'walking'|'ready'|'leave';
+ begin:(arrival:number,second:number,price:number,purchase?:ResidentPurchase)=>VisitorTrip|'leave'|undefined;
+ takeBreak?:(arrival:number,second:number,wait:number,price:number,purchase?:ResidentPurchase)=>VisitorTrip|undefined;
+ advance:(trip:VisitorTrip,second:number,price:number,purchase?:ResidentPurchase)=>'walking'|'ready'|'leave';
  cancel:(trip:VisitorTrip,second:number)=>void;
 };
 type Status={active:boolean;level:number};
@@ -41,7 +42,7 @@ export function visitorFacility(type:string):Need|undefined{
   case 'atm':case 'bank':return 'cash';
  }
 }
-export function visitorNeeds(building:Building,status:ReadonlyMap<string,Status>,daySeconds:number,dayStart:number,trails:VisitorMovement[],pending:readonly VisitorTrip[]){
+export function visitorNeeds(building:Building,status:ReadonlyMap<string,Status>,daySeconds:number,dayStart:number,trails:VisitorMovement[],pending:readonly VisitorTrip[],withdraw?:(purchase:ResidentPurchase)=>boolean){
  const facilities:Record<Need,Venue[]>={toilet:[],rest:[],cash:[]};
  const sites=new Map<string,Venue>();
  const entrances:Cell[]=[];
@@ -84,7 +85,7 @@ export function visitorNeeds(building:Building,status:ReadonlyMap<string,Status>
   const until=second+travel;
   trip.step={goal,site,cell:path[path.length-1],phase,until};
   trip.started??=second;
-  const inspection={site,needs:[...trip.needs],cash:trip.cash,reserve:trip.reserve,started:trip.started,deadline:trip.deadline};
+  const inspection={site,needs:[...trip.needs],cash:trip.cash,reserve:trip.reserve,started:trip.started,deadline:trip.deadline,resident:trip.resident};
   const movement={id:trip.id,goal,phase,from:second,until,path,kinds,inspection};
   trails.push(movement);
   recent.set(trip.id,movement);
@@ -128,7 +129,7 @@ export function visitorNeeds(building:Building,status:ReadonlyMap<string,Status>
    move(trip,'shop',shop,route.path,second,route.seconds,'walk',route.kinds);
    return 'walking';
   }
-  function advance(trip:VisitorTrip,second:number,price:number):ReturnType<VisitorQueue['advance']>{
+  function advance(trip:VisitorTrip,second:number,price:number,purchase?:ResidentPurchase):ReturnType<VisitorQueue['advance']>{
    if(second>=trip.deadline)return 'leave';
    const step=trip.step;
    if(!step)return next(trip,second);
@@ -146,7 +147,10 @@ export function visitorNeeds(building:Building,status:ReadonlyMap<string,Status>
    if(venue&&open(venue,second)&&trip.position.x===venue.cell.x&&trip.position.f===venue.cell.f){
     if(step.phase==='use'){
      if(second<step.until)return 'walking';
-     if(goal==='cash'){trip.cash+=trip.reserve;trip.reserve=0;}
+     if(goal==='cash'){
+      if(purchase&&!withdraw?.(purchase))return 'leave';
+      trip.cash+=trip.reserve;trip.reserve=0;
+     }
      trip.needs.shift();
      return next(trip,second);
     }
@@ -166,20 +170,20 @@ export function visitorNeeds(building:Building,status:ReadonlyMap<string,Status>
   }
   return {
    cancel,advance,
-   begin(arrival,second,price){
+   begin(arrival,second,price,purchase){
     if(!entrance||!installed)return;
     const id=visitorId(shop,arrival),seed=visitSeed(id);
     const needs:Need[]=[];
     const away=3+(seed%19)+entrance.walk;
     if((away>=26&&seed%3===0)||((seed>>>5)%15===0))needs.push('toilet');
     if(entrance.walk>=6+((seed>>>9)%8))needs.push('rest');
-    if(price>0&&(seed>>>16)%9===0)needs.push('cash');
+    if(purchase?purchase.bank>0:price>0&&(seed>>>16)%9===0)needs.push('cash');
     if(!needs.length)return;
-    const reserve=needs.includes('cash')?price:0;
-    const trip:VisitorTrip={id,needs,position:entrance.cell,cash:price-reserve,reserve,deadline:Math.min(daySeconds,second+Math.max(36,entrance.walk*2+24))};
+    const reserve=purchase?.bank??(needs.includes('cash')?price:0);
+    const trip:VisitorTrip={id,needs,position:entrance.cell,cash:price-reserve,reserve,resident:purchase?.resident,deadline:Math.min(daySeconds,second+Math.max(36,entrance.walk*2+24))};
     return next(trip,second)==='leave'?'leave':trip;
    },
-   takeBreak(arrival,second,wait,price){
+   takeBreak(arrival,second,wait,price,purchase){
     if(wait<6||!entrance)return;
     const id=visitorId(shop,arrival),seed=visitSeed(id);
     const needs:Need[]=[];
@@ -190,7 +194,7 @@ export function visitorNeeds(building:Building,status:ReadonlyMap<string,Status>
      return route&&open(site,second)&&open(site,second+route.seconds+duration[goal]-1);
     }));
     if(!reachable.length)return;
-    const trip:VisitorTrip={id,needs:reachable,position:destination,cash:price,reserve:0,deadline:Math.min(daySeconds,second+36)};
+    const trip:VisitorTrip={id,needs:reachable,position:destination,cash:price,reserve:0,resident:purchase?.resident,deadline:Math.min(daySeconds,second+36)};
     return next(trip,second)==='leave'?undefined:trip;
    },
   };

@@ -3,6 +3,7 @@ import {floorName,type Room} from './building';
 import {roomType} from './catalog';
 import {npcBackgroundPosition,NPC_ASSET,residentNpc} from './npc';
 import {residentName,type PeopleView} from './people';
+import {localMoney,setMoneyText} from './currency-ui';
 import './people.css';
 
 const pages=[['residents','Penduduk gedung'],['district','Tenaga kerja distrik'],['shops','Pegawai per toko']] as const;
@@ -17,6 +18,7 @@ type Controls={
  operations:{label:string;status:string;room:Room}[];
 };
 let page:Page='residents',shopKey='',focusUnit='',scope='';
+let refreshResidentProfile:((view:PeopleView)=>void)|undefined;
 const fmt=(n:number)=>n.toLocaleString('id-ID');
 const node=<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string,cls?:string)=>{
  const el=document.createElement(tag);
@@ -61,6 +63,7 @@ function popup(title:string,fill:(body:HTMLElement,close:()=>void)=>void){
  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
  document.body.append(dialog);
  dialog.showModal();
+ return dialog;
 }
 function origin(c:Controls,person:Person){
  if(person.building!==c.viewer)return c.view.district.find(site=>site.id===person.building)?.name??'Gedung distrik';
@@ -71,7 +74,8 @@ function profile(c:Controls,p:Person,shop?:Shop){
  const own=c.view.residents.find(person=>person.id===p.id);
  const job=own?.job??(shop?{building:c.viewer,room:shop.room}:undefined);
  const destination=job&&c.view.district.find(site=>site.id===job.building)?.name;
- popup('Profil penduduk',(body,close)=>{
+ let refresh:((view:PeopleView)=>void)|undefined;
+ const dialog=popup('Profil penduduk',(body,close)=>{
   const header=node('div',undefined,'people-profile');
   header.append(avatar(p.id),node('h3',residentName(p.id)));
   body.append(header,node('h4','Tempat tinggal'),node('p',origin(c,p)));
@@ -84,7 +88,36 @@ function profile(c:Controls,p:Person,shop?:Shop){
    const reserved=own?.pending||c.view.shops.some(s=>s.manual.some(person=>person.id===p.id));
    body.append(node('p',reserved?'Dijadwalkan mulai hari virtual berikutnya':own&&!own.eligible?'Di luar tenaga kerja aktif':'Tersedia bekerja'));
   }
+  if(own){
+   const finance=node('section',undefined,'people-finance');
+   const facts=node('dl');
+   const missing=node('p','Belum ada catatan keuangan untuk penghuni ini.','manage-note');
+   const amounts:HTMLElement[]=[];
+   for(const label of ['Gaji harian','Saldo rekening','Tunai','Dicadangkan untuk belanja','Sewa dibayar']){
+    const row=node('div'),value=node('dd');
+    row.append(node('dt',label),value);
+    facts.append(row);
+    amounts.push(value);
+   }
+   finance.append(node('h4','Keuangan'),facts,missing);
+   body.append(finance);
+   let displayed='';
+   refresh=view=>{
+    const account=view.residents.find(person=>person.id===p.id)?.finance;
+    facts.hidden=!account;
+    missing.hidden=!!account;
+    if(!account)return;
+    const values=[account.salary,account.bank,account.cash,account.bankHeld+account.cashHeld,account.rentPaid];
+    const signature=values.join(',');
+    if(signature===displayed)return;
+    displayed=signature;
+    amounts.forEach((value,index)=>setMoneyText(value,localMoney(values[index])));
+   };
+   refresh(c.view);
+  }
  });
+ refreshResidentProfile=refresh;
+ dialog.addEventListener('close',()=>{if(refreshResidentProfile===refresh)refreshResidentProfile=undefined;},{once:true});
 }
 function renderResidents(root:HTMLElement,c:Controls){
  const groups=new Map<string,PeopleView['residents']>();
@@ -243,6 +276,7 @@ export function openPeoplePage(viewer:string,tab:Page,room?:Room){
  if(room&&tab==='shops')shopKey=roomKey(room);
 }
 export function renderPeople(root:HTMLElement,c:Controls){
+ refreshResidentProfile?.(c.view);
  if(scope!==c.viewer){scope=c.viewer;page='residents';shopKey='';focusUnit='';}
  root.classList.add('people-panel');
  const nav=node('nav',undefined,'resource-subnav people-nav');
