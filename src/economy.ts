@@ -3,7 +3,8 @@ import {BRAND_AD_SHARE,operatingPartnership,recordBrandSales} from './brand-lice
 import {managerMultiplier} from './manager-catalog';
 import {recordDailyFinance,type DayLedger} from './finance';
 import {BASE_EXCHANGE_RATE,LOCAL_CURRENCY,formatCurrency,indexedExchangeRate,isLegacyRate,normalizeExchangeRate,validExchangeRate,type Currency} from './currency';
-import {initializePeople,readPeople,settlePeople,shopJobs,type People} from './people';
+import {initializePeople,personSeed,readPeople,settlePeople,shopJobs,type People,type Resident} from './people';
+import {openResidentPeriod,payResidentPurchase,releaseResidentPurchase,reserveResidentPurchase,residentAccounts,residentAvailable,residentWage,withdrawResidentPurchase,type ResidentAccounts,type ResidentPurchase} from './resident-finances';
 import {advanceResources,enableResources,finishRepairs,reserveLeft,inventoryCount,merchandise,resourceLayout,sellFromStock,settleResources,startAutomaticRepairs,starterLeft} from './resources';
 import {newQueue,advanceQueue,queueStats,queueCorridor,receiveRedirect,finishQueue,type CustomerQueue,type QueueStats,type CustomerClass} from './customer-queue';
 import {visitorFacility,visitorNeeds,type VisitorMovement} from './visitor-needs';
@@ -49,7 +50,10 @@ function addPeople(c:Classes,n:number,t:RoomType,level:number){const weights=hou
 function removePeople(c:Classes,n:number){for(let i=0;i<n&&sum(c)>0;i++){const k=c.indexOf(Math.max(...c));c[k]--;}}
 function allocate<T>(items:T[],count:number,cap:(v:T)=>number,weight:(v:T)=>number,apply:(v:T,n:number)=>void){let remaining=Math.max(0,Math.floor(count));const left=items.map(v=>({v,c:Math.max(0,Math.floor(cap(v))),w:Math.max(0,weight(v))}));while(remaining>0){const active=left.filter(x=>x.c>0&&x.w>0);const total=sum(active.map(x=>x.w));if(!total)break;const start=remaining;for(const x of active){const n=Math.min(x.c,remaining,Math.floor(start*x.w/total));if(n){apply(x.v,n);x.c-=n;remaining-=n;}}if(remaining===start){active.sort((a,b)=>b.w-a.w);const x=active[0];apply(x.v,1);x.c--;remaining--;}}return count-remaining;}
 // Local test mode and online mode use the same economic engine.
-export function settleDay(g:Game,m:Management,e:Economy,at:number){settleDistrict([{game:g,management:m,economy:e}],at);return e.report!;}
+export function settleDay(g:Game,m:Management,e:Economy,at:number,finances=false){
+ settleDistrict([{game:g,management:m,economy:e}],at,DEFAULT_POLICY,false,true,false,at-1,finances);
+ return e.report!;
+}
 
 export interface DistrictMember {id?:string;joinedAt?:number;game:Game; management:Management; economy:Economy; economyLevel?:number; projectBonus?:number; satisfactionBonus?:number}
 type SettlementPolicy=Readonly<EconomicPolicy>&{baseExchangeRate?:number};
@@ -57,7 +61,7 @@ function serviceSpeed(m:Management,room:RoomType,day:number){
  const effect=campaignOn(m.effects,'service',day);
  return effect&&effect.target===serviceGroup(room)?.id?1+FAST_SERVICE_RATE:1;
 }
-export function settleDistrict(members:DistrictMember[],at:number,policy:SettlementPolicy=DEFAULT_POLICY,recordMobility=false,supplyEnabled=true,capture=false,operatingAt=at-1){
+export function settleDistrict(members:DistrictMember[],at:number,policy:SettlementPolicy=DEFAULT_POLICY,recordMobility=false,supplyEnabled=true,capture=false,operatingAt=at-1,finances=false){
  members.forEach(initializePeople);
  const market=marketEmpty(), totalClasses=emptyClasses();const priorPopulation=sum(members.map(x=>x.economy.report?.population??0));const priorDistrictEmployment=priorPopulation?sum(members.map(x=>x.economy.report?.employed??0))/priorPopulation:0;
  const contexts=members.map(({id,game:g,management:m,economy:e,economyLevel=0,projectBonus=0,satisfactionBonus=0},index)=>{
@@ -78,9 +82,49 @@ export function settleDistrict(members:DistrictMember[],at:number,policy:Settlem
  assignments.forEach((shop,i)=>{businesses[i].d.staff=shop.staff.length;});
  const employed=sum(businesses.map(a=>a.d.staff));
  const employment=population?employed/population:0, baseBudget=[68,116,210].map(n=>n*policy.purchasingPower);
- // Aggregate rent by class; each resident's purchasing power appears only once.
- const rentByClass=[0,0,0];for(const c of contexts)for(const r of c.ordered){const d=c.rooms[roomKey(r)];if(d.occupants&&d.revenue)for(let i=0;i<3;i++)rentByClass[i]+=d.classes[i]*price(c.e,c.m,r);}
- const budgets=totalClasses.map((n,i)=>Math.max(0,Math.floor(n*baseBudget[i]*(1+employment*.55)-rentByClass[i])));
+ const rentByClass=[0,0,0];
+ const shoppers:Resident[][]=[[],[],[]];
+ const purchases=contexts.map(()=>new Map<string,ResidentPurchase[][]>());
+ const wages=new Map<string,number>();
+ if(finances)for(const [i,shop] of assignments.entries()){
+  const wage=residentWage(businesses[i].t);
+  for(const id of shop.staff)wages.set(id,wage);
+ }
+ for(const c of contexts){
+  const households=new Map<string,Resident[]>();
+  if(finances)for(const person of c.e.people?.residents??[]){
+   const home=households.get(person.home)??[];
+   home.push(person);
+   households.set(person.home,home);
+  }
+  for(const r of c.ordered){
+   const k=roomKey(r),d=c.rooms[k];
+   if(!d.occupants)continue;
+   const rent=d.revenue?price(c.e,c.m,r):0;
+   if(!finances){
+    for(let i=0;i<3;i++)rentByClass[i]+=d.classes[i]*rent;
+    continue;
+   }
+   d.revenue=0;
+   const people=(households.get(k)??[]).sort((a,b)=>personSeed(a.id)-personSeed(b.id)||a.id.localeCompare(b.id));
+   let offset=0;
+   for(let i=0;i<3;i++){
+    for(const person of people.slice(offset,offset+d.classes[i])){
+     const account=openResidentPeriod(person,at,wages.get(person.id)??0,rent,baseBudget[i]);
+     shoppers[i].push(person);
+     d.revenue+=account.rentPaid;
+     rentByClass[i]+=account.rentPaid;
+    }
+    offset+=d.classes[i];
+   }
+  }
+ }
+ const balances=finances?residentAccounts(members):undefined;
+ const shopperCursors=[0,0,0];
+ const budgets=totalClasses.map((n,i)=>{
+  const demand=Math.max(0,Math.floor(n*baseBudget[i]*(1+employment*.55)-rentByClass[i]));
+  return finances?Math.min(demand,shoppers[i].reduce((sum,p)=>sum+residentAvailable(p.finance!),0)):demand;
+ });
  // Attribution is observational only. The collective budget and actual sales stay unchanged.
  const mobility=recordMobility&&contexts.every(c=>!!c.id)?mobilityRecorder(contexts.map(c=>({id:c.id!,population:c.population,budgets:c.classes.map((n,i)=>Math.max(0,n*baseBudget[i]*(1+employment*.55)-c.ordered.reduce((rent,r)=>{const d=c.rooms[roomKey(r)];return rent+(d.occupants&&d.revenue?d.classes[i]*price(c.e,c.m,r):0);},0)))})),at):undefined;
  if(mobility){
@@ -110,8 +154,8 @@ export function settleDistrict(members:DistrictMember[],at:number,policy:Settlem
   }
  }
  for(const {t,p,s,d,cost,c} of businesses)if(!p.office){market[p.group].capacity+=d.capacity;const line=c.participation[p.group];line.outlets++;line.capacity+=d.capacity;line.priceWeight+=d.capacity*cost/priceBounds(t,s.level).base;}
- // Each class has one finite spending wallet. Reserve budget across groups within a tier,
- // then redistribute unused allowance. Primary groups are always serviced before secondary/tertiary.
+ // Class limits guide demand by group. A named purchase also reserves individual funds.
+ // Primary groups get the first opportunity to use each class's daily allowance.
  const weights=[[.76,.22,.02],[.55,.34,.11],[.37,.37,.26]];
  const primaryRequested=[0,0,0],primarySold=[0,0,0];
  const spentByClass:Classes=[0,0,0];
@@ -137,7 +181,40 @@ export function settleDistrict(members:DistrictMember[],at:number,policy:Settlem
     // priorities by settlement day instead of giving every scarce sale to the first outlet.
     const offset=(Math.floor(at/DAY)+ci+GROUPS.indexOf(entry.group))%weighted.length;
     const ordered=weighted.map(({a,w},i)=>({a,quota:start*w/total,tie:(i-offset+weighted.length)%weighted.length}));
-    const buy=(a:typeof businesses[number],requested:number)=>{const n=Math.min(entry.remaining,a.d.capacity-a.d.sold,Math.floor((budget-spent)/a.cost),requested);if(n<=0)return;mobility?.sale(a.c.id!,entry.group,a.r,n,a.cost,ci);a.d.sold+=n;a.d.revenue+=n*a.cost;if(capture)(a.d.saleClasses??=[0,0,0])[ci]+=n;market[entry.group].sold+=n;market[entry.group].spent+=n*a.cost;const line=a.c.participation[entry.group];line.sold+=n;line.classSales[ci]+=n;spent+=n*a.cost;entry.remaining-=n;if(tier===0)primarySold[ci]+=n;};
+    const buy=(a:typeof businesses[number],requested:number)=>{
+     let n=Math.min(entry.remaining,a.d.capacity-a.d.sold,Math.floor((budget-spent)/a.cost),requested);
+     if(n<=0)return;
+     if(balances){
+      const people=shoppers[ci],funding=purchases[a.c.index],key=roomKey(a.r);
+      const orders=funding.get(key)??[[],[],[]];
+      const fundsFromBank=capture||a.c.b.rooms.some(r=>visitorFacility(r.type)==='cash'&&a.c.st.rooms.get(roomKey(r))?.active);
+      let funded=0;
+      for(let i=0;i<n;i++){
+       const index=people.findIndex((_,j)=>{
+        const wallet=people[(shopperCursors[ci]+j)%people.length].finance!;
+        return (fundsFromBank?residentAvailable(wallet):wallet.cash-wallet.cashHeld)>=a.cost;
+       });
+       if(index<0)break;
+       const position=(shopperCursors[ci]+index)%people.length;
+       shopperCursors[ci]=(position+1)%people.length;
+       const order=reserveResidentPurchase(people[position],ci as CustomerClass,a.cost)!;
+       if(capture)orders[ci].push(order);
+       else{
+        if(order.bank)withdrawResidentPurchase(balances,order);
+        payResidentPurchase(balances,order,a.cost);
+       }
+       funded++;
+      }
+      funding.set(key,orders);
+      n=funded;
+      if(!n)return;
+     }
+     mobility?.sale(a.c.id!,entry.group,a.r,n,a.cost,ci);a.d.sold+=n;a.d.revenue+=n*a.cost;
+     if(capture)(a.d.saleClasses??=[0,0,0])[ci]+=n;
+     market[entry.group].sold+=n;market[entry.group].spent+=n*a.cost;
+     const line=a.c.participation[entry.group];line.sold+=n;line.classSales[ci]+=n;
+     spent+=n*a.cost;entry.remaining-=n;if(tier===0)primarySold[ci]+=n;
+    };
     ordered.sort((x,y)=>y.quota-x.quota||x.tie-y.tie);for(const x of ordered)buy(x.a,Math.floor(x.quota));
     ordered.sort((x,y)=>(y.quota%1)-(x.quota%1)||y.quota-x.quota||x.tie-y.tie);for(const x of ordered){if(!entry.remaining)break;buy(x.a,1);}
     if(entry.remaining===start)break;
@@ -266,23 +343,26 @@ export function settleDistrict(members:DistrictMember[],at:number,policy:Settlem
  const productivity=businesses.length?sum(businesses.map(a=>a.d.productivity))/businesses.length/100:0;
  const count=sum(contexts.map(c=>c.ordered.length));const stability=contexts.length?contexts.filter(c=>c.e.report!.net>=0).length/contexts.length:0;
  const strength=clamp(.35*productivity+.25*fulfilled+.20*Math.min(1,count/100)+.15*stability+.05*Math.min(1,population/500),0,1);
- const rate=indexedExchangeRate(strength,policy.baseExchangeRate);for(const c of contexts){c.e.rate=rate;c.e.report!.rate=rate;}return {market,rate,population,mobility:mobility?.finish(),opening:capture?contexts.map(c=>supplyPlans.get(c)?.openingInventory):undefined,terms:capture?contexts.map(c=>Object.fromEntries(businesses.filter(a=>a.c===c).map(a=>[roomKey(a.r),{fixed:a.t.width*a.p.fixed*a.s.operatingFactor,variable:a.p.variable*(1-(goodsFamily(a.p.key)?c.st.facilities.discount:0)),factor:1-.03*c.economyLevel,operating:policy.operatingCost}]))):undefined};
+ const rate=indexedExchangeRate(strength,policy.baseExchangeRate);for(const c of contexts){c.e.rate=rate;c.e.report!.rate=rate;}return {market,rate,population,purchases, mobility:mobility?.finish(),opening:capture?contexts.map(c=>supplyPlans.get(c)?.openingInventory):undefined,terms:capture?contexts.map(c=>Object.fromEntries(businesses.filter(a=>a.c===c).map(a=>[roomKey(a.r),{fixed:a.t.width*a.p.fixed*a.s.operatingFactor,variable:a.p.variable*(1-(goodsFamily(a.p.key)?c.st.facilities.discount:0)),factor:1-.03*c.economyLevel,operating:policy.operatingCost}]))):undefined};
 }
 // The daily allocation is calculated once; only completed, server-timed sales are paid.
 // Building changes affect tomorrow's allocation; closed/demolished outlets skip due sales.
-export type LiveSale={queue?:CustomerQueue;planned:number;externalPlanned?:number;externalSold?:number;externalUnit?:number;sold:number;attempted:number;unit:number;start:number;hours:number;group:Group;office:boolean;cancelled?:boolean;fixed:number;variable:number;factor:number;operating:number};
+export type LiveSale={queue?:CustomerQueue;purchases?:ResidentPurchase[][];planned:number;externalPlanned?:number;externalSold?:number;externalUnit?:number;sold:number;attempted:number;unit:number;start:number;hours:number;group:Group;office:boolean;cancelled?:boolean;fixed:number;variable:number;factor:number;operating:number};
 export type LiveDay={deliveryThrough?:number;start:number;at:number;report:Report;sales:Record<string,LiveSale>;supply?:SupplyReport;credited:number;visitorMoves?:VisitorMovement[]};
-export function prepareLiveDistrict(members:DistrictMember[],start:number,at:number,policy:SettlementPolicy=DEFAULT_POLICY,supplyEnabled=true,customerExperience=false){
+export function prepareLiveDistrict(members:DistrictMember[],start:number,at:number,policy:SettlementPolicy=DEFAULT_POLICY,supplyEnabled=true,customerExperience=false,finances=customerExperience){
+ if(members.some(p=>p.economy.liveDay?.at===at))return;
  const copies=members.map(p=>{const c=structuredClone(p);delete c.economy.liveDay;return c;});
- const result=settleDistrict(copies,at,policy,false,supplyEnabled,true,start);
+ const result=settleDistrict(copies,at,policy,false,supplyEnabled,true,start,finances&&customerExperience);
  members.forEach((p,i)=>{const e=p.economy,c=copies[i].economy,report=c.report!;const sales:Record<string,LiveSale>={};for(const r of p.game.building.rooms){const k=roomKey(r),d=report.rooms[k],t=roomType(r.type)!;if(t.kind!=='business'||!d)continue;const terms=result.terms?.[i]?.[k];if(!terms)continue;const pr=profile(t);sales[k]={planned:d.sold,...(d.externalSales?{externalPlanned:d.externalSales,externalUnit:d.externalUnit}:{}),sold:0,attempted:0,unit:price(e,p.management,r),start:pr.start,hours:pr.hours,group:pr.group,office:!!pr.office,...terms};if(customerExperience&&!pr.office){const cls=d.saleClasses??[d.sold-(d.externalSales??0),0,0];const queue=newQueue(pr.key,t.width,setting(p.management,r).level,d.staff,d.jobs,cls,queueCorridor(p.game.building,r).length);
-  queue.seconds=Math.max(1,Math.round(queue.seconds/serviceSpeed(p.management,t,e.day)));sales[k].queue=queue;}}
+  queue.seconds=Math.max(1,Math.round(queue.seconds/serviceSpeed(p.management,t,e.day)));sales[k].queue=queue;
+  const purchases=result.purchases[i].get(k);
+  if(purchases?.some(list=>list.length))sales[k].purchases=purchases;}}
  const supply=report.supply?structuredClone(report.supply):undefined;if(supply&&!supply.manual){e.inventory=structuredClone(result.opening?.[i]??{});for(const [k,w] of Object.entries(supply.warehouses)){w.stock=structuredClone(e.inventory[k]??{});w.issued=0;}for(const s of Object.values(supply.stores)){s.sold=0;s.used=0;s.remaining=s.direct;s.outOfStock=false;s.serviceLimitReached=false;s.availableReserve=s.reserved;}supply.issued=0;supply.stock=Object.values(e.inventory).reduce((n,v)=>n+stockTotalForRoom(v),0);}
  e.residents=c.residents;e.people=c.people;e.liveDay={start,at,report,sales,supply,credited:0,...(customerExperience?{visitorMoves:[]}:undefined)};});
 }
 function openFraction(s:LiveSale,progress:number){const h=clamp(progress,0,1)*24;const elapsed=(a:number,b:number)=>Math.max(0,Math.min(h,b)-a);return clamp((elapsed(s.start,Math.min(24,s.start+s.hours))+elapsed(0,Math.max(0,s.start+s.hours-24)))/Math.max(1,s.hours),0,1);}
 export function liveStore(e:Economy,k:string){return e.liveDay?.sales[k]?.cancelled?undefined:e.liveDay?.supply?.stores[k];}
-export function advanceLiveSales(p:DistrictMember,now:number,allow=true){
+export function advanceLiveSales(p:DistrictMember,now:number,allow=true,accounts=residentAccounts([p])){
  const day=p.economy.liveDay, resources=p.management.resources;
  let changed=false;
  if(allow&&day&&!p.economy.bankrupt){
@@ -293,15 +373,15 @@ export function advanceLiveSales(p:DistrictMember,now:number,allow=true){
   ])]
    .filter(at=>at>(day.deliveryThrough??day.start)&&at<=now).sort((a,b)=>a-b);
   for(const at of arrivals){
-   changed=advanceLiveSalesThrough(p,at-1,allow,false)||changed;
-   changed=advanceLiveSalesThrough(p,at,allow,true)||changed;
+   changed=advanceLiveSalesThrough(p,at-1,allow,false,accounts)||changed;
+   changed=advanceLiveSalesThrough(p,at,allow,true,accounts)||changed;
    day.deliveryThrough=at;
    changed=true;
   }
  }
- return advanceLiveSalesThrough(p,now,allow,true)||changed;
+ return advanceLiveSalesThrough(p,now,allow,true,accounts)||changed;
 }
-function advanceLiveSalesThrough(p:DistrictMember,now:number,allow:boolean,deliver:boolean){const e=p.economy,day=e.liveDay;if(!day||e.bankrupt)return false;
+function advanceLiveSalesThrough(p:DistrictMember,now:number,allow:boolean,deliver:boolean,accounts:ResidentAccounts){const e=p.economy,day=e.liveDay;if(!day||e.bankrupt)return false;
  const repaired=allow&&deliver&&finishRepairs(p.game.building,p.management,now);
  const simulation=simulate(p.game.building,p.management,e.activity,now);
  const externalOpen=externalVisits(p.game.building,simulation,1)>0;
@@ -311,7 +391,7 @@ function advanceLiveSalesThrough(p:DistrictMember,now:number,allow:boolean,deliv
  let changed=(allow&&deliver&&advanceResources(p.game,p.management,simulation,now))||repaired;const progress=clamp((now-day.start)/Math.max(1,day.at-day.start),0,1);const active=simulation.rooms;const byKey=new Map(p.game.building.rooms.map(r=>[roomKey(r),r]));const keys=new Set(byKey.keys());const available=(commodity:string)=>Object.entries(e.inventory??{}).reduce((n,[k,v])=>n+(keys.has(k)&&active.get(k)?.active?(v[commodity as keyof typeof v]??0):0),0);
  const seconds=Math.ceil((day.at-day.start)/1000),through=Math.min(seconds,Math.floor((now-day.start)/1000));
  const visitors=day.visitorMoves&&visitorNeeds(p.game.building,active,seconds,day.start,day.visitorMoves,
-  Object.values(day.sales).flatMap(s=>s.queue?.trips?.map(entry=>entry.trip)??[]));
+  Object.values(day.sales).flatMap(s=>s.queue?.trips?.map(entry=>entry.trip)??[]),purchase=>withdrawResidentPurchase(accounts,purchase));
  const timed:{queue:CustomerQueue;run:(second:number)=>boolean}[]=[];
  for(const [k,s] of Object.entries(day.sales)){const quota=day.supply?.stores[k];const pace=!managed&&quota&&s.planned===quota.direct+quota.reserved?Math.max(s.planned,quota.target):s.planned;const eligible=allow&&!s.cancelled&&keys.has(k)&&!!active.get(k)?.active;
  const room=byKey.get(k);
@@ -331,8 +411,18 @@ function advanceLiveSalesThrough(p:DistrictMember,now:number,allow:boolean,deliv
  const dueAt=(second:number)=>{if(second%4!==0&&second!==seconds)return 0;const due=Math.max(0,Math.min(s.planned,Math.floor(pace*openFraction(s,second/seconds)+1e-9))-s.attempted);return arrivalSplit(due);};
  const travel=visitors&&(room&&!visitorFacility(room.type)?visitors.forShop(room)
   :queue.trips?.length?{begin:()=>undefined,advance:()=> 'leave' as const,cancel:visitors.cancel}:undefined);
- const run=(second:number)=>advanceQueue(queue,second,seconds,dueAt,open,eligible,()=>stockLeft()>0,(_,external)=>book(1,external)===1,
-  travel?{queue:travel,price:external=>external?s.externalUnit??s.unit:s.unit}:undefined);
+ const run=(second:number)=>{
+  const changed=advanceQueue(queue,second,seconds,dueAt,open,eligible,()=>stockLeft()>0,(_,external,customer)=>{
+   if(customer?.purchase&&(stockLeft()<1||!payResidentPurchase(accounts,customer.purchase,s.unit)))return false;
+   return book(1,external)===1;
+  },travel?{queue:travel,price:external=>external?s.externalUnit??s.unit:s.unit}:undefined,
+  s.purchases?cls=>s.purchases?.[cls]?.shift():undefined);
+  if(queue.refunds){
+   for(const purchase of queue.refunds)releaseResidentPurchase(accounts,purchase);
+   delete queue.refunds;
+  }
+  return changed;
+ };
  if(travel)timed.push({queue,run});
  else changed=run(through)||changed;
  continue;}
@@ -363,9 +453,37 @@ function advanceLiveSalesThrough(p:DistrictMember,now:number,allow:boolean,deliv
 export function liveQueue(e:Economy,k:string){const s=e.liveDay?.sales[k];return s&&!s.cancelled?queueStats(s.queue):undefined;}
 // Redistribute only a lost, unspent planned visit, once, to a same-price outlet in the same group.
 // Current availability is evaluated at the authoritative snapshot, not an assumed customer path.
-export function redirectLiveCustomers(members:DistrictMember[],now:number){
- const items=members.flatMap(p=>{const day=p.economy.liveDay;if(!day||now>=day.at||p.economy.bankrupt)return [];const active=simulate(p.game.building,p.management,p.economy.activity,now).rooms;return Object.entries(day.sales).flatMap(([k,s])=>s.queue?[{p,day,k,s,q:s.queue,active:!s.cancelled&&!!active.get(k)?.active}]:[]);});
- for(const a of items){for(const cls of [0,1,2] as const){let count=a.q.redirectable[cls];a.q.redirectable[cls]=0;while(count-->0){const candidates=items.filter(b=>{if(a===b||!b.active||b.day.at!==a.day.at||b.s.group!==a.s.group||b.s.unit!==a.s.unit||b.q.slots===0)return false;const h=(now-b.day.start)/(b.day.at-b.day.start)*24;if(((h-b.s.start+24)%24)>=b.s.hours||now+b.q.seconds*1000>=b.day.at)return false;const stock=b.day.supply?.stores[b.k],capacity=Math.min(b.day.report.rooms[b.k].capacity,stock&&!b.day.supply?.manual?stock.direct+stock.reserved:Infinity);return b.s.planned+b.q.incoming<capacity&&b.q.wait.length+b.q.service.length<b.q.inside+b.q.corridor+b.q.slots&&(!stock||!stock.outOfStock);}).sort((x,y)=>x.q.wait.length+x.q.service.length-y.q.wait.length-y.q.service.length||x.k.localeCompare(y.k));const dest=candidates[0];if(!dest)break;if(receiveRedirect(dest.q,cls,Math.floor((now-dest.day.start)/1000)))a.q.redirected++;}}
+export function redirectLiveCustomers(members:DistrictMember[],now:number,accounts=residentAccounts(members)){
+ const items=members.flatMap(p=>{
+  const day=p.economy.liveDay;
+  if(!day||now>=day.at||p.economy.bankrupt)return [];
+  const active=simulate(p.game.building,p.management,p.economy.activity,now).rooms;
+  return Object.entries(day.sales).flatMap(([k,s])=>s.queue?[{day,k,s,q:s.queue,active:!s.cancelled&&!!active.get(k)?.active}]:[]);
+ });
+ for(const a of items){
+  const destination=()=>items.filter(b=>{
+   if(a===b||!b.active||b.day.at!==a.day.at||b.s.group!==a.s.group||b.s.unit!==a.s.unit||b.q.slots===0)return false;
+   const h=(now-b.day.start)/(b.day.at-b.day.start)*24;
+   if(((h-b.s.start+24)%24)>=b.s.hours||now+b.q.seconds*1000>=b.day.at)return false;
+   const stock=b.day.supply?.stores[b.k];
+   const capacity=Math.min(b.day.report.rooms[b.k].capacity,stock&&!b.day.supply?.manual?stock.direct+stock.reserved:Infinity);
+   return b.s.planned+b.q.incoming<capacity&&b.q.wait.length+b.q.service.length<b.q.inside+b.q.corridor+b.q.slots&&(!stock||!stock.outOfStock);
+  }).sort((x,y)=>x.q.wait.length+x.q.service.length-y.q.wait.length-y.q.service.length||x.k.localeCompare(y.k))[0];
+  const send=(cls:CustomerClass,purchase?:ResidentPurchase)=>{
+   const dest=destination();
+   if(!dest||!receiveRedirect(dest.q,cls,Math.floor((now-dest.day.start)/1000),purchase))return false;
+   a.q.redirected++;
+   return true;
+  };
+  for(const purchase of a.q.residentRedirects??[]){
+   if(!send(purchase.cls,purchase))releaseResidentPurchase(accounts,purchase);
+  }
+  delete a.q.residentRedirects;
+  for(const cls of [0,1,2] as const){
+   let count=a.q.redirectable[cls];
+   a.q.redirectable[cls]=0;
+   while(count-->0)if(!send(cls))break;
+  }
  }
 }
 function workerOrigins(members:DistrictMember[]){
@@ -374,12 +492,16 @@ function workerOrigins(members:DistrictMember[]){
  return (ids:string[]|undefined)=>(ids??[]).flatMap(id=>{const from=locations.get(id);return from?[from]:[];});
 }
 export function closeLiveDistrict(members:DistrictMember[],at:number,recordMobility=false){
+ const accounts=residentAccounts(members);
  const planned=members.filter(p=>p.economy.liveDay?.at===at);const first=planned[0]?.economy.liveDay;if(!first)return undefined;
  const market=structuredClone(first.report.market);for(const k of GROUPS){market[k].sold=0;market[k].spent=0;}const spent:Classes=[0,0,0];const primaryActual:Classes=[0,0,0];
  const mobility=recordMobility&&planned.every(p=>!!p.id)?mobilityRecorder(planned.map(p=>({id:p.id!,population:p.economy.liveDay!.report.population,budgets:p.economy.liveDay!.report.classes})),at):undefined;
  const origins=mobility?workerOrigins(planned):undefined;
  for(const p of planned){const e=p.economy,day=e.liveDay!,r=day.report;for(const g of GROUPS){const part=r.participation?.[g];if(part){part.sold=0;part.classSales=[0,0,0];}}
- for(const [k,s] of Object.entries(day.sales)){const d=r.rooms[k];const [f,x,...type]=k.split(':');const room={f:Number(f),x:Number(x),type:type.join(':')};if(s.queue)finishQueue(s.queue);const classes=s.queue?[...s.queue.classesSold] as Classes:splitVisits(s.sold-(s.externalSold??0),d.saleClasses??[s.planned-(s.externalPlanned??0),0,0],0) as Classes;if(s.queue)d.customerQueue=queueStats(s.queue);d.sold=s.sold;if(s.externalPlanned)d.externalSales=s.externalSold??0;d.revenue=s.sold*s.unit-(s.externalSold??0)*(s.unit-(s.externalUnit??s.unit));d.fixedExpense=Math.round(Math.round(s.fixed*s.factor)*s.operating);d.expense=Math.round(Math.round((s.fixed+(s.sold-(day.supply?.manual?(day.supply.stores[k]?.used??0):0))*s.unit*s.variable)*s.factor)*s.operating);d.activity=clamp(d.sold/Math.max(1,d.capacity),0,1);delete d.saleClasses;if(mobility&&origins)mobility.work(p.id!,room,d.staff,origins(e.people?.staff[k]));if(!s.office){market[s.group].sold+=s.sold;market[s.group].spent+=d.revenue;const part=r.participation?.[s.group];if(part)part.sold+=s.sold;for(let i=0;i<3;i++){spent[i]+=classes[i]*s.unit;if(TIER[s.group]===0)primaryActual[i]+=classes[i];if(part)part.classSales[i]+=classes[i];mobility?.sale(p.id!,s.group,room,classes[i],s.unit,i);}}}
+ for(const [k,s] of Object.entries(day.sales)){const d=r.rooms[k];const [f,x,...type]=k.split(':');const room={f:Number(f),x:Number(x),type:type.join(':')};if(s.queue){
+  finishQueue(s.queue);
+  for(const purchase of [...(s.queue.refunds??[]),...(s.queue.residentRedirects??[])])releaseResidentPurchase(accounts,purchase);
+ }for(const purchase of s.purchases?.flat()??[])releaseResidentPurchase(accounts,purchase);const classes=s.queue?[...s.queue.classesSold] as Classes:splitVisits(s.sold-(s.externalSold??0),d.saleClasses??[s.planned-(s.externalPlanned??0),0,0],0) as Classes;if(s.queue)d.customerQueue=queueStats(s.queue);d.sold=s.sold;if(s.externalPlanned)d.externalSales=s.externalSold??0;d.revenue=s.sold*s.unit-(s.externalSold??0)*(s.unit-(s.externalUnit??s.unit));d.fixedExpense=Math.round(Math.round(s.fixed*s.factor)*s.operating);d.expense=Math.round(Math.round((s.fixed+(s.sold-(day.supply?.manual?(day.supply.stores[k]?.used??0):0))*s.unit*s.variable)*s.factor)*s.operating);d.activity=clamp(d.sold/Math.max(1,d.capacity),0,1);delete d.saleClasses;if(mobility&&origins)mobility.work(p.id!,room,d.staff,origins(e.people?.staff[k]));if(!s.office){market[s.group].sold+=s.sold;market[s.group].spent+=d.revenue;const part=r.participation?.[s.group];if(part)part.sold+=s.sold;for(let i=0;i<3;i++){spent[i]+=classes[i]*s.unit;if(TIER[s.group]===0)primaryActual[i]+=classes[i];if(part)part.classSales[i]+=classes[i];mobility?.sale(p.id!,s.group,room,classes[i],s.unit,i);}}}
  const queues=Object.values(day.sales).flatMap(s=>s.queue?[s.queue]:[]);const arrived=queues.reduce((n,q)=>n+q.arrived,0),lost=queues.reduce((n,q)=>n+q.left-q.redirected,0),overflow=queues.reduce((n,q)=>n+q.overflowSeconds,0);if(arrived)r.satisfaction=clamp(r.satisfaction-Math.min(8,Math.round(5*lost/arrived+overflow/120)),0,100);
  settleResources(p.game.building,p.management,simulate(p.game.building,p.management,e.activity,at-1),r.rooms);r.supply=day.supply;r.income=sum(Object.values(r.rooms).map(d=>d.revenue));r.expenses=sum(Object.values(r.rooms).map(d=>d.expense))+r.utility+r.relaxation;r.tax=Math.floor(Math.max(0,r.income-r.expenses)*(r.taxRate??.1));r.net=r.income-r.expenses-r.tax;p.game.local+=r.net-day.credited;e.taxGlobal=(e.taxGlobal??e.totalTax/(e.rate||BASE_EXCHANGE_RATE))+r.tax/(e.rate||BASE_EXCHANGE_RATE);e.totalTax+=r.tax;e.day++;r.day=e.day;r.at=at;e.activity=Object.fromEntries(Object.entries(r.rooms).map(([k,d])=>[k,d.activity]));e.report=r;recordRoomHistory(e,r.rooms);recordDailyFinance(e,r,p.game.local);delete e.liveDay;pruneEconomy(e,p.game.building);updateDebt(p.game,e,at);}
  for(const p of planned){const r=p.economy.report!;r.market=structuredClone(market);const c=r.districtConsumption;if(c){const old=[...c.spent];c.spent=[...spent];c.remaining=c.remaining.map((v,i)=>Math.max(0,v+old[i]-spent[i])) as Classes;c.primaryFulfillment=c.classes.map((n,i)=>{const demand=GROUPS.filter(k=>TIER[k]===0).reduce((a,k)=>a+Math.round(n*FREQUENCY[k]),0);return demand?Math.round(100*primaryActual[i]/demand):0;}) as Classes;}}
@@ -412,7 +534,7 @@ export function advance(g:Game,m:Management,e:Economy,now:number,live=false,cent
   if(e.liveDay?.at===at){
    advanceLiveSales(member,at);
    closeLiveDistrict([member],at);
-  }else settleDay(g,m,e,at);
+  }else settleDay(g,m,e,at,live);
   if(centralResources&&!e.liveDay)enableResources(m,g.building,e.inventory);
   Object.assign(e,nextDay(at,end,e.dayLengthMs));
   days++;

@@ -70,3 +70,23 @@
  .people-shop-list { max-height: 13rem; overflow-y: auto; padding: 0 .2rem .35rem .05rem; }
  .people-staff > .secondary { max-width: 6rem; white-space: normal; }
 }
+.people-finance {
+ display:grid;
+ gap:.45rem;
+ min-width:0;
+ padding:.65rem;
+ border:1px solid #c8a77d;
+ border-radius:7px;
+ background:#fff7e5;
+}
+.people-finance dl{display:grid;margin:0}
+.people-finance dl[hidden]{display:none}
+.people-finance dl>div{
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ gap:.5rem;
+ padding:.35rem .1rem;
+}
+.people-finance dl>div+div{border-top:1px solid #dbc6a580}
+.people-finance dd{margin:0;font-weight:750;flex:none}

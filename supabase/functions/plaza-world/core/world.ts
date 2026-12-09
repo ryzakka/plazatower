@@ -23,6 +23,7 @@ import {demolish,checkTransportBuild,constructionTarget,unlockTransit,newGame,ch
 import {roomAt,exactRoom,removeRoom,key,type Result,type Room} from './building.ts';
 import {setTransportRole,newManagement,upgrade,toggle,canToggle,prune,PRIORITIES,roomKey,setting,simulate,type Management,type Priority} from './management.ts';
 import {LEGACY_DAY,nextDay} from './day-clock.ts';
+import {residentAccounts} from './resident-finances.ts';
 import {newEconomy,upgradeEconomyRate,settleDistrict,prepareLiveDistrict,advanceLiveSales,redirectLiveCustomers,closeLiveDistrict,DAY,INSOLVENCY,updateDebt,exchange,exchangeQuote,setPrice,pruneEconomy,profile,GROUPS,type Economy,type MarketLine} from './economy.ts';
 import {roomType,CATALOG} from './catalog.ts';
 export const DISTRICTS=[{name:'Arunika',color:'#c79c56',emblem:'☀'},{name:'Embun',color:'#6fa6bd',emblem:'❋'},{name:'Nirmala',color:'#849b75',emblem:'◆'},{name:'Savana',color:'#b28d68',emblem:'✦'},{name:'Cakrawala',color:'#a291bf',emblem:'✧'}];
@@ -207,15 +208,18 @@ function advanceWorldSlice(w:World,now:number,limit:number,clockNow:number,setti
   else dist.economicPolicy??=w.economicPolicy??settings.policy;
   return dist.economicPolicy;
  };
+ const districtAccounts=()=>residentAccounts(w.members.filter(p=>p.district===d));
+ const finances=!!w.liveSalesEnabled&&w.customerExperienceEnabled!==false;
  const planned=()=>w.members.filter(p=>p.district===d&&p.economy.liveDay?.at===dist.nextAt);
  const inputs=(a:Member[])=>{const effects=projectEffects(dist);return a.map(p=>({...p,economyLevel:p.research.economy??0,projectBonus:effects.quality,satisfactionBonus:effects.satisfaction}));};
  if(!active(w,d).length&&!planned().length&&dist.nextAt<=now){dist.nextAt=Math.floor(now/DAY)*DAY+DAY;dist.dayLengthMs=DAY;delete dist.lastSettledAt;delete dist.liveDayAt;dist.rate=baseExchangeRate;dist.market={};dist.mobility=[];}
  let count=0;while(dist.nextAt<=now&&count<limit){const at=dist.nextAt,clock=nextDay(at,clockNow,dist.dayLengthMs);const policy=policyForDay(at-dist.dayLengthMs);const hadPlan=dist.liveDayAt===at||planned().length>0;
  // Execute only the elapsed, eligible sales before closing. A dormant member earns nothing after the inactivity deadline.
- if(hadPlan)for(const p of planned()){const cutoff=Math.min(at,p.lastSeen+DORMANT,p.economy.negativeSince===null?Infinity:p.economy.negativeSince+INSOLVENCY);advanceLiveSales(p,cutoff,p.status==='active');}
+ const closingAccounts=hadPlan?districtAccounts():undefined;
+ if(hadPlan)for(const p of planned()){const cutoff=Math.min(at,p.lastSeen+DORMANT,p.economy.negativeSince===null?Infinity:p.economy.negativeSince+INSOLVENCY);advanceLiveSales(p,cutoff,p.status==='active',closingAccounts);}
  finishProjects(w,d,at);for(const p of active(w,d)){if(at>=p.lastSeen+DORMANT){p.status='dormant';p.frozenAt=p.lastSeen+DORMANT;pushNotice(w,p.id,'Gedung memasuki status dorman.',at);continue;}finalize(w,p,at);}
  const a=active(w,d);const participants=hadPlan?planned():a;
- if(participants.length){refreshDistrictRate(w,d);const result=hadPlan?closeLiveDistrict(inputs(participants),at,(w.mobilityPolicy??DEFAULT_MOBILITY).enabled):settleDistrict(inputs(a),at,{...policy,baseExchangeRate},(w.mobilityPolicy??DEFAULT_MOBILITY).enabled,w.supplyEnabled!==false);if(result){for(const p of participants){if(p.economy.report)earnBlueprints(p.blueprints??=emptyBlueprints(),p.economy.report);}if(result.mobility)dist.mobility=keepMobility(dist.mobility,result.mobility,(w.mobilityPolicy??DEFAULT_MOBILITY).historyDays);dist.rate=result.rate;dist.market=result.market;dist.lastSettledAt=at;}for(const p of participants){roll(p,at);p.seasonIncome+=p.economy.report?.income??0;p.economy.lastAt=at;if(p.status==='active')finalize(w,p,at);}refreshDistrictRate(w,d);for(const p of active(w,d))if(p.economy.report)p.economy.report.rate=dist.rate;}
+ if(participants.length){refreshDistrictRate(w,d);const result=hadPlan?closeLiveDistrict(inputs(participants),at,(w.mobilityPolicy??DEFAULT_MOBILITY).enabled):settleDistrict(inputs(a),at,{...policy,baseExchangeRate},(w.mobilityPolicy??DEFAULT_MOBILITY).enabled,w.supplyEnabled!==false,false,at-1,finances);if(result){for(const p of participants){if(p.economy.report)earnBlueprints(p.blueprints??=emptyBlueprints(),p.economy.report);}if(result.mobility)dist.mobility=keepMobility(dist.mobility,result.mobility,(w.mobilityPolicy??DEFAULT_MOBILITY).historyDays);dist.rate=result.rate;dist.market=result.market;dist.lastSettledAt=at;}for(const p of participants){roll(p,at);p.seasonIncome+=p.economy.report?.income??0;p.economy.lastAt=at;if(p.status==='active')finalize(w,p,at);}refreshDistrictRate(w,d);for(const p of active(w,d))if(p.economy.report)p.economy.report.rate=dist.rate;}
  else if(!hadPlan||!a.length){dist.rate=baseExchangeRate;dist.market={};dist.mobility=[];}
  for(const p of w.members)if(p.district===d)settleBrandPartnerships(w,p,at);
  delete dist.liveDayAt;Object.assign(dist,clock);for(const p of active(w,d)){
@@ -226,16 +230,17 @@ function advanceWorldSlice(w:World,now:number,limit:number,clockNow:number,setti
  const policy=policyForDay(dist.nextAt-dist.dayLengthMs);
  // Only prepare the current, unclosed day; historical catch-up remains the proven daily settlement.
  if(w.liveSalesEnabled&&count&&dist.dayLengthMs===DAY&&active(w,d).length&&!dist.liveDayAt){prepareLiveDistrict(inputs(active(w,d)),dist.nextAt-DAY,dist.nextAt,{...policy,baseExchangeRate},w.supplyEnabled!==false,w.customerExperienceEnabled!==false);dist.liveDayAt=dist.nextAt;}
+ const liveAccounts=districtAccounts();
  for(const p of active(w,d)){
   const end=Math.min(now,p.lastSeen+DORMANT);
-  if(p.economy.liveDay?.at===dist.nextAt)advanceLiveSales(p,Math.min(end,p.economy.negativeSince===null?Infinity:p.economy.negativeSince+INSOLVENCY));
+  if(p.economy.liveDay?.at===dist.nextAt)advanceLiveSales(p,Math.min(end,p.economy.negativeSince===null?Infinity:p.economy.negativeSince+INSOLVENCY),true,liveAccounts);
   finalize(w,p,end);
   if(p.status!=='active')continue;
   if(now>=p.lastSeen+DORMANT){p.status='dormant';p.frozenAt=end;pushNotice(w,p.id,'Gedung memasuki status dorman.',end);}
   else scheduleMaintenance(p,end);
  }
  for(const p of w.members)if(p.district===d)settleBrandPartnerships(w,p,now);
- redirectLiveCustomers(inputs(active(w,d)),now);finishProjects(w,d,now);refreshDistrictRate(w,d);}
+ redirectLiveCustomers(inputs(active(w,d)),now,liveAccounts);finishProjects(w,d,now);refreshDistrictRate(w,d);}
  if(!pending){for(const p of w.members)if(p.status==='dormant'&&now>=p.lastSeen+EXPIRE)saveTransferHistory(w,p,now);w.members=w.members.filter(p=>p.status!=='dormant'||now<p.lastSeen+EXPIRE);if(w.towerLikes){const ids=new Set(w.members.map(p=>p.id));for(const id of Object.keys(w.towerLikes))if(!ids.has(id))delete w.towerLikes[id];}}pruneAccountHistory(w,now);pruneSocial(w,now);return pending;}
 
 const validText=(v:unknown,min:number,max:number)=>typeof v==='string'&&v.trim().length>=min&&v.trim().length<=max&&!/[\p{Cc}\p{Cf}]/u.test(v);

@@ -2,8 +2,9 @@ import type {Building,Result,Room} from './building.ts';
 import {roomType} from './catalog.ts';
 import {roomKey,simulate,type Management} from './management.ts';
 import {roomProfile} from './room-profile.ts';
+import {readResidentFinance,type ResidentFinance} from './resident-finances.ts';
 
-export type Resident={id:string;home:string};
+export type Resident={id:string;home:string;finance?:ResidentFinance};
 export type People={next:number;residents:Resident[];staff:Record<string,string[]>;manual:Record<string,string[]>};
 type RoomTotals={staff:number;jobs:number};
 export type PeopleMember={
@@ -48,8 +49,9 @@ function residentState(member:PeopleMember,index=0):People{
  const relocating=[...residentsByHome.values()].flat();
  let relocation=0;
  for(const {home,count} of vacancies)for(let i=0;i<count;i++){
-  const id=relocating[relocation++]?.id??`${buildingId(member,index)}/${member.joinedAt??0}/${next++}`;
-  residents.push({id,home});
+  const previous=relocating[relocation++];
+  const id=previous?.id??`${buildingId(member,index)}/${member.joinedAt??0}/${next++}`;
+  residents.push({...previous,id,home});
  }
  const shops=new Set(member.game.building.rooms.filter(r=>roomType(r.type)?.kind==='business').map(roomKey));
  const livePosts=(posts:People['staff']|undefined)=>Object.fromEntries(Object.entries(posts??{}).filter(([key])=>shops.has(key)));
@@ -178,7 +180,7 @@ export function peopleView(members:PeopleMember[],viewer:string,canRecruit:(buil
  const available=residents.filter(p=>eligible.has(p.id)&&!jobs.has(p.id)&&!reserved.has(p.id));
  const district=sources.map(s=>({id:s.building,name:s.name,population:s.people.residents.length,
   employed:s.people.residents.filter(p=>jobs.has(p.id)).length,available:available.filter(p=>p.building===s.building).length}));
- const publicPerson=(person:Candidate)=>person.building===viewer?person:{...person,home:''};
+ const publicPerson=({id,home,building}:Candidate)=>({id,home:building===viewer?home:'',building});
  const homeRooms=members.find(m=>buildingId(m)===viewer)?.game.building.rooms??[];
  const residentsHere=residents.filter(p=>p.building===viewer).map(p=>({
   ...p,eligible:eligible.has(p.id),
@@ -233,7 +235,7 @@ export function readPeople(value:unknown):People{
  const validPosts=(posts:unknown)=>object(posts)&&Object.values(posts as Record<string,unknown>)
   .every(ids=>Array.isArray(ids)&&ids.every(validId)&&new Set(ids).size===ids.length);
  if(!data||!Number.isSafeInteger(data.next)||typeof data.next!=='number'||data.next<1||!Array.isArray(data.residents)||
-  data.residents.some(person=>!person||!validId(person.id)||typeof person.home!=='string')||
+  data.residents.some(person=>!person||!validId(person.id)||typeof person.home!=='string'||person.finance!==undefined&&!readResidentFinance(person.finance))||
   new Set(data.residents.map(p=>p.id)).size!==data.residents.length||!validPosts(data.staff)||!validPosts(data.manual))
   throw Error('Data identitas penduduk tidak valid.');
  return data as People;
