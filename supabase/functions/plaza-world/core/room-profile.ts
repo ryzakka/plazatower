@@ -341,6 +341,16 @@ const HOUSING_MIX:Record<string,readonly [number,number,number]>={
 export function housingMix(t:RoomType){return HOUSING_MIX[t.id]??[80,18,2];}
 export const ROOM_PROFILES:Readonly<Record<string,OperationalProfile>>={
  ...BASE_ROOM_PROFILES,
+ home2_ringkas:{...BASE_ROOM_PROFILES.home2,housing:3},
+ home2_feminin:{...BASE_ROOM_PROFILES.home2,housing:4},
+ home2_maskulin:{...BASE_ROOM_PROFILES.home2,housing:4},
+ home2_tradisional:{...BASE_ROOM_PROFILES.home2,housing:4},
+ home2_gothic:{...BASE_ROOM_PROFILES.home2,housing:4},
+ home2_pasangan:{...BASE_ROOM_PROFILES.home2,housing:2},
+ relax2_toilet_pria:BASE_ROOM_PROFILES.relax1_kamar_mandi,
+ relax2_toilet_wanita:BASE_ROOM_PROFILES.relax1_kamar_mandi,
+ relax2_gym:BASE_ROOM_PROFILES.relax1_gym_mini,
+ relax2_kolam_hangat:BASE_ROOM_PROFILES.relax1_kolam_air_hangat,
  [NIGHT_CAFE.id]:{...BASE_ROOM_PROFILES.toko2_kedai_kopi,label:'Kedai malam',start:18,hours:13,capacity:37},
  ...Object.fromEntries(LICENSED_STORES.map(store=>[store.id,BASE_ROOM_PROFILES[BRAND_LINES[store.line].profile]])),
  ...Object.fromEntries(NATIONAL_RESTAURANTS.map(restaurant=>[
