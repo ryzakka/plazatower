@@ -2,6 +2,7 @@ import {BLUEPRINT_DAYS,LEGENDARY_BLUEPRINT_DAYS,earnBlueprints,emptyBlueprints,u
 import {CATALOG,roomType} from '../src/catalog';
 import {DAY,type Report,type RoomDay} from '../src/economy';
 import {advanceWorld,command,createWorld,researchQuote,researchRequirement,isUnitResearch,unlocked} from '../src/world';
+import {permitAllows,permitForUnit} from '../src/building-permits';
 
 function check(value:unknown,label:string){if(!value)throw Error(label);console.log('OK '+label);}
 const counts={local:0,blueprint:0,legendary:0};
@@ -55,3 +56,32 @@ player.blueprints.ordinary.technology=advancedRecipe.ordinary;
 check(!start('room:'+advanced.id).ok,'combined recipe requires its legendary sheet');
 player.blueprints.legendary=1;
 check(start('room:'+advanced.id).ok&&player.blueprints.legendary===0&&player.blueprints.ordinary.technology===0,'combined recipe consumes both types in one action');
+
+const permittedWorld=createWorld(now);
+permittedWorld.permitRulesAt=now;
+for(const [slot,permit] of (['mall','housing'] as const).entries()){
+ check(command(permittedWorld,permit,{action:'join',district:0,slot,name:'Riset '+permit,color:'#b57c78',emblem:'☀',permit},now).ok,
+  'Join regulated '+permit+' research fixture');
+ const member=permittedWorld.members[slot];
+ const offers=CATALOG.filter(type=>isUnitResearch(type.id,permit));
+ check(offers.some(type=>permitForUnit(type.id)===permit)&&offers.some(type=>!permitForUnit(type.id))
+  &&offers.every(type=>permitAllows(permit,type.id)),'Unit research lists only matching or shared facilities for '+permit);
+ check(offers.every(type=>{
+  const previous=researchRequirement(type,permit).room;
+  return !previous||isUnitResearch(previous,permit);
+ }),'Research prerequisites match the permit for '+permit);
+ const wrong=permit==='mall'?'toko1_laundry_mini':'toko2_toko_teh';
+ const initialLocal=member.game.local;
+ member.blueprints=emptyBlueprints();
+ member.blueprints.ordinary.culinary=10;
+ const wrongQuote=researchQuote({research:member.research},'room:'+wrong)!;
+ check(!researchQuote(member,'room:'+wrong)
+  &&!command(permittedWorld,member.id,{action:'research',id:'room:'+wrong,expectedCost:wrongQuote.cost,expectedBlueprint:wrongQuote.blueprint},now).ok
+  &&member.game.local===initialLocal&&member.blueprints.ordinary.culinary===10&&!member.researchJob,
+  'Server rejects incompatible unit research without charging '+permit);
+ const right=permit==='mall'?'toko2_toko_teh':'toko1_laundry_mini';
+ const rightQuote=researchQuote(member,'room:'+right);
+ check(researchQuote(member,'technology')&&researchQuote(member,'room:toko1_atm')&&rightQuote
+  &&command(permittedWorld,member.id,{action:'research',id:'room:'+right,expectedCost:rightQuote.cost,expectedBlueprint:rightQuote.blueprint},now).ok,
+  'Shared research and compatible unit research are available for '+permit);
+}

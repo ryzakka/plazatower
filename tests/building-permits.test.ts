@@ -49,7 +49,8 @@ mixed.economy.global=39;
 mixed.blueprints=emptyBlueprints();
 mixed.blueprints.ordinary.culinary=7;
 mixed.research.technology=1;
-mixed.researchJob={id:'economy',cost:100,ends:time+90_000};
+const mallResearch='room:toko2_toko_teh';
+mixed.researchJob={id:mallResearch,cost:0,ends:time+90_000};
 mixed.game.jobs.push({id:1,target:{kind:'structure',x:6,f:0},workers:2,cost:300,started:time,ends:time+90_000});
 mixed.international['1']=1;
 enableResources(mixed.management,b);
@@ -106,7 +107,10 @@ check(join(mixed.id,3,'housing').ok,'A displaced owner can return while registra
 const rebuilt=world.members.find(member=>member.id===mixed.id)!;
 check(rebuilt.game.local===waiting.relocation.local&&rebuilt.game.building.cells.length===0
  &&rebuilt.buildingPermit==='housing'&&rebuilt.permitArchive?.slot===0,'Replacement tower starts on vacant land with existing settlement');
-check(rebuilt.blueprints?.ordinary.culinary===7&&rebuilt.research.technology===1&&rebuilt.researchJob?.id==='economy','Research and blueprints survive the move');
+check(rebuilt.blueprints?.ordinary.culinary===7&&rebuilt.research.technology===1&&rebuilt.researchJob?.id===mallResearch,'Research and blueprints survive the move');
+check(!command(world,rebuilt.id,{action:'researchFinish',expectedGlobal:4},time).ok
+ &&rebuilt.economy.global===waiting.relocation.global&&rebuilt.researchJob?.ends===time+90_000,
+ 'A research job from the old permit cannot be accelerated or charge Global');
 check(rebuilt.management.resources?.relocationStock?.legacy_food===12,'Stock is held in relocation reserve');
 for(let x=0;x<6;x++)addStructure(rebuilt.game.building,x,0);
 const warehouse={x:2,f:0,type:'toko1_gudang'};
@@ -129,3 +133,6 @@ check(command(world,rebuilt.id,{action:'revealRewardPack',id:1},time).ok&&rebuil
 const mall=world.members.find(member=>member.id==='Pemilik Berikutnya')!;
 check(unlocked(mall,'restaurant',time)&&!unlocked(mall,'home1',time)
  &&projection(world,mall.id,time).brandLicenses.length>0,'Mall permits shops and brand offers');
+advanceWorld(world,time+90_000);
+check(!rebuilt.researchJob&&rebuilt.research[mallResearch]===1&&!unlocked(rebuilt,mallResearch.slice(5),time+90_000),
+ 'Research from the old permit can finish on schedule without opening construction under the new permit');

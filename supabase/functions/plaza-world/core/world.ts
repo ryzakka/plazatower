@@ -294,16 +294,27 @@ export const starter=(id:string)=>{
  const t=roomType(id);
  return !!t&&id!==EXCLUSIVE_UNIT_ID&&!licensedStore(id)&&!nationalRestaurant(id)&&(t.kind!=='business'||['food','daily','health'].includes(profile(t).group));
 };
-export const isUnitResearch=(id:string)=>!!roomType(id)&&id!==EXCLUSIVE_UNIT_ID&&!licensedStore(id)&&!starter(id);
+export const isUnitResearch=(id:string,permit?:BuildingPermit)=>
+ !!roomType(id)&&id!==EXCLUSIVE_UNIT_ID&&!licensedStore(id)&&!starter(id)&&permitAllows(permit,id);
+export const researchFitsPermit=(permit:BuildingPermit|undefined,id:string)=>
+ !id.startsWith('room:')||permitAllows(permit,id.slice(5));
 export const unlocked=(p:Pick<Member,'research'>&Partial<Pick<Member,'management'|'packUnlocks'|'buildingPermit'>>,id:string,now=Date.now())=>
  permitAllows(p.buildingPermit,id)&&(id===EXCLUSIVE_UNIT_ID?!!p.packUnlocks?.includes(id):
  licensedStore(id)?hasBrandLicense(p.management?.brandLicenses,id,now):starter(id)||!!p.research['room:'+id]);
 
-// Stable prerequisite: smaller non-starter room from the same operational family, if available.
-export function researchRequirement(t:NonNullable<ReturnType<typeof roomType>>){const national=nationalRestaurant(t.id);if(national)return {technology:t.width===4?2:0,economy:0,room:national.prerequisite};const pr=profile(t);const candidates=t.width>=3?CATALOG.filter(x=>x.kind==='business'&&x.width<t.width&&isUnitResearch(x.id)&&!nationalRestaurant(x.id)&&profile(x).key===pr.key).sort((a,b)=>b.width-a.width||a.id.localeCompare(b.id)):[];return {technology:Math.max(0,t.width-2),economy:pr.group==='luxury'?2:0,room:candidates[0]?.id??null};}
+// A smaller room in the same operational family can be a prerequisite if the permit allows it.
+export function researchRequirement(t:NonNullable<ReturnType<typeof roomType>>,permit?:BuildingPermit){
+ const national=nationalRestaurant(t.id);
+ if(national)return {technology:t.width===4?2:0,economy:0,room:national.prerequisite};
+ const pr=profile(t);
+ const candidates=t.width>=3?CATALOG.filter(x=>
+  x.kind==='business'&&x.width<t.width&&isUnitResearch(x.id,permit)&&!nationalRestaurant(x.id)&&profile(x).key===pr.key
+ ).sort((a,b)=>b.width-a.width||a.id.localeCompare(b.id)):[];
+ return {technology:Math.max(0,t.width-2),economy:pr.group==='luxury'?2:0,room:candidates[0]?.id??null};
+}
 
-export function unitResearchOffer(type:NonNullable<ReturnType<typeof roomType>>,pricing?:MarketPricing){
- const requirement=researchRequirement(type);
+export function unitResearchOffer(type:NonNullable<ReturnType<typeof roomType>>,pricing?:MarketPricing,permit?:BuildingPermit){
+ const requirement=researchRequirement(type,permit);
  const complexity=1+requirement.technology*.15+requirement.economy*.12+(requirement.room?.length ? .1 : 0);
  return {...unitResearchPayment(type,complexity,pricing),requirement,seconds:120*type.width*complexity};
 }
@@ -317,8 +328,8 @@ export function researchQuote(p:Pick<Member,'research'|'buildingPermit'>,id:stri
   return level>branch.max?null:{cost:price.upgrade_local_per_level*level,seconds:Math.ceil(180*level*factor),blueprint:undefined};
  }
  const type=id.startsWith('room:')?roomType(id.slice(5)):undefined;
- if(!type||!isUnitResearch(type.id)||!permitAllows(p.buildingPermit,type.id)||p.research[id])return null;
- const {requirement,cost,blueprint,seconds}=unitResearchOffer(type,pricing);
+ if(!type||!isUnitResearch(type.id,p.buildingPermit)||p.research[id])return null;
+ const {requirement,cost,blueprint,seconds}=unitResearchOffer(type,pricing,p.buildingPermit);
  if((p.research.technology??0)<requirement.technology||(p.research.economy??0)<requirement.economy
     ||requirement.room&&!p.research['room:'+requirement.room])return null;
  return {cost,seconds:Math.ceil(seconds*factor),blueprint};
@@ -590,7 +601,13 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number,p
   p.researchJob={id:op.id,cost:q.cost,ends:now+q.seconds*1000};
   result=yes;
  }
- else if(a==='researchFinish'&&p.researchJob){const cost=Math.max(1,Math.ceil((p.researchJob.ends-now)/60000)*2);if(e.global<cost||op.expectedGlobal!==cost)return no('Saldo Global kurang atau biaya telah berubah.');e.global-=cost;p.researchJob.ends=now;finalize(w,p,now);result=yes;}
+ else if(a==='researchFinish'&&p.researchJob){
+  const job=p.researchJob;
+  if(!researchFitsPermit(p.buildingPermit,job.id))return no('Riset unit ini mengikuti izin gedung sebelumnya.');
+  const cost=Math.max(1,Math.ceil((job.ends-now)/60000)*2);
+  if(e.global<cost||op.expectedGlobal!==cost)return no('Saldo Global kurang atau biaya telah berubah.');
+  e.global-=cost;job.ends=now;finalize(w,p,now);result=yes;
+ }
  else if(a==='openProjectVote'||a==='voteProject'||a==='contributeLocalProject'){
   const def=projectDefinition(op.id);
   const project=def&&w.districts[p.district].projects.find(x=>x.id===def.id);

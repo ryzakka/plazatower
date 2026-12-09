@@ -2123,14 +2123,18 @@ function mountShopPage(root:HTMLElement,page:ShopPage){
   return render;
  }
  if(page==='research'){
-  let previous='';
+  let previous='',previousAccess='';
   const render=()=>{
    const view=onlineView(),member=view?.me,active=!!view&&member?.status==='active';
-   const signature=JSON.stringify([member?.id,active,member?.research,member?.researchJob,member?.blueprints,member?.game.local,member?.economy.global,view?.projects,view?.progressionVersion,view?.marketPricing?.research,view?.marketPricing?.researchUnits]);
-   if(signature===previous||root.contains(document.activeElement)&&document.activeElement?.matches('input,select'))return;
+   const access=JSON.stringify([member?.id,active,member?.buildingPermit,view?.permitCase?.kind]);
+   const signature=JSON.stringify([access,member?.research,member?.researchJob,member?.blueprints,member?.game.local,member?.economy.global,view?.projects,view?.progressionVersion,view?.marketPricing?.research,view?.marketPricing?.researchUnits]);
+   if(signature===previous||access===previousAccess&&root.contains(document.activeElement)&&document.activeElement?.matches('input,select'))return;
+   if(access!==previousAccess)document.querySelector<HTMLDialogElement>('.research-unit-detail[open]')?.close();
    previous=signature;
+   previousAccess=access;
    root.replaceChildren();
-   if(active){
+   if(view?.permitCase)root.append(el('p','Selesaikan penetapan izin gedung untuk membuka Pasar Riset.','manage-note'));
+   else if(active){
     const exhibit=el('section',undefined,'shop-market-research');
     renderResearch(exhibit,member,view.now,remote,{projects:view.projects},view.progressionVersion===1,researchFilters,()=>onlineView()?.marketPricing);
     root.append(exhibit);
