@@ -14,11 +14,13 @@ export const visitingNpc=(id:string)=>civilianNpc(personSeed(id));
 const MAX_WALKERS=28;
 type Track={move:VisitorMovement;route:ReturnType<typeof journey>};
 type Sprite={person:Phaser.GameObjects.Image;icon:Phaser.GameObjects.Image};
+type WalkingVisitor={move:VisitorMovement;second:number;x:number;y:number;hittable:boolean;iconY?:number};
 
 export class VisitorWalkers{
  private readonly layer:Phaser.GameObjects.Container;
  private readonly sprites=new Map<string,Sprite>();
  private readonly visible=new Set<string>();
+ readonly inspectable=new Map<string,WalkingVisitor>();
  private tracks:Track[]=[];
  private dayStart=0;
  private lastSecond=-Infinity;
@@ -46,6 +48,7 @@ export class VisitorWalkers{
   const second=Math.max(this.lastSecond,(effective-this.dayStart)/1000);
   this.lastSecond=second;
   this.visible.clear();
+  this.inspectable.clear();
   for(let i=this.tracks.length-1;i>=0&&this.visible.size<MAX_WALKERS;i--){
    const {move,route}=this.tracks[i];
    if(second<move.from||second>=move.until||this.visible.has(move.id))continue;
@@ -82,6 +85,7 @@ export class VisitorWalkers{
     if(sprite.icon.texture.key!==texture)sprite.icon.setTexture(texture);
     sprite.icon.setPosition(x,y-38).setDisplaySize(iconSize,iconSize).setAlpha(alpha);
    }
+   this.inspectable.set(move.id,{move,second,x,y:y-22,hittable:!lift?.hidden,iconY:showIcon?y-38-iconSize/2:undefined});
   }
   for(const [id,sprite] of this.sprites){
    if(this.visible.has(id))continue;

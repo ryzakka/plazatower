@@ -1,0 +1,120 @@
+#app #visitorInspection {
+ width:min(460px,calc(100% - 20px));
+ max-height:84dvh;
+ padding:0;
+ overflow:hidden;
+}
+#app #visitorInspection[open]{display:flex;flex-direction:column}
+#app #visitorInspection .dialog-head{
+ position:static;
+ flex:none;
+ display:flex;
+ align-items:center;
+ gap:8px;
+ margin:0;
+ padding:8px 12px;
+ border-bottom:1px solid #c0955966;
+}
+#app #visitorInspection .dialog-head h2{
+ flex:1;
+ justify-content:flex-start;
+ margin:0;
+ font-size:clamp(1rem,4vw,1.13rem);
+}
+#app #visitorInspection .dialog-head button{min-height:44px;min-width:44px}
+#app #visitorInspection [data-inspection-back]{
+ width:auto;
+ padding:0 8px;
+ border:1px solid #b99162;
+ border-radius:5px;
+ font-size:.83rem;
+}
+.visitor-inspect-body{
+ min-height:0;
+ overflow-y:auto;
+ overscroll-behavior:contain;
+ padding:10px 12px 13px;
+}
+#visitorInspection .visitor-inspect-body h3{margin:9px 0 5px;font-size:1rem}
+.visitor-inspect-identity{
+ display:flex;
+ align-items:center;
+ gap:8px;
+ padding:7px;
+ border:1px solid #bb925866;
+ border-radius:7px;
+ background:#fff4dc;
+}
+#visitorInspection .visitor-inspect-identity h3,
+#visitorInspection .visitor-inspect-identity p{margin:0}
+.visitor-inspect-identity small{color:#70563f}
+.visitor-inspect-avatar{
+ flex:none;
+ display:inline-block;
+ width:48px;
+ height:48px;
+ border-radius:6px;
+ background-image:url('/assets/plaza05/npc-professions.webp');
+ background-size:960px auto;
+ background-repeat:no-repeat;
+ background-color:#e4c794;
+ image-rendering:pixelated;
+}
+.visitor-inspect-list,.visitor-meters{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.visitor-choice{
+ display:flex;
+ align-items:center;
+ gap:8px;
+ width:100%;
+ padding:4px 7px;
+ text-align:left;
+}
+.visitor-choice small{display:block}
+.visitor-meter{
+ display:grid;
+ grid-template-columns:minmax(0,1fr) auto;
+ gap:2px 8px;
+ padding:4px 6px;
+ border-radius:4px;
+ background:#fff4dc;
+}
+.visitor-meter span{color:#70563f;font-size:.83rem}
+.visitor-meter meter{
+ grid-column:1/-1;
+ width:100%;
+ height:9px;
+ accent-color:#638554;
+}
+.visitor-meter meter[data-danger="true"]{accent-color:#a34b37}
+.visitor-meter meter::-webkit-meter-bar{
+ height:8px;
+ border:0;
+ border-radius:3px;
+ background:#e3cea5;
+}
+.visitor-meter meter::-webkit-meter-optimum-value{background:#638554;border-radius:3px}
+.visitor-meter meter::-moz-meter-bar{background:#638554;border-radius:3px}
+.visitor-meter meter[data-danger="true"]::-webkit-meter-optimum-value{background:#a34b37}
+.visitor-meter meter[data-danger="true"]::-moz-meter-bar{background:#a34b37}
+.visitor-inspect-budget{margin:0;border:1px solid #bb925866;border-radius:6px;background:#fff4dc}
+.visitor-inspect-budget>div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 8px}
+.visitor-inspect-budget>div+div{border-top:1px solid #d3b48480}
+.visitor-inspect-budget dd{margin:0;font-weight:700}
+.visitor-inspect-budget>div:last-child{font-weight:800}
+#visitorInspection .visitor-inspect-muted{
+ margin:6px 0;
+ color:#70563f;
+ font-size:.83rem;
+}
+.visitor-inspect-muted .game-icon{width:18px;height:18px;vertical-align:middle;margin-right:5px}
+@media(max-width:700px),(pointer:coarse) and (max-height:520px){
+ #app #visitorInspection{
+  position:fixed;
+  inset:auto 0 0;
+  width:min(100%,540px);
+  max-width:100%;
+  margin:auto auto 0;
+  border-radius:12px 12px 0 0;
+ }
+ .visitor-inspect-body{padding-bottom:max(13px,env(safe-area-inset-bottom))}
+}
