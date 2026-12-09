@@ -39,6 +39,7 @@
 </aside>
 <dialog id="facadePicker" class="manage-dialog" aria-labelledby="facadePickerTitle">
  <header class="dialog-head"><h2 id="facadePickerTitle">Koleksi fasad</h2><button id="facadePickerClose" type="button" aria-label="Tutup koleksi fasad">×</button></header>
+ <label class="facade-picker-filter">Kategori <select id="facadePickerCategory" aria-label="Kategori koleksi fasad"></select></label>
  <p id="facadePickerEmpty" class="manage-note" hidden>Belum ada modul yang siap dipasang.</p>
  <div id="facadePickerGrid" class="store-grid facade-store-grid"></div>
  <footer><button id="facadePickerShop" type="button" class="secondary">Buka Toko Kustomisasi</button></footer>
@@ -82,19 +83,28 @@
      <button id="billboardTab" data-game-icon="brand" type="button" aria-controls="exteriorPane" aria-pressed="false">Papan iklan</button>
     </nav>
     <section id="facadePane" aria-label="Editor fasad" hidden>
-     <div class="facade-toolbar">
-      <button id="facadeChoose" type="button" aria-haspopup="dialog" aria-controls="facadePicker">Pilih modul</button>
-      <button id="facadeShop" type="button" class="secondary" aria-haspopup="dialog">Toko Kustomisasi</button>
-      <button id="facadeFocus" type="button" class="secondary">Sorot gedung</button>
+     <div class="facade-toolbar facade-tools" aria-label="Alat fasad" role="group">
+      <button type="button" data-facade-tool="pan" data-game-icon="access" aria-pressed="true">Geser</button>
+      <button type="button" data-facade-tool="place" data-game-icon="facade" aria-pressed="false">Pasang</button>
+      <button type="button" data-facade-tool="select" data-game-icon="structure" aria-pressed="false">Pilih banyak</button>
+      <button id="facadeChoose" type="button" data-game-icon="stock" aria-haspopup="dialog" aria-controls="facadePicker">Koleksi</button>
      </div>
-     <p id="facadeSelection" aria-live="polite"></p>
+     <div class="facade-toolbar facade-detail">
+      <img id="facadeSelectionArt" alt="" hidden>
+      <p id="facadeSelection" aria-live="polite"></p>
+      <button id="facadeFocus" type="button" class="secondary" aria-label="Sorot gedung" title="Sorot gedung"><span aria-hidden="true">⌖</span></button>
+     </div>
      <label id="facadeInstalledLabel" hidden>Modul di petak <select id="facadeInstalled" aria-label="Modul di petak"></select></label>
-     <div class="facade-toolbar">
-      <button id="facadeMove" type="button" hidden>Pindah</button>
-      <button id="facadeRemove" type="button" class="secondary" hidden>Lepas</button>
-      <button id="facadeConfirm" type="button" hidden>Pasang</button>
-      <button id="facadeCancel" type="button" class="secondary" hidden>Batal</button>
-     </div>
+     <label id="facadeLayerLabel" hidden>Lapisan <select id="facadeLayer" aria-label="Lapisan pilihan"></select></label>
+     <details id="facadeBulk" hidden>
+      <summary>Pasang sekaligus</summary>
+      <div class="facade-toolbar">
+       <button id="facadeWhole" type="button" aria-pressed="false">Seluruh gedung</button>
+       <button id="facadeFloor" type="button" aria-pressed="false">Lantai ini</button>
+       <select id="facadeFloorNumber" aria-label="Lantai untuk pelapisan" hidden></select>
+      </div>
+      <label><input id="facadeReplace" type="checkbox"> Ganti bahan dinding lama</label>
+     </details>
      <p id="facadeFeedback" role="status" hidden></p>
     </section>
     <section id="exteriorPane" hidden aria-label="Papan iklan">
@@ -159,6 +169,13 @@
       <div class="actions"><button id="expand">Beli lahan</button></div>
     </section>
   </div>
+     <div id="facadeActions" class="facade-toolbar facade-actions" role="group" aria-label="Tindakan fasad" hidden>
+      <button id="facadeMove" type="button" data-game-icon="transport" hidden>Pindah</button>
+      <button id="facadeRemove" type="button" class="secondary" data-game-icon="demolish" hidden>Lepas</button>
+      <button id="facadeConfirm" type="button" hidden>Pasang</button>
+      <button id="facadeCancel" type="button" class="secondary" hidden>Batal</button>
+      <button id="facadeUndo" type="button" class="secondary" hidden>↶ Urungkan</button>
+     </div>
 </aside><dialog id="demolitionDialog" class="manage-dialog" aria-labelledby="demolitionTitle">
   <header class="dialog-head"><h2 id="demolitionTitle">Konfirmasi bongkar</h2><button id="demolitionClose" type="button" aria-label="Tutup konfirmasi bongkar">×</button></header>
   <div class="demolition-body">

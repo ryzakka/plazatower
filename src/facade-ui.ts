@@ -1,7 +1,7 @@
-import {floorName,hasCell,type Building,type Cell,type Result} from './building';
+import {floorName,type Building,type Cell,type Result} from './building';
 import {localMoney,setMoneyText} from './currency-ui';
 import {FACADE_CATEGORIES,FACADE_MODULES,facadeModule,type FacadeModule} from './facade-catalog';
-import {checkFacadePlacement,facadeAvailable,facadeContains,facadeOrder,facadeOwned,sameFacadePlacement,type FacadePlacement,type FacadeState} from './facade-modules';
+import {encodeFacadeEdit,facadeAvailable,facadeContains,facadeOrder,facadeOwned,facadePlacementKey,planBaseWalls,planFacadeEdit,type FacadeEdit,type FacadePlacement,type FacadeState} from './facade-modules';
 import {openStoreDetail,shopButton,shopNode,shopTile} from './storefront-ui';
 import type {FacadePreview} from './tower-facade';
 import './facade-ui.css';
@@ -11,8 +11,6 @@ type EditState=Pick<ShopState,'facade'|'editable'>&{building:Building};
 type Submit=(operation:Record<string,unknown>)=>Promise<Result>;
 const size=(module:FacadeModule)=>`${module.width} × ${module.height}`;
 const name=(p:FacadePlacement)=>facadeModule(p.id)!.name;
-const placementKey=(p:FacadePlacement)=>`${p.id}:${p.x}:${p.f}`;
-
 export function mountFacadeShop(root:HTMLElement,state:()=>ShopState,submit:Submit,openEditor:(module:FacadeModule)=>void){
  const header=shopNode('div',undefined,'facade-shop-tools');
  const label=shopNode('label','Kategori');
@@ -74,139 +72,349 @@ export function mountFacadeShop(root:HTMLElement,state:()=>ShopState,submit:Subm
  return refresh;
 }
 
-export function mountFacadeEditor(state:()=>EditState,paint:()=>void,submit:Submit,openShop:()=>void,focusBuilding:()=>void){
+type Tool='pan'|'place'|'select';
+type Span={first:Cell;last:Cell};
+const cellEqual=(a:Cell|undefined,b:Cell|undefined)=>a?.x===b?.x&&a?.f===b?.f;
+const within=(p:Cell,{first,last}:Span)=>p.x>=Math.min(first.x,last.x)&&p.x<=Math.max(first.x,last.x)
+ &&p.f>=Math.min(first.f,last.f)&&p.f<=Math.max(first.f,last.f);
+const isBaseWall=(module:FacadeModule|undefined)=>module?.category==='material'&&module.width===1&&module.height===1;
+function facadeOperation(edit:FacadeEdit){
+ const [from]=edit.remove,[to]=edit.place;
+ if(edit.remove.length>1||edit.place.length>1)return encodeFacadeEdit(edit);
+ if(from&&to&&from.id===to.id)return {action:'moveFacade',...to,fromX:from.x,fromF:from.f};
+ if(from&&!to)return {action:'removeFacade',id:from.id,fromX:from.x,fromF:from.f};
+ if(to&&!from)return {action:'placeFacade',...to};
+ return encodeFacadeEdit(edit);
+}
+
+export function mountFacadeEditor(state:()=>EditState,paint:()=>void,submit:Submit,openShop:()=>void,focusBuilding:()=>void,focusedFloor:()=>number){
  const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
- const root=$('facadePane'),picker=$<HTMLDialogElement>('facadePicker');
- const grid=$('facadePickerGrid'),empty=$('facadePickerEmpty');
- const chooseButton=$<HTMLButtonElement>('facadeChoose'),shop=$<HTMLButtonElement>('facadeShop');
+ const root=$('facadePane'),actions=$('facadeActions'),picker=$<HTMLDialogElement>('facadePicker');
+ const grid=$('facadePickerGrid'),empty=$('facadePickerEmpty'),category=$<HTMLSelectElement>('facadePickerCategory');
+ const chooseButton=$<HTMLButtonElement>('facadeChoose'),tools=[...root.querySelectorAll<HTMLButtonElement>('[data-facade-tool]')];
  const installed=$<HTMLSelectElement>('facadeInstalled'),installedLabel=$('facadeInstalledLabel');
+ const layers=$<HTMLSelectElement>('facadeLayer'),layerLabel=$('facadeLayerLabel');
  const move=$<HTMLButtonElement>('facadeMove'),remove=$<HTMLButtonElement>('facadeRemove');
- const confirm=$<HTMLButtonElement>('facadeConfirm'),cancel=$<HTMLButtonElement>('facadeCancel');
- const selection=$('facadeSelection'),feedback=$('facadeFeedback');
- let active=false,pending=false,selectionVersion=0,notice='',pickerStamp='',installedStamp='';
- let chosen:FacadeModule|undefined,selected:Cell|undefined,hovered:Cell|undefined;
- let origin:FacadePlacement|undefined,inspected:FacadePlacement|undefined;
- const at=(c?:Cell)=>c?(state().facade?.placements??[]).filter(p=>facadeContains(p,facadeModule(p.id)!,c))
-  .sort((a,b)=>facadeOrder(facadeModule(b.id)!)-facadeOrder(facadeModule(a.id)!)):[];
- function destination(c:Cell):FacadePlacement|undefined{return chosen?{id:chosen.id,x:c.x,f:c.f}:undefined;}
- function check(p:FacadePlacement){const current=state();return checkFacadePlacement(current.building,current.facade,p,origin);}
- function refreshPicker(){
+ const confirm=$<HTMLButtonElement>('facadeConfirm'),cancel=$<HTMLButtonElement>('facadeCancel'),undo=$<HTMLButtonElement>('facadeUndo');
+ const details=$<HTMLDetailsElement>('facadeBulk'),whole=$<HTMLButtonElement>('facadeWhole'),floor=$<HTMLButtonElement>('facadeFloor');
+ const floors=$<HTMLSelectElement>('facadeFloorNumber'),replace=$<HTMLInputElement>('facadeReplace');
+ const selection=$('facadeSelection'),feedback=$('facadeFeedback'),art=$<HTMLImageElement>('facadeSelectionArt');
+ const selectedGroup=new Map<string,FacadePlacement>();
+ let active=false,pending=false,session=0,tool:Tool='pan',notice='',pickerStamp='',installedStamp='',floorStamp='';
+ let chosen:FacadeModule|undefined,selected:Cell|undefined,hovered:Cell|undefined,inspected:FacadePlacement|undefined;
+ let range:Span|undefined,drag:Span|undefined,dragStartedMove=false;
+ let moving:{parts:FacadePlacement[];anchor:Cell}|undefined;
+ let scope:'whole'|'floor'|undefined,undoEdit:FacadeEdit|undefined;
+ let pendingEdit:FacadeEdit|undefined,previews:FacadePreview[]=[];
+ category.append(new Option('Semua modul','all'),...Object.entries(FACADE_CATEGORIES).map(([id,label])=>new Option(label,id)));
+ layers.append(new Option('Semua lapisan','all'),new Option('Dinding & kaca','0'),new Option('Lis','1'),
+  new Option('Kanopi','2'),new Option('Lampu','3'),new Option('Balkon','4'));
+
+ const placements=()=>state().facade?.placements??[];
+ const order=(p:FacadePlacement)=>facadeOrder(facadeModule(p.id)!);
+ const at=(cell:Cell)=>placements().filter(p=>facadeContains(p,facadeModule(p.id)!,cell)).sort((a,b)=>order(b)-order(a));
+ const filterLayer=(p:FacadePlacement)=>layers.value==='all'||String(order(p))===layers.value;
+ const currentFloor=()=>Number(floors.value);
+ function inside(span:Span,p:FacadePlacement){
+  const {width,height}=facadeModule(p.id)!;
+  return p.x<=Math.max(span.first.x,span.last.x)&&p.x+width-1>=Math.min(span.first.x,span.last.x)
+   &&p.f<=Math.max(span.first.f,span.last.f)&&p.f+height-1>=Math.min(span.first.f,span.last.f);
+ }
+ function syncPicker(){
   const current=state();
-  const list=FACADE_MODULES.flatMap(module=>{
-   const available=facadeAvailable(current.facade,module);
-   return available?[{module,available}]:[];
-  });
-  const stamp=JSON.stringify([list.map(({module,available})=>[module.id,available]),current.editable]);
+  const items=FACADE_MODULES.filter(module=>(category.value==='all'||module.category===category.value)&&facadeAvailable(current.facade,module)>0);
+  const stamp=JSON.stringify([items.map(module=>[module.id,facadeAvailable(current.facade,module)]),current.editable]);
   if(stamp===pickerStamp)return;
   pickerStamp=stamp;
-  grid.replaceChildren();empty.hidden=!!list.length;
-  for(const {module,available} of list){
+  grid.replaceChildren();
+  empty.hidden=!!items.length;
+  for(const module of items){
    const tile=shopTile({id:'facade-picker-'+module.id,name:module.name,art:module.asset,wide:module.width>1,
-    price:`${size(module)} petak`,mark:module.category==='material'?'Dibuka':`${available} siap`,tone:'facade'});
+    price:`${size(module)} petak`,mark:module.category==='material'?'Pakai ulang':`${facadeAvailable(current.facade,module)} siap`,tone:'facade'});
    tile.trigger.removeAttribute('aria-haspopup');
    tile.trigger.disabled=!current.editable;
    tile.trigger.onclick=()=>{picker.close();choose(module);chooseButton.focus({preventScroll:true});};
    grid.append(tile.root);
   }
  }
+ function resetDraft(){
+  selected=hovered=undefined;inspected=undefined;range=drag=undefined;moving=undefined;scope=undefined;dragStartedMove=false;
+  selectedGroup.clear();notice='';
+ }
  function refresh(){
   if(!active)return;
-  const current=state(),choices=chosen?[]:at(selected),position=selected?`${floorName(selected.f)} · Petak ${selected.x+1}`:'';
-  if(picker.open)refreshPicker();
-  if(!choices.some(p=>inspected&&sameFacadePlacement(p,inspected)))inspected=choices[0];
-  const stamp=choices.map(placementKey).join(';');
+  const current=state(),editable=current.editable&&!pending;
+  const material=tool==='place'&&isBaseWall(chosen);
+  const parts=placements();
+  const present=new Set(parts.map(facadePlacementKey));
+  for(const id of selectedGroup.keys())if(!present.has(id))selectedGroup.delete(id);
+  if(picker.open)syncPicker();
+  for(const button of tools){
+   button.setAttribute('aria-pressed',String(button.dataset.facadeTool===tool));
+   button.disabled=pending;
+  }
+  chooseButton.disabled=!editable;
+  layerLabel.hidden=tool!=='select'||!!moving;
+  layers.disabled=pending;
+  details.hidden=!material;
+  for(const control of [whole,floor,replace,floors])control.disabled=!editable;
+  whole.setAttribute('aria-pressed',String(scope==='whole'));
+  floor.setAttribute('aria-pressed',String(scope==='floor'));
+  floors.hidden=scope!=='floor';
+  const levels=[...new Set(current.building.cells.filter(c=>c.f>=0).map(c=>c.f))].sort((a,b)=>a-b);
+  const level=currentFloor();
+  if(levels.join(',')!==floorStamp){
+   floorStamp=levels.join(',');
+   floors.replaceChildren(...levels.map(f=>new Option(floorName(f),String(f))));
+   if(levels.includes(level))floors.value=String(level);
+  }
+  floor.disabled=!editable||!levels.length;
+  const choices=tool==='pan'&&selected&&!moving?at(selected):[];
+  if(!choices.some(p=>inspected&&facadePlacementKey(p)===facadePlacementKey(inspected)))inspected=choices[0];
+  const stamp=choices.map(facadePlacementKey).join(';');
   if(stamp!==installedStamp){
    installedStamp=stamp;
-   installed.replaceChildren(...choices.map(p=>new Option(name(p),placementKey(p))));
+   installed.replaceChildren(...choices.map(p=>new Option(name(p),facadePlacementKey(p))));
   }
-  if(inspected)installed.value=placementKey(inspected);
-  const destinationValue=selected&&destination(selected);
-  const validation=destinationValue?check(destinationValue):undefined;
-  selection.textContent=chosen?`${origin?'Pindah':'Pasang'} ${chosen.name} · ${position||'Pilih petak tujuan'}`
-   :inspected?`${name(inspected)} · ${position}`:selected?position:current.building.cells.some(cell=>cell.f>=0)?'Pilih modul atau ketuk fasad yang terpasang.':'Bangun struktur di atas tanah untuk memasang fasad.';
+  if(inspected)installed.value=facadePlacementKey(inspected);
   installedLabel.hidden=choices.length<=1;
   installed.disabled=pending;
-  move.hidden=!inspected||!!chosen;
-  remove.hidden=move.hidden;
-  move.disabled=pending||!current.editable;
-  remove.disabled=move.disabled;
-  chooseButton.disabled=pending||!current.editable;
-  shop.disabled=pending;
-  confirm.hidden=!chosen;
-  confirm.disabled=pending||!current.editable||!validation?.ok;
-  confirm.textContent=origin?'Pindahkan':'Pasang';
-  cancel.hidden=!chosen;
+  const staged=tool==='select'?Array.from(selectedGroup.values()):inspected?[inspected]:[];
+  move.hidden=remove.hidden=!staged.length||!!moving||!!drag;
+  move.disabled=remove.disabled=!editable;
+  undo.hidden=!undoEdit;
+  undo.disabled=!editable;
+  pendingEdit=undefined;
+  previews=[];
+  let summary='',warning='',label='Pasang';
+  const cell=drag?.last??selected??hovered;
+  const ghost=(p:FacadePlacement,valid:boolean):FacadePreview=>({cell:p,id:p.id,ghost:true,valid});
+  if(moving){
+   previews=moving.parts.filter(p=>present.has(facadePlacementKey(p))).map(p=>({cell:p,id:p.id}));
+   let problem='';
+   if(cell&&!cellEqual(cell,moving.anchor)){
+    const dx=cell.x-moving.anchor.x,df=cell.f-moving.anchor.f;
+    const place=moving.parts.map(p=>({...p,x:p.x+dx,f:p.f+df}));
+    const edit={remove:moving.parts,place};
+    const check=planFacadeEdit(current.building,current.facade,edit);
+    previews.push(...place.map(p=>ghost(p,check.ok)));
+    if(check.ok&&(selected||drag))pendingEdit=edit;
+    if(!check.ok)problem=check.reason;
+   }
+   summary=`Pindah ${moving.parts.length} modul · ${cell&&!cellEqual(cell,moving.anchor)?floorName(cell.f)+' / '+(cell.x+1):'pilih tujuan'}`;
+   warning=problem;
+   label=`Pindahkan ${moving.parts.length}`;
+  }else if(tool==='place'&&chosen){
+   const area=drag??range;
+   if(material&&(area||scope||selected)){
+    const cells=current.building.cells.filter(c=>c.f>=0&&(area?within(c,area):scope==='whole'||(scope==='floor'?c.f===currentFloor():cellEqual(c,selected))));
+    const plan=planBaseWalls(current.facade,chosen,cells,replace.checked);
+    const count=plan.edit.place.length;
+    if(count&&facadeAvailable(current.facade,chosen))pendingEdit=plan.edit;
+    previews=plan.edit.place.map(p=>ghost(p,!!pendingEdit));
+    const info=[count+' siap',plan.protectedGlass&&plan.protectedGlass+' panel kaca tetap',plan.skipped&&plan.skipped+' dinding tetap'].filter(Boolean);
+    summary=`${chosen.name} · ${info.join(' · ')}`;
+    if(!count)warning='Tidak ada petak yang bisa dilapisi pada pilihan ini.';
+    label=`Pasang ${count} petak`;
+   }else{
+    summary=chosen.name+(material?' · Seret area atau ketuk petak':' · Ketuk petak tujuan');
+    if(cell){
+     const place=[{id:chosen.id,x:cell.x,f:cell.f}];
+     const edit={remove:[],place};
+     const check=planFacadeEdit(current.building,current.facade,edit);
+     previews=[ghost(place[0],check.ok)];
+     if(selected&&check.ok)pendingEdit=edit;
+     if(selected&&!check.ok)warning=check.reason;
+    }
+   }
+  }else if(tool==='select'){
+   const area=drag?parts.filter(p=>filterLayer(p)&&inside(drag!,p)):[];
+   const selected=new Map(selectedGroup);
+   for(const p of area)selected.set(facadePlacementKey(p),p);
+   previews=[...selected.values()].map(p=>({cell:p,id:p.id}));
+   if(drag&&!cellEqual(drag.first,drag.last)){
+    const {first,last}=drag;
+    previews.unshift({cell:{x:Math.min(first.x,last.x),f:Math.min(first.f,last.f)},
+     width:Math.abs(first.x-last.x)+1,height:Math.abs(first.f-last.f)+1});
+   }
+   summary=selected.size?`${selected.size} modul dipilih`:'Ketuk modul atau seret area';
+  }else{
+   summary=inspected?`${name(inspected)} · ${floorName(inspected.f)}`:
+    tool==='place'?'Pilih modul dari Koleksi':levels.length?'Ketuk fasad untuk melihat modul':'Bangun struktur di atas tanah dahulu';
+   if(inspected)previews=[{cell:inspected,id:inspected.id}];
+  }
+  const module=tool==='place'?chosen:inspected&&facadeModule(inspected.id);
+  const asset=module?import.meta.env.BASE_URL+'assets/'+module.asset:'';
+  art.hidden=!asset;
+  if(asset&&art.getAttribute('src')!==asset)art.src=asset;
+  if(selection.textContent!==summary)selection.textContent=summary;
+  confirm.hidden=!pendingEdit&&!moving;
+  confirm.disabled=!pendingEdit||!editable||!!drag;
+  confirm.textContent=label;
+  cancel.hidden=!(selected||selectedGroup.size||moving||range||scope);
   cancel.disabled=pending;
-  feedback.hidden=false;
-  feedback.textContent=pending?'Menyimpan…':notice||(validation&&!validation.ok?validation.reason:
-   chosen?.height===2&&!selected?'Ketuk petak paling bawah untuk panel dua lantai.':'');
-  feedback.hidden=!feedback.textContent;
+  actions.hidden=[move,remove,confirm,cancel,undo].every(button=>button.hidden);
+  const status=pending?'Menyimpan…':notice||warning;
+  if(feedback.textContent!==status)feedback.textContent=status;
+  feedback.hidden=!status;
+ }
+ function redraw(){refresh();paint();}
+ function setTool(next:Tool){
+  resetDraft();
+  tool=next;
+  details.open=false;
+  redraw();
  }
  function choose(module:FacadeModule){
   if(!active||pending)return;
-  chosen=module;selected=undefined;origin=undefined;inspected=undefined;hovered=undefined;notice='';
-  refresh();paint();
+  chosen=module;
+  replace.checked=false;
+  setTool('place');
  }
- function reset(){chosen=undefined;origin=undefined;selected=undefined;inspected=undefined;hovered=undefined;notice='';}
- async function commit(operation:Record<string,unknown>,text:string,after:Cell){
+ async function commit(edit:FacadeEdit,text:string,reverting=false){
   if(pending||!state().editable)return;
-  pending=true;const version=selectionVersion;refresh();
+  const validation=planFacadeEdit(state().building,state().facade,edit);
+  if(!validation.ok){notice=validation.reason;redraw();return;}
+  const trigger=document.activeElement;
+  let saved=false;
+  pending=true;const version=session;redraw();
   try{
-   const result=await submit(operation);
-   if(!active||version!==selectionVersion)return;
+   const result=await submit(facadeOperation(edit));
+   if(!active||version!==session)return;
+   saved=result.ok;
    if(result.ok){
-    const repeat=operation.action==='placeFacade'&&chosen?.category==='material'?chosen:undefined;
-    reset();
-    if(repeat)chosen=repeat;
-    else selected=after;
+    undoEdit=reverting?undefined:{remove:edit.place,place:edit.remove};
+    resetDraft();
+    details.open=false;
    }
    notice=result.ok?text:result.reason;
   }finally{
-   pending=false;refresh();paint();
+   pending=false;redraw();
+   if(saved&&trigger instanceof HTMLElement&&(root.contains(trigger)||actions.contains(trigger))){
+    (undoEdit?undo:tools.find(button=>button.dataset.facadeTool===tool))?.focus({preventScroll:true});
+   }
   }
  }
- chooseButton.onclick=()=>{refreshPicker();picker.showModal();};
+ function startMove(parts:FacadePlacement[],anchor:Cell){
+  moving={parts,anchor};
+  selected=hovered=undefined;notice='';
+ }
+ function setScope(next:'whole'|'floor'){
+  scope=next;
+  if(next==='floor'){
+   const level=selected?.f??focusedFloor();
+   const available=Array.from(floors.options,option=>Number(option.value));
+   if(available.length)floors.value=String(available.reduce((a,b)=>Math.abs(b-level)<Math.abs(a-level)?b:a));
+  }
+  range=undefined;drag=undefined;notice='';
+  redraw();
+ }
+ function openPicker(){syncPicker();picker.showModal();}
+ for(const button of tools)button.onclick=()=>{
+  const next=button.dataset.facadeTool as Tool;
+  if(tool!==next)setTool(next);
+  if(next==='place'&&!chosen)openPicker();
+ };
+ chooseButton.onclick=openPicker;
+ category.onchange=syncPicker;
  $('facadePickerClose').onclick=()=>picker.close();
  $('facadePickerShop').onclick=()=>{picker.close();openShop();};
  $('facadeFocus').onclick=focusBuilding;
- shop.onclick=openShop;
- installed.onchange=()=>{inspected=at(selected).find(p=>placementKey(p)===installed.value);refresh();paint();};
+ installed.onchange=()=>{inspected=at(selected!).find(p=>facadePlacementKey(p)===installed.value);redraw();};
+ layers.onchange=()=>{selectedGroup.clear();notice='';redraw();};
+ whole.onclick=()=>setScope('whole');
+ floor.onclick=()=>setScope('floor');
+ floors.onchange=replace.onchange=()=>{notice='';redraw();};
  move.onclick=()=>{
-  if(!inspected)return;
-  origin=inspected;chosen=facadeModule(origin.id);selected=undefined;hovered=undefined;notice='';refresh();paint();
+  const parts=tool==='select'?[...selectedGroup.values()]:inspected?[inspected]:[];
+  if(!parts.length)return;
+  startMove(parts,{x:Math.min(...parts.map(p=>p.x)),f:Math.min(...parts.map(p=>p.f))});
+  redraw();
  };
  remove.onclick=()=>{
-  if(inspected)void commit({action:'removeFacade',id:inspected.id,fromX:inspected.x,fromF:inspected.f},'Modul dilepas.',inspected);
+  const parts=tool==='select'?[...selectedGroup.values()]:inspected?[inspected]:[];
+  if(parts.length)void commit({remove:parts,place:[]},`${parts.length} modul dilepas.`);
  };
  confirm.onclick=()=>{
-  if(!selected||!chosen)return;
-  const p=destination(selected)!;
-  if(!check(p).ok)return;
-  void commit({action:origin?'moveFacade':'placeFacade',...p,fromX:origin?.x,fromF:origin?.f},
-   origin?'Modul dipindahkan.':'Modul terpasang.',p);
+  const edit=pendingEdit;
+  if(edit)void commit(edit,moving?`${edit.place.length} modul dipindahkan.`:`${edit.place.length} modul terpasang.`);
  };
- cancel.onclick=()=>{reset();refresh();paint();};
+ cancel.onclick=()=>{resetDraft();redraw();};
+ undo.onclick=()=>{if(undoEdit)void commit(undoEdit,'Perubahan terakhir diurungkan.',true);};
  return {
-  begin(){active=true;selectionVersion++;reset();root.hidden=false;refresh();},
-  end(){active=false;root.hidden=true;reset();if(picker.open)picker.close();},
+  begin(){active=true;session++;root.hidden=false;chosen=undefined;undoEdit=undefined;setTool('pan');},
+  end(){active=false;root.hidden=actions.hidden=true;resetDraft();previews=[];if(picker.open)picker.close();},
   choose,refresh,
   tap(cell:Cell){
    if(!active||pending)return;
-   const current=state();
-   if(cell.f<0||!hasCell(current.building,cell.x,cell.f)){
-    notice='Pilih petak struktur yang sudah selesai di atas tanah.';
-    selected=undefined;inspected=undefined;hovered=undefined;
-   }else{selected=cell;inspected=undefined;notice='';}
-   refresh();paint();
+   notice='';hovered=undefined;
+   if(moving)selected=cell;
+   else if(tool==='place'){selected=cell;scope=undefined;range=undefined;}
+   else if(tool==='select'){
+    const hits=at(cell).filter(filterLayer);
+    const remove=hits.every(p=>selectedGroup.has(facadePlacementKey(p)));
+    for(const p of hits){
+     const id=facadePlacementKey(p);
+     if(remove)selectedGroup.delete(id);else selectedGroup.set(id,p);
+    }
+   }else{
+    inspected=undefined;
+    selected=cell;
+   }
+   redraw();
   },
-  hover(cell?:Cell){hovered=cell;paint();},
-  preview():FacadePreview|undefined{
-   if(!active)return;
-   const cell=selected??(chosen?hovered:undefined);
-   if(!cell)return origin?{cell:origin,id:origin.id}:undefined;
-   const p=destination(cell);
-   if(p)return {cell,id:p.id,ghost:true,valid:check(p).ok};
-   return inspected?{cell:inspected,id:inspected.id}:{cell};
+  dragStart(cell:Cell){
+   if(!active||pending||!state().editable)return false;
+   if(tool==='select'||tool==='place'&&isBaseWall(chosen)||!!moving){
+    drag={first:cell,last:cell};
+    dragStartedMove=false;
+    return true;
+   }
+   return false;
   },
+  dragMove(cell:Cell){
+   if(!drag||cellEqual(drag.last,cell))return;
+   if(cellEqual(drag.first,drag.last)&&!moving&&tool==='select'
+     &&at(drag.first).some(p=>selectedGroup.has(facadePlacementKey(p)))){
+    startMove([...selectedGroup.values()],drag.first);
+    dragStartedMove=true;
+   }
+   drag.last=cell;
+   notice='';
+   redraw();
+  },
+  dragEnd(cell:Cell){
+   if(!drag)return;
+   const first=drag.first;
+   this.dragMove(cell);
+   const span=drag,startedMoving=dragStartedMove;
+   drag=undefined;
+   dragStartedMove=false;
+   if(cellEqual(first,cell)){
+    if(startedMoving){moving=undefined;redraw();}
+    else this.tap(cell);
+    return;
+   }
+   if(moving)selected=cell;
+   else if(tool==='select'){
+    for(const p of placements())if(filterLayer(p)&&inside(span,p))selectedGroup.set(facadePlacementKey(p),p);
+   }else if(tool==='place'){
+    range=span;selected=cell;scope=undefined;
+   }
+   redraw();
+  },
+  dragCancel(){
+   if(!drag)return;
+   drag=undefined;
+   if(dragStartedMove)moving=undefined;
+   dragStartedMove=false;
+   redraw();
+  },
+  hover(cell?:Cell){
+   if(!active||cellEqual(cell,hovered))return;
+   hovered=cell;
+   if(!selected&&!range&&!scope&&(tool==='place'||moving))redraw();
+  },
+  preview:()=>previews,
  };
 }

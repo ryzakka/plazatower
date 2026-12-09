@@ -116,18 +116,19 @@ export function mountExteriorEditor(root:HTMLElement,dialog:HTMLDialogElement,st
    render();
   }
  }
+ function selectSlot(slot:ExteriorSlot,focus=false){
+  if(!draft||pending||!state().editable||!fitsExteriorSlot(billboardModel(draft.model)!,slot))return;
+  draft={...draft,slot};
+  notice='';
+  render();
+  draw(focus);
+ }
  for(const [slot,label] of Object.entries(EXTERIOR_SLOTS) as [ExteriorSlot,string][]){
   const button=document.createElement('button');
   button.textContent=label;
   button.type='button';
   button.dataset.exteriorSlot=slot;
-  button.onclick=()=>{
-   if(!draft||pending)return;
-   draft={...draft,slot};
-   notice='';
-   render();
-   draw(true);
-  };
+  button.onclick=()=>selectSlot(slot,true);
   positions.append(button);
  }
  choice.onclick=()=>{
@@ -158,6 +159,7 @@ export function mountExteriorEditor(root:HTMLElement,dialog:HTMLDialogElement,st
    if(dialog.open)dialog.close();
   },
   refresh:render,
+  selectSlot,
   preview:()=>draft,
  };
 }

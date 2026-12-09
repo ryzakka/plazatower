@@ -61,6 +61,7 @@ import {sampleEntryJourney} from './entry-motion';
 import {TowerFrontage,streetFleet} from './tower-transit';
 import {preloadExterior} from './exterior-signs';
 import {exteriorLayout} from './exterior-layout';
+import {EXTERIOR_SLOTS,billboardModel,fitsExteriorSlot,type ExteriorSlot} from './exterior-catalog';
 import {mountExteriorEditor} from './exterior-editor';
 import {facadeCommand,facadeOnBuilding} from './facade-modules';
 import {mountFacadeEditor,mountFacadeShop} from './facade-ui';
@@ -369,7 +370,7 @@ async function submitFacade(operation:Record<string,unknown>):Promise<Result>{
  return result;
 }
 const facadeEditor=mountFacadeEditor(()=>({facade:management.facade,building:b,editable:exteriorEditable()}),
- ()=>world?.previewFacade(),submitFacade,()=>shopHub.open('customization'),()=>world?.focusFacade());
+ ()=>world?.previewFacade(),submitFacade,()=>shopHub.open('customization'),()=>world?.focusFacade(),()=>world?.facadeFloor()??0);
 
 const exteriorEditor=mountExteriorEditor($('exteriorPane'),$<HTMLDialogElement>('exteriorPicker'),()=>({
  saved:management.exterior,brands:displayBrandAds(),
@@ -438,7 +439,7 @@ function showBuildCatalog(open:boolean){
   wrap.hidden=!open;
  }
  $('app').classList.toggle('catalog-open',open&&!modal);
- $('buildHeading').textContent=open&&!modal?'Katalog fasilitas':mode==='remove'?'Bongkar':mode==='exterior'?'Modifikasi luar bangunan':'Pembangunan';
+ $('buildHeading').textContent=open&&!modal?'Katalog fasilitas':mode==='remove'?'Bongkar':mode==='exterior'?'Kustomisasi':'Pembangunan';
  $('toggleCatalog').textContent=open?'Tutup katalog':'Buka katalog';
  $('toggleCatalog').setAttribute('aria-expanded',String(open));
  if(!open)$('tools').scrollTop=0;
@@ -964,20 +965,102 @@ class Tower extends Phaser.Scene {
   const canvas=this.game.canvas as HTMLCanvasElement,region=$('world');
   const markerAt=(event:PointerEvent)=>(event.target as HTMLElement).closest<HTMLButtonElement>('[data-unit-marker]');
   const point=(e:PointerEvent|WheelEvent):ScreenPoint=>{const r=canvas.getBoundingClientRect(),c=this.cameras.main;return {x:(e.clientX-r.left)*c.width/Math.max(1,r.width),y:(e.clientY-r.top)*c.height/Math.max(1,r.height)};};
-  let rangePointer:number|undefined,rangeFirst:Cell|undefined;const clear=()=>{rangePointer=undefined;rangeFirst=undefined;this.gestures.reset();this.clearPreview();};const leave=()=>{if(!this.gestures.active){this.clearPreview();if(editingFacade())facadeEditor.hover();}};
-  const down=(e:PointerEvent)=>{if(e.button!==0||viewScale()!=='tower')return;const marker=markerAt(e);if(!marker)e.preventDefault();this.clearPreview();const cell=this.location(point(e));if(this.gestures.active){rangePointer=undefined;rangeFirst=undefined;}else if(!visitor&&mode==='structure'&&$<HTMLInputElement>('rangeBuild').checked&&floorVisible(cell.f)&&transitWingSlotAt(cell.x,cell.f)===undefined&&!expansionCell(cell)){rangePointer=e.pointerId;rangeFirst=cell;this.previewRange(rangeFirst,rangeFirst);}this.gestures.start(e.pointerId,point(e));try{(marker??canvas).setPointerCapture(e.pointerId);}catch{}};
-  const move=(e:PointerEvent)=>{const p=point(e),action=this.gestures.move(e.pointerId,p);if(rangePointer===e.pointerId&&rangeFirst&&mode==='structure'){this.previewRange(rangeFirst,this.location(p));return;}if(action?.kind==='pan'||action?.kind==='pinch'){const c=this.cameras.main;c.setScroll(c.scrollX-action.dx/c.zoom,c.scrollY-action.dy/c.zoom);this.clampCamera();if(action.kind==='pinch')this.zoomBy(action.factor,action.anchor.x,action.anchor.y,false);this.clearPreview();if(editingFacade())facadeEditor.hover();}else if(!this.gestures.active&&e.pointerType==='mouse')this.hover(p);};
-  const up=(e:PointerEvent)=>{const action=this.gestures.end(e.pointerId,point(e));if(rangePointer===e.pointerId&&rangeFirst){const first=rangeFirst,last=this.location(point(e));rangePointer=undefined;rangeFirst=undefined;this.clearPreview();if(!visitor&&mode==='structure'&&viewScale()==='tower'&&!document.querySelector('dialog[open]'))showRangeOrder(first,last);return;}if(action?.kind==='tap'&&!onlinePermitPending()&&viewScale()==='tower'&&!document.querySelector('dialog[open]')){
-   const marker=markerAt(e);
-   if(editingFacade())this.tap(action.point,e.timeStamp);
-   else if(marker){
-    marker.focus({preventScroll:true});
-    openUnitDiagnosis(marker.dataset.unitMarker!);
+  let rangePointer:number|undefined,rangeFirst:Cell|undefined;
+  let editPointer:{id:number;kind:'facade'|'billboard'}|undefined;
+  const cancelEdit=()=>{
+   if(editPointer?.kind==='facade')facadeEditor.dragCancel();
+   editPointer=undefined;
+   this.clearPreview();
+  };
+  const clear=()=>{
+   rangePointer=undefined;rangeFirst=undefined;
+   cancelEdit();
+   this.gestures.reset();
+  };
+  const leave=()=>{if(!this.gestures.active){this.clearPreview();if(editingFacade())facadeEditor.hover();}};
+  const down=(e:PointerEvent)=>{
+   if(e.button!==0||viewScale()!=='tower')return;
+   const marker=markerAt(e),p=point(e),cell=this.location(p);
+   if(!marker)e.preventDefault();
+   this.clearPreview();
+   if(this.gestures.active){
+    rangePointer=undefined;rangeFirst=undefined;
+    cancelEdit();
+   }else if(editingFacade()&&facadeEditor.dragStart(cell)){
+    editPointer={id:e.pointerId,kind:'facade'};
+   }else if(mode==='exterior'&&!editingFacade()&&exteriorEditable()&&this.billboardHit(p)){
+    editPointer={id:e.pointerId,kind:'billboard'};
+   }else if(!visitor&&mode==='structure'&&$<HTMLInputElement>('rangeBuild').checked
+     &&floorVisible(cell.f)&&transitWingSlotAt(cell.x,cell.f)===undefined&&!expansionCell(cell)){
+    rangePointer=e.pointerId;rangeFirst=cell;this.previewRange(cell,cell);
    }
-   else if(!this.inspectVisitorAt(action.point))this.tap(action.point,e.timeStamp);
-  }this.clearPreview();};
-  const cancel=(e:PointerEvent)=>{rangePointer=undefined;rangeFirst=undefined;this.gestures.end(e.pointerId,point(e),true);this.clearPreview();};
-  const wheel=(e:WheelEvent)=>{if(viewScale()!=='tower')return;e.preventDefault();const p=point(e);this.zoomBy(e.deltaY>0?.86:1.16,p.x,p.y);this.clearPreview();};
+   this.gestures.start(e.pointerId,p);
+   try{(marker??canvas).setPointerCapture(e.pointerId);}catch{}
+  };
+  const move=(e:PointerEvent)=>{
+   const p=point(e),action=this.gestures.move(e.pointerId,p);
+   if(editPointer?.id===e.pointerId){
+    if(editPointer.kind==='facade'&&editingFacade())facadeEditor.dragMove(this.location(p));
+    else if(editPointer.kind==='billboard'&&mode==='exterior'&&!editingFacade()&&action?.kind==='pan')this.previewBillboardZones(p);
+    return;
+   }
+   if(rangePointer===e.pointerId&&rangeFirst&&mode==='structure'){this.previewRange(rangeFirst,this.location(p));return;}
+   if(action?.kind==='pan'||action?.kind==='pinch'){
+    const c=this.cameras.main;
+    c.setScroll(c.scrollX-action.dx/c.zoom,c.scrollY-action.dy/c.zoom);
+    this.clampCamera();
+    if(action.kind==='pinch')this.zoomBy(action.factor,action.anchor.x,action.anchor.y,false);
+    this.clearPreview();
+    if(editingFacade())facadeEditor.hover();
+   }else if(!this.gestures.active&&e.pointerType==='mouse')this.hover(p);
+  };
+  const up=(e:PointerEvent)=>{
+   const p=point(e),action=this.gestures.end(e.pointerId,p);
+   const available=!onlinePermitPending()&&viewScale()==='tower'&&!document.querySelector('dialog[open]');
+   if(editPointer?.id===e.pointerId){
+    const {kind}=editPointer;
+    editPointer=undefined;
+    this.clearPreview();
+    if(kind==='facade'){
+     if(available&&editingFacade())facadeEditor.dragEnd(this.location(p));
+     else facadeEditor.dragCancel();
+    }else if(available&&mode==='exterior'&&!editingFacade()){
+     if(action?.kind==='tap')this.tap(p,e.timeStamp);
+     else{
+      const slot=this.billboardZoneAt(p);
+      if(slot)exteriorEditor.selectSlot(slot);
+     }
+    }
+    return;
+   }
+   if(rangePointer===e.pointerId&&rangeFirst){
+    const first=rangeFirst,last=this.location(p);
+    rangePointer=undefined;rangeFirst=undefined;this.clearPreview();
+    if(!visitor&&mode==='structure'&&available)showRangeOrder(first,last);
+    return;
+   }
+   if(action?.kind==='tap'&&available){
+    const marker=markerAt(e);
+    if(editingFacade())this.tap(action.point,e.timeStamp);
+    else if(marker){
+     marker.focus({preventScroll:true});
+     openUnitDiagnosis(marker.dataset.unitMarker!);
+    }else if(!this.inspectVisitorAt(action.point))this.tap(action.point,e.timeStamp);
+   }
+   this.clearPreview();
+  };
+  const cancel=(e:PointerEvent)=>{
+   if(editPointer?.id===e.pointerId)cancelEdit();
+   if(rangePointer===e.pointerId){rangePointer=undefined;rangeFirst=undefined;this.clearPreview();}
+   this.gestures.end(e.pointerId,point(e),true);
+  };
+  const wheel=(e:WheelEvent)=>{
+   if(viewScale()!=='tower')return;
+   e.preventDefault();
+   const p=point(e);
+   this.zoomBy(e.deltaY>0?.86:1.16,p.x,p.y,mode!=='exterior');
+   this.clearPreview();
+  };
   const context=(e:Event)=>e.preventDefault();
   region.addEventListener('pointerdown',down);region.addEventListener('pointermove',move);region.addEventListener('pointerup',up);region.addEventListener('pointercancel',cancel);region.addEventListener('lostpointercapture',cancel);region.addEventListener('pointerleave',leave);region.addEventListener('wheel',wheel,{passive:false});region.addEventListener('contextmenu',context);window.addEventListener('blur',clear);
   this.events.once('shutdown',()=>{region.removeEventListener('pointerdown',down);region.removeEventListener('pointermove',move);region.removeEventListener('pointerup',up);region.removeEventListener('pointercancel',cancel);region.removeEventListener('pointerleave',leave);region.removeEventListener('lostpointercapture',cancel);region.removeEventListener('wheel',wheel);region.removeEventListener('contextmenu',context);window.removeEventListener('blur',clear);});
@@ -1011,6 +1094,38 @@ class Tower extends Phaser.Scene {
  }
  private billboards(){return exteriorLayout(displayBuilding(),CELL,!visitor,displayBrandAds(),displayExterior());}
  previewFacade(){this.modularFacade?.preview(editingFacade()?facadeEditor.preview():undefined);}
+ facadeFloor(){
+  const camera=this.cameras.main;
+  return fAt(camera.scrollY+camera.height/2);
+ }
+ private billboardZones(){
+  const current=exteriorEditor.preview();
+  if(!current)return [];
+  const model=billboardModel(current.model)!;
+  return (Object.keys(EXTERIOR_SLOTS) as ExteriorSlot[]).flatMap(slot=>{
+   if(!fitsExteriorSlot(model,slot))return [];
+   const layout=exteriorLayout(b,CELL,true,displayBrandAds(),{...current,slot});
+   return layout?[{slot,layout}]:[];
+  });
+ }
+ private billboardHit(p:ScreenPoint){
+  const signs=this.billboards(),point=this.cameras.main.getWorldPoint(p.x,p.y);
+  return !!signs&&point.x>=signs.left&&point.x<=signs.right&&point.y>=signs.top&&point.y<=signs.bottom;
+ }
+ private billboardZoneAt(p:ScreenPoint){
+  const {x,y}=this.cameras.main.getWorldPoint(p.x,p.y);
+  const pad=CELL*.4;
+  return this.billboardZones().find(({layout})=>x>=layout.left-pad&&x<=layout.right+pad
+   &&y>=layout.top-pad&&y<=layout.bottom+pad)?.slot;
+ }
+ private previewBillboardZones(p:ScreenPoint){
+  this.clearPreview();
+  const over=this.billboardZoneAt(p);
+  for(const {slot,layout} of this.billboardZones()){
+   this.brackets(this.highlight,layout.left,layout.top,layout.right-layout.left,layout.bottom-layout.top,
+    over===slot?0x60e2b1:0xffdd8d,true);
+  }
+ }
  focusFacade(){
   if(this.scale.getParentBounds())this.scale.refresh();
   const c=this.cameras.main,above=b.cells.filter(cell=>cell.f>=0);
@@ -1040,11 +1155,13 @@ class Tower extends Phaser.Scene {
  }
  focusBillboards(){
   if(!this.cameras?.main)return;
-  const signs=this.billboards(),c=this.cameras.main;
-  if(!signs)return;
-  const zoom=Phaser.Math.Clamp(Math.min((c.width-24)/(signs.right-signs.left),(c.height-76)/(signs.bottom-signs.top)),.2,.95);
+  const zones=this.billboardZones().map(({layout})=>layout),c=this.cameras.main;
+  if(!zones.length)return;
+  const left=Math.min(...zones.map(sign=>sign.left)),right=Math.max(...zones.map(sign=>sign.right));
+  const top=Math.min(...zones.map(sign=>sign.top)),bottom=Math.max(...zones.map(sign=>sign.bottom));
+  const zoom=Phaser.Math.Clamp(Math.min((c.width-24)/(right-left),(c.height-76)/(bottom-top)),.2,.95);
   c.setZoom(zoom);
-  c.centerOn((signs.left+signs.right)/2,(signs.top+signs.bottom)/2-25/zoom);
+  c.centerOn((left+right)/2,(top+bottom)/2-25/zoom);
   this.clampCamera();
  }
  clampCamera(){const c=this.cameras.main;const centerX=c.scrollX+c.width/2,centerY=c.scrollY+c.height/2;
@@ -1074,8 +1191,11 @@ class Tower extends Phaser.Scene {
  private overlayGraphics(){const g=this.add.graphics();this.overlay.add(g);return g;}
  private brackets(g:Phaser.GameObjects.Graphics,x:number,y:number,w:number,h:number,color:number,fill=false){if(fill)g.fillStyle(color,.13).fillRect(x,y,w,h);const k=15;g.lineStyle(4,color,1);for(const [px,py,dx,dy] of [[x+3,y+3,1,1],[x+w-3,y+3,-1,1],[x+3,y+h-3,1,-1],[x+w-3,y+h-3,-1,-1]]){g.lineBetween(px,py,px+dx*k,py);g.lineBetween(px,py,px,py+dy*k);}}
  private tap(p:ScreenPoint,at:number){if(editingFacade()){facadeEditor.tap(this.location(p));return;}if(mode==='exterior'){
-  const signs=this.billboards(),point=this.cameras.main.getWorldPoint(p.x,p.y);
-  if(signs&&point.x>=signs.left&&point.x<=signs.right&&point.y>=signs.top&&point.y<=signs.bottom)$<HTMLButtonElement>('exteriorModel').click();
+  if(this.billboardHit(p))$<HTMLButtonElement>('exteriorModel').click();
+  else{
+   const slot=this.billboardZoneAt(p);
+   if(slot)exteriorEditor.selectSlot(slot);
+  }
   return;
  }if(visitor){const {x,f,wingX,slot}=this.location(p);const building=displayBuilding();choices=x<0&&slot===undefined?[]:candidates(x<0?wingX:x,f,building);visitorFocus=choices[0];renderContext();this.draw();return;}if(onlineMode()&&onlineView()?.me?.status!=='active'){message('Gedung online belum aktif.',true);return;}tick();const {x,f,wingX,slot}=this.location(p);if(mode!=='remove'&&expansionCell({x,f})){this.tapExpansion(x,at);return;}if(this.lastLandTap){this.lastLandTap=undefined;this.drawLandGrid();}if(!floorVisible(f))return;
  if(mode==='remove'){chooseDemolition(slot===undefined?x:wingX,f);return;}

@@ -4,12 +4,14 @@ import type {Game} from './construction';
 
 export type FacadePlacement=Cell&{id:FacadeId};
 export type FacadeState={owned:Partial<Record<FacadeId,number>>;placements:FacadePlacement[]};
+export type FacadeEdit={remove:readonly FacadePlacement[];place:readonly FacadePlacement[]};
 export const emptyFacade=():FacadeState=>({owned:{},placements:[]});
-export const FACADE_ACTIONS=['buyFacade','placeFacade','moveFacade','removeFacade'];
+export const FACADE_ACTIONS=['buyFacade','placeFacade','moveFacade','removeFacade','editFacade'];
 const MAX_PIECES=MAX_LAND*(MAX_FLOOR+1);
 const yes:Result={ok:true};
 const no=(reason:string):Result=>({ok:false,reason});
 export const sameFacadePlacement=(a:FacadePlacement,b:FacadePlacement)=>a.id===b.id&&a.x===b.x&&a.f===b.f;
+export const facadePlacementKey=(p:FacadePlacement)=>`${p.id}:${key(p.x,p.f)}`;
 const layer=(module:FacadeModule)=>module.category==='glass'?'material':module.category;
 export const facadeOrder=(module:FacadeModule)=>['material','trim','canopy','light','planter'].indexOf(layer(module));
 export const facadeOwned=(state:FacadeState|undefined,module:FacadeModule)=>state?.owned[module.id]??0;
@@ -22,6 +24,11 @@ export function facadeContains(p:FacadePlacement,module:FacadeModule,c:Cell){
 }
 function overlaps(a:FacadePlacement,am:FacadeModule,b:FacadePlacement,bm:FacadeModule){
  return a.x<b.x+bm.width&&b.x<a.x+am.width&&a.f<b.f+bm.height&&b.f<a.f+am.height;
+}
+function footprint(p:FacadePlacement,module:FacadeModule){
+ const keys:string[]=[];
+ for(let f=p.f;f<p.f+module.height;f++)for(let x=p.x;x<p.x+module.width;x++)keys.push(key(x,f));
+ return keys;
 }
 function validSurface(b:Building,p:FacadePlacement,module:FacadeModule,cells:Set<string>){
  if(p.f<0||!inLand(b,p.x,p.f)||!inLand(b,p.x+module.width-1,p.f+module.height-1))return false;
@@ -60,6 +67,84 @@ function readPlacement(value:unknown){
    ||p.x<0||p.x+module.width>MAX_LAND||p.f<0||p.f+module.height-1>MAX_FLOOR)return;
  return {id:module.id,x:p.x,f:p.f};
 }
+
+// Group positions by module and encode each cell as an index in the fixed grid.
+export function encodeFacadeEdit(edit:FacadeEdit){
+ const encode=(list:readonly FacadePlacement[])=>{
+  const groups=new Map<FacadeId,number[]>();
+  for(const p of list){
+   const indices=groups.get(p.id)??[];
+   indices.push(p.f*MAX_LAND+p.x);
+   groups.set(p.id,indices);
+  }
+  return [...groups];
+ };
+ return {action:'editFacade',remove:encode(edit.remove),place:encode(edit.place)};
+}
+function decodePlacements(raw:unknown){
+ if(!Array.isArray(raw)||raw.length>FACADE_MODULES.length)return;
+ const placements:FacadePlacement[]=[],seen=new Set<FacadeId>();
+ for(const group of raw){
+  if(!Array.isArray(group)||group.length!==2) return;
+  const module=facadeModule(group[0]),indices=group[1];
+  if(!module||seen.has(module.id)||!Array.isArray(indices)||!indices.length||indices.length+placements.length>MAX_PIECES*5)return;
+  seen.add(module.id);
+  for(const index of indices){
+   if(typeof index!=='number'||!Number.isInteger(index)||index<0||index>=MAX_PIECES)return;
+   const placement=readPlacement({id:module.id,x:index%MAX_LAND,f:Math.floor(index/MAX_LAND)});
+   if(!placement)return;
+   placements.push(placement);
+  }
+ }
+ return placements;
+}
+
+export function planFacadeEdit(b:Building,state:FacadeState|undefined,edit:FacadeEdit):{ok:true;placements:FacadePlacement[]}|{ok:false;reason:string}{
+ const removed=new Set(edit.remove.map(facadePlacementKey));
+ const existing=state?.placements??[];
+ const keep=existing.filter(p=>!removed.has(facadePlacementKey(p)));
+ if(removed.size!==edit.remove.length||existing.length-keep.length!==removed.size)return {ok:false,reason:'Modul asal sudah berubah. Pilih ulang.'};
+ if(!edit.place.length&&!removed.size)return {ok:false,reason:'Belum ada perubahan fasad.'};
+ const cells=new Set(b.cells.map(c=>key(c.x,c.f)));
+ const occupied=new Set<string>(),used=new Map<FacadeId,number>();
+ for(const p of keep){
+  const module=facadeModule(p.id)!;
+  used.set(p.id,(used.get(p.id)??0)+1);
+  for(const cell of footprint(p,module))occupied.add(layer(module)+':'+cell);
+ }
+ for(const p of edit.place){
+  const module=facadeModule(p.id);
+  if(!module||!validSurface(b,p,module,cells))return {ok:false,reason:'Seluruh modul membutuhkan struktur yang sudah selesai di atas tanah.'};
+  const owned=facadeOwned(state,module),count=(used.get(p.id)??0)+1;
+  if(!owned||module.category!=='material'&&count>owned)return {ok:false,reason:'Jumlah modul di koleksi tidak cukup.'};
+  const keys=footprint(p,module).map(cell=>layer(module)+':'+cell);
+  if(keys.some(cell=>occupied.has(cell)))return {ok:false,reason:'Lapisan tujuan sudah terisi.'};
+  for(const cell of keys)occupied.add(cell);
+  used.set(p.id,count);
+ }
+ return {ok:true,placements:[...keep,...edit.place]};
+}
+
+export function planBaseWalls(state:FacadeState|undefined,material:FacadeModule,cells:readonly Cell[],replace:boolean){
+ const surface=new Map<string,FacadePlacement>();
+ for(const p of state?.placements??[]){
+  const module=facadeModule(p.id)!;
+  if(layer(module)==='material')for(const cell of footprint(p,module))surface.set(cell,p);
+ }
+ const remove:FacadePlacement[]=[],place:FacadePlacement[]=[],glass=new Set<string>();
+ let skipped=0;
+ for(const c of cells){
+  if(c.f<0)continue;
+  const old=surface.get(key(c.x,c.f));
+  if(old){
+   if(facadeModule(old.id)?.category==='glass'){glass.add(facadePlacementKey(old));continue;}
+   if(!replace||old.id===material.id){skipped++;continue;}
+   remove.push(old);
+  }
+  place.push({id:material.id,x:c.x,f:c.f});
+ }
+ return {edit:{remove,place},protectedGlass:glass.size,skipped};
+}
 export function readFacade(value:unknown):FacadeState|undefined{
  if(!value||typeof value!=='object')return;
  const source=value as Partial<FacadeState>,state=emptyFacade();
@@ -86,6 +171,14 @@ export function readFacade(value:unknown):FacadeState|undefined{
 }
 
 export function facadeCommand(game:Game,management:{facade?:FacadeState},op:Record<string,unknown>):Result{
+ if(op.action==='editFacade'){
+  const remove=decodePlacements(op.remove),place=decodePlacements(op.place);
+  if(!remove||!place)return no('Daftar perubahan fasad tidak valid.');
+  const result=planFacadeEdit(game.building,management.facade,{remove,place});
+  if(!result.ok)return result;
+  management.facade={owned:management.facade?.owned??{},placements:result.placements};
+  return yes;
+ }
  const module=facadeModule(op.id);
  if(!module)return no('Modul fasad tidak tersedia.');
  const state=management.facade??emptyFacade();
