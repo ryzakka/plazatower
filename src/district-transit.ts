@@ -192,7 +192,7 @@ export function mountDistrictTransit({scene,land,plaza,street,platform,destinati
  const first=starts.get(destination)??performance.now();
  starts.set(destination,first);
  const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
- let size={width:0,center:0,railY:0,streetY:0,scale:1,railLeft:0};
+ let size={width:0,center:0,stationCenter:0,railY:0,streetY:0,scale:1,railLeft:0};
  let raf=0,lastTick=-Infinity,lastTrip=-1,lastText='';
  let from=origins[0],towards=origins[1];
 
@@ -204,10 +204,11 @@ export function mountDistrictTransit({scene,land,plaza,street,platform,destinati
   const landBounds=land.getBoundingClientRect();
   const sx=scene.offsetWidth/(bounds.width||1),sy=scene.offsetHeight/(bounds.height||1);
   const center=(plot.left+plot.width/2-bounds.left)*sx;
+  const stationCenter=(station.left+station.width/2-bounds.left)*sx;
   const railY=(station.bottom-landBounds.top)*sy+1;
   const streetY=(ground.top-bounds.top)*sy;
   const scale=.46*zoom;
-  size={width:scene.offsetWidth,center,railY,streetY,scale,railLeft:(landBounds.left-bounds.left)*sx};
+  size={width:scene.offsetWidth,center,stationCenter,railY,streetY,scale,railLeft:(landBounds.left-bounds.left)*sx};
   rails.style.top=`${Math.round(railY-6)}px`;
   const foundation=Math.max(1,Math.round(land.offsetHeight-railY-30));
   supports.style.top=`${Math.round(railY+7)}px`;
@@ -250,14 +251,14 @@ export function mountDistrictTransit({scene,land,plaza,street,platform,destinati
  }
 
  function drawTrain(time:number){
-  const {width,center,railY,railLeft,scale}=size;
+  const {width,stationCenter,railY,railLeft,scale}=size;
   const direction=from<destination?1:-1;
   const runIn=progress(time,0,arrival);
   const runOut=progress(time,departure,departure+5_500);
   const margin=400*scale+32;
   const start=direction===1?-margin:width+margin;
   const end=direction===1?width+margin:-margin;
-  const x=time<arrival?lerp(start,center,1-(1-runIn)**2):lerp(center,end,runOut**2);
+  const x=time<arrival?lerp(start,stationCenter,1-(1-runIn)**2):lerp(stationCenter,end,runOut**2);
   const moving=time<arrival||time>departure;
   const step=moving?1+Math.floor(time/125)%4:0;
   const frameW=320*scale,frameH=128*scale;
@@ -275,7 +276,7 @@ export function mountDistrictTransit({scene,land,plaza,street,platform,destinati
  }
 
  function drawTransfers(time:number,trip:number,still:boolean,now:number){
-  const {center,streetY}=size;
+  const {center,stationCenter,streetY}=size;
   const sidewalk=streetY+13*zoom;
   const curb=streetY+27*zoom;
   const walkingFrame=Math.floor(time/145);
@@ -311,7 +312,7 @@ export function mountDistrictTransit({scene,land,plaza,street,platform,destinati
     const mayEnter=!!entrance&&(!entrance.clock||publicGateOpen(entrance.clock,now)===true);
     const endX=exit?.x??(transfer?stop.x+side*42*zoom:center+side*(135+i*36)*zoom);
     const footAt=flightEnd+900;
-    const startX=center+side*(24+i*27)*zoom;
+    const startX=stationCenter+side*(24+i*27)*zoom;
     const stairsAt=progress(elapsed,flightStart,flightEnd);
     let x=lerp(startX,stairs.top.x,progress(elapsed,arrival,flightStart));
     let y=stairs.top.y;

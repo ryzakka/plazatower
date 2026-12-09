@@ -20,6 +20,7 @@ import {DISTRICT_SHEET_MEDIA,mountDistrictSheet,type DistrictSheetState} from '.
 import {immersionPath,regionKey} from './immersion';
 import {districtImage} from './immersion-ui';
 import {streetFacilityInset,streetWingOffset,STREET_WING_OFFSET,paintBuildingShell,SHELL_PADDING,SHELL_UNIT,roofBanner} from './building-shell';
+import {facadeLayers} from './facade-view';
 import {DISTRICTS,PROJECTS,type Projection} from './world';
 import {WORLD_REGIONS,cosmeticStage,drawStreetProp,drawLandmark,drawSkyline} from './world-art';
 import {METRICS,type Metric,type RankRow,type PublicTower} from './competition';
@@ -189,7 +190,7 @@ function animateView(id:string,direction:'in'|'out'){if(window.matchMedia('(pref
 export function openDistrictStation(){
  openDistrict(getView()?.me?.district??0);
  const strip=document.querySelector<HTMLElement>('.district-strip');
- const station=strip?.querySelector('.district-plaza');
+ const station=strip?.querySelector('.district-rail-platform');
  if(strip&&station){
   districtFocusPending=false;
   centerDistrict(strip,station);
@@ -205,6 +206,9 @@ function visualTower(t:ProfileTower,detail=false){
  const cells=t.cells.filter(c=>detail||c.f>=0);if(detail&&basement){ctx.fillStyle='#81796a';ctx.fillRect(0,ground,grid.width,basement*block+padB);}
  paintBuildingShell(ctx,cells,block,padL,ground);
  const tiles:{x:number;f:number;w:number;h:number;path:string;dim:boolean}[]=[];for(const c of cells)tiles.push({...c,w:1,h:1,path:STRUCTURE_ASSET,dim:false});for(const r of [...t.rooms].sort((a,b)=>Number(roomType(a.type)?.height===2)-Number(roomType(b.type)?.height===2)||a.f-b.f)){const type=roomType(r.type);if(type&&(detail||r.f>=0)){const inset=streetFacilityInset(r);tiles.push({...r,x:r.x+(inset.x-streetWingOffset(r))/SHELL_UNIT,w:type.width-2*inset.x/SHELL_UNIT,h:(type.height??1)-inset.y/SHELL_UNIT,path:transportAsset(type,transportRole(r)),dim:!r.active});}}
+ for(const {placement,module} of facadeLayers(t.facade??[])){
+  tiles.push({...placement,w:module.width,h:module.height,path:module.asset,dim:false});
+ }
  void Promise.all(tiles.map(t=>imageFor(t.path))).then(images=>{if(!grid.isConnected)return;for(let i=0;i<tiles.length;i++){const tile=tiles[i],image=images[i];if(!image)continue;ctx.filter=tile.dim?'brightness(55%)':'none';ctx.drawImage(image,padL+tile.x*block,ground-(tile.f+tile.h)*block,tile.w*block,tile.h*block);}ctx.filter='none';const flag=roofBanner(cells);if(flag)void imageFor(immersionPath('icon',selectedDistrict)).then(im=>{if(im&&grid.isConnected){const size=20*scale;ctx.drawImage(im,padL+(flag.x+16)*scale-size/2,ground+(flag.y+10)*scale-size/2,size,size);}});});return grid;}
 
 function inspect(t:ProfileTower){onVisit(t);}
@@ -271,6 +275,16 @@ function centerDistrict(strip:HTMLElement,target:Element){
  const bounds=target.getBoundingClientRect(),viewport=strip.getBoundingClientRect();
  strip.scrollLeft+=bounds.left+bounds.width/2-viewport.left-strip.clientWidth/2;
  strip.scrollTop=strip.scrollHeight;
+}
+function centerDistrictSquare(strip:HTMLElement){
+ const plaza=strip.querySelector<HTMLElement>('.district-plaza');
+ if(!plaza)return;
+ const tower=plaza.querySelector('.district-clock-tower');
+ centerDistrict(strip,tower&&plaza.offsetWidth>strip.clientWidth?tower:plaza);
+ if(tower){
+  const top=tower.getBoundingClientRect().top-strip.getBoundingClientRect().top;
+  if(top<8)strip.scrollTop+=top-8;
+ }
 }
 function district(root:HTMLElement,v:Projection|null){
  const online=!!v?.me,competition=v?.competition,local=getLocal(),region=DISTRICTS[selectedDistrict],s=competition?.skyline.find(x=>x.district===selectedDistrict);
@@ -366,14 +380,14 @@ function district(root:HTMLElement,v:Projection|null){
  mapControl.append(gameIcon('settings'),make('span','Alat peta'));
  options.append(mapControl);
  const menu=make('div',undefined,'district-options-content map-popover');
- const choosePlace=(selector:string)=>{
-  jump(selector);
+ const choosePlace=(move:()=>void)=>{
+  move();
   options.open=false;
   mapControl.focus({preventScroll:true});
  };
- places.append(worldControl(pageButton('Alun-alun','district',()=>choosePlace('.district-plaza')),'district-square'));
+ places.append(worldControl(pageButton('Alun-alun','district',()=>choosePlace(()=>centerDistrictSquare(strip))),'district-square'));
  if(home&&towers.some(tower=>tower.id===local.id))
-  places.append(worldControl(pageButton('Lahan saya','housing',()=>choosePlace(`[data-slot="${local.slot}"]`)),'district-own-plot'));
+  places.append(worldControl(pageButton('Lahan saya','housing',()=>choosePlace(()=>jump(`[data-slot="${local.slot}"]`))),'district-own-plot'));
  actions.addEventListener('click',()=>{
   options.open=false;
   mapControl.focus({preventScroll:true});
@@ -504,7 +518,11 @@ function district(root:HTMLElement,v:Projection|null){
   const caption=make('figcaption',design?.name??def.name);
   caption.title=design?describeDesign(design):def.description;
   tile.append(caption);
-  row.append(tile);
+  if(design?.id==='05_menara_waktu'){
+   plaza.classList.add('district-plaza--clock');
+   tile.classList.add('district-clock-tower');
+   plaza.append(tile);
+  }else row.append(tile);
  }
  square.append(squareHeading,row);
  plaza.append(platform,square);
@@ -868,8 +886,8 @@ export function refreshWorld(force=false){
     districtFocusPending=false;
     if(!districtTarget){
      const firstPlot=strip.clientWidth<700?strip.querySelector('.own-plot')??strip.querySelector('.district-plot:has(.district-plot-signs)'):null;
-     const anchor=firstPlot??strip.querySelector('.district-plaza');
-     if(anchor)centerDistrict(strip,anchor);
+     if(firstPlot)centerDistrict(strip,firstPlot);
+     else centerDistrictSquare(strip);
     }
    }else{
     strip.scrollLeft=x;

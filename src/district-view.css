@@ -105,6 +105,53 @@
  width: calc(clamp(420px, 58vw, 750px) * var(--district-scale));
  padding-bottom: var(--district-frontage-height);
 }
+#app .district-scene .district-plaza--clock {
+ --clock-forecourt: 26%;
+ position: relative;
+ display: flex;
+ flex-direction: column;
+ justify-content: flex-end;
+ width: calc(clamp(600px, 58vw, 750px) * var(--district-scale));
+ min-height: calc(var(--district-frontage-height) + 308px * var(--district-scale));
+}
+.district-plaza--clock .district-rail-platform { margin-left: var(--clock-forecourt); }
+#app .district-plaza--clock .district-square {
+ width: auto;
+ margin-inline: var(--clock-forecourt) 0;
+}
+#app .district-plaza--clock .district-project-row {
+ grid-template-columns: repeat(2, minmax(0, 1fr));
+ min-height: calc(125px * var(--district-scale));
+}
+#app .district-plaza--clock .district-standing-landmark[data-kind=library] { grid-column: 2; }
+.district-clock-tower {
+ position: absolute;
+ z-index: 3;
+ bottom: calc(var(--district-frontage-height) - 16px);
+ left: calc(var(--clock-forecourt) / 2);
+ transform: translateX(-50%);
+ isolation: isolate;
+}
+.district-clock-tower::before {
+ content: '';
+ position: absolute;
+ z-index: -1;
+ inset: auto -5px 16px;
+ height: 7px;
+ background: url('/assets/immersion/paving.png') center / 96px 24px;
+ border-block: 1px solid #968373;
+}
+#app .district-clock-tower .district-project-sprite {
+ width: calc(100px * var(--district-scale));
+ aspect-ratio: 1 / 3;
+ max-height: none;
+}
+#app .district-clock-tower figcaption {
+ background: #f5e8c9;
+ border: 1px solid #cbb890;
+ font-weight: 700;
+ white-space: nowrap;
+}
 #app .district-scene .district-plot .plot-meta {
  position: absolute;
  bottom: 21px;
