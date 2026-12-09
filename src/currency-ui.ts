@@ -34,11 +34,20 @@ export function currencyAmount(amount:number|string,currency:Currency){
  return resourceAmount(currencyLabel(value,currency),currencyArt(currency),`${value} ${currency.name}`);
 }
 export function setHudMoney(node:HTMLElement,value:number,currency:Currency){
- const description=`${value.toLocaleString('id-ID')} ${currency.name} · Buka Dompet`;
+ const digits=value.toLocaleString('id-ID');
+ const description=`${digits} ${currency.name} · Buka Dompet`;
  if(node.getAttribute('aria-label')===description&&node.firstElementChild)return;
- node.title=`${currency.name} · Dompet`;
+ node.title=description;
  node.setAttribute('aria-label',description);
- node.replaceChildren(currencyIcon(currency),currencyLabel(value,currency));
+ const amount=document.createElement('bdi');
+ amount.className='hud-currency-amount';
+ amount.textContent=digits;
+ node.replaceChildren(currencyIcon(currency),amount);
+ if(currency!==GLOBAL_CURRENCY){
+  const code=document.createElement('small');
+  code.textContent=currency.code;
+  node.append(' ',code);
+ }
 }
 export function conversionImage(currency:Currency,direction:'LG'|'GL'){
  return currency.art&&currency!==GLOBAL_CURRENCY

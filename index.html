@@ -2,8 +2,10 @@
 <main id="app"><section id="world" aria-label="Area pembangunan gedung"><div id="unitMarkers" role="group" aria-label="Peringatan unit"></div></section><p id="brandAdInfo" class="brand-ad-reader" role="status"></p><section id="loadingScreen" aria-label="Pemuatan gim"><div class="loading-card"><img src="/assets/icon/icon-texthorizontal.png" alt="Plaza Tower"><h2 id="loadHeading">Menyiapkan Plaza Tower</h2><progress id="loadProgress" max="1" value="0" aria-label="Progres pemuatan aset"></progress><span id="loadPercent">0%</span><p id="loadErrors" hidden></p><button id="loadDismiss" hidden>Lanjutkan dengan aset yang tersedia</button><noscript>Aktifkan JavaScript untuk memainkan Plaza Tower.</noscript></div></section>
 <header class="hud">
  <img class="logo" src="/assets/icon/icon-texthorizontal.png" alt="Plaza Tower">
- <div class="stats" aria-label="Saldo dan waktu">
-  <button id="cashStat" type="button">L 100.000</button><button id="globalStat" type="button" aria-label="Saldo Global dan Dompet">G 0</button>
+ <div class="stats" role="group" aria-label="Saldo dan waktu">
+  <button id="cashStat" class="hud-currency" type="button" aria-haspopup="dialog" aria-controls="economyDialog">100.000 L</button>
+  <button id="globalStat" class="hud-currency" type="button" aria-haspopup="dialog" aria-controls="economyDialog">0</button>
+  <button id="premiumStat" class="hud-currency" type="button" aria-label="Saldo Koin Premium belum tersedia. Buka Top Up Premium" title="Koin Premium · Top Up" aria-haspopup="dialog" aria-controls="shopDialog"><img class="currency-icon" src="/assets/currency/premium/tier-1.webp" alt="">—</button>
   <button id="dayStat" type="button" aria-label="Waktu virtual">H1</button>
  </div>
  <div class="hud-actions">

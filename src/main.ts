@@ -2150,6 +2150,7 @@ function renderEconomy(force=false){
 }
 $('cashStat').onclick=()=>openEconomy('wallet');
 $('globalStat').onclick=()=>openEconomy('wallet');
+$('premiumStat').onclick=()=>shopHub.open('premium');
 $('economyOpen').onclick=()=>openEconomy('market');
 document.addEventListener('plaza:district-market',()=>openEconomy('competition'));
 for(const button of document.querySelectorAll<HTMLButtonElement>('[data-economy]'))

@@ -1,12 +1,17 @@
-/* One dashboard row and one map row, with activity controls in the map row. */
+/* The HUD and map navigation remain separate. */
 #app .hud { display:flex;align-items:center;gap:.45rem; }
 #app .hud .stats { display:flex;align-items:center;flex:1 1 auto;min-width:0;overflow:visible;gap:0;padding:0; }
+#app .hud .hud-currency { flex:0 1 auto;max-width:16em;font-variant-numeric:tabular-nums; }
+#app .hud .hud-currency > .currency-icon { width:20px;height:20px;image-rendering:pixelated; }
+.hud-currency-amount { min-width:0;overflow:hidden;text-overflow:ellipsis; }
+.hud-currency > small { flex:none;font-size:.86em; }
+#app .hud #premiumStat { color:#efd2ff; }
 #app .hud #dayStat { background:none;border:0;box-shadow:none;color:#fff1d5;white-space:nowrap;font-size:.81rem; }
 #app .hud .stats .hud-day-phase { padding:0!important;min-height:0;display:inline;font-size:inherit;border:0; }
 #app .hud .stats .hud-day-phase::before { display:none; }
 #app .hud-actions { display:flex;align-items:center;gap:.25rem;flex:none; }
 #app .hud-actions button { color:#fff0d0;background:none;border:1px solid transparent;box-shadow:none; }
-#app .hud-actions button:focus-visible,#app .hud #dayStat:focus-visible { outline:2px solid #ffe4a0;outline-offset:-2px; }
+#app .hud-actions button:focus-visible,#app .hud :is(#dayStat,.hud-currency):focus-visible { outline:2px solid #ffe4a0;outline-offset:-2px; }
 #app .hud-actions #summaryOpen { display:grid;place-items:center;width:38px;height:38px;padding:0; }
 #app .hud-actions #summaryOpen img,#app .hud #menuFallback { width:23px;height:23px;object-fit:contain; }
 #app .hud-actions #menuOpen { display:flex;align-items:center;gap:.4rem;min-height:40px; }
@@ -64,7 +69,7 @@
  #app .hud { gap:.12rem; }
  #app .hud-actions { gap:0; }
  #app .hud-actions #summaryOpen,#app .hud .stats .hud-day-phase,#app .hud #districtHud { display:none; }
- #app .hud #cashStat,#app .hud #globalStat { white-space:nowrap; }
+ #app .hud .hud-currency > .currency-icon { width:18px;height:18px; }
  #app .hud #dayStat { padding:.2rem .25rem;font-size:.7rem; }
  #app .hud .hud-actions #menuOpen { width:37px;min-width:37px;justify-content:center;padding:0; }
  #app .hud .hud-actions #noticeOpen { width:34px;min-width:34px; }
@@ -73,8 +78,18 @@
  #app .map-activities #viewToolsToggle,#app .map-activities #projectOpen { min-height:36px;font-size:.73rem; }
  #app #projectDialog[open] { inset:auto 0 0;margin:0 auto;max-height:63dvh; }
 }
+@media(max-width:480px) {
+ #app .hud { display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;gap:1px 6px; }
+ #app .hud .logo { display:block;width:86px;height:30px;object-fit:contain; }
+ #app .hud-actions { grid-column:2;grid-row:1; }
+ #app .hud .stats {
+  grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr) minmax(44px,max-content) auto;
+  border-top:1px solid #d4b78442;
+ }
+ #app .hud .hud-currency { max-width:none; }
+}
 @media(max-width:380px) {
- #app .hud #cashStat,#app .hud #globalStat { font-size:.68rem;padding-inline:.25rem!important; }
+ #app .hud .hud-currency { padding-inline:.25rem!important; }
  #app .world-nav { gap:1px; }
  #app .map-activities { gap:2px; }
  #app .map-activities #viewToolsToggle,#app .map-activities #projectOpen { padding-inline:.28rem; }

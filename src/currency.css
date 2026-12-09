@@ -1,5 +1,4 @@
 .currency-icon { width:20px;height:20px;object-fit:contain;flex:none; }
-#app .hud :is(#cashStat,#globalStat) > .currency-icon {width:1.2em;height:1.2em}
 #app #salePulse:not([hidden]) { display:flex;align-items:center;gap:.35rem; }
 .sale-coin { display:inline-block;width:22px;height:22px;background-size:88px 66px;flex:none; }
 .currency-exchange { min-width:0;display:grid;gap:.65rem; }
