@@ -8,70 +8,6 @@
 
 #app.world-expanded .world-nav .map-activities { display:none; }
 #app[data-scale='globe'].world-expanded #worldOverlay { background:#203e60; }
-#app[data-scale='district'] #worldOverlay {
- top:calc(var(--hud-height,46px) + var(--world-nav-height,44px) + 6px);
- padding-top:0;
-}
-#app[data-scale='district'] .district-toolbar {
- flex-wrap:wrap;
- padding:.6rem clamp(.6rem,2vw,1.2rem);
- gap:.5rem 1rem;
-}
-#app .district-identity h2 { font-size:clamp(1rem,2vw,1.35rem); }
-#app .district-identity .world-emblem { width:36px;height:36px; }
-#app .world-scope { font-weight:700; }
-#app .district-toolbar-actions,
-#app .district-map-places,
-#app .world-ranking-actions {
- display:flex;
- align-items:center;
- flex-wrap:wrap;
- gap:.3rem;
-}
-#app .district-toolbar button,
-#app .district-map-tools :is(button,summary),
-#app .district-reload {
- min-height:44px;
- padding:.35rem .55rem;
- white-space:normal;
-}
-#app .district-map-tools {
- position:relative;
- z-index:5;
- display:flex;
- align-items:start;
- justify-content:space-between;
- gap:.35rem;
- padding:.25rem clamp(.6rem,2vw,1.2rem);
- background:#f3e8ca;
- color:#4f412e;
-}
-#app .district-map-tools .district-options { flex:none; }
-#app .district-map-tools .district-options-content { width:min(270px,calc(100vw - 20px)); }
-#app .district-map-tools .district-map-navigation {
- flex-wrap:wrap;
- justify-content:space-between;
-}
-#app .district-map-navigation button { min-width:44px; }
-#app .district-visit-status:empty { display:none; }
-#app .district-visit-status { margin:.65rem 1rem; padding:0; }
-#app .district-reload { margin:0 1rem 1rem; }
-#app[data-scale='district'] .district-strip.district-scene {
- height:max(250px,calc(100dvh - var(--open-top) - var(--open-bottom) - 112px));
-}
-#app .district-scene .tower-art-button { cursor:pointer; }
-#app .district-scene .district-building-sign {
- display:grid;
- align-content:center;
- gap:2px;
-}
-#app .district-plot-action {
- width:100%;
- font-size:11px;
- font-weight:700;
- color:#ffdf9b;
- text-align:center;
-}
 #app :is(.district-toolbar,.district-map-tools,.rival-world,#visitorBar) :focus-visible {
  outline:2px solid currentColor;
  outline-offset:-2px;
@@ -136,7 +72,6 @@
  #app[data-scale='globe'] .world-ranking-actions { justify-content:flex-start; }
 }
 @media(max-width:560px) {
- #app .district-toolbar-actions { width:100%; }
  #app #visitorBar { display:grid;grid-template-columns:minmax(0,1fr) auto; }
  #app #visitorBuilding { grid-column:1; }
  #app #visitorLove { grid-column:2; }

@@ -1,77 +1,96 @@
-.district-toolbar {
+#app[data-scale='district'] #worldOverlay { overflow: hidden; }
+#app[data-scale='district'] #worldContent {
+ height: 100%;
+ min-height: 0;
+ display: flex;
+ flex-direction: column;
+}
+.district-toolbar { flex: none; }
+#app .district-identity-stats {
+ display: flex;
+ align-items: center;
+ flex-wrap: wrap;
+ gap: 1px 9px;
+ margin-top: 3px;
+ color: var(--game-muted);
+ font-size: 11px;
+ line-height: 1.2;
+}
+.district-identity-stats > span { display: inline-flex; gap: 3px; align-items: center; white-space: nowrap; }
+.district-identity-stats .game-icon { width: 14px; height: 14px; }
+.district-visit-status { margin: .75rem 1rem; color: var(--game-light); font-size: .85rem; }
+.district-visit-status:empty { display: none; }
+.district-reload { align-self: start; margin: 0 1rem 1rem; min-height: 44px; }
+.district-map { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#app[data-scale='district'] #worldContent .district-strip.district-scene {
+ flex: 1;
+ height: auto;
+ min-height: 0;
+ scrollbar-width: thin;
+ scrollbar-color: #8e755b #342b40;
+ overscroll-behavior: contain;
+ cursor: grab;
+}
+#app .district-strip.is-panning { cursor: grabbing; user-select: none; }
+#app .district-strip:focus-visible { outline: 2px solid var(--game-gold); outline-offset: -2px; }
+#app .district-strip .tower-art-button { cursor: pointer; }
+#app .district-map-tools {
  position: relative;
- z-index: 6;
+ z-index: 5;
  display: flex;
  align-items: center;
  justify-content: space-between;
- gap: 8px 14px;
- padding: 6px 12px;
- background: #e6d9b9;
- border-bottom: 1px solid #aa9169;
- color: #3b4639;
-}
-.district-identity {
- display: flex;
- align-items: center;
- gap: 7px;
- min-width: 0;
-}
-#worldContent .district-identity h2 { margin: 0; font-size: 16px; }
-.district-identity small { display: block; font-size: 11px; color: #535842; }
-.district-identity .world-emblem { width: 29px; height: 29px; }
-.district-toolbar-actions, .district-map-navigation {
- display: flex;
- align-items: center;
  gap: 4px;
+ padding: 3px max(8px, env(safe-area-inset-right)) 3px max(8px, env(safe-area-inset-left));
+ background: var(--game-rail);
+ border-block: 1px solid var(--game-edge);
 }
-#app .district-toolbar :is(button,summary) {
- min-height: 32px;
- padding: 4px 9px;
- font-size: 12px;
- border-radius: 4px;
- box-shadow: none;
- white-space: nowrap;
-}
-.district-options { position: relative; }
-#app .district-options > summary {
- box-sizing: border-box;
- display: grid;
- place-items: center;
- cursor: pointer;
- background: #f6e6be;
- border: 1px solid #b89b69;
- color: #503e29;
-}
+.district-map-places,.district-map-navigation { display: flex; align-items: center; gap: 4px; }
+.district-options { position: relative; flex: none; }
+.district-options > summary { cursor: pointer; box-sizing: border-box; }
 .district-options > summary::-webkit-details-marker { display: none; }
-#app .district-options[open] > summary { background: #d6b981; }
+#app #worldContent .district-options[open] > summary { background: #604960; color: var(--game-gold); }
 .district-options-content {
  position: absolute;
- right: 0;
- top: calc(100% + 7px);
- width: min(254px, calc(100vw - 24px));
+ inset: auto 0 calc(100% + 7px) auto;
+ width: min(275px,calc(100vw - 20px));
  display: grid;
- gap: 8px;
- padding: 10px;
- background: #f6ecd4;
- border: 1px solid #a88e60;
- border-radius: 6px;
- box-shadow: 0 5px 14px #2d3a3850;
+ gap: 7px;
+ padding: 8px;
+ border: 1px solid var(--game-edge);
+ border-radius: 7px;
+ background: var(--game-deep);
+ color: var(--game-light);
+ box-shadow: 0 7px 18px #17132880;
+ box-sizing: border-box;
 }
-#app .district-options-content .traffic-tools {
- padding: 6px 0 0;
- gap: 5px;
- background: none;
- border: 0;
- border-top: 1px solid #cbb48c;
+.district-map-navigation { justify-content: space-between; }
+#app .district-map-navigation button {
+ min-width: 39px;
+ min-height: 42px;
+ padding: 0 6px;
+ color: var(--game-light);
+ background: var(--game-raised);
+ border: 1px solid var(--game-edge);
+ box-shadow: none;
 }
-#app .district-options-content .traffic-tools[hidden] { display: none; }
-#app .district-options-content .traffic-select { width: 100%; }
-.district-more-stats { color: #5e583f; font-size: 11px; }
-#app[data-scale='district'] .district-strip.district-scene {
- height: max(240px, calc(100dvh - var(--open-top) - var(--open-bottom) - 51px));
+.district-map-navigation .world-zoom {
+ padding: 2px;
+ color: var(--game-muted);
+ font-variant-numeric: tabular-nums;
+}
+#app .district-options-content select {
+ width: 100%;
+ min-height: 40px;
+ padding-inline: 6px;
+ border: 1px solid var(--game-edge);
+ border-radius: 4px;
+ background: var(--game-rail);
+ color: var(--game-light);
+ font-size: 12px;
 }
 #app .district-scene .district-land {
- --district-frontage-height: max(57px, calc(57px * var(--district-scale)));
+ --district-frontage-height: max(72px, calc(69px * var(--district-scale)));
  padding-bottom: 0;
 }
 .district-frontage {
@@ -83,54 +102,31 @@
  image-rendering: pixelated;
  pointer-events: none;
 }
-#app .district-scene .district-plot {
- padding: 0 0 var(--district-frontage-height);
+#app .district-scene .district-plot { padding: 0 0 var(--district-frontage-height); }
+#app .district-scene .district-plaza {
+ width: calc(clamp(420px, 58vw, 750px) * var(--district-scale));
+ padding-bottom: var(--district-frontage-height);
 }
-#app[data-scale="district"] .district-scene .plot-meta {
+#app .district-scene .district-plot .plot-meta {
  position: absolute;
- bottom: 10px;
+ bottom: 21px;
  left: 50%;
  transform: translateX(-50%);
  height: auto;
  width: auto;
- max-width: 100%;
- display: flex;
- gap: 0;
- padding: 0 4px;
- border-radius: 2px;
- background: #f0e4c9ed;
+ max-width: calc(100% - 8px);
+ padding: 0;
 }
-#app[data-scale="district"] .district-scene .plot-meta :is(.plot-name,.plot-state) {
- font-size: 10px;
- padding: 2px 3px;
- min-height: 16px;
- color: #3a3f32 !important;
+#app .district-scene .plot-meta .plot-state {
+ padding: 4px 6px;
+ min-height: 19px;
+ border-radius: 4px;
+ border-color: #9e8263;
+ background: #423a46;
+ color: #fff0d2 !important;
  text-shadow: none;
+ font-size: 11px;
 }
-#app .district-scene .plot-meta small { display: none; }
-#app .district-scene .district-building-sign {
- position: absolute;
- z-index: 3;
- bottom: 3px;
- left: 50%;
- transform: translateX(-50%);
- width: min(calc(100% - 8px), 228px);
- min-height: 50px;
- padding: 3px 7px;
- border: 1px solid #ba9e76;
- border-bottom: 3px solid var(--building-sign-color,#b79a6e);
- border-radius: 6px;
- background: #4b3c3a;
- color: #fff4dc;
- box-shadow: 0 2px 0 #312a30aa;
-}
-#app .district-scene .district-building-sign .building-sign-stats {
- margin: 0;
- color: #ded8c0;
- text-shadow: none;
-}
-#app .district-scene .district-building-sign:hover,
-#app .district-scene .district-building-sign:focus-visible { background: #605049; }
 #app .district-scene .tower-art-button { position: relative; }
 #app .district-scene .has-entry .tower-art-button::after {
  content: '';
@@ -146,51 +142,78 @@
 }
 #app .district-scene .street-prop { padding-bottom: var(--district-frontage-height); }
 #app .district-scene .street-prop::after { bottom: calc(var(--district-frontage-height) + 10px); }
-
-#app button.traffic-agent {
- width: var(--traffic-sprite-size,32px);
- height: var(--traffic-sprite-size,32px);
+#app .district-scene .district-plot-signs {
+ position: absolute;
+ z-index: 3;
+ bottom: 5px;
+ left: 50%;
+ transform: translateX(-50%);
+ display: flex;
+ align-items: center;
+ gap: 3px;
+ width: min(calc(100% - 8px), 244px);
+ min-height: 60px;
+ padding-inline: 2px 5px;
+ box-sizing: border-box;
+ border: 1px solid color-mix(in srgb, var(--tower-tone), #4c3e46 28%);
+ border-top-width: 2px;
+ border-radius: 6px;
+ background: var(--tower-plate);
+ box-shadow: 0 2px #231e2b88;
 }
+#app .district-scene .own-plot .district-plot-signs { box-shadow: 0 0 0 2px #fff0b68f, 0 3px #231e2b88; }
+#app .district-plot-signs .district-building-sign {
+ width: auto;
+ min-width: 0;
+ flex: 1;
+ min-height: 58px;
+ padding: 3px 4px;
+ border: 0;
+ border-radius: 4px;
+ background: transparent;
+ color: var(--game-light);
+ box-shadow: none;
+}
+#app .district-plot-signs .building-sign-stats { color: #e9d8be; text-shadow: none; }
+#app .district-plot-signs .district-building-sign:hover { background: #fff0d218; }
+#app .district-plot-signs .district-building-sign:focus-visible {
+ outline: 2px solid var(--tower-tone);
+ outline-offset: -2px;
+}
+#app .district-scene .district-plot-signs .mall-love {
+ min-height: 42px;
+ min-width: 37px;
+ padding: 2px 4px;
+ color: #f9d5dd;
+ border: 1px solid #e9bcb34d;
+ background: #261f30a8;
+ font-size: 11px;
+}
+#app .district-scene .district-plot-signs button.mall-love[aria-pressed="true"] {
+ background: #863d5a;
+ color: #fff0e5;
+ border-color: #e8a9b6;
+}
+#app button.traffic-agent { width: var(--traffic-sprite-size,32px); height: var(--traffic-sprite-size,32px); }
 #app .traffic-agent .traffic-sprite {
  width: var(--traffic-sprite-size,32px);
  height: var(--traffic-sprite-size,32px);
  background-size: calc(var(--traffic-sprite-size,32px) * 20) calc(var(--traffic-sprite-size,32px) * 20);
 }
-
-@media(max-width:700px) {
- .district-toolbar { padding: 5px 6px; gap: 6px; }
- .district-identity { gap: 4px; }
- .district-identity .world-emblem { width: 22px; height: 22px; }
- #worldContent .district-identity h2 { font-size: 13px; }
- .district-identity small { font-size: 9px; }
- #app .district-building-sign { --sign-avatar-size: 38px; --sign-name-size: 12px; }
- #app .district-toolbar :is(button,summary) { min-height: 34px; padding-inline: 6px; font-size: 11px; }
- #app[data-scale='district'] .district-strip.district-scene {
-  height: max(230px, calc(100dvh - var(--open-top) - var(--open-bottom) - 48px));
+@media (max-width: 600px) {
+ #app .district-toolbar.game-page-header { flex-wrap: nowrap; }
+ #app .district-toolbar .game-page-identity { gap: 4px; }
+ #app .district-toolbar .game-page-actions { flex-wrap: nowrap; flex: none; }
+ #app #worldContent .district-toolbar .game-page-actions .game-page-button {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 45px;
+  font-size: 10px;
+  max-width: 67px;
+  padding-inline: 4px;
  }
+ #app .district-identity-stats { font-size: 10px; gap: 2px 5px; }
+ #app .district-identity-stats .game-icon { width: 11px; height: 11px; }
+ #app .district-plot-signs { --sign-avatar-size: 32px; --sign-name-size: 12px; }
 }
-
-#app .district-scene .district-plot-signs {
- position: absolute;
- z-index: 3;
- bottom: 3px;
- left: 50%;
- transform: translateX(-50%);
- width: min(calc(100% - 8px), 285px);
- display: flex;
- align-items: stretch;
- gap: 5px;
-}
-#app .district-plot-signs .district-building-sign {
- position: relative;
- inset: auto;
- transform: none;
- width: auto;
- min-width: 0;
- flex: 1;
-}
-.district-visit-status {
- padding: 1rem;
- color: #3b4650;
-}
-.district-visit-action { min-height: 40px; margin-block: .25rem .5rem; }
