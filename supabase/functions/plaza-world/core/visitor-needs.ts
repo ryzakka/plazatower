@@ -7,6 +7,7 @@ import {roomProfile} from './room-profile.ts';
 import {publicTransport} from './transport-role.ts';
 import {routeFinder,routeLegKind} from './tower-routes.ts';
 import {journey,type LegKind} from './tower-motion.ts';
+import {isWaitingRoom,linkedWaitingRoom,waitingRoomChoices,waitingSeats,type QueueSeating,type WaitingSeat} from './waiting-rooms.ts';
 import type {ResidentPurchase} from './resident-finances.ts';
 
 type Need='toilet'|'rest'|'cash';
@@ -14,7 +15,7 @@ type Goal=Need|'shop';
 type Step={goal:Goal;site:string;cell:Cell;phase:'walk'|'wait'|'use';until:number};
 export type VisitorTrip={
  id:string;position:Cell;needs:Need[];cash:number;reserve:number;deadline:number;started?:number;resident?:string;
- step?:Step;missed?:string[];
+ step?:Step;missed?:string[];waitSeat?:WaitingSeat;
 };
 export type VisitorNeedsSnapshot={site:string;needs:Need[];cash:number;reserve:number;started:number;deadline:number;resident?:string};
 export type VisitorMovement={id:string;goal:Goal;phase:Step['phase'];from:number;until:number;path:Cell[];kinds:LegKind[];inspection?:VisitorNeedsSnapshot};
@@ -25,7 +26,7 @@ export type VisitorQueue={
  cancel:(trip:VisitorTrip,second:number)=>void;
 };
 type Status={active:boolean;level:number};
-type Venue={key:string;cell:Cell;capacity:number;start:number;hours:number};
+type Venue={key:string;room:Room;cell:Cell;capacity:number;start:number;hours:number};
 const duration:Record<Need,number>={toilet:4,rest:6,cash:3};
 const queuePatience:Record<Need,number>={toilet:5,rest:5,cash:8};
 export const VISITOR_REPLAY_SECONDS=10;
@@ -34,6 +35,7 @@ const MAX_TRAILS=96;
 const roomCell=(r:Room):Cell=>({x:r.x+Math.floor((roomType(r.type)!.width-1)/2),f:r.f});
 export const visitorId=(shop:string,arrival:number)=>`${shop}/${arrival}`;
 export function visitorFacility(type:string):Need|undefined{
+ if(isWaitingRoom(type))return 'rest';
  const room=roomType(type);
  if(!room)return;
  switch(facilityCatalogPlacement(room).section?.id){
@@ -42,10 +44,11 @@ export function visitorFacility(type:string):Need|undefined{
   case 'atm':case 'bank':return 'cash';
  }
 }
-export function visitorNeeds(building:Building,status:ReadonlyMap<string,Status>,daySeconds:number,dayStart:number,trails:VisitorMovement[],pending:readonly VisitorTrip[],withdraw?:(purchase:ResidentPurchase)=>boolean){
+export function visitorNeeds(building:Building,status:ReadonlyMap<string,Status>,daySeconds:number,dayStart:number,trails:VisitorMovement[],pending:readonly VisitorTrip[],withdraw?:(purchase:ResidentPurchase)=>boolean,seated:readonly WaitingSeat[]=[],preferredRoom?:(room:Room)=>string|undefined){
  const facilities:Record<Need,Venue[]>={toilet:[],rest:[],cash:[]};
  const sites=new Map<string,Venue>();
  const entrances:Cell[]=[];
+ let waitingRooms=false;
  let installed=false;
  for(const room of building.rooms){
   const id=resourceKey(room),state=status.get(id),type=roomType(room.type)!;
@@ -54,8 +57,9 @@ export function visitorNeeds(building:Building,status:ReadonlyMap<string,Status>
   if(!state?.active)continue;
   if(type.kind==='entry')entrances.push(roomCell(room));
   if(!goal)continue;
+  if(isWaitingRoom(room.type))waitingRooms=true;
   const {start,hours}=roomProfile(type);
-  const venue={key:id,cell:roomCell(room),capacity:type.width*state.level*(goal==='rest'?2:1),start,hours};
+  const venue={key:id,room,cell:roomCell(room),capacity:goal==='rest'?waitingSeats(room,state.level):type.width*state.level,start,hours};
   facilities[goal].push(venue);
   sites.set(id,venue);
  }
@@ -70,7 +74,39 @@ export function visitorNeeds(building:Building,status:ReadonlyMap<string,Status>
   return list;
  };
  for(const {id,step} of pending)if(step?.phase==='use')bookings(step.site).set(id,step.until);
- const occupied=(venue:Venue,second:number)=>[...(occupants.get(venue.key)?.values()??[])].filter(until=>until>second).length;
+ const seating=new Map<string,Set<number>>();
+ for(const seat of [...seated,...pending.flatMap(trip=>trip.waitSeat?[trip.waitSeat]:[])]){
+  const slots=seating.get(seat.room)??new Set<number>();
+  slots.add(seat.slot);seating.set(seat.room,slots);
+ }
+ const occupied=(venue:Venue,second:number)=>
+  (seating.get(venue.key)?.size??0)+[...(occupants.get(venue.key)?.values()??[])].filter(until=>until>second).length;
+ const areas=new Map<string,QueueSeating|undefined>();
+ function waitingArea(service:Room):QueueSeating|undefined{
+  if(!waitingRooms)return;
+  const serviceKey=resourceKey(service);
+  if(areas.has(serviceKey))return areas.get(serviceKey);
+  const room=linkedWaitingRoom(waitingRoomChoices(building,service),preferredRoom?.(service),r=>sites.has(resourceKey(r)));
+  if(!room){areas.set(serviceKey,undefined);return;}
+  const venue=sites.get(resourceKey(room))!;
+  const {key,capacity}=venue;
+  const seats=seating.get(key)??new Set<number>();
+  seating.set(key,seats);
+  const available=(second:number)=>open(venue,second)?Math.max(0,capacity-occupied(venue,second)):0;
+  const area:QueueSeating={room:key,capacity,available,
+   reserve(second){
+    if(!available(second))return;
+    let slot=0;
+    while(seats.has(slot))slot++;
+    seats.add(slot);
+    return {room:key,slot};
+   },
+   valid:seat=>seat.room===key&&seat.slot<capacity,
+  };
+  areas.set(serviceKey,area);
+  return area;
+ }
+ const releaseSeat=(seat:WaitingSeat)=>{seating.get(seat.room)?.delete(seat.slot);};
 
  // Each movement describes just one leg or one facility stop. A short history lets a
  // browser replay activity between world snapshots without advancing economic state.
@@ -79,6 +115,7 @@ export function visitorNeeds(building:Building,status:ReadonlyMap<string,Status>
   const move=recent.get(trip.id);
   if(move&&move.until>second)move.until=second;
   if(trip.step?.phase==='use')occupants.get(trip.step.site)?.delete(trip.id);
+  if(trip.waitSeat){releaseSeat(trip.waitSeat);delete trip.waitSeat;}
  }
  function move(trip:VisitorTrip,goal:Goal,site:string,path:Cell[],second:number,travel:number,phase:Step['phase'],kinds:LegKind[]=[]){
   cancel(trip,second);
@@ -160,10 +197,17 @@ export function visitorNeeds(building:Building,status:ReadonlyMap<string,Status>
      return 'walking';
     }
     if(step.phase==='walk'){
-     move(trip,goal,venue.key,[trip.position],second,queuePatience[goal],'wait');
+     const seat=goal==='toilet'?waitingArea(venue.room)?.reserve(second):undefined;
+     const cell=seat?sites.get(seat.room)!.cell:trip.position;
+     move(trip,goal,venue.key,[cell],second,queuePatience[goal],'wait');
+     trip.waitSeat=seat;
      return 'walking';
     }
-    if(second<step.until)return 'walking';
+    if(second<step.until){
+     if(trip.waitSeat&&!waitingArea(venue.room)?.valid(trip.waitSeat))
+      move(trip,goal,venue.key,[trip.position],second,step.until-second,'wait');
+     return 'walking';
+    }
    }
    (trip.missed??=[]).push(step.site);
    return next(trip,second);
@@ -200,7 +244,7 @@ export function visitorNeeds(building:Building,status:ReadonlyMap<string,Status>
   };
  }
  return {
-  forShop,cancel,
+  forShop,cancel,waitingArea,releaseSeat,
   trim(second:number){
    const complete=trails.filter(move=>move.until>=second-TRAIL_HISTORY);
    trails.splice(0,trails.length,...complete.slice(-MAX_TRAILS));

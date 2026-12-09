@@ -1,3 +1,4 @@
+import {canLinkWaitingRoom,waitingRoomChoices} from './waiting-rooms.ts';
 import {readBuildingHours,type BuildingHoursSchedule} from './building-hours.ts';
 import {readMallPolicySchedule,type MallPolicySchedule} from './mall-policy.ts';
 import {readHousingPolicy,type HousingPolicySchedule} from './housing-policy.ts';
@@ -22,7 +23,7 @@ export type Utility=typeof UTILITIES[number];
 export const PRIORITIES=['housing','business','relaxation','utility'] as const;
 export type Priority=typeof PRIORITIES[number];
 export type Vector=Record<Utility,number>;
-export type Setting={level:1|2|3;off:boolean};
+export type Setting={level:1|2|3;off:boolean;waitingRoom?:string};
 export interface Management {buildingHours?:BuildingHoursSchedule;mallPolicy?:MallPolicySchedule;housingPolicy?:HousingPolicySchedule;agencyOptOut?:boolean;facade?:FacadeState;exterior?:ExteriorSettings;effects?:BuildingEffectState;brandLicenses?:BrandLicensePeriods;managers?:ManagerRoster;tutorial?:TutorialProgress;resources?:Resources;version:1;settings:Record<string,Setting>;priority:Priority[];activity:number;floorNames:Record<string,string>}
 export const BALANCE={capacityPerBlock:{power:40,water:35,clean:30,security:30},capacityMultiplier:[1,1.5,2],tariff:{power:3,water:2,clean:2,security:2},upgradePerBlock:1200,relaxPerBlock:5,radius:[2,4,6],relaxCap:30,synergyThreshold:[.5,.75,1],synergyBonus:[5,10,15],relaxCostPerBlock:8};
 export const newManagement=():Management=>({version:1,settings:{},priority:[...PRIORITIES],activity:50,floorNames:{}});
@@ -55,7 +56,17 @@ export function upgrade(g:Game,m:Management,r:Room):Result{
  return {ok:true};
 }
 export function toggle(m:Management,r:Room){if(canToggle(r)){const s=setting(m,r);m.settings[roomKey(r)]={...s,off:!s.off};}}
-export function prune(m:Management,b:Building){const valid=new Set(b.rooms.map(roomKey));for(const id of Object.keys(m.settings))if(!valid.has(id))delete m.settings[id];if(m.resources)pruneResources(m.resources,b);if(m.mallPolicy)for(const policy of [m.mallPolicy.current,m.mallPolicy.pending?.policy])if(policy)for(const key of Object.keys(policy.units))if(!valid.has(key))delete policy.units[key];if(m.facade)pruneFacade(b,m.facade);}
+export function setWaitingRoom(b:Building,m:Management,service:Room,value:unknown):Result{
+ if(!canLinkWaitingRoom(service.type))return {ok:false,reason:'Pilih unit layanan yang menerima antrean.'};
+ if(value!==null&&(typeof value!=='string'||!waitingRoomChoices(b,service).some(r=>roomKey(r)===value)))
+  return {ok:false,reason:'Pilih ruang tunggu yang terjangkau di lantai yang sama.'};
+ const next={...setting(m,service)};
+ if(value===null)delete next.waitingRoom;
+ else next.waitingRoom=value as string;
+ m.settings[roomKey(service)]=next;
+ return {ok:true};
+}
+export function prune(m:Management,b:Building){const valid=new Set(b.rooms.map(roomKey));for(const [id,setting] of Object.entries(m.settings)){if(!valid.has(id))delete m.settings[id];else if(setting.waitingRoom&&!valid.has(setting.waitingRoom))delete setting.waitingRoom;}if(m.resources)pruneResources(m.resources,b);if(m.mallPolicy)for(const policy of [m.mallPolicy.current,m.mallPolicy.pending?.policy])if(policy)for(const key of Object.keys(policy.units))if(!valid.has(key))delete policy.units[key];if(m.facade)pruneFacade(b,m.facade);}
 const vec=():Vector=>({power:0,water:0,clean:0,security:0});
 const add=(a:Vector,b:Vector)=>{for(const k of UTILITIES)a[k]+=b[k];};
 const reachable=(r:Room,a:Set<string>)=>transitWingRoom(r)?a.size>0:isFrontTransport(r.type)?landings(r).some(c=>a.has(key(c.x,c.f))):a.has(key(r.x,r.f));
@@ -175,7 +186,7 @@ export function simulate(b:Building,m:Management,activity?:Record<string,number>
  for(const r of ordered){const st=rooms.get(roomKey(r))!,t=roomType(r.type)!;if(st.active&&['business','housing'].includes(t.kind))st.comfort=Math.min(100,st.comfort+facilities.accessBonus)+(t.kind==='housing'?housingComfortBonus(st.level):0);}
  const dailyFacility=ordered.reduce((sum,r)=>sum+(rooms.get(roomKey(r))!.active?(facility(roomType(r.type)!)?.daily??0):0),0);
  const dailyUtility=UTILITIES.reduce((s,k)=>s+used[k]*BALANCE.tariff[k],0);const dailyRelax=relax.reduce((s,r)=>s+roomType(r.type)!.width*BALANCE.relaxCostPerBlock,0);return {rooms,capacity,requested,used,access,publicAccess,floors,dailyUtility,dailyRelax,facilities,dailyFacility};}
-export function decodeManagement(v:unknown):Management{const m=newManagement();if(!v||typeof v!=='object')throw Error('Data manajemen tidak valid');const p=v as Partial<Management>;if(p.version!==1||!p.settings||!p.floorNames||!Array.isArray(p.priority)||p.priority.length!==4||new Set(p.priority).size!==4||p.priority.some(x=>!PRIORITIES.includes(x))||typeof p.activity!=='number'||!Number.isInteger(p.activity)||p.activity<0||p.activity>100)throw Error('Data manajemen tidak valid');m.resources=p.resources;m.buildingHours=readBuildingHours(p.buildingHours);m.mallPolicy=readMallPolicySchedule(p.mallPolicy);m.housingPolicy=readHousingPolicy(p.housingPolicy);if(p.agencyOptOut===true)m.agencyOptOut=true;m.exterior=readExterior(p.exterior);m.facade=readFacade(p.facade);m.effects=readBuildingEffects(p.effects);if(p.tutorial)m.tutorial=readTutorial(p.tutorial);m.priority=p.priority;m.activity=p.activity;for(const [id,s] of Object.entries(p.settings)){if(!s||![1,2,3].includes(s.level)||typeof s.off!=='boolean')throw Error('Level tidak valid');m.settings[id]=s;}for(const [f,n] of Object.entries(p.floorNames)){if(typeof n==='string'&&n.length<=40&&/^-?\d+$/.test(f))m.floorNames[f]=n;}return m;}
+export function decodeManagement(v:unknown):Management{const m=newManagement();if(!v||typeof v!=='object')throw Error('Data manajemen tidak valid');const p=v as Partial<Management>;if(p.version!==1||!p.settings||!p.floorNames||!Array.isArray(p.priority)||p.priority.length!==4||new Set(p.priority).size!==4||p.priority.some(x=>!PRIORITIES.includes(x))||typeof p.activity!=='number'||!Number.isInteger(p.activity)||p.activity<0||p.activity>100)throw Error('Data manajemen tidak valid');m.resources=p.resources;m.buildingHours=readBuildingHours(p.buildingHours);m.mallPolicy=readMallPolicySchedule(p.mallPolicy);m.housingPolicy=readHousingPolicy(p.housingPolicy);if(p.agencyOptOut===true)m.agencyOptOut=true;m.exterior=readExterior(p.exterior);m.facade=readFacade(p.facade);m.effects=readBuildingEffects(p.effects);if(p.tutorial)m.tutorial=readTutorial(p.tutorial);m.priority=p.priority;m.activity=p.activity;for(const [id,s] of Object.entries(p.settings)){if(!s||![1,2,3].includes(s.level)||typeof s.off!=='boolean')throw Error('Level tidak valid');m.settings[id]={...s,waitingRoom:typeof s.waitingRoom==='string'&&/^-?\d+:-?\d+:[\w-]+$/.test(s.waitingRoom)?s.waitingRoom:undefined};}for(const [f,n] of Object.entries(p.floorNames)){if(typeof n==='string'&&n.length<=40&&/^-?\d+$/.test(f))m.floorNames[f]=n;}return m;}
 
 
 export function usesPublicAccess(r:Room){

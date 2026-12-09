@@ -4,7 +4,7 @@ import {roomType} from './catalog.ts';
 import {roomKey,simulate,type Management} from './management.ts';
 import {roomProfile} from './room-profile.ts';
 import {readResidentFinance,type ResidentFinance} from './resident-finances.ts';
-import {LEASE_DAYS,RESIDENT_PROFILES,residentProfile,type ResidentLife} from './tower-operations.ts';
+import {HOUSING_ISSUES,LEASE_DAYS,RESIDENT_PROFILES,residentProfile,type ResidentLife} from './tower-operations.ts';
 
 export type Resident={id:string;home:string;finance?:ResidentFinance;lease?:HousingLease;life?:ResidentLife};
 export type People={next:number;residents:Resident[];staff:Record<string,string[]>;manual:Record<string,string[]>};
@@ -260,7 +260,8 @@ export function readPeople(value:unknown):People{
  const validPosts=(posts:unknown)=>object(posts)&&Object.values(posts as Record<string,unknown>)
   .every(ids=>Array.isArray(ids)&&ids.every(validId)&&new Set(ids).size===ids.length);
  const validLife=(life:ResidentLife)=>!!life&&Object.hasOwn(RESIDENT_PROFILES,life.profile)&&[0,1,2].includes(life.class)&&
-  [life.renewal,life.satisfaction,life.complaints].every(n=>Number.isSafeInteger(n)&&n>=0)&&life.satisfaction<=100;
+  [life.renewal,life.satisfaction,life.complaints].every(n=>Number.isSafeInteger(n)&&n>=0)&&life.satisfaction<=100&&
+  (life.mainIssue===undefined||Object.hasOwn(HOUSING_ISSUES,life.mainIssue));
  if(!data||!Number.isSafeInteger(data.next)||typeof data.next!=='number'||data.next<1||!Array.isArray(data.residents)||
   data.residents.some(person=>!person||!validId(person.id)||typeof person.home!=='string'||person.finance!==undefined&&!readResidentFinance(person.finance)||
    person.life!==undefined&&!validLife(person.life)||person.lease!==undefined&&!readHousingLease(person.lease))||

@@ -1,12 +1,12 @@
 import {gameIcon,type GameIcon} from './building-ui';
 import {setMoneyText} from './currency-ui';
-import {personAvatar} from './people-ui';
+import {leaseSummaryCard,personAvatar,type LeaseSummary} from './people-ui';
 
 export type UnitMetric={icon:GameIcon;label:string;value:string;money?:boolean};
 export type UnitCue={icon:GameIcon;label:string;detail?:string;tone?:'bad'|'warn'};
 export type UnitSection={icon:GameIcon;label:string};
 export type UnitAction=UnitSection&{run:()=>void};
-export type UnitPerson={id:string;name:string;role:string;agency?:boolean;facts:UnitMetric[]};
+export type UnitPerson={id:string;name:string;role:string;agency?:boolean;facts:UnitMetric[];lease?:LeaseSummary};
 export type UnitRoster={title:string;count:string;people:UnitPerson[];empty:string};
 export type UnitSummary={image:string;name:string;location:string;status:UnitCue;issues:UnitCue[];metrics:UnitMetric[];
  roster?:UnitRoster;primary?:UnitAction;details:UnitSection[];visitor?:string};
@@ -186,6 +186,7 @@ export function mountUnitInspector(dialog:HTMLDialogElement,body:HTMLElement,tit
    name.append(label,node('small','',person.role));
    heading.append(personAvatar(person.id),name);
    body.append(heading);
+   if(person.lease)body.append(leaseSummaryCard(person.lease));
    if(person.facts.length)body.append(metrics(person.facts));
   }else if(roster){
    const pages=Math.max(1,Math.ceil(roster.people.length/PAGE_SIZE));

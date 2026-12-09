@@ -2,9 +2,10 @@ import {roomKey} from './management';
 import {floorName,type Room} from './building';
 import {roomType} from './catalog';
 import {npcBackgroundPosition,NPC_ASSET,residentNpc} from './npc';
-import {residentName,type PeopleView} from './people';
+import {residentName,type PeopleView,type Resident} from './people';
 import {localMoney,setMoneyText} from './currency-ui';
-import {RESIDENT_CLASSES,RESIDENT_PROFILES} from './tower-operations';
+import {HOUSING_ISSUES,RESIDENT_CLASSES,RESIDENT_PROFILES} from './tower-operations';
+import {gameIcon,type GameIcon} from './building-ui';
 import './people.css';
 
 const pages=[['residents','Penduduk gedung'],['district','Tenaga kerja distrik'],['shops','Pegawai per toko']] as const;
@@ -12,7 +13,7 @@ type Page=typeof pages[number][0];
 type Person=PeopleView['shops'][number]['staff'][number];
 type Shop=PeopleView['shops'][number];
 type Controls={
- view:PeopleView;viewer:string;online:boolean;editable:boolean;
+ view:PeopleView;viewer:string;day:number;online:boolean;editable:boolean;
  locate:(building:string,room:Room|string)=>void;
  edit:(room:Room,action:string,resident?:string)=>Promise<boolean>;
  openFlows?:()=>void;
@@ -20,7 +21,7 @@ type Controls={
  operations:{label:string;status:string;room:Room}[];
 };
 let page:Page='residents',shopKey='',focusUnit='',scope='';
-let refreshResidentProfile:((view:PeopleView)=>void)|undefined;
+let refreshResidentProfile:((view:PeopleView,day:number)=>void)|undefined;
 const fmt=(n:number)=>n.toLocaleString('id-ID');
 const node=<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string,cls?:string)=>{
  const el=document.createElement(tag);
@@ -43,6 +44,43 @@ export function personAvatar(id:string){
  icon.setAttribute('aria-hidden','true');
  return icon;
 }
+export type LeaseSummary={
+ renewal:string;
+ cost?:{label:string;amount:number};
+ complaint?:string;
+};
+export function residentLeaseSummary(person:Resident,day:number):LeaseSummary|undefined{
+ const {life,finance,lease}=person;
+ if(!life)return;
+ const days=life.renewal-day;
+ const renewal=days>0?`H${life.renewal} · ${fmt(days)} hari lagi`
+  :days===0?`H${life.renewal} · Hari ini`:`H${life.renewal} · Menunggu perpanjangan`;
+ const rent=finance?.rentDue;
+ const fees=finance?.feesDue;
+ const cost=rent!==undefined&&fees!==undefined?{label:'Tagihan sewa + iuran terakhir',amount:rent+fees}
+  :lease?.rent!==undefined?{label:'Sewa per hari',amount:lease.rent}
+  :rent!==undefined?{label:'Sewa terakhir',amount:rent}:undefined;
+ const complaint=life.complaints?(life.mainIssue?HOUSING_ISSUES[life.mainIssue]:'Keluhan belum dirinci'):undefined;
+ return {renewal,cost,complaint};
+}
+export function leaseSummaryCard(summary:LeaseSummary){
+ const box=node('section',undefined,'resident-lease');
+ const title=node('h4','Perpanjangan sewa');
+ title.prepend(gameIcon('clock'));box.append(title);
+ const list=node('dl');
+ function add(label:string,value:string,icon:GameIcon,money=false){
+  const line=node('div');const name=node('dt',label),amount=node('dd');
+  if(money)setMoneyText(amount,value);
+  else {name.prepend(gameIcon(icon));amount.textContent=value;}
+  line.append(name,amount);list.append(line);
+ }
+ add('Jadwal',summary.renewal,'clock');
+ if(summary.cost)add(summary.cost.label,localMoney(summary.cost.amount),'money',true);
+ add('Keluhan utama',summary.complaint??'Belum ada keluhan aktif','relax');
+ box.append(list);
+ return box;
+}
+
 function personRow(person:Person,description:string,open:()=>void){
  const control=button('',open);
  control.className='people-person';
@@ -76,17 +114,18 @@ function profile(c:Controls,p:Person,shop?:Shop){
  const own=c.view.residents.find(person=>person.id===p.id);
  const job=own?.job??(shop?{building:c.viewer,room:shop.room}:undefined);
  const destination=job&&c.view.district.find(site=>site.id===job.building)?.name;
- let refresh:((view:PeopleView)=>void)|undefined;
+ let refresh:((view:PeopleView,day:number)=>void)|undefined;
  const dialog=popup('Profil penduduk',(body,close)=>{
   const header=node('div',undefined,'people-profile');
   header.append(personAvatar(p.id),node('h3',residentName(p.id)));
   body.append(header,node('h4','Tempat tinggal'),node('p',origin(c,p)));
   if(p.building===c.viewer)body.append(button('Lihat unit hunian',()=>{close();c.locate(p.building,p.home);}));
+  const leaseSlot=node('div');
   if(own?.life){
    const life=own.life,identity=RESIDENT_PROFILES[life.profile];
    body.append(node('h4','Profil penyewa'),
     node('p',`${identity.label} · Daya beli ${RESIDENT_CLASSES[life.class]}`),node('p',identity.needs,'manage-note'),
-    node('p',`Kepuasan ♥ ${life.satisfaction}/100 · Perpanjangan hari ${life.renewal}`));
+    node('p',`Kepuasan ♥ ${life.satisfaction}/100`),leaseSlot);
    if(life.complaints)body.append(node('p',`Keluhan beruntun selama ${life.complaints} hari virtual.`,'manage-note'));
   }
   body.append(node('h4','Pekerjaan'));
@@ -111,8 +150,15 @@ function profile(c:Controls,p:Person,shop?:Shop){
    finance.append(node('h4','Keuangan'),facts,missing);
    body.append(finance);
    let displayed='';
-   refresh=view=>{
-    const account=view.residents.find(person=>person.id===p.id)?.finance;
+   let displayedLease='';
+   refresh=(view,day)=>{
+    const person=view.residents.find(person=>person.id===p.id);
+    const lease=person&&residentLeaseSummary(person,day),signatureLease=JSON.stringify(lease);
+    if(signatureLease!==displayedLease){
+     displayedLease=signatureLease??'';
+     leaseSlot.replaceChildren(...(lease?[leaseSummaryCard(lease)]:[]));
+    }
+    const account=person?.finance;
     facts.hidden=!account;
     missing.hidden=!!account;
     if(!account)return;
@@ -122,7 +168,7 @@ function profile(c:Controls,p:Person,shop?:Shop){
     displayed=signature;
     amounts.forEach((value,index)=>setMoneyText(value,localMoney(values[index])));
    };
-   refresh(c.view);
+   refresh(c.view,c.day);
   }
  });
  refreshResidentProfile=refresh;
@@ -289,7 +335,7 @@ export function openPeoplePage(viewer:string,tab:Page,room?:Room){
  if(room&&tab==='shops')shopKey=roomKey(room);
 }
 export function renderPeople(root:HTMLElement,c:Controls){
- refreshResidentProfile?.(c.view);
+ refreshResidentProfile?.(c.view,c.day);
  if(scope!==c.viewer){scope=c.viewer;page='residents';shopKey='';focusUnit='';}
  root.classList.add('people-panel');
  const nav=node('nav',undefined,'resource-subnav people-nav');

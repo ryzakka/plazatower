@@ -28,7 +28,7 @@ import {ensureCompetition,publicCompetition,districtTowers,inactivePlots,SEASON_
 import {SAVANA_DISTRICT,savanaBuildingSlot,savanaFootTraffic} from './savana-buildings';
 import {demolish,checkTransportBuild,constructionTarget,unlockTransit,newGame,checkStart,quote,planStructureBatch,commitStructureBatch,footprint,targetsConflict,maxWorkers,usedWorkers,settle,cancel,buyLand,landQuote,type Target,type Game} from './construction';
 import {roomAt,exactRoom,removeRoom,key,type Result,type Room} from './building';
-import {setTransportRole,newManagement,upgrade,toggle,canToggle,prune,PRIORITIES,roomKey,setting,simulate,type Management,type Priority} from './management';
+import {setTransportRole,setWaitingRoom,newManagement,upgrade,toggle,canToggle,prune,PRIORITIES,roomKey,setting,simulate,type Management,type Priority} from './management';
 import {LEGACY_DAY,nextDay} from './day-clock';
 import {readExterior} from './exterior-catalog';
 import {releaseResidentPurchase,residentAccounts} from './resident-finances';
@@ -507,6 +507,7 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number,p
   else m.agencyOptOut=true;
   result=yes;
  }
+ else if(a==='waitingRoom')result=r&&!e.bankrupt?setWaitingRoom(g.building,m,r,op.value):no('Pilih unit layanan aktif.');
  else if(a==='buildingHours'){
   if(!p.buildingPermit||e.bankrupt)return no('Jam gedung tersedia untuk menara dengan izin aktif.');
   const hours=readOperatingHours(op.value);

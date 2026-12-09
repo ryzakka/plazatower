@@ -7,7 +7,7 @@ import type {HousingLease} from './housing-policy';
 export type ResidentFinance={
  bank:number;cash:number;salary:number;rentPaid:number;
  period:number;bankHeld:number;cashHeld:number;
- feesPaid?:number;arrears?:number;arrearsDays?:number;arrearsPaid?:number;
+ rentDue?:number;feesDue?:number;feesPaid?:number;arrears?:number;arrearsDays?:number;arrearsPaid?:number;
 };
 type HousingInvoice={fees:number;lease:HousingLease;renewalArrearsPaid?:number};
 export type ResidentPurchase={resident:string;period:number;cls:CustomerClass;cash:number;bank:number;state?:'paid'|'released'};
@@ -24,7 +24,7 @@ export function residentAccounts(members:PeopleMember[]):ResidentAccounts{
 export function readResidentFinance(value:unknown):value is ResidentFinance{
  if(!value||typeof value!=='object')return false;
  const f=value as ResidentFinance;
- return [f.bank,f.cash,f.salary,f.rentPaid,f.period,f.bankHeld,f.cashHeld,f.feesPaid??0,f.arrears??0,f.arrearsDays??0,f.arrearsPaid??0]
+ return [f.bank,f.cash,f.salary,f.rentPaid,f.period,f.bankHeld,f.cashHeld,f.rentDue??0,f.feesDue??0,f.feesPaid??0,f.arrears??0,f.arrearsDays??0,f.arrearsPaid??0]
   .every(n=>Number.isSafeInteger(n)&&n>=0)&&f.bankHeld<=f.bank&&f.cashHeld<=f.cash;
 }
 
@@ -59,6 +59,8 @@ export function openResidentPeriod(person:Resident,period:number,salary:number,r
  f.bankHeld=f.cashHeld=0;
  f.salary=salary;
  f.bank+=salary;
+ f.rentDue=rent;
+ f.feesDue=invoice?.fees;
  f.rentPaid=collect(f,rent);
  if(invoice){
   f.feesPaid=collect(f,invoice.fees);
