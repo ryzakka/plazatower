@@ -67,7 +67,7 @@ export type HousingDepartureReason=keyof typeof HOUSING_DEPARTURE_REASONS;
 export type HousingDay={issues:HousingIssue[];satisfaction:number;complaints:number;departures:number;interest:number;
  departuresByReason?:Partial<Record<HousingDepartureReason,number>>;
  billing?:{power:number;water:number;wifi:number;rentPaid:number;feesPaid:number;arrears:number;arrearsPaid:number}};
-export type MallDay={zoning:number;passing:number;staffAgency:number;agencyCost:number;crowd:number;eventVisits:number;deliveryQueue:number};
+export type MallDay={zoning:number;passing:number;staffAgency:number;agencyCost:number;standby?:boolean;crowd:number;eventVisits:number;deliveryQueue:number};
 type Snapshot=ReturnType<typeof simulate>;
 const within=(n:number,low:number,high:number)=>Math.max(low,Math.min(high,n));
 

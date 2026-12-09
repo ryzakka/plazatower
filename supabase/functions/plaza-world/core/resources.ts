@@ -1,3 +1,4 @@
+import type {MallRestock} from './mall-policy.ts';
 import {effectStock,EXTRA_TRUCK_UNITS} from './building-effect-shop.ts';
 import {managerAutomation,managerMultiplier} from './manager-catalog.ts';
 import {accessCells,key as cellKey,landings,MAX_FLOOR,MIN_FLOOR,type Building,type Result,type Room} from './building.ts';
@@ -60,6 +61,7 @@ export interface Resources {
  haulAt?:number;
  autoHaulSpent?:number;
  pendingHaulExpense?:number;
+ managerOrders?:{day:number;spent:number};
  lastHaul:number;
 }
 export const newResources=():Resources=>({
@@ -285,29 +287,36 @@ export function stockPrize(g:Game,m:Management,s:ResourceSnapshot,sku:string,uni
  return {ok:true};
 }
 
-export function stockOrderPlan(b:Building,m:Management,s:ResourceSnapshot,balance:number,warehouseOnly=false){
+export function stockOrderPlan(b:Building,m:Management,s:ResourceSnapshot,balance:number,warehouseOnly=false,
+ options?:{threshold?:number;allows:(room:Room)=>boolean}){
  const state=m.resources!;
  const {storage,docks}=resourceLayout(b,m,s);
  const inbound:Record<string,number>={};
  for(const truck of state.orders)for(const line of shipmentCargo(truck)){
   inbound[line.sku]=(inbound[line.sku]??0)+line.quantity;
  }
- const empty=b.rooms.filter(r=>merchandise(r.type)&&!m.settings[resourceKey(r)]?.off
-  &&(warehouseOnly?roomActive(s,r)&&availableGoods(state,storage,r.type)===0:starterLeft(m,r)+reserveLeft(m,storage,r)===0)).sort((a,b)=>a.f-b.f||a.x-b.x);
+ const stock=(r:Room)=>starterLeft(m,r)+reserveLeft(m,storage,r);
+ const threshold=options?.threshold;
+ const empty=b.rooms.filter(r=>{
+  if(!merchandise(r.type)||m.settings[resourceKey(r)]?.off||options&&!options.allows(r))return false;
+  if(!warehouseOnly)return stock(r)===0;
+  return roomActive(s,r)&&(threshold===undefined?availableGoods(state,storage,r.type)===0:stock(r)<=threshold);
+ }).sort((a,b)=>a.f-b.f||a.x-b.x);
  let needed=0;
  const requests=new Map<string,Cargo>();
  const needs:{room:Room;sku:string;target:number;incoming:number;missing:number}[]=[];
  for(const r of empty){
   const goods=merchandise(r.type)!,{products}=goods;
-  const target=originalStock(r);
-  let missing=target;
+  const target=threshold===undefined?originalStock(r):Math.max(originalStock(r),threshold+1);
+  const shortfall=threshold===undefined?target:Math.max(0,target-stock(r));
+  let missing=shortfall;
   for(const sku of goods.dishMenu?compatibleSkus(goods):products.map(product=>product.id)){
    const covered=Math.min(missing,inbound[sku]??0);
    inbound[sku]=(inbound[sku]??0)-covered;
    missing-=covered;
   }
   const product=products[0];
-  needs.push({room:r,sku:product.id,target,incoming:target-missing,missing});
+  needs.push({room:r,sku:product.id,target,incoming:shortfall-missing,missing});
   if(!missing)continue;
   const line=requests.get(product.id)??{sku:product.id,quantity:0,cost:product.price};
   line.quantity+=missing;
@@ -496,12 +505,19 @@ export function takeHaulExpense(state:Resources|undefined){
  if(state)delete state.pendingHaulExpense;
  return expense;
 }
-export function startManagerRestock(g:Game,m:Management,s:ResourceSnapshot,now:number){
- if(!m.resources||!managerAutomation(m.managers,'restock'))return;
- const plan=stockOrderPlan(g.building,m,s,g.local,true);
+export function startManagerRestock(g:Game,m:Management,s:ResourceSnapshot,now:number,
+ settings?:{day:number;policy:MallRestock|null;allows:(room:Room)=>boolean}){
+ const state=m.resources;
+ if(!state||!managerAutomation(m.managers,'restock'))return;
+ const spent=state.managerOrders?.day===settings?.day?state.managerOrders?.spent??0:0;
+ const budget=settings?.policy?.budget;
+ const available=budget===undefined||budget===null?g.local:Math.min(g.local,budget-spent);
+ if(available<=0)return;
+ const plan=stockOrderPlan(g.building,m,s,available,true,settings?{threshold:settings.policy?.threshold,allows:settings.allows}:undefined);
  if(!plan.units)return;
  g.local-=plan.cost;
- dispatchCargo(m.resources,plan.cargo,now);
+ if(settings)state.managerOrders={day:settings.day,spent:spent+plan.cost};
+ dispatchCargo(state,plan.cargo,now);
 }
 
 export function finishRepairs(b:Building,m:Management,now:number){

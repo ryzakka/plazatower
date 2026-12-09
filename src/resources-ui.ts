@@ -43,7 +43,8 @@ type Controls=RoomControls&{
  editLayout:(root:HTMLElement)=>void;
  drawPeople:(root:HTMLElement)=>void;
  drawMaintenance:(root:HTMLElement)=>void;
- housing?:{policy:(root:HTMLElement)=>void;rents:(root:HTMLElement)=>void};
+ drawPolicy?:(root:HTMLElement)=>void;
+ drawHousingRents?:(root:HTMLElement)=>void;
  openInventory:()=>void;
 };
 type StockControls=RoomControls&{
@@ -810,9 +811,9 @@ export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon)
   {id:'technician',label:'Perbaikan',note:'Transportasi, utilitas, dan fasilitas',draw:c.drawMaintenance},
   {id:'housing',label:'Penduduk & Pegawai',note:'Penghuni, tenaga kerja distrik, dan penempatan pegawai',draw:c.drawPeople},
  ];
- if(c.housing)panels.push(
-  {id:'housingPolicy',label:'Kebijakan Hunian',note:'Iuran, layanan, perawatan, dan tunggakan',draw:c.housing.policy},
-  {id:'housingRents',label:'Tarif Sewa',note:'Tarif standar per jenis dan tarif khusus per unit',draw:c.housing.rents},
+ if(c.drawPolicy)panels.push({id:'housingPolicy',label:'Kebijakan gedung',note:'Aturan operasional dan layanan gedung',draw:c.drawPolicy});
+ if(c.drawHousingRents)panels.push(
+  {id:'housingRents',label:'Tarif Sewa',note:'Tarif standar per jenis dan tarif khusus per unit',draw:c.drawHousingRents},
  );
  const add=(id:GameIcon,label:string,group:Room[],note:string,draw:Panel['draw'])=>{
   if(!group.length)return;
@@ -838,7 +839,7 @@ export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon)
   }
   add('waste','Sampah',waste,'Depo, angkut, dan daur ulang',body=>appendWaste(body,waste,c));
  }
- const operational=[...panels];
+ const operational=panels.filter(panel=>panel.id!=='housingPolicy'&&panel.id!=='housingRents');
  panels.unshift({id:'overview',label:'Ikhtisar operasional',draw:body=>{
   if(electric.length&&state)body.append(crewMetrics(c));
   if(state&&!electric.length)body.append(crewHelp());
@@ -873,10 +874,13 @@ export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon)
   {label:'Utilitas',ids:['power','water','clean','security']},
   {label:'Perbaikan',ids:['technician']},
   {label:'Stok & gudang',ids:['stock']},
-  {label:c.housing?'Hunian':'Penduduk & pegawai',ids:['housing','housingPolicy','housingRents']},
+
+  {label:'Penduduk & pegawai',ids:['housing']},
   {label:'Pengelolaan',ids:['overview','waste','settings']},
  ];
- const group=groups.find(item=>item.ids.includes(current.id))!;
+ const policyIds=['housingPolicy','housingRents'];
+ const policies=policyIds.includes(current.id);
+ const group=policies?{ids:policyIds}:groups.find(item=>item.ids.includes(current.id))!;
  const groupTabs=element('nav',undefined,'resource-groups');
  groupTabs.setAttribute('aria-label','Bagian operasional');
  for(const item of groups){
@@ -914,8 +918,8 @@ export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon)
   tabs.append(control);
  }
  current.draw(panel);
- for(const details of panel.querySelectorAll<HTMLDetailsElement>('details[data-disclosure]'))details.open=open.has(disclosureKey(details));
- root.replaceChildren(groupTabs,tabs,panel);
+ for(const details of panel.querySelectorAll<HTMLDetailsElement>('details[data-disclosure]'))details.open=details.open||open.has(disclosureKey(details));
+ root.replaceChildren(...(policies?[]:[groupTabs]),tabs,panel);
  tabs.hidden=visiblePanels.length<2;
  panel.scrollTop=!requested&&previous?.dataset.panel===current.id?oldScroll:0;
  tabs.scrollLeft=tabsScroll;

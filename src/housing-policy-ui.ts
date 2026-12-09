@@ -28,16 +28,17 @@ function button(label:string,action:()=>void|Promise<void>,disabled=false,primar
  control.type='button';control.disabled=disabled;control.onclick=()=>void action();
  return control;
 }
-function select(label:string,values:readonly Option[],selected:string|number,disabled=false){
+export function select(label:string,values:readonly Option[],selected:string|number,disabled=false){
  const control=document.createElement('select');
  for(const [value,text] of values)control.add(new Option(text,String(value)));
  control.value=String(selected);control.disabled=disabled;
+ control.setAttribute('aria-label',label);
  control.dataset.focusKey='housing:'+label;
  const field=el('label',label,'housing-field');
  field.append(control);
  return {field,control};
 }
-function disclosure(id:string,icon:GameIcon,title:string,status:string){
+export function disclosure(id:string,icon:GameIcon,title:string,status:string){
  const card=el('details',undefined,'housing-disclosure');
  card.dataset.disclosure=id;
  const summary=el('summary',undefined,'housing-card-summary');
@@ -48,7 +49,7 @@ function disclosure(id:string,icon:GameIcon,title:string,status:string){
  card.append(summary,body);
  return {card,body};
 }
-function save(label:string,apply:()=>Promise<boolean>,disabled=false){
+export function save(label:string,apply:()=>Promise<boolean>,disabled=false){
  const control=button(label,async()=>{
   control.disabled=true;
   try{await apply();}
@@ -69,15 +70,17 @@ function section<K extends keyof HousingPolicy>(root:HTMLElement,c:Controls,key:
  root.append(card);
  return {body,current:next||active,commit:(value:HousingPolicy[K])=>c.dispatch({action:'housingPolicy',section:key,value})};
 }
-export function renderHousingPolicy(root:HTMLElement,c:Controls){
+export function renderHousingPolicy(root:HTMLElement,c:Controls,scope:'housing'|'shared'='housing'){
  const panel=el('section',undefined,'housing-panels');
  const terms=housingPolicyAt(c.management.housingPolicy,c.economy.day+1);
  const next=housingPolicyAt(c.management.housingPolicy,c.economy.day+2);
  const disabled=!c.editable;
- panel.append(el('p','Kebijakan operasional berlaku pada hari virtual berikutnya. Porsi iuran penyewa lama berlaku saat perpanjangan.','housing-hint'));
+ panel.append(el('h3',scope==='shared'?'Layanan gedung':'Layanan penyewa'));
+ if(scope==='housing')panel.append(el('p','Porsi iuran penyewa lama berlaku saat perpanjangan.','housing-hint'));
  const grid=el('div',undefined,'housing-grid');
  panel.append(grid);
 
+ if(scope==='housing'){
  const share=[...SHARES.map(n=>[n,n?`Penyewa ${n}%`:'Ditanggung gedung'] as const)];
  const utility=section(grid,c,'utilities','power','Listrik & air',`Listrik ${terms.utilities.power}% · Air ${terms.utilities.water}% penyewa`);
  const power=select('Porsi listrik',share,utility.current.power,disabled),water=select('Porsi air',share,utility.current.water,disabled);
@@ -100,6 +103,8 @@ export function renderHousingPolicy(root:HTMLElement,c:Controls){
  plan.control.onchange=wifiEstimate;wifiEstimate();
  wifi.body.append(plan.field,invoice.field,wifiInfo,save('Simpan Wi-Fi',()=>wifi.commit(normalWifi()),disabled));
 
+
+ }else{
  const waste=section(grid,c,'waste','waste','Sampah & kebersihan',terms.waste.haul?`Angkut otomatis · ${terms.waste.haul}%`:'Pengangkutan manual');
  const floors:Option[]=[['all','Semua lantai merata'],...[...new Set(c.building.cells.map(p=>p.f))].sort((a,b)=>a-b).map(f=>[f,
   `${floorName(f)} · ${c.management.resources?.floorWaste[f]??0} sampah`] as const)];
@@ -122,12 +127,15 @@ export function renderHousingPolicy(root:HTMLElement,c:Controls){
   priority:priority.control.value as HousingPolicy['maintenance']['priority'],
  }),disabled),button('Buka panel Perbaikan',c.openMaintenance));
 
+ }
+ if(scope==='housing'){
  const arrears=section(grid,c,'arrears','ledger','Tunggakan',`${terms.arrears.grace} hari tenggang · ${terms.arrears.installments?'Cicilan':'Pelunasan'}`);
  const grace=select('Masa tenggang',[0,1,2,3,4].map(n=>[n,`${n} hari virtual`]),arrears.current.grace,disabled);
  const repayment=select('Pelunasan',[['installments','Cicilan'],['full','Bayar sekaligus']],arrears.current.installments?'installments':'full',disabled);
  const debt=(c.economy.people?.residents??[]).reduce((n,p)=>n+(p.finance?.arrears??0),0);
  arrears.body.append(grace.field,repayment.field,el('small',`Tunggakan penghuni · ${money(debt)}. Cicilan dibatasi 25% dari sewa harian.`),
   save('Simpan tunggakan',()=>arrears.commit({grace:Number(grace.control.value),installments:repayment.control.value==='installments'}),disabled));
+ }
  root.append(panel);
 }
 

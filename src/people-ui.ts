@@ -16,7 +16,7 @@ type Controls={
  locate:(building:string,room:Room|string)=>void;
  edit:(room:Room,action:string,resident?:string)=>Promise<boolean>;
  openFlows?:()=>void;
- agency?:{enabled:boolean;change:()=>Promise<boolean>};
+ openAgencyPolicy?:()=>void;
  operations:{label:string;status:string;room:Room}[];
 };
 let page:Page='residents',shopKey='',focusUnit='',scope='';
@@ -246,15 +246,7 @@ function renderShops(root:HTMLElement,c:Controls){
  root.append(node('h3','Kepegawaian toko'),
   node('p','Sistem mengisi posisi secara otomatis. Pilihan manual diprioritaskan mulai hari virtual berikutnya.','manage-note'),
   node('p',`${active.reduce((n,s)=>n+s.staff.length,0)} pegawai · ${active.reduce((n,s)=>n+s.need-s.staff.length,0)} posisi kosong di toko aktif`,'people-vacancy'));
- if(c.agency){
-  const agency=c.agency;
-  const control=button(agency.enabled?'Hentikan perekrutan agensi':'Izinkan perekrutan agensi',()=>{
-   control.disabled=true;
-   void agency.change().finally(()=>{control.disabled=false;});
-  });
-  control.disabled=!c.editable;
-  root.append(node('p',agency.enabled?'Agensi bisa mengisi sebagian posisi kosong dengan upah lebih tinggi.':'Toko hanya merekrut tenaga kerja distrik.','manage-note'),control);
- }
+ if(c.openAgencyPolicy)root.append(button('Kebijakan pegawai agensi',c.openAgencyPolicy));
  const layout=node('div',undefined,'people-shops');
  const list=node('div',undefined,'people-shop-list');
  const detail=node('section',undefined,'people-card people-shop-detail');

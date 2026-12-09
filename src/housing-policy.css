@@ -29,3 +29,22 @@
  .housing-rent-fields { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
  .housing-rent-fields .secondary { grid-column:1/-1; }
 }
+
+.housing-panels h3 { margin:.3rem 0 0; }
+.housing-card-body p { margin:0; }
+.housing-card-body [hidden] { display:none; }
+.housing-field input { min-height:44px; min-width:0; width:100%; box-sizing:border-box; }
+.mall-unit-rules { display:grid; gap:.5rem; min-width:0; }
+.housing-card-summary:has(.housing-tag)::after { margin-inline-start:0; }
+@media (max-width:500px) {
+ .housing-grid { grid-template-columns:minmax(0,1fr); }
+ .housing-card-summary { gap:.38rem; padding-inline:.5rem; }
+}
+
+@media (min-width:601px) {
+ #app #manageTabs:has(#managePolicies:not([hidden])) { grid-template-columns:repeat(5,minmax(0,1fr)); }
+}
+@media (max-width:600px) {
+ #app #manageTabs:has(#managePolicies:not([hidden])) { grid-template-columns:repeat(3,minmax(0,1fr)); }
+ #app #manageTabs:has(#managePolicies:not([hidden])) #manageStatistics { grid-column:span 2; }
+}
