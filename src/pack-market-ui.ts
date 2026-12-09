@@ -1,3 +1,4 @@
+import type {MarketPricing} from './market-pricing';
 import {openStoreDetail,shopTile} from './storefront-ui';
 import {BLUEPRINT_FIELDS,LEGENDARY_BLUEPRINT} from './blueprints';
 import {gameImage} from './building-ui';
@@ -8,7 +9,7 @@ import {GOLD_PACK_ART,PACK_OFFERS,PACK_RARITIES,type PackReward,type PackSize,ty
 import {stockedProductName} from './resources';
 import './pack-market-ui.css';
 
-type State={balance:number;enabled:boolean;packs:PublicPack[]|undefined;warehouseFree:number;scope?:string};
+type State={prices?:MarketPricing['packs'];balance:number;enabled:boolean;packs:PublicPack[]|undefined;warehouseFree:number;scope?:string};
 const pendingPurchases=new Map<string,string>();
 function el<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string,cls?:string){
  const node=document.createElement(tag);
@@ -79,7 +80,7 @@ export function mountPackMarket(root:HTMLElement,state:()=>State,submit:(op:Reco
   }finally{pending=false;render(true);}
  }
  let updateDetail:(()=>void)|undefined;
- for(const [key,offer] of Object.entries(PACK_OFFERS)){
+ const tiles=Object.entries(PACK_OFFERS).map(([key,offer])=>{
   const size=key as PackSize;
   const tile=shopTile({id:'pack-'+size,name:offer.name,art:offer.asset,price:`G ${offer.price}`,mark:`${offer.slots.length} kartu`,tone:'packs'});
   tile.root.dataset.packSize=size;
@@ -87,12 +88,13 @@ export function mountPackMarket(root:HTMLElement,state:()=>State,submit:(op:Reco
    feedback.textContent='';
    const detail=openStoreDetail(tile.trigger,{name:offer.name,art:offer.asset,tone:'packs'});
    detail.body.append(packOdds(offer),guide.cloneNode(true));
-   const buy=button(`Beli · ${offer.price} G`,()=>{
+   let shownPrice:number=offer.price;
+   const buy=button('',()=>{
     if(pending)return;
     const key=`${state().scope??''}/${size}`;
     const purchaseId=pendingPurchases.get(key)??crypto.randomUUID();
     pendingPurchases.set(key,purchaseId);
-    void run({action:'buyRewardPack',size,expectedGlobal:offer.price,purchaseId},'Paket tersedia untuk dibuka.',()=>{
+    void run({action:'buyRewardPack',size,expectedGlobal:shownPrice,purchaseId},'Paket tersedia untuk dibuka.',()=>{
      pendingPurchases.delete(key);
      const latest=state().packs?.at(-1);
      if(latest)viewedPack=latest.id;
@@ -102,16 +104,19 @@ export function mountPackMarket(root:HTMLElement,state:()=>State,submit:(op:Reco
    detail.actions.append(buy);
    function update(){
     const current=state();
-    buy.disabled=pending||!current.enabled||current.packs===undefined||current.balance<offer.price;
+    shownPrice=current.prices?.[size]??offer.price;
+    setMoneyText(buy,`Beli · G ${shownPrice.toLocaleString('id-ID')}`);
+    buy.disabled=pending||!current.enabled||current.packs===undefined||current.balance<shownPrice;
     detail.status.textContent=feedback.textContent||(current.packs===undefined?'Masuk ke gedung online untuk membeli paket.'
-     :current.balance<offer.price?'Saldo G belum cukup.':'');
+     :current.balance<shownPrice?'Saldo G belum cukup.':'');
    }
    updateDetail=update;
    detail.modal.addEventListener('close',()=>{if(updateDetail===update)updateDetail=undefined;},{once:true});
    update();
   };
   offers.append(tile.root);
- }
+  return {size,offer,tile};
+ });
  function drawSealed(card:HTMLElement,pack:PublicPack){
   const offer=PACK_OFFERS[pack.size];
   const action=()=>void run({action:'revealRewardPack',id:pack.id},'Paket telah dibuka.',()=>{
@@ -174,6 +179,7 @@ export function mountPackMarket(root:HTMLElement,state:()=>State,submit:(op:Reco
   if(!force&&lastSignature===signature)return;
   lastSignature=signature;
   setMoneyText(balance,current.packs===undefined?'Masuk ke gedung online untuk membeli paket.':`Saldo G ${current.balance.toLocaleString('id-ID')}`);
+  for(const {size,offer,tile} of tiles)tile.setPrice(`G ${(current.prices?.[size]??offer.price).toLocaleString('id-ID')}`);
   updateDetail?.();
   const focused=packList.querySelector<HTMLElement>(':focus')?.dataset.packFocus;
   const expanded=new Set([...packList.querySelectorAll<HTMLDetailsElement>('details[open]')].map(item=>item.dataset.pack));

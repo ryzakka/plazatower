@@ -24,7 +24,7 @@
 #app .manager-intro p {margin:.35rem 0 0;color:#614c3f;font-size:.86rem}
 #app .manager-filters {
  display:grid;
- grid-template-columns:minmax(0,1.6fr) repeat(2,minmax(0,1fr));
+ grid-template-columns:minmax(0,1.6fr) repeat(3,minmax(0,1fr));
  gap:.55rem;
  padding:.65rem .25rem 0;
 }

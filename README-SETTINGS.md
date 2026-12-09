@@ -28,3 +28,22 @@ Tabel yang sudah terisi menjadi sumber konfigurasi untuk Edge Function. Pengubah
 - `PLAZA_MODERATOR_SECRET`, `PLAZA_CRON_SECRET`, kredensial pembayaran, dan secret bawaan Supabase dikelola melalui **Secrets**. Chat publik tetap memerlukan kredensial moderator.
 
 Supabase Table Editor memberi administrator akses edit. Pemain menerima informasi yang diperlukan melalui Edge Function, termasuk status pendaftaran dan aturan ekonomi aktif.
+
+## Harga pasar
+
+Setelah merge, jalankan [migrasi harga pasar](supabase/migrations/202612090001_market_pricing.sql) sekali di **Supabase → SQL Editor**, lalu deploy ulang Edge Function `plaza-world`. Migrasi langsung mengisi harga awal. Buka tabel di **Table Editor** untuk mengubah harga.
+
+| Tabel | Nilai yang dapat diubah |
+| --- | --- |
+| `research_tier_prices` | Harga Lokal per petak, biaya peningkatan Teknologi dan Ekonomi per level, serta jumlah cetak biru per tingkatan. `ordinary_width3` dan `ordinary_width4` mengganti jumlah dasar untuk unit selebar 3 dan 4 petak. |
+| `research_unit_prices` | Tingkatan dan harga khusus unit. Gunakan ID katalog tanpa awalan `room:`. Baris restoran spesialisasi tersedia sebagai contoh. `NULL` mengikuti pengaturan bawaan. |
+| `premium_topup_prices` | Harga Rupiah, jumlah Koin Premium, dan visibilitas keenam paket. Pembayaran masih berupa pratinjau. |
+| `building_effect_prices` | Harga Lokal per item efek. |
+| `manager_rank_prices` | Harga dasar rekrut dalam G per tingkat. Tiap kandidat mempertahankan selisih dari harga dasar tingkatnya agar harga awalnya tetap sama. |
+| `reward_pack_prices` | Harga G per kemasan paket sobek. |
+| `brand_category_terms` | Deposit dan potongan keterlambatan dalam G, persentase bantuan material, serta bonus keberhasilan dalam Lokal. |
+| `brand_license_terms` | Nilai khusus untuk tiap jenama. Kolom `NULL` mengikuti kategori. Isi `bonus_local` untuk bonus nominal atau `bonus_percent` untuk bonus berdasarkan biaya material. |
+
+Kode tingkatan riset ialah `basic` (Biasa), `intermediate` (Menengah), `renowned` (Terkenal), dan `exclusive` (Eksklusif). Untuk menempatkan unit pada tingkat **Eksklusif**, isi `tier` dengan `exclusive` pada baris unitnya. `legendary_count` mengikuti tingkat tersebut jika kosong. Unit yang hanya tersedia sebagai hadiah Pasar Paket tetap mengikuti jalur hadiah.
+
+Harga baru dipakai untuk transaksi berikutnya. Kontrak baru membayar bonus satu kali ketika target tercapai. Kontrak yang sudah ditandatangani menyimpan nilai dan ketentuan pembayaran yang disetujui. Deposit dikembalikan saat kontrak berakhir sesuai syarat pembangunan.

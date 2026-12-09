@@ -1,9 +1,10 @@
+import {DEFAULT_BRAND_PRICE,DEFAULT_RESEARCH_PRICES,type MarketPricing} from './market-pricing.ts';
 import {BUILDING_EFFECT_ACTIONS,buildingEffectCommand} from './building-effect-orders.ts';
 import {drawPack,EPIC_RESEARCH_UNITS,EXCLUSIVE_UNIT_ID,PACK_OFFERS,packSize,prunePackHistory,publicPacks,type PackMarket,type PackReward} from './pack-catalog.ts';
 import {brandBuildProblem,brandMaterialSupport,createBrandPartnership,hasBrandLicense,isBrandHolder,licenseView,openBrandOutlet,partnershipOutcome,partnershipTerms,samePartnershipTerms,type BrandContract,type PartnershipOutcome} from './brand-licenses.ts';
 import {LICENSED_STORES,licensedStore,nationalRestaurant} from './specialty-stores.ts';
-import {managerAutomation,managerCandidate} from './manager-catalog.ts';
-import {canUseBlueprints,earnBlueprints,emptyBlueprints,unitBlueprintRecipe,type BlueprintInventory,type BlueprintRecipe} from './blueprints.ts';
+import {managerAutomation,managerCandidate,recruitmentPrice} from './manager-catalog.ts';
+import {canUseBlueprints,earnBlueprints,emptyBlueprints,unitResearchPayment,type BlueprintInventory,type BlueprintRecipe} from './blueprints.ts';
 import {BASE_EXCHANGE_RATE,districtCurrency,formatCurrency,indexedExchangeRate,isLegacyRate} from './currency.ts';
 import {PROJECTS,PROJECT_DESIGNS,PROJECT_VALUE_SCALE,PROJECT_VOTE_MS,projectDefinition,projectDesign,projectTarget,publicProject,type Project} from './district-projects.ts';
 export {PROJECTS} from './district-projects.ts';
@@ -103,13 +104,17 @@ function scheduleMaintenance(p:Member,at:number){
  if(repair)startAutomaticRepairs(p.game,p.management,snapshot,at);
  if(restock)startManagerRestock(p.game,p.management,snapshot,at);
 }
-function brandOffer(w:World,p:Member,id:string){
+function brandOffer(w:World,p:Member,id:string,pricing?:MarketPricing){
+ const store=licensedStore(id)!;
  const room=roomType(id)!;
  const market=profile(room);
  const material=quote({kind:'room',type:id,x:0,f:0},1,w.economicPolicy?.constructionCost??1).material;
  const hasOutlet=p.game.building.rooms.some(r=>r.type===id)
   ||p.game.jobs.some(job=>job.target.kind==='room'&&job.target.type===id);
- return partnershipTerms(material,market.capacity*room.width,w.districts[p.district].market[market.group]?.demand??0,hasOutlet);
+ const category=pricing?.brandCategories?.[store.line]??DEFAULT_BRAND_PRICE;
+ const brand=pricing?.brands?.[id];
+ const price={...category,...brand,bonus_local:brand?.bonus_local??(brand?.bonus_percent===undefined?category.bonus_local:null)};
+ return partnershipTerms(material,market.capacity*room.width,w.districts[p.district].market[market.group]?.demand??0,hasOutlet,price);
 }
 function activateBrandOutlet(w:World,p:Member,room:Room,at:number){
  const period=p.management.brandLicenses?.[room.type];
@@ -121,15 +126,26 @@ function settleBrandPartnerships(w:World,p:Member,at:number){
  const periods=p.management.brandLicenses;
  if(!periods)return;
  for(const [id,period] of Object.entries(periods)){
-  if(!period?.partnership||period.endsAt>at)continue;
+  const partnership=period?.partnership;
+  if(!period||!partnership)continue;
+  const brand=licensedStore(id)?.brand??id;
+  const local=(amount:number)=>formatCurrency(amount,districtCurrency(p.district));
+  if(period.endsAt>at){
+   if(partnership.terms.targetOnly&&partnership.openedAt!==undefined&&partnership.sold>=partnership.terms.target&&partnership.bonusPaidAt===undefined){
+    const bonus=partnership.terms.bonus;
+    p.game.local+=bonus;
+    partnership.bonusPaidAt=at;
+    pushNotice(w,p.id,`Target kontrak ${brand} tercapai.${bonus?` Bonus ${local(bonus)} diterima.`:''}`,at);
+   }
+   continue;
+  }
   const outcome=partnershipOutcome(period)!;
   (p.brandOutcomes??={})[id]=outcome;
   p.economy.global+=outcome.refund;
-  p.game.local+=outcome.bonus;
+  if(partnership.bonusPaidAt===undefined)p.game.local+=outcome.bonus;
   delete periods[id];
-  const brand=licensedStore(id)?.brand??id;
   const result=outcome.kind==='missedBuild'?'tenggat bangun terlewat':`${outcome.sold}/${outcome.target} transaksi`;
-  const bonus=outcome.bonus?` Bonus ${formatCurrency(outcome.bonus,districtCurrency(p.district))}.`:'';
+  const bonus=outcome.bonus?` Bonus ${local(outcome.bonus)} ${partnership.bonusPaidAt===undefined?'diterima':'sudah diterima'}.`:'';
   pushNotice(w,p.id,`Kontrak ${brand} selesai · ${result}. Kembali G ${outcome.refund}.${bonus}`,outcome.endedAt);
  }
 }
@@ -259,20 +275,26 @@ export const unlocked=(p:Pick<Member,'research'>&Partial<Pick<Member,'management
 // Stable prerequisite: smaller non-starter room from the same operational family, if available.
 export function researchRequirement(t:NonNullable<ReturnType<typeof roomType>>){const national=nationalRestaurant(t.id);if(national)return {technology:t.width===4?2:0,economy:0,room:national.prerequisite};const pr=profile(t);const candidates=t.width>=3?CATALOG.filter(x=>x.kind==='business'&&x.width<t.width&&isUnitResearch(x.id)&&!nationalRestaurant(x.id)&&profile(x).key===pr.key).sort((a,b)=>b.width-a.width||a.id.localeCompare(b.id)):[];return {technology:Math.max(0,t.width-2),economy:pr.group==='luxury'?2:0,room:candidates[0]?.id??null};}
 
-export function researchQuote(p:Pick<Member,'research'>,id:string,district?:Pick<District,'projects'>):{cost:number;seconds:number;blueprint?:BlueprintRecipe}|null{
+export function unitResearchOffer(type:NonNullable<ReturnType<typeof roomType>>,pricing?:MarketPricing){
+ const requirement=researchRequirement(type);
+ const complexity=1+requirement.technology*.15+requirement.economy*.12+(requirement.room?.length ? .1 : 0);
+ return {...unitResearchPayment(type,complexity,pricing),requirement,seconds:120*type.width*complexity};
+}
+
+export function researchQuote(p:Pick<Member,'research'>,id:string,district?:Pick<District,'projects'>,pricing?:MarketPricing){
  const factor=district?projectEffects(district).researchFactor:1;
  const branch=RESEARCH.find(r=>r.id===id);
  if(branch){
   const level=(p.research[id]??0)+1;
-  return level>branch.max?null:{cost:3000*level,seconds:Math.ceil(180*level*factor)};
+  const price=pricing?.research?.basic??DEFAULT_RESEARCH_PRICES.basic;
+  return level>branch.max?null:{cost:price.upgrade_local_per_level*level,seconds:Math.ceil(180*level*factor),blueprint:undefined};
  }
  const type=id.startsWith('room:')?roomType(id.slice(5)):undefined;
  if(!type||!isUnitResearch(type.id)||p.research[id])return null;
- const req=researchRequirement(type);
- if((p.research.technology??0)<req.technology||(p.research.economy??0)<req.economy||(req.room&&!p.research['room:'+req.room]))return null;
- const complexity=1+req.technology*.15+req.economy*.12+(req.room ? .1 : 0);
- const blueprint=unitBlueprintRecipe(type);
- return {cost:blueprint?0:Math.round(1500*type.width*complexity),seconds:Math.ceil(120*type.width*complexity*factor),blueprint};
+ const {requirement,cost,blueprint,seconds}=unitResearchOffer(type,pricing);
+ if((p.research.technology??0)<requirement.technology||(p.research.economy??0)<requirement.economy
+    ||requirement.room&&!p.research['room:'+requirement.room])return null;
+ return {cost,seconds:Math.ceil(seconds*factor),blueprint};
 }
 export function constructionQuote(w:World,p:Member,t:Target,n:number,now=Date.now()){
  const factor=w.economicPolicy?.constructionCost??1,q=quote(t,n,factor);
@@ -284,7 +306,7 @@ export function constructionQuote(w:World,p:Member,t:Target,n:number,now=Date.no
 // Online action protocol never accepts a balance, state snapshot or client clock.
 // Blocking is account-level, independent of building ownership. Lists are private.
 export function blockedPair(w:World,a:string,b:string){return (w.blocks?.[a]??[]).includes(b)||(w.blocks?.[b]??[]).includes(a);}
-export function command(w:World,id:string,op:Record<string,unknown>,now:number):Result{
+export function command(w:World,id:string,op:Record<string,unknown>,now:number,pricing?:MarketPricing):Result{
  let p=w.members.find(a=>a.id===id);const a=op.action;
  if(a==='readNotices')return markNotices(w,id,op.ids)?yes:no('Daftar notifikasi tidak valid.');
  if(a==='playerProfile'){if(!validPlayerIdentity(op))return no('Pilihan foto profil tidak valid.');(w.playerProfiles??={})[id]=playerIdentity(op);return yes;}
@@ -319,7 +341,7 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number):
   return advanceTutorial(m,op.stage,op.stage==='utilities'&&op.skip===true);
  }
  if(PEOPLE_ACTIONS.includes(String(a)))result=peopleCommand(active(w,p.district),p,r,op,building=>!blockedPair(w,id,building));
- else if(BUILDING_EFFECT_ACTIONS.includes(String(a)))result=buildingEffectCommand(g,m,e,simulate(g.building,m,e.activity,now),op,now);
+ else if(BUILDING_EFFECT_ACTIONS.includes(String(a)))result=buildingEffectCommand(g,m,e,simulate(g.building,m,e.activity,now),op,now,pricing?.effects);
  else if(RESOURCE_ACTIONS.includes(String(a)))result=resourceCommand(g,m,simulate(g.building,m,e.activity,now),op,now);
  else if(a==='unlockTransit'&&!e.bankrupt)result=unlockTransit(g,op.type,op.expectedCost);
  else if(a==='startBatch'){const first=op.first as {x:number;f:number}|undefined,last=op.last as {x:number;f:number}|undefined;if(!first||!last||!integer(op.workers))return no('Rentang tidak valid.');const plan=planStructureBatch(g,first,last,Number(op.workers),now,workers(w,p.district).available,e.global,true,p.research.technology??0,w.economicPolicy?.constructionCost??1);if(!plan.ok)return plan;if(op.expectedLocal!==plan.local||op.expectedGlobal!==plan.global)return no('Harga atau pekerja berubah. Pilih ulang rentang.');commitStructureBatch(g,plan);e.global-=plan.global;Object.assign(p.international,plan.foreign);result=yes;}
@@ -356,7 +378,7 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number):
   const offer=licenseView(contracts,p,store.id,now);
   if(offer.status==='lineTaken')return no('Gedung sudah memiliki kontrak di lini yang sama.');
   if(offer.status!=='available')return no('Jenama sudah terikat kontrak di distrik ini.');
-  const terms=brandOffer(w,p,store.id);
+  const terms=brandOffer(w,p,store.id,pricing);
   if(!samePartnershipTerms(op.expectedTerms,terms))return no('Ketentuan kontrak berubah. Tinjau penawaran terbaru.');
   if(e.global<terms.deposit)return no('Saldo Global belum cukup untuk jaminan kontrak.');
   const {contract,period}=createBrandPartnership(p,store.id,now,terms);
@@ -369,18 +391,18 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number):
  }
  else if(a==='buyRewardPack'){
   if(e.bankrupt||!packSize(op.size)||typeof op.purchaseId!=='string'||!validText(op.purchaseId,16,64))return no('Pilih paket yang valid.');
-  const offer=PACK_OFFERS[op.size];
-  if(op.expectedGlobal!==offer.price)return no('Harga paket berubah. Periksa kembali.');
   if(p.packMarket?.packs.some(pack=>pack.purchaseId===op.purchaseId))return yes;
-  if(e.global<offer.price)return no('Saldo Global belum cukup.');
+  const price=pricing?.packs?.[op.size]??PACK_OFFERS[op.size].price;
+  if(op.expectedGlobal!==price)return no('Harga paket berubah. Periksa kembali.');
+  if(e.global<price)return no('Saldo Global belum cukup.');
   const available=EPIC_RESEARCH_UNITS.filter(unit=>{
-   const q=researchQuote(p,'room:'+unit.id,w.districts[p.district]);
+   const q=researchQuote(p,'room:'+unit.id,w.districts[p.district],pricing);
    return !!q&&!q.blueprint?.legendary&&p.researchJob?.id!=='room:'+unit.id;
   });
   const rewards=drawPack(op.size,stockedProducts(g.building,'pack').map(product=>product.id),available);
   const market=p.packMarket??={nextId:1,packs:[]};
   market.packs.push({id:market.nextId++,purchaseId:op.purchaseId,size:op.size,rewards});
-  e.global-=offer.price;
+  e.global-=price;
   result=yes;
  }
  else if(a==='revealRewardPack'){
@@ -426,10 +448,12 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number):
  }
  else if(a==='hireManager'&&typeof op.id==='string'){
   const candidate=managerCandidate(op.id);
-  if(!candidate||op.expectedGlobal!==candidate.costG)return no('Kandidat atau biaya rekrutmen berubah.');
+  if(e.bankrupt||!candidate)return no('Kandidat tidak tersedia.');
+  const price=recruitmentPrice(candidate,pricing?.managers);
+  if(op.expectedGlobal!==price)return no('Biaya rekrutmen berubah. Periksa kembali.');
   if(m.managers?.hired.includes(candidate.id))return no('Manajer sudah direkrut.');
-  if(e.global<candidate.costG)return no('Saldo Global belum cukup.');
-  e.global-=candidate.costG;
+  if(e.global<price)return no('Saldo Global belum cukup.');
+  e.global-=price;
   (m.managers??={hired:[]}).hired.push(candidate.id);
   result=yes;
  }
@@ -440,7 +464,7 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number):
   }else return no('Pilih manajer yang sudah direkrut.');
  }
  else if(a==='research'&&typeof op.id==='string'){
-  const q=researchQuote(p,op.id,w.districts[p.district]);
+  const q=researchQuote(p,op.id,w.districts[p.district],pricing);
   if(!q||p.researchJob)return no('Riset belum tersedia atau sedang berjalan.');
   if(q.blueprint){
    const {field,ordinary,legendary}=q.blueprint;
@@ -449,10 +473,10 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number):
     return no('Syarat cetak biru berubah. Periksa rincian riset.');
    if(!canUseBlueprints(p.blueprints,q.blueprint))return no('Cetak biru belum cukup.');
    const inventory=p.blueprints!;
-   inventory.ordinary[field]=(inventory.ordinary[field]??0)-ordinary;
+   if(field&&ordinary)inventory.ordinary[field]=(inventory.ordinary[field]??0)-ordinary;
    inventory.legendary-=legendary;
   }else{
-   if(op.expectedCost!==undefined&&op.expectedCost!==q.cost)return no('Biaya riset berubah. Periksa rincian riset.');
+   if(op.expectedBlueprint!==undefined||(pricing||op.expectedCost!==undefined)&&op.expectedCost!==q.cost)return no('Biaya riset berubah. Periksa rincian riset.');
    if(g.local<q.cost)return no('Saldo Lokal belum cukup.');
    g.local-=q.cost;
   }
@@ -494,18 +518,20 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number):
 
  if(result.ok){observeTutorial(g.building,m);observeAchievements(p,p.achievements??={});}updateDebt(g,e,now);if(result.ok)refreshDistrictRate(w,p.district);return result;
 }
-export function projection(w:World,id:string,now:number,historyAfter?:number,browseDistrict?:unknown){const p=w.members.find(x=>x.id===id),admission=districtAdmission(w);const mobilityPolicy=w.mobilityPolicy??DEFAULT_MOBILITY;
+export function projection(w:World,id:string,now:number,historyAfter?:number,browseDistrict?:unknown,pricing?:MarketPricing){const p=w.members.find(x=>x.id===id),admission=districtAdmission(w);const mobilityPolicy=w.mobilityPolicy??DEFAULT_MOBILITY;
  const districtPolicy=p?w.districts[p.district]?.economicPolicy:undefined;
  const economicPolicy=districtPolicy?{...districtPolicy,constructionCost:w.economicPolicy?.constructionCost??districtPolicy.constructionCost}:w.economicPolicy??DEFAULT_POLICY;
  const foreign=p?.status==='active'&&typeof browseDistrict==='number'&&integer(browseDistrict)&&browseDistrict!==p.district&&w.districts[browseDistrict]?browseDistrict:undefined;
  const visitDistrict=foreign===undefined?undefined:{id:foreign,towers:districtTowers(w,foreign,id,now),inactive:inactivePlots(w,foreign),
   projects:w.districts[foreign].projects.map(x=>({...publicProject(x),tally:{}}))};
  const baseExchangeRate=w.baseExchangeRate??BASE_EXCHANGE_RATE;
- return {now,baseExchangeRate,progressionVersion:1,packs:p?.status==='active'?publicPacks(p.packMarket):[],brandLicenses:p?.status==='active'
+ return {now,baseExchangeRate,progressionVersion:1,marketPricing:pricing?{
+  research:pricing.research,researchUnits:pricing.researchUnits,premium:pricing.premium,effects:pricing.effects,managers:pricing.managers,packs:pricing.packs,
+ }:undefined,packs:p?.status==='active'?publicPacks(p.packMarket):[],brandLicenses:p?.status==='active'
   ?LICENSED_STORES.map(store=>{
    const offer=licenseView(w.brandContracts??[],p,store.id,now);
    return {...offer,
-    terms:offer.status==='available'?brandOffer(w,p,store.id):undefined,
+    terms:offer.status==='available'?brandOffer(w,p,store.id,pricing):undefined,
     partnership:offer.status==='yours'?p.management.brandLicenses?.[store.id]?.partnership:undefined,
     outcome:p.brandOutcomes?.[store.id],
    };

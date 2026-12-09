@@ -71,7 +71,7 @@ import {journey,sampleJourney,doorMotion,roomVisualEvents,type Journey} from './
 import {initWorldview,changeScale,viewScale,refreshWorld,openDistrictStation,openDistrictFlows,openDistrict,prepareDistrictFlows,renderWorldRanks,findVisitableTower,setMallLike,returnToDistrict,districtName} from './worldview';
 import {type PublicTower} from './competition';
 import type {Cell} from './building';
-import {initOnline,onlineMode,onlineView,remote,openService} from './online';
+import {initOnline,onlineMode,onlineView,remote,openService,readPremiumStorePrices} from './online';
 import {unlocked,type Projection} from './world';
 import {initExperience,playCue} from './experience';
 import Phaser from 'phaser';
@@ -1793,7 +1793,7 @@ $('buildGuide').onclick=()=>openGuide('build');$('manageGuide').onclick=()=>open
 let updateManagerRoster:ReturnType<typeof mountManagerCatalog>|undefined;
 function managerCatalogState(){
  const view=onlineView(),active=onlineMode()&&view?.me?.status==='active'&&!blocked&&!economy.bankrupt;
- return {roster:management.managers,global:economy.global,enabled:active&&view?.progressionVersion===1,
+ return {prices:onlineMode()?view?.marketPricing?.managers:undefined,roster:management.managers,global:economy.global,enabled:active&&view?.progressionVersion===1,
   unavailable:active?'Bursa Manajer menunggu pembaruan server':'Perlu gedung online aktif'};
 }
 function openManagement(tab?:GameIcon|'managers'){
@@ -1884,7 +1884,7 @@ const researchFilters:ResearchFilters={search:'',group:'all',method:'all',done:f
 function effectShopState(){
  const now=Date.now();
  return {
-  balance:game.local,day:economy.day,effects:management.effects,
+  prices:onlineMode()?onlineView()?.marketPricing?.effects:undefined,balance:game.local,day:economy.day,effects:management.effects,
   enabled:!blocked&&!economy.bankrupt&&(!onlineMode()||onlineView()?.me?.status==='active'),
   transit:b.rooms.some(room=>transitWingRoom(room)&&snapshot.rooms.get(roomKey(room))?.active),
   estimate:effectVisitEstimate(game,snapshot,economy),
@@ -1943,7 +1943,7 @@ function mountShopPage(root:HTMLElement,page:ShopPage){
  if(page==='packs')return mountPackMarket(root,()=>{
    const view=onlineView(),active=onlineMode()&&view?.me?.status==='active';
    return {
-    balance:economy.global,packs:active?view?.packs:undefined,
+    prices:active?view?.marketPricing?.packs:undefined,balance:economy.global,packs:active?view?.packs:undefined,
     scope:view?.me?`${view.me.id}:${view.me.joinedAt??0}`:undefined,
     enabled:active&&!blocked&&!economy.bankrupt,
     warehouseFree:management.resources?orderSpace(management.resources,resourceLayout(b,management,snapshot).storage):0,
@@ -1965,7 +1965,25 @@ function mountShopPage(root:HTMLElement,page:ShopPage){
    setPanel(true);
    selectBuildRoom(id);
   });
- if(page==='premium'){renderTopUp(root);return;}
+ if(page==='premium'){
+  let publicPrices:Awaited<ReturnType<typeof readPremiumStorePrices>>;
+  let previous='';
+  const render=()=>{
+   const snapshot=onlineMode()?onlineView()?.marketPricing?.premium:undefined;
+   const current=snapshot??publicPrices;
+   const onlyListed=!snapshot&&publicPrices!==undefined;
+   const next=JSON.stringify([current,onlyListed]);
+   if(next===previous)return;
+   previous=next;
+   renderTopUp(root,current,onlyListed);
+  };
+  render();
+  if(!onlineMode()||!onlineView()?.marketPricing?.premium)void readPremiumStorePrices().then(prices=>{
+   publicPrices=prices;
+   if(root.isConnected)render();
+  }).catch(()=>{});
+  return render;
+ }
  if(page==='supplier'){
   let previous:unknown[]=[];
   const render=(force=false)=>{
@@ -1992,13 +2010,13 @@ function mountShopPage(root:HTMLElement,page:ShopPage){
   let previous='';
   const render=()=>{
    const view=onlineView(),member=view?.me,active=!!view&&member?.status==='active';
-   const signature=JSON.stringify([member?.id,active,member?.research,member?.researchJob,member?.blueprints,member?.game.local,member?.economy.global,view?.projects,view?.progressionVersion]);
+   const signature=JSON.stringify([member?.id,active,member?.research,member?.researchJob,member?.blueprints,member?.game.local,member?.economy.global,view?.projects,view?.progressionVersion,view?.marketPricing?.research,view?.marketPricing?.researchUnits]);
    if(signature===previous||root.contains(document.activeElement)&&document.activeElement?.matches('input,select'))return;
    previous=signature;
    root.replaceChildren();
    if(active){
     const exhibit=el('section',undefined,'shop-market-research');
-    renderResearch(exhibit,member,view.now,remote,{projects:view.projects},view.progressionVersion===1,researchFilters);
+    renderResearch(exhibit,member,view.now,remote,{projects:view.projects},view.progressionVersion===1,researchFilters,()=>onlineView()?.marketPricing);
     root.append(exhibit);
    }else root.append(el('p','Riset tersedia untuk gedung online aktif.','manage-note'),action('Buka akun online',()=>$('onlineOpen').click()));
   };

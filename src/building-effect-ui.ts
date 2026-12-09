@@ -1,3 +1,4 @@
+import type {MarketPricing} from './market-pricing';
 import {floorName} from './building';
 import {BUILDING_EFFECTS,EFFECT_DAYS,VISITOR_PROMO_RATE,effectStock,type BuildingEffectId,type BuildingEffectState,type CampaignEffect} from './building-effect-shop';
 import {ownCurrency,setMoneyText} from './currency-ui';
@@ -6,7 +7,7 @@ import './building-effect-ui.css';
 
 type Target={id:string;label:string;floor?:number;x?:number;saving?:number};
 type View={
- balance:number;day:number;effects?:BuildingEffectState;enabled:boolean;transit:boolean;
+ prices?:MarketPricing['effects'];balance:number;day:number;effects?:BuildingEffectState;enabled:boolean;transit:boolean;
  estimate:{known:boolean;arrivals:number;spare:number};
  targets:Partial<Record<BuildingEffectId,Target[]>>;
 };
@@ -44,7 +45,8 @@ export function mountBuildingEffectShop(root:HTMLElement,state:()=>View,submit:(
    try{detail.status.textContent=await submit(op)?success:'Perubahan belum tersimpan. Periksa status dan coba kembali.';}
    finally{pending=false;refresh(true);}
   }
-  const buy=shopButton('',()=>void run({action:'buyBuildingEffect',id,expectedCost:effect.price},`${effect.name} masuk inventaris.`));
+  let shownPrice:number=effect.price;
+  const buy=shopButton('',()=>void run({action:'buyBuildingEffect',id,expectedCost:shownPrice},`${effect.name} masuk inventaris.`));
   buy.dataset.effectBuy=id;
   const use=shopButton(id==='truck'?'Buka Katalog Pemasok':openShop?'Gunakan':id==='repair'?'Percepat perbaikan':'Jadwalkan',()=>{
    if(id==='truck'){detail.close(false);openSupplier();return;}
@@ -81,8 +83,9 @@ export function mountBuildingEffectShop(root:HTMLElement,state:()=>View,submit:(
    estimate.hidden=id!=='discount'||!latest.estimate.known;
    if(!estimate.hidden)estimate.textContent=`Perkiraan +${Math.round(latest.estimate.arrivals*VISITOR_PROMO_RATE)} calon pengunjung · ${latest.estimate.spare} ruang pelayanan tersisa.`;
    count.textContent=format(quantity);
-   setMoneyText(buy,`Beli · ${price(effect.price)}`);
-   buy.disabled=pending||!latest.enabled||latest.balance<effect.price;
+   shownPrice=latest.prices?.[id]??effect.price;
+   setMoneyText(buy,`Beli · ${price(shownPrice)}`);
+   buy.disabled=pending||!latest.enabled||latest.balance<shownPrice;
    targetField.hidden=!needsTarget||!options.length||!!scheduled;
    target.disabled=pending;
    use.disabled=pending||!latest.enabled||!quantity||!!scheduled
@@ -118,7 +121,7 @@ export function mountBuildingEffectShop(root:HTMLElement,state:()=>View,submit:(
     tile.root.hidden=!mark;
     tile.setPrice(scheduled?`${format(quantity)} tersimpan`:undefined);
    }
-   else tile.setPrice(price(effect.price));
+   else tile.setPrice(price(latest.prices?.[id]??effect.price));
    tile.setMark(mark);
   }
   empty.hidden=cards.some(({tile})=>!tile.root.hidden);

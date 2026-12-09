@@ -1,3 +1,4 @@
+import type {PremiumPackId,MarketPricing} from './market-pricing';
 import {localMoney,ownCurrency,setCurrencyDistrict,setMoneyText} from './currency-ui';
 import {renderDistrictProjects,renderProjectShortcuts,selectDistrictProject,updateProjectCountdowns} from './district-projects-ui';
 import type {ProjectKind} from './district-projects';
@@ -19,6 +20,12 @@ const url=String(import.meta.env.VITE_SUPABASE_URL??'').replace(/\/$/,'');
 const key=String(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY??'');
 const configured=/^https:\/\/[^/]+$/.test(url)&&!!key;
 const client=configured?createClient(url,key):null;
+export async function readPremiumStorePrices():Promise<MarketPricing['premium']>{
+ if(!client)return;
+ const catalog=await client.from('premium_topup_prices').select('package_id,coins,price_idr').eq('visible',true);
+ if(catalog.error)return;
+ return Object.fromEntries(catalog.data.map(row=>[row.package_id as PremiumPackId,{coins:row.coins,rupiah:row.price_idr,visible:true}]));
+}
 type HomeIntent='start'|'login'|'signup';
 let homeIntent:HomeIntent|undefined;
 let authBusy=false;
