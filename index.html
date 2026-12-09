@@ -34,7 +34,16 @@
     </div>
   </details><button id="tutorialDismiss" type="button" aria-label="Tutup panduan" aria-controls="starterChecklist">×</button></div>
 </aside>
-<dialog id="transitUnlock" class="manage-dialog" aria-labelledby="transitUnlockTitle">
+<dialog id="exteriorPicker" class="manage-dialog" aria-labelledby="exteriorPickerTitle">
+  <header class="dialog-head"><h2 id="exteriorPickerTitle">Model papan iklan</h2><button type="button" id="exteriorPickerClose" aria-label="Tutup model papan iklan">×</button></header>
+  <nav class="page-tabs" aria-label="Koleksi model">
+    <button type="button" data-exterior-collection="minimal">Minimalis</button>
+    <button type="button" data-exterior-collection="iron">Besi berornamen</button>
+    <button type="button" data-exterior-collection="city">Variasi kota</button>
+  </nav>
+  <div id="exteriorPickerGrid"></div>
+ </dialog>
+ <dialog id="transitUnlock" class="manage-dialog" aria-labelledby="transitUnlockTitle">
   <header class="dialog-head"><h2 id="transitUnlockTitle"></h2><button id="transitUnlockClose" type="button" aria-label="Tutup">×</button></header>
   <div class="transit-unlock-body"><img id="transitUnlockArt" class="room-preview" alt=""><p id="transitUnlockBenefit"></p>
     <dl><div><dt>Harga buka fasilitas</dt><dd id="transitUnlockPrice"></dd></div><div><dt>Saldo lokal</dt><dd id="transitUnlockBalance"></dd></div></dl>
@@ -56,8 +65,25 @@
       <button type="button" data-build-page="structure">Struktur</button>
       <button type="button" data-build-page="room">Fasilitas</button>
       <button type="button" data-build-page="remove">Bongkar</button>
+      <button type="button" data-build-page="exterior" aria-label="Modifikasi luar bangunan">Luar</button>
     </nav>
     <div id="buildStatusSlot"></div>
+    <section id="exteriorPane" hidden aria-label="Modifikasi luar bangunan">
+     <div class="exterior-editor-heading">
+      <div id="exteriorCurrentArt"></div>
+      <div><h3>Papan iklan</h3><strong id="exteriorCurrentName"></strong>
+       <p id="exteriorBrands"></p>
+       <button type="button" class="secondary" id="exteriorModel" aria-haspopup="dialog">Pilih model</button>
+      </div>
+     </div>
+     <div id="exteriorPositions" role="group" aria-label="Letak papan"></div>
+     <div class="exterior-actions">
+      <button type="button" id="exteriorSave">Pasang papan</button>
+      <button type="button" class="secondary" id="exteriorFocus">Sorot di gedung</button>
+      <button type="button" id="exteriorReset" class="secondary" hidden>Kembali ke otomatis</button>
+     </div>
+     <p id="exteriorFeedback" role="status" hidden></p>
+    </section>
     <div id="buildPane">
       <div class="build-toolbar">
         <p id="buildTip">Pilih Struktur atau Ruangan untuk mulai membangun.</p>
