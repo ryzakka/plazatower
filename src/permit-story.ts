@@ -12,6 +12,7 @@ type Assessment={official:string;role:string;animate:boolean};
 const countDuration=420;
 const official=(text:string):Line=>({speaker:'official',text});
 const player=(text:string):Line=>({speaker:'player',text});
+const regulationDate=new Intl.DateTimeFormat('id-ID',{dateStyle:'long',timeZone:'Asia/Jakarta'});
 
 export function welcomeScene(district:string):Scene{
  return {official:'Arman',role:'Petugas Perizinan',portrait:'arsitek-lk',welcome:true,lines:[
@@ -26,7 +27,7 @@ export function welcomeScene(district:string):Scene{
 }
 
 export function takeoverScene(district:string,stamp:number):Scene{
- const date=new Intl.DateTimeFormat('id-ID',{dateStyle:'long',timeZone:'Asia/Jakarta'}).format(stamp);
+ const date=regulationDate.format(stamp);
  return {official:'Ratri',role:'Penata Bangunan Distrik',portrait:'polisi-pr',welcome:false,lines:[
   official(`Selamat datang kembali. Saya Ratri dari Dinas Penataan Distrik ${district}. Saya membawa surat mengenai izin menara Anda. Mari kita lihat isinya bersama.`),
   player('Soal izin menara saya? Selama ini saya bisa memadukan berbagai jenis unit dalam satu gedung. Apa yang berubah?'),
@@ -191,14 +192,25 @@ export function renderPermitNotice(root:HTMLElement,getView:()=>Projection|null,
  let selected:BuildingPermit|undefined;
  let saving=false;
  function draw(error=''){
-  const view=getView(),p=view?.me,notice=view?.permitCase;
+  const view=getView(),p=view?.me,notice=view?.permitCase??view?.permitRegulation;
   if(!view||!p||!notice||view.permitsAt===undefined){close();return;}
   const district=view.districts.find(d=>d.id===p.district)?.name??'';
   root.replaceChildren();
   const status=el('p',error,'permit-status');
   status.setAttribute('role','status');
+  if(notice.kind==='classified'){
+   const permit=BUILDING_PERMITS[notice.permit];
+   const letter=el('section','','permit-regulation');
+   letter.append(el('small',`Dinas Penataan Distrik ${district}`),
+    el('h3',p.identity.name),
+    el('p',`Peraturan Distrik Nomor 01 tentang Izin Menara berlaku sejak ${regulationDate.format(view.permitsAt)}. Setiap lahan kini memakai satu izin sesuai peruntukan gedungnya.`),
+    el('p','Peruntukan gedung Anda','permit-regulation-label'),el('strong',permit,'permit-regulation-class'),
+    el('p','Unit yang sudah ada sesuai dengan izin ini. Anda dapat melanjutkan kegiatan di gedung seperti biasa.'));
+   root.append(letter,permitButton('Mengerti',()=>void send({action:'acknowledgePermitRegulation',permitsAt:view.permitsAt}),'permit-primary'),status);
+   return;
+  }
   if(notice.kind==='unassigned'){
-   root.append(el('p','Pilih izin untuk lahan Anda. Fasilitas umum yang sudah dibangun tetap dapat digunakan.'));
+   root.append(el('p',`Sejak ${regulationDate.format(view.permitsAt)}, setiap lahan memakai satu izin menara. Gedung Anda baru berisi fasilitas umum yang bisa dipakai oleh kedua izin. Pilih peruntukan untuk melanjutkan permainan.`));
    root.append(permitChoices(selected,permit=>{selected=permit;draw();}));
    const button=permitButton('Tetapkan izin',()=>void send({action:'chooseBuildingPermit',permit:selected}),'permit-primary');
    button.disabled=!selected;

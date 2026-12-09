@@ -23,10 +23,11 @@ const fixture=(id:string,slot:number)=>{
  for(let x=0;x<6;x++)check(addStructure(member.game.building,x,0).ok,'Fixture structure');
  return member;
 };
-const mixed=fixture('Menara Campur',0),pure=fixture('Hunian Lama',1),shared=fixture('Lobi Lama',2);
+const mixed=fixture('Menara Campur',0),pure=fixture('Hunian Lama',1),shared=fixture('Lobi Lama',2),legacyMall=fixture('Mall Lama',4);
 const b=mixed.game.building;
 check(addRoom(b,'entry',0,0).ok&&addRoom(b,'home1',2,0).ok&&addRoom(b,'restaurant',3,0).ok,'Mixed building setup');
 check(addRoom(pure.game.building,'home2',2,0).ok,'Pure building setup');
+check(addRoom(legacyMall.game.building,'restaurant',0,0).ok,'Retail building setup');
 check(addRoom(shared.game.building,'entry',0,0).ok,'Shared room setup');
 check(classifyBuilding(mixed.game)==='mixed','Legacy classification uses both unit permits');
 check(permitForUnit('toko2_laundry')==='housing'&&permitForUnit('relax1_ruang_laundry')==='housing'
@@ -56,12 +57,29 @@ advanceWorld(world,time);
 check(period.partnership,'Brand partnership fixture');
 period.partnership.sold=terms.target;
 check(!join('Tanpa Izin',3).ok,'A new player must choose a permit');
-check(!!projection(world,shared.id,time).permitCase&&!projection(world,pure.id,time).permitCase&&pure.buildingPermit==='housing','Assign existing pure towers and prompt shared-only tower');
+const classified=projection(world,pure.id,time).permitRegulation;
+check(projection(world,shared.id,time).permitCase?.kind==='unassigned'&&classified?.kind==='classified'
+ &&classified.permit==='housing'&&pure.buildingPermit==='housing','Assign existing pure towers and prompt shared-only tower');
+const mallLetter=projection(world,legacyMall.id,time).permitRegulation;
+check(mallLetter?.kind==='classified'&&mallLetter.permit==='mall','Legacy commercial towers receive the Mall classification');
+check(!command(world,pure.id,{action:'acknowledgePermitRegulation',permitsAt:time-1},time).ok
+ &&projection(world,pure.id,time).permitRegulation?.kind==='classified','An earlier dated acknowledgement cannot dismiss the current letter');
+check(command(world,pure.id,{action:'acknowledgePermitRegulation',permitsAt:time},time).ok
+ &&command(world,pure.id,{action:'acknowledgePermitRegulation',permitsAt:time},time).ok
+ &&!projection(world,pure.id,time).permitRegulation,'The notification stays dismissed after acknowledgement');
+const migrated={...pure,joinedAt:time-1,permitAssignedAt:undefined,permitNoticeReadAt:undefined};
+check(projection({...world,members:[migrated]},pure.id,time).permitRegulation?.kind==='classified','Previously classified legacy saves receive the letter');
 check(command(world,shared.id,{action:'chooseBuildingPermit',permit:'mall'},time).ok&&shared.game.building.rooms.length===1,'Existing shared layout stays intact');
+check(!projection(world,shared.id,time).permitCase&&!projection(world,shared.id,time).permitRegulation,'Choosing a permit resolves the shared-only letter');
 const notice=projection(world,mixed.id,time).permitCase;
 check(notice?.kind==='mixed','Owner receives takeover letter');
 check(projection(world,pure.id,time).relocation===undefined,'Relocation wallet is private');
 check(!command(world,mixed.id,{action:'resign'},time).ok,'General resignation cannot bypass takeover');
+check(command(world,mixed.id,{action:'snapshot'},time).ok
+ &&!command(world,mixed.id,{action:'playerProfile',avatarId:'koki-pr',avatarBackgroundId:'03'},time).ok
+ &&!command(world,mixed.id,{action:'block',to:pure.id},time).ok
+ &&!command(world,mixed.id,{action:'start',target:{kind:'structure',x:6,f:0},workers:1},time).ok,
+ 'Pending towers can load their snapshot and cannot mutate gameplay or account settings');
 const claim={action:'claimPermitCompensation',confirm:true,plot:notice.plot,expectedLocal:notice.compensation.local,
  expectedGlobal:notice.compensation.deposit+notice.workerRefund};
 check(notice.compensation.land>0&&notice.compensation.structure>0&&notice.compensation.rooms>0&&notice.compensation.projects===300&&notice.workerRefund===3&&notice.compensation.deposit===terms.deposit&&notice.compensation.bonus===terms.bonus,'Valuation includes paid assets and queued workers');
@@ -72,6 +90,7 @@ const waiting=projection(world,mixed.id,time);
 check(!waiting.me&&waiting.relocation?.local===8000+notice.compensation.local&&waiting.relocation.global===42+terms.deposit,'The single settlement keeps previous balances');
 check(waiting.relocation.archive.rooms===3&&!waiting.districts[0].slots.includes(0)&&!world.brandContracts?.length,'Archive kept and old plot and brand become available');
 check(join('Pemilik Berikutnya',0,'mall').ok,'Another player can take the released plot');
+check(!projection(world,'Pemilik Berikutnya',time).permitRegulation,'A new owner who chose a permit receives no legacy letter');
 check(!join(mixed.id,3,'mall',1).ok,'Relocation stays in its original district');
 world.openDistricts=[];
 check(join(mixed.id,3,'housing').ok,'A displaced owner can return while registration is closed');

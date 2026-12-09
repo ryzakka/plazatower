@@ -192,11 +192,36 @@ function updateCampaignView(v:Projection|null){
 }
 const permitDialog=()=>$<HTMLDialogElement>('permitNoticeDialog');
 let shownPermitNotice:string|undefined;
+const readOnlyControls=new Set<HTMLElement>();
+export function onlinePermitPending(){
+ return enabled&&!!view?.permitCase;
+}
+function updatePermitReadOnly(){
+ const overlay=$('permitReadOnly');
+ const pending=onlinePermitPending();
+ if(overlay.hidden===!pending)return;
+ overlay.hidden=!pending;
+ if(!pending){
+  for(const control of readOnlyControls)control.inert=false;
+  readOnlyControls.clear();
+  return;
+ }
+ for(const control of Array.from($('app').children)){
+  if(!(control instanceof HTMLElement)||control.matches('#world, #permitReadOnly, #loadingScreen, .camera, dialog')||control.inert)continue;
+  control.inert=true;
+  readOnlyControls.add(control);
+ }
+ for(const modal of document.querySelectorAll<HTMLDialogElement>('dialog[open]:not(#homeDialog, #onlineDialog, #permitNoticeDialog)'))modal.close();
+}
 function openPermitNotice(){
- if(!view?.permitCase)return;
+ const notice=view?.permitCase??view?.permitRegulation;
+ if(!notice)return;
  const modal=permitDialog();
  if(modal.open)return;
- $('permitNoticeTitle').textContent=view.permitCase.kind==='mixed'?'Surat pengambilalihan menara':'Tetapkan izin menara';
+ modal.dataset.noticeKind=notice.kind;
+ $('permitNoticeTitle').textContent=notice.kind==='mixed'?'Surat pengambilalihan menara':notice.kind==='classified'?'Pemberitahuan perubahan regulasi':'Tetapkan izin menara';
+ $('permitNoticeClose').hidden=onlinePermitPending();
+ $('permitNoticeDefer').hidden=!onlinePermitPending();
  renderPermitNotice($('permitNoticeBody'),()=>view,remote,()=>modal.close(),()=>$('onlineStatus').textContent??'');
  modal.showModal();
 }
@@ -217,20 +242,33 @@ function applyView(v:Projection){
   if(v.relocation)apply(v);
   open();
  }
+ updatePermitReadOnly();
  if(dialog().open&&(first||before!==(v.me?.status??'none')))render();
  if(serviceDialog().open&&(servicePage==='chat'||servicePage==='neighbors'&&neighborsSignature!==neighborSignature(v)))renderService();
  if(v.me?.status==='active'&&pendingService&&dialog().open){const page=pendingService;queueMicrotask(()=>openService(page));}
- $('permitNoticeOpen').hidden=!v.permitCase;
- if(v.permitCase&&v.me&&shownPermitNotice!==v.me.id){
-  const id=v.me.id;
-  shownPermitNotice=id;
-  requestAnimationFrame(()=>{if(view?.me?.id===id&&view.permitCase)openPermitNotice();});
+ $('permitNoticeOpen').hidden=!v.permitRegulation;
+ const districtLetter=v.permitCase??v.permitRegulation;
+ const letter=permitDialog();
+ if(letter.open&&letter.dataset.noticeKind!==districtLetter?.kind)letter.close();
+ if(!districtLetter){
+  shownPermitNotice=undefined;
+ }else if(v.me){
+  const noticeKey=JSON.stringify([v.me.id,v.me.joinedAt,v.permitsAt,districtLetter.kind]);
+  if(shownPermitNotice!==noticeKey)requestAnimationFrame(()=>{
+   if(shownPermitNotice===noticeKey||view!==v||$<HTMLDialogElement>('homeDialog').open)return;
+   shownPermitNotice=noticeKey;
+   openPermitNotice();
+  });
  }
 }
 
 export async function remote(op:Record<string,unknown>,quiet=false){
  const mutation=op.action!=='snapshot';
  if(!client||!enabled){if(!quiet)notify('Mode online belum aktif.',true);return false;}
+ if(mutation&&onlinePermitPending()&&op.action!==(view?.permitCase?.kind==='mixed'?'claimPermitCompensation':'chooseBuildingPermit')){
+  if(!quiet)notify('Gedung dalam mode lihat. Sepakati surat distrik untuk melanjutkan.',true);
+  return false;
+ }
  if(busy){if(!quiet){status('Sinkronisasi sedang berlangsung. Coba kembali.');notify('Sinkronisasi sedang berlangsung. Coba kembali.',true);}return false;}
  busy=true;const requestedDistrict=browseDistrict;const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),20000);
  try{
@@ -254,7 +292,7 @@ export async function remote(op:Record<string,unknown>,quiet=false){
 function startPolling(){if(timer)clearInterval(timer);timer=setInterval(()=>{if(enabled&&!document.hidden)void remote({action:'snapshot'},true);},view?.liveSalesEnabled?10000:live?30000:15000);}
 function signalRefresh(){signalPending=true;if(signalTimer||!enabled||document.hidden)return;signalTimer=setTimeout(()=>{signalTimer=undefined;if(!enabled||document.hidden)return;if(busy){signalRefresh();return;}if(signalPending){signalPending=false;void remote({action:'snapshot'},true);}},900);}
 function startLive(){if(!client||channel)return;channel=client.channel('plaza-revision-v1').on('postgres_changes',{event:'UPDATE',schema:'public',table:'plaza_signal_v1'},()=>signalRefresh()).subscribe((status:string)=>{live=status==='SUBSCRIBED';if(enabled)startPolling();});}
-function stopLive(){enabled=false;setCurrencyDistrict();updateCampaignView(null);live=false;signalPending=false;if(timer)clearInterval(timer);if(signalTimer)clearTimeout(signalTimer);timer=undefined;signalTimer=undefined;if(client&&channel)void client.removeChannel(channel);channel=undefined;}
+function stopLive(){enabled=false;updatePermitReadOnly();shownPermitNotice=undefined;permitDialog().close();setCurrencyDistrict();updateCampaignView(null);live=false;signalPending=false;if(timer)clearInterval(timer);if(signalTimer)clearTimeout(signalTimer);timer=undefined;signalTimer=undefined;if(client&&channel)void client.removeChannel(channel);channel=undefined;}
 
 function finishHomeEntry(){if(!homeIntent||view?.me?.status!=='active')return;const intent=homeIntent;homeIntent=undefined;if(dialog().open)dialog().close();document.dispatchEvent(new CustomEvent('plaza:home-ready',{detail:{start:intent==='start'}}));}
 export async function homeAccountStatus():Promise<'signed-in'|'signed-out'|'unconfigured'|'unknown'>{if(!client)return 'unconfigured';try{const {data}=await client.auth.getSession();return data.session?'signed-in':'signed-out';}catch{return 'unknown';}}
@@ -336,7 +374,7 @@ function render(){const root=$('onlineBody');root.classList.remove('auth-screen'
   btn('Mengundurkan diri',()=>{
    if(confirm('Seluruh progres gedung online akan hilang secara permanen. Lanjut?'))void remote({action:'resign'}).then(ok=>{if(ok)location.reload();});
   }));
- if(view.permitCase)actions.append(btn('Baca surat distrik',openPermitNotice));
+ if(view.permitCase||view.permitRegulation)actions.append(btn('Baca surat distrik',openPermitNotice));
  root.append(summary,actions);
  if(p.permitArchive){
   const archive=node('details');
@@ -351,7 +389,13 @@ document.addEventListener('visibilitychange',()=>{if(enabled&&!document.hidden){
 window.setInterval(()=>updateProjectCountdowns(Date.now()),1000);
 export function initOnline(onView:(v:Projection)=>void,onMessage:(s:string,error?:boolean)=>void,onVisit:(tower:PublicTower)=>void){apply=onView;notify=onMessage;visitNeighbor=onVisit;$('homeProfile').onclick=$('playerProfileAction').onclick=openPlayerProfile;$('servicesOpen').onclick=()=>openService(servicePage==='transfer'?'projects':servicePage);
  $('permitNoticeOpen').onclick=openPermitNotice;
- $('permitNoticeClose').onclick=()=>permitDialog().close();
+ $('permitReadOnlyOpen').onclick=openPermitNotice;
+ $('permitNoticeClose').onclick=()=>{if(!onlinePermitPending())permitDialog().close();};
+ $('permitNoticeViewOnly').onclick=()=>{
+  permitDialog().close();
+  $('permitReadOnlyOpen').focus();
+ };
+ permitDialog().addEventListener('cancel',event=>{if(onlinePermitPending())event.preventDefault();});
  const back=()=>{
   if(returningToNeighbors()){
    const recipient=transferRecipient;openService('neighbors');
