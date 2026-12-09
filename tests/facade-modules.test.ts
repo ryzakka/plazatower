@@ -1,7 +1,7 @@
-import {addStructure} from '../src/building';
+import {addStructure,MAX_FLOOR,MAX_LAND} from '../src/building';
 import {newGame} from '../src/construction';
 import {FACADE_MODULES,facadeModule} from '../src/facade-catalog';
-import {facadeAvailable,facadeCommand,facadeOnBuilding,readFacade,type FacadeState} from '../src/facade-modules';
+import {encodeFacadeEdit,facadeAvailable,facadeCommand,facadeOnBuilding,facadePlacementKey,planBaseWalls,readFacade,type FacadeState} from '../src/facade-modules';
 import {decodeManagement,newManagement,prune} from '../src/management';
 import {command,createWorld,projection} from '../src/world';
 
@@ -58,6 +58,36 @@ check(large({action:'placeFacade',id:panoramic.id,x:0,f:0}).ok,'panoramic glass 
 const persisted=decodeManagement(JSON.parse(JSON.stringify(largeManagement))).facade;
 check(persisted?.placements[0]?.id===panoramic.id&&facadeAvailable(persisted,atrium)===1,'new footprints and detached stock survive local reload');
 
+const stone=facadeModule('dinding-batu-kapur')!;
+check(large({action:'buyFacade',id:stone.id,expectedCost:stone.price}).ok,'bulk wall material fixture');
+const oldWall={id:wall.id,x:0,f:1};
+check(large({action:'buyFacade',id:wall.id,expectedCost:wall.price}).ok&&large({action:'placeFacade',...oldWall}).ok,'old wall fixture');
+const above=largeGame.building.cells,largeFacade=()=>largeManagement.facade!;
+const fill=planBaseWalls(largeFacade(),stone,above,false);
+check(fill.edit.place.length===1&&fill.skipped===1&&fill.protectedGlass===1,'bulk fill leaves old material and counts a spanning window once');
+const replacement=planBaseWalls(largeFacade(),stone,above,true);
+check(replacement.edit.place.length===2&&replacement.edit.remove.length===1,'optional replacement changes only base walls');
+const before=largeGame.local;
+check(large(encodeFacadeEdit(replacement.edit)).ok&&largeGame.local===before,'bulk edit applies in one action without charging for cells');
+check(!large(encodeFacadeEdit(replacement.edit)).ok,'a stale bulk edit cannot remove newer placements');
+check(large(encodeFacadeEdit({remove:replacement.edit.place,place:replacement.edit.remove})).ok
+ &&largeFacade().placements.some(p=>facadePlacementKey(p)===facadePlacementKey(oldWall)),'undo restores the previous wall and empty cells');
+const panel={id:panoramic.id,x:0,f:0};
+const beforeInvalid=JSON.stringify(largeFacade());
+check(!large(encodeFacadeEdit({remove:[oldWall,panel],place:[{...oldWall,x:1},{...panel,f:1}]})).ok
+ &&JSON.stringify(largeFacade())===beforeInvalid,'an unsupported group destination changes nothing');
+check(large(encodeFacadeEdit({remove:[oldWall,panel],place:[{...oldWall,x:1},panel]})).ok
+ &&facadeAvailable(largeFacade(),panoramic)===0,'group reuses its own pieces without increasing inventory');
+check(!large(encodeFacadeEdit({remove:[],place:[{...oldWall,x:0},{...oldWall,x:0}]})).ok
+ &&!large({action:'editFacade',remove:[],place:[[wall.id,[MAX_LAND*(MAX_FLOOR+1)]]]}).ok,'batch rejects duplicate and malformed target tiles');
+const maxGame=newGame(),maxManagement={facade:{owned:{[wall.id]:1,[stone.id]:1},placements:[]} as FacadeState};
+maxGame.building.land=MAX_LAND;
+for(let f=0;f<=MAX_FLOOR;f++)for(let x=0;x<MAX_LAND;x++)maxGame.building.cells.push({x,f});
+const maxFill=encodeFacadeEdit(planBaseWalls(maxManagement.facade,wall,maxGame.building.cells,false).edit);
+check(facadeCommand(maxGame,maxManagement,maxFill).ok&&maxManagement.facade.placements.length===MAX_LAND*(MAX_FLOOR+1),'bulk fill supports a fully built maximum-size tower');
+const maxReplace=encodeFacadeEdit(planBaseWalls(maxManagement.facade,stone,maxGame.building.cells,true).edit);
+check(JSON.stringify(maxReplace).length<12000&&facadeCommand(maxGame,maxManagement,maxReplace).ok,'maximum wall replacement uses a bounded request and applies all cells');
+
 const now=Date.UTC(2026,11,10),world=createWorld(now);
 for(const [i,id] of ['facade-owner','facade-visitor'].entries()){
  check(command(world,id,{action:'join',district:0,slot:i,name:id,color:'#b57c78',emblem:'☀'},now).ok,'facade network fixture joins');
@@ -68,6 +98,12 @@ check(command(world,owner.id,{action:'buyFacade',id:wall.id,expectedCost:wall.pr
 check(command(world,owner.id,{action:'placeFacade',id:wall.id,x:0,f:0},now).ok,'online owner places material');
 const outside=projection(world,guest.id,now).competition?.towers.find(tower=>tower.id===owner.id);
 check(outside?.facade?.[0]?.id===wall.id&&!('owned' in (outside.facade[0]??{})),'visitor sees only installed facade placements');
+addStructure(owner.game.building,1,0);
+const second={id:wall.id,x:1,f:0};
+check(command(world,owner.id,encodeFacadeEdit({remove:[],place:[second]}),now).ok
+ &&projection(world,guest.id,now).competition?.towers.find(tower=>tower.id===owner.id)?.facade?.length===2,'owner batch edit is published to visitors');
+check(!command(world,guest.id,{...encodeFacadeEdit({remove:[second],place:[]}),owner:owner.id},now).ok,'guests cannot edit another building through the batch action');
+check(command(world,owner.id,encodeFacadeEdit({remove:[second],place:[]}),now).ok,'owner can undo the published edit');
 check(!command(world,guest.id,{action:'removeFacade',id:wall.id,owner:owner.id,fromX:0,fromF:0},now).ok,'a visitor cannot detach another owner’s module');
 const global=owner.economy.global;
 owner.game.local=0;

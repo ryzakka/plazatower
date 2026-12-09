@@ -15,11 +15,39 @@
 #facadePane p {margin:0;font-size:.84rem;line-height:1.35}
 #facadeSelection {font-weight:700}
 #facadeFeedback {color:#674438}
-#facadePane :is(button,select),.facade-shop-tools select,#facadePickerShop {min-height:44px}
+#facadePane :is(button,select),.facade-actions button,.facade-shop-tools select,#facadePickerShop {min-height:44px}
 #facadePane label {display:flex;align-items:center;gap:6px}
-#facadePane select,.facade-shop-tools select {
+#facadePane [hidden] {display:none}
+#facadePane select,.facade-shop-tools select,.facade-picker-filter select {
  min-width:0;border:1px solid #a58160;border-radius:4px;background:#fff6e3;color:#51382d;padding:4px 7px
 }
+.facade-picker-filter {display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:.86rem}
+.facade-picker-filter select {min-height:44px;flex:1}
+#app .facade-tools {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+#app .facade-tools button {
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+ min-width:0;min-height:48px;padding:3px;font-size:.77rem;line-height:1.05;
+}
+#app .facade-tools button[aria-pressed=true],#app #facadeBulk button[aria-pressed=true] {
+ background:#526c57;color:#fff6df;border-color:#415943
+}
+#app .facade-detail {
+ flex-wrap:nowrap;padding:2px 3px 2px 6px;border:1px solid #c4a482;border-radius:5px;background:#f3e3bb
+}
+#facadeSelectionArt {width:38px;height:38px;object-fit:contain;image-rendering:pixelated;flex:none}
+#facadeSelection {flex:1;min-width:0}
+#app #facadeFocus {min-width:44px;padding:0;font-size:1.25rem}
+#facadeBulk {padding:1px 5px;border:1px solid #c4a482;border-radius:5px;background:#f7ebd0}
+#facadeBulk summary {min-height:42px;align-content:center;cursor:pointer;font-weight:700;font-size:.85rem}
+#facadeBulk label {min-height:40px;font-size:.8rem}
+#facadeBulk label input {width:19px;height:19px}
+#app .facade-toolbar button[data-game-icon]:not([hidden]) {align-items:center;gap:4px}
+#app .facade-toolbar:not(.facade-tools) button[data-game-icon]:not([hidden]) {display:inline-flex}
+#app .facade-actions {
+ flex:none;padding:4px max(10px,env(safe-area-inset-left));
+ background:#f3e3bb;border-top:1px solid #c4a482
+}
+#app .facade-actions[hidden],#app .facade-actions [hidden] {display:none}
 .facade-shop-tools {
  display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap;margin:0 0 8px;
 }
