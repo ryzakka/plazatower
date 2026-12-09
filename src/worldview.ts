@@ -101,7 +101,7 @@ export function changeScale(next:Scale){
   if(next==='globe'){
    if(globeFocus!==selectedDistrict)globePlayer=undefined;
    globeSelected=globeFocus=selectedDistrict;
-   globeSheet.state='peek';
+   globeSheet.state='closed';
    Object.assign(globeCamera,{...DISTRICT_POINTS[selectedDistrict],zoom:matchMedia(DISTRICT_SHEET_MEDIA).matches?1:2.8});
   }
  }
@@ -278,7 +278,7 @@ function district(root:HTMLElement,v:Projection|null){
  const visit=!home&&v?.visitDistrict?.id===selectedDistrict?v.visitDistrict:undefined;
  const districtView=home?competition:visit;
  const towers:ProfileTower[]=districtView?.towers??(online?[]:[local]);const pop=towers.reduce((n,t)=>n+t.population,0),totalHeight=towers.reduce((n,t)=>n+t.height,0),stage=cosmeticStage(towers.length,totalHeight,s?.completed.length??0);
- const toolbar=make('header',undefined,'district-toolbar game-page-header');
+ const toolbar=make('header',undefined,'district-toolbar map-caption');
  const title=make('div',undefined,'district-identity game-page-identity');
  const identity=make('div');
  const name=worldControl(make('h2',online?`Distrik ${region.name}`:'Distrik uji lokal'),'district-heading');
@@ -322,7 +322,7 @@ function district(root:HTMLElement,v:Projection|null){
    actions.append(projects);
   }
  }
- toolbar.append(title,actions);
+ toolbar.append(title);
  root.append(toolbar);
  const feedback=make('p',undefined,'district-visit-status');
  feedback.id='districtVisitStatus';
@@ -358,9 +358,6 @@ function district(root:HTMLElement,v:Projection|null){
  };
  const places=make('nav',undefined,'district-map-places');
  places.setAttribute('aria-label','Lokasi pada peta');
- places.append(worldControl(pageButton('Alun-alun','district',()=>jump('.district-plaza')),'district-square'));
- if(home&&towers.some(tower=>tower.id===local.id))
-  places.append(worldControl(pageButton('Lahan saya','housing',()=>jump(`[data-slot="${local.slot}"]`)),'district-own-plot'));
  const options=document.createElement('details');
  options.className='district-options';
  options.open=districtOptionsOpen;
@@ -368,7 +365,20 @@ function district(root:HTMLElement,v:Projection|null){
  const mapControl=worldControl(make('summary',undefined,'game-page-button'),'district-tools');
  mapControl.append(gameIcon('settings'),make('span','Alat peta'));
  options.append(mapControl);
- const menu=make('div',undefined,'district-options-content');
+ const menu=make('div',undefined,'district-options-content map-popover');
+ const choosePlace=(selector:string)=>{
+  jump(selector);
+  options.open=false;
+  mapControl.focus({preventScroll:true});
+ };
+ places.append(worldControl(pageButton('Alun-alun','district',()=>choosePlace('.district-plaza')),'district-square'));
+ if(home&&towers.some(tower=>tower.id===local.id))
+  places.append(worldControl(pageButton('Lahan saya','housing',()=>choosePlace(`[data-slot="${local.slot}"]`)),'district-own-plot'));
+ actions.addEventListener('click',()=>{
+  options.open=false;
+  mapControl.focus({preventScroll:true});
+ },true);
+ menu.append(places);
  const zoom=make('div',undefined,'district-map-navigation');
  const mapButton=(text:string,label:string,action:()=>void,key:string)=>{
   const control=worldControl(button(text,action),key);
@@ -403,6 +413,7 @@ function district(root:HTMLElement,v:Projection|null){
   };
   menu.append(plots);
  }
+ menu.append(actions);
  options.append(menu);
  options.addEventListener('keydown',event=>{
   if(event.key!=='Escape'||!options.open)return;
@@ -410,7 +421,7 @@ function district(root:HTMLElement,v:Projection|null){
   mapControl.focus({preventScroll:true});
  });
  strip.addEventListener('pointerdown',()=>{options.open=false;});
- mapTools.append(places,options);
+ mapTools.append(options);
  map.append(strip,mapTools);
  root.append(map);
  const scene=make('div',undefined,'district-scene-inner');scene.dataset.region=regionKey(selectedDistrict);scene.style.setProperty('--district-scale',String(districtZoom/36));const land=make('div',undefined,'district-land');
@@ -440,10 +451,11 @@ function district(root:HTMLElement,v:Projection|null){
    }
    const signButton=worldControl(button('',visit),'tower-'+tower.id);
    signButton.className='district-building-sign';
-   signButton.title=tower.identity.name;
+   const towerStats=fmt(tower.population)+' jiwa · '+tower.height+' lantai';
+   signButton.title=tower.identity.name+' · '+towerStats;
    signButton.dataset.worldBuilding=tower.identity.name;
    signButton.setAttribute('aria-label',own?`Buka ${tower.identity.name}`:`Kunjungi ${tower.identity.name}`);
-   signButton.setAttribute('aria-description',buildingSignLabel(tower)+' · Lahan '+(i+1));
+   signButton.setAttribute('aria-description',buildingSignLabel(tower)+' · Lahan '+(i+1)+' · '+towerStats);
    signButton.append(buildingSign(tower));
    plot.append(artButton);
    const signs=make('div',undefined,'district-plot-signs');
@@ -514,7 +526,7 @@ function globe(root:HTMLElement,v:Projection|null){
  const pct=(n:number|null)=>n===null?'—':fmt(n)+'%';
  const signed=(n:number)=>`${n>0?'+':''}${fmt(n)}`;
  const players=(i:number)=>memberShares(comp?.players??[],comp?.districts??[],i);
- const banner=make('header',undefined,'rival-globe-head game-page-header');
+ const banner=make('header',undefined,'rival-globe-head map-caption');
  const title=make('div',undefined,'rival-globe-title game-page-identity');
  const worldTitle=make('div');
  worldTitle.append(make('h2','Peta Dunia'));
@@ -527,9 +539,7 @@ function globe(root:HTMLElement,v:Projection|null){
   const seasons=worldControl(pageButton('Musim','trophy',()=>openSeason(comp)),'world-season');
   seasons.setAttribute('aria-label','Musim kompetisi');
   secondary.append(seasons);
-  banner.append(secondary);
  }
- root.append(banner);
  const layout=make('div',undefined,'planet-layout rival-world');
  const useSheet=matchMedia(DISTRICT_SHEET_MEDIA);
  const stage=make('div',undefined,'rival-map-stage');
@@ -543,7 +553,8 @@ function globe(root:HTMLElement,v:Projection|null){
  const picker=make('nav',undefined,'globe-district-picker');
  picker.setAttribute('aria-label','Pilih distrik di globe');
  const toolbar=make('div',undefined,'globe-toolbar');
- const focusLabel=make('span',undefined,'globe-focus-label');
+ const competitionMenu=document.createElement('details');
+ competitionMenu.className='globe-competition';
  const playerCard=make('section',undefined,'globe-player-card');
  playerCard.hidden=true;
  const playerMessage=make('p',undefined,'globe-player-message');
@@ -576,22 +587,40 @@ function globe(root:HTMLElement,v:Projection|null){
  zoomOut.setAttribute('aria-label','Perkecil globe');
  const zoomIn=worldControl(button('+',()=>surface.zoom(globeCamera.zoom*1.26)),'globe-zoom-in');
  zoomIn.setAttribute('aria-label','Perbesar globe');
- const reset=worldControl(button('Tampilan dunia',()=>{
+ const reset=worldControl(button('',()=>{
   globeFocus=undefined;globePlayer=undefined;
   sheet.close();
   renderPlayers();
   setOnlineBrowseDistrict(undefined);
   surface.moveTo({...HOME_CAMERA});
  }),'globe-reset');
- toolbar.append(focusLabel,reset,zoomOut,zoomIn);
- stage.append(viewport,toolbar,picker,desktopPlayers);
+ reset.setAttribute('aria-label','Tampilan dunia');
+ reset.title='Tampilan dunia';
+ reset.append(gameIcon('globe'));
+ toolbar.append(reset,zoomOut,zoomIn);
+ if(comp){
+  const summary=worldControl(make('summary',undefined,'game-page-button'),'globe-tools');
+  summary.setAttribute('aria-label','Kompetisi dunia');
+  summary.title='Kompetisi dunia';
+  summary.append(gameIcon('trophy'));
+  secondary.classList.add('map-popover');
+  competitionMenu.append(summary,secondary);
+  competitionMenu.addEventListener('keydown',event=>{
+   if(event.key==='Escape'&&competitionMenu.open){competitionMenu.open=false;summary.focus({preventScroll:true});}
+  });
+  secondary.addEventListener('click',()=>{
+   competitionMenu.open=false;
+   summary.focus({preventScroll:true});
+  },true);
+  viewport.addEventListener('pointerdown',()=>{competitionMenu.open=false;});
+  toolbar.append(competitionMenu);
+ }
+ stage.append(viewport,banner,toolbar,picker,desktopPlayers);
 
  const surface=mountGlobe(viewport,globeMotion,zoom=>{
   zoomOut.disabled=zoom<=1;
   zoomIn.disabled=zoom>=3.5;
   const near=zoom>=PLOT_ZOOM;
-  const caption=near&&globeFocus!==undefined?districtName(globeFocus):'Seret untuk memutar';
-  if(focusLabel.textContent!==caption)focusLabel.textContent=caption;
   playerMessage.hidden=!near||!playerMessage.textContent;
  },()=>refreshWorld());
  globeSurface=surface;

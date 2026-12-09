@@ -93,7 +93,7 @@
  #app .map-activities { gap:2px; }
  #app .map-activities #viewToolsToggle,#app .map-activities #projectOpen { padding-inline:.28rem; }
 }
-#app:not(.world-expanded):not(.visiting) #layerTools:not([hidden]) { top:calc(var(--hud-height,46px) + var(--world-nav-height,44px) + 8px)!important; }
+#app:not(.world-expanded):not(.visiting) #layerTools:not([hidden]) { top:calc(var(--hud-height,46px) + 52px)!important; }
 #app .map-activities #districtProjectShortcuts:not([hidden]) { gap:.15rem;border:0;background:none;box-shadow:none; }
 #app #districtProjectShortcuts button { min-width:30px; }
 #app #viewToolsToggle[aria-expanded=true] { background:#665145; }

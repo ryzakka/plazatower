@@ -1,6 +1,6 @@
 /* Open View: one edge strip, independent controls, no nested ornamental cards.
    Loaded last; retains original assets and all control IDs. */
-:root{--open-ink:#49362a;--open-paper:#fae9c7;--open-gold:#c3a16a;--open-dark:#3d303d;--open-bottom:calc(56px + env(safe-area-inset-bottom,0px));--open-top:calc(var(--hud-height,46px) + 45px);--quick-height:var(--open-bottom)}
+:root{--open-ink:#49362a;--open-paper:#fae9c7;--open-gold:#c3a16a;--open-dark:#3d303d;--open-bottom:calc(56px + env(safe-area-inset-bottom,0px));--open-top:var(--hud-height,50px);--quick-height:var(--open-bottom)}
 #app{height:100dvh}#world{inset:0;width:100%;height:100%}
 /* Single HUD bar; dividers instead of separate boxes. */
 #app .hud{inset:0 0 auto;min-height:44px;display:flex;flex-wrap:nowrap;align-items:center;gap:7px;padding:calc(3px + env(safe-area-inset-top,0px)) max(7px,env(safe-area-inset-right,0px)) 3px max(7px,env(safe-area-inset-left,0px));background:linear-gradient(#57414c,#42323f);border:0;border-bottom:1px solid #c3a16a;border-radius:0;box-shadow:none;z-index:10}

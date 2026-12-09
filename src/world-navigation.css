@@ -6,7 +6,6 @@
  white-space:nowrap;
 }
 
-#app.world-expanded .world-nav .map-activities { display:none; }
 #app[data-scale='globe'].world-expanded #worldOverlay { background:#203e60; }
 #app :is(.district-toolbar,.district-map-tools,.rival-world,#visitorBar) :focus-visible {
  outline:2px solid currentColor;
