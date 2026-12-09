@@ -11,7 +11,7 @@ const game=newGame(),management=newManagement();
 for(const c of [{x:1,f:0},{x:1,f:1},{x:2,f:0},{x:2,f:1},{x:3,f:0},{x:4,f:0}])addStructure(game.building,c.x,c.f);
 const run=(action:string,id:string,extra:Record<string,unknown>={})=>facadeCommand(game,management,{action,id,...extra});
 const buy=(id:string,expectedCost=facadeModule(id)?.price)=>run('buyFacade',id,{expectedCost});
-check(FACADE_MODULES.length===18&&new Set(FACADE_MODULES.map(module=>module.id)).size===18,'facade registers all 18 unique samples');
+check(FACADE_MODULES.length===42&&new Set(FACADE_MODULES.map(module=>module.id)).size===42,'facade registers all 42 unique modules');
 check(!buy(wall.id,0).ok&&!management.facade,'stale or altered facade price leaves inventory untouched');
 let local=game.local;
 check(buy(wall.id).ok&&game.local===local-wall.price,'facade material purchase charges Local');
@@ -41,6 +41,22 @@ check(readFacade(malformed)?.placements.length===management.facade!.placements.l
 game.building.cells=game.building.cells.filter(cell=>cell.x!==2||cell.f!==1);
 prune(management,game.building);
 check(facadeAvailable(management.facade,glass)===1&&facadeOnBuilding(game.building,management.facade).every(p=>p.id!==glass.id),'demolishing a support returns the whole module to stock');
+
+const atrium=facadeModule('kaca-atrium-emas-2x2')!,panoramic=facadeModule('kaca-pabrik-panoramik-3x1')!;
+const largeGame=newGame(),largeManagement=newManagement();
+const large=(operation:Record<string,unknown>)=>facadeCommand(largeGame,largeManagement,operation);
+for(const module of [atrium,panoramic])
+ check(large({action:'buyFacade',id:module.id,expectedCost:module.price}).ok,'wide facade module can be bought');
+for(const c of [{x:0,f:0},{x:1,f:0},{x:0,f:1},{x:2,f:0}])addStructure(largeGame.building,c.x,c.f);
+check(!large({action:'placeFacade',id:atrium.id,x:0,f:0}).ok,'atrium validates the entire two-by-two footprint');
+addStructure(largeGame.building,1,1);
+check(large({action:'placeFacade',id:atrium.id,x:0,f:0}).ok,'atrium attaches across four built cells');
+check(!large({action:'placeFacade',id:panoramic.id,x:0,f:0}).ok,'panoramic glass cannot overlap the atrium surface');
+check(large({action:'removeFacade',id:atrium.id,fromX:0,fromF:0}).ok,'atrium can be detached as a single piece');
+check(!large({action:'placeFacade',id:panoramic.id,x:1,f:0}).ok,'panoramic glass requires all three adjacent cells');
+check(large({action:'placeFacade',id:panoramic.id,x:0,f:0}).ok,'panoramic glass attaches across three built cells');
+const persisted=decodeManagement(JSON.parse(JSON.stringify(largeManagement))).facade;
+check(persisted?.placements[0]?.id===panoramic.id&&facadeAvailable(persisted,atrium)===1,'new footprints and detached stock survive local reload');
 
 const now=Date.UTC(2026,11,10),world=createWorld(now);
 for(const [i,id] of ['facade-owner','facade-visitor'].entries()){
