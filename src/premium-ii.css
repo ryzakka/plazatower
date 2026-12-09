@@ -1,5 +1,5 @@
 /* Atmosphere is applied to the world, not the HUD. Single open surface. */
-#app .district-scene-inner {background-image:linear-gradient(var(--atm-sky-top,#71b5e7),var(--atm-sky-bottom,#d3e9de));position:relative;isolation:isolate}
+#app .district-scene-inner {background:linear-gradient(var(--atm-sky-top,#71b5e7),var(--atm-sky-bottom,#d3e9de));position:relative;isolation:isolate}
 #app .district-scene-inner::before {content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:url('/assets/immersion/clouds.png') left 8%/768px 210px repeat-x;opacity:var(--atm-cloud-alpha,1);animation:premiumClouds 100s linear infinite}
 #app .district-scene-inner::after {content:'';position:absolute;left:var(--atm-orb-x,83%);top:var(--atm-orb-y,18%);width:34px;height:34px;transform:translate(-50%,-50%);border-radius:50%;background:var(--atm-orb-color,#fff0c4);box-shadow:0 0 0 8px #fff0c41c,0 0 0 16px #fff0c40c;pointer-events:none;z-index:-1}
 @keyframes premiumClouds{to{background-position:768px 8%}}
@@ -23,7 +23,7 @@
 #app .district-scene .own-plot .plot-name{background:transparent}
 @media(max-width:700px) and (orientation:portrait){#app .planet-pin{width:30%;max-width:108px}#app .world-tools .world-plaza-link{margin-right:0}#app .district-project .landmark-scene{width:148px}#app .district-project{min-width:148px}}
 @media(prefers-reduced-motion:reduce){#app .district-scene-inner::before,#app .planet-water-shine{animation:none}}
-#app[data-ambient] .district-scene-inner{background-image:linear-gradient(var(--atm-sky-top,#71b5e7),var(--atm-sky-bottom,#d3e9de))}
+#app[data-ambient] .district-scene-inner{background:linear-gradient(var(--atm-sky-top,#71b5e7),var(--atm-sky-bottom,#d3e9de))}
 #app[data-ambient] .district-scene .district-land{filter:none;background-color:transparent;background-blend-mode:normal}
 #app[data-ambient] .district-scene .district-street{filter:brightness(var(--atm-land-light,1)) saturate(var(--atm-land-saturation,1))}
 /* Tint actual landscape pixels, not the entire rectangular land container. */

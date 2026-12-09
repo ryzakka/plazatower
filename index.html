@@ -1,6 +1,6 @@
 <!doctype html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#493441"><title>Plaza Tower</title><link rel="icon" href="/assets/icon/icon-app.png"></head><body>
 <main id="app"><section id="world" aria-label="Area pembangunan gedung"><div id="unitMarkers" role="group" aria-label="Peringatan unit"></div></section><p id="brandAdInfo" class="brand-ad-reader" role="status"></p><section id="loadingScreen" aria-label="Pemuatan gim"><div class="loading-card"><img src="/assets/icon/icon-texthorizontal.png" alt="Plaza Tower"><h2 id="loadHeading">Menyiapkan Plaza Tower</h2><progress id="loadProgress" max="1" value="0" aria-label="Progres pemuatan aset"></progress><span id="loadPercent">0%</span><p id="loadErrors" hidden></p><button id="loadDismiss" hidden>Lanjutkan dengan aset yang tersedia</button><noscript>Aktifkan JavaScript untuk memainkan Plaza Tower.</noscript></div></section>
-<header class="hud">
+<header class="hud game-chrome">
  <img class="logo" src="/assets/icon/icon-texthorizontal.png" alt="Plaza Tower">
  <div class="stats" role="group" aria-label="Saldo dan waktu">
   <button id="cashStat" class="hud-currency" type="button" aria-haspopup="dialog" aria-controls="economyDialog">100.000 L</button>
@@ -17,13 +17,13 @@
   </button>
  </div>
 </header>
-<nav class="world-nav" aria-label="Peta dan tampilan">
+<nav class="world-nav game-chrome" aria-label="Peta dan tampilan">
  <button type="button" data-scale="tower" aria-pressed="true">Gedung saya</button><button type="button" data-scale="district" aria-pressed="false">Distrik saya</button><button type="button" data-scale="globe" aria-pressed="false">Dunia</button>
  <div class="map-activities">
   <nav id="districtProjectShortcuts" class="campaign-shortcuts" aria-label="Urun daya distrik aktif" hidden></nav>
   <button id="permitNoticeOpen" type="button" aria-haspopup="dialog" aria-controls="permitNoticeDialog" hidden>Surat distrik</button>
   <button id="projectOpen" type="button" aria-label="Proyek konstruksi" hidden><img src="/assets/paket_ui_apartemen_jilid5/ikon/helm.png" alt=""><span id="projectCount">0</span></button>
-  <button id="viewToolsToggle" type="button" aria-controls="layerTools" aria-expanded="false">Tampilan</button>
+  <button id="viewToolsToggle" data-game-icon="settings" type="button" aria-controls="layerTools" aria-expanded="false">Tampilan</button>
  </div>
 </nav><aside id="visitorBar" aria-label="Kunjungan gedung" hidden><div id="visitorBuilding"></div><div id="visitorLove"></div><nav class="visitor-actions" aria-label="Navigasi kunjungan"><button id="visitorReturn" type="button">Kembali ke distrik</button><button id="visitorFacadeToggle" type="button" aria-pressed="true" hidden>Fasad</button><button id="visitorHome" type="button">Gedung saya</button></nav></aside><section id="worldOverlay" aria-label="Jelajah dunia" hidden><div id="worldContent"></div></section><nav class="camera" aria-label="Kontrol kamera"><button id="zoomIn" aria-label="Perbesar">+</button><button id="zoomOut" aria-label="Perkecil">−</button><button id="home" title="Kembali ke lantai 1">L1</button><button id="floorJump" aria-label="Pilih lantai" title="Pilih lantai"><img src="/assets/paket_ui_apartemen_jilid5/ikon/tambah_lantai.png" alt="">Lantai</button><button id="up" aria-label="Naik lantai">↑</button><button id="down" aria-label="Turun lantai">↓</button></nav>
 <aside class="tower-view-controls" aria-label="Panduan gedung sendiri">
@@ -187,7 +187,7 @@
 </dialog>
 <dialog id="projectDialog" class="manage-dialog" aria-labelledby="projectTitle"><header class="dialog-head"><h2 id="projectTitle">Proyek konstruksi</h2><button id="projectClose" aria-label="Tutup proyek">×</button></header><div id="jobs"></div></dialog>
 <dialog id="timeDialog" class="manage-dialog" aria-labelledby="timeTitle"><header class="dialog-head"><h2 id="timeTitle">Waktu virtual</h2><button id="timeClose" aria-label="Tutup waktu">×</button></header><div id="timeBody"></div><button type="button" id="timePolicyOpen" data-game-icon="clock" class="secondary" hidden>Atur jam gedung</button></dialog>
-<div id="salePulse" hidden role="status" aria-live="polite"></div><nav id="quickNav" aria-label="Menu permainan">
+<div id="salePulse" hidden role="status" aria-live="polite"></div><nav id="quickNav" class="game-chrome" aria-label="Menu permainan">
  <button id="buildOpen" type="button" aria-controls="tools" aria-pressed="false"><img src="/assets/paket_ui_apartemen_36/navigasi/bangun.png" alt="">Bangun</button>
  <button id="manageOpen" type="button" aria-haspopup="dialog"><img src="/assets/paket_ui_apartemen_jilid2_HUD/ikon/pemeliharaan.png" alt="">Kelola<span id="maintenanceAlert" class="maintenance-alert" aria-hidden="true" hidden></span></button>
  <button id="inventoryOpen" type="button" aria-haspopup="dialog" aria-controls="inventoryDialog"><img src="/assets/paket_ui_apartemen_jilid4/ikon/keranjang.png" alt="">Inventaris</button>

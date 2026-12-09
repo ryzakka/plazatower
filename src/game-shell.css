@@ -1,0 +1,232 @@
+#app {
+ --game-deep: #252237;
+ --game-rail: #342b40;
+ --game-raised: #493951;
+ --game-edge: #a48158;
+ --game-gold: #ffd489;
+ --game-light: #fff0d2;
+ --game-muted: #d8c2a1;
+ --game-paper: #faebce;
+ --game-control: 44px;
+}
+#app .game-chrome {
+ background: linear-gradient(180deg, var(--game-raised), var(--game-rail));
+ color: var(--game-light);
+ border-color: var(--game-edge);
+}
+#app > .hud.game-chrome {
+ min-height: 52px;
+ padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));
+ gap: 8px;
+}
+#app .hud .stats { gap: 3px; }
+#app .hud .stats > button { min-height: var(--game-control); }
+#app .hud .hud-actions { gap: 4px; }
+#app .hud :is(.hud-actions button, #dayStat) {
+ display: inline-flex;
+ align-items: center;
+ justify-content: center;
+ gap: 5px;
+ line-height: 1.2;
+ min-height: var(--game-control);
+ border-radius: 6px;
+}
+#app .hud .hud-actions :is(button,.hud-menu) {
+ min-width: var(--game-control);
+ border: 1px solid #ac8a6066;
+ padding-inline: 7px;
+}
+#app .hud .hud-actions button:hover,
+#app .hud .stats > button:hover { background: #fff0d21b !important; }
+#app .hud #shopOpen { background: #644c48; font-weight: 800; }
+#app .hud #dayStat { padding-inline: 7px; font-variant-numeric: tabular-nums; }
+#app .hud #dayStat .game-icon { width: 15px; height: 15px; flex: none; }
+#app .hud #noticeCount {
+ inset: 1px 1px auto auto;
+ transform: none;
+ background: #934456;
+ border-color: #f1c598;
+ font-variant-numeric: tabular-nums;
+}
+#app > .world-nav.game-chrome {
+ top: var(--hud-height, 52px) !important;
+ inset-inline: 0 !important;
+ padding: 0 max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left));
+ min-height: var(--game-control);
+ gap: 3px;
+ background: var(--game-deep);
+ border-bottom: 1px solid var(--game-edge);
+ pointer-events: auto;
+}
+#app .world-nav.game-chrome > button[data-scale] {
+ min-width: 64px;
+ min-height: var(--game-control);
+ padding: 23px 8px 2px;
+ background-size: 21px 21px;
+ background-position: center 2px;
+ border: 0;
+ border-bottom: 2px solid transparent;
+ color: var(--game-muted);
+ text-shadow: none;
+}
+#app .world-nav.game-chrome > button[data-scale][aria-pressed=true] {
+ background-color: var(--game-raised);
+ color: var(--game-light);
+ border-bottom-color: var(--game-gold);
+}
+#app .world-nav.game-chrome > button:hover { color: var(--game-light); }
+#app .map-activities #viewToolsToggle .game-icon { width: 18px; height: 18px; }
+#app > #quickNav.game-chrome {
+ background: linear-gradient(var(--game-rail), var(--game-deep));
+ border-color: var(--game-edge);
+}
+#app #quickNav.game-chrome button { border-right-color: #ffe2ab24; color: var(--game-light); }
+#app #quickNav.game-chrome button[aria-pressed=true] {
+ background: var(--game-raised);
+ border-top-color: var(--game-gold);
+ color: var(--game-gold);
+}
+#app :is(.game-chrome,.game-page-header,.district-map-tools) :focus-visible {
+ outline: 2px solid var(--game-gold);
+ outline-offset: -2px;
+}
+#app[data-scale].world-expanded #worldOverlay {
+ inset: calc(var(--hud-height, 52px) + var(--world-nav-height, 44px)) 0 var(--open-bottom) 0;
+ padding: 0;
+ margin: 0;
+ background: var(--game-deep);
+}
+#app[data-scale].world-expanded #worldContent { padding: 0; }
+#app[data-scale] #worldContent .game-page-header {
+ display: flex;
+ flex-wrap: wrap;
+ align-items: center;
+ justify-content: space-between;
+ gap: 5px 12px;
+ padding: 7px clamp(7px, 1.25vw, 18px);
+ background: var(--game-rail);
+ color: var(--game-light);
+ border-bottom: 1px solid var(--game-edge);
+}
+#app #worldContent .game-page-identity {
+ display: flex;
+ align-items: center;
+ gap: 8px;
+ min-width: 0;
+}
+#app #worldContent .game-page-identity h2 {
+ margin: 0;
+ color: var(--game-light);
+ font-size: clamp(15px, 1.4vw, 21px);
+ line-height: 1.14;
+}
+#app .game-page-header .world-emblem { width: 33px; height: 33px; flex: none; }
+#app #worldContent .game-page-actions {
+ display: flex;
+ align-items: stretch;
+ justify-content: flex-end;
+ flex-wrap: wrap;
+ gap: 4px;
+ margin-inline-start: auto;
+ width: auto;
+}
+#app #worldContent :is(.game-page-actions button,.game-page-button) {
+ display: inline-flex;
+ align-items: center;
+ justify-content: center;
+ gap: 5px;
+ min-height: var(--game-control);
+ border: 1px solid #a4815888;
+ border-radius: 5px;
+ background: var(--game-raised);
+ color: var(--game-light);
+ font-size: .76rem;
+ line-height: 1.15;
+ padding: 4px 9px;
+ box-shadow: none;
+}
+#app #worldContent :is(.game-page-actions button,.game-page-button):hover {
+ background: #604960;
+}
+#app #worldContent :is(.game-page-actions,.game-page-button) .game-icon {
+ width: 19px;
+ height: 19px;
+ flex: none;
+}
+#app #worldContent .game-page-header .rival-season {
+ display: block;
+ margin-top: 3px;
+ color: var(--game-muted);
+ font-size: 11px;
+ font-variant-numeric: tabular-nums;
+ font-weight: 500;
+ text-align: start;
+}
+#app .rival-details,
+#app .manage-dialog:not(.entry-screen,.unit-inspector,.shop-dialog,.title-subdialog,.globe-district-sheet) {
+ background-color: var(--game-paper);
+}
+#app :is(#manage,#economyDialog,#inventoryDialog,#serviceDialog,#statisticsDialog,#playerMenu,#noticeDialog,#shopDialog)
+ > :is(.dialog-head,.resource-top,.shop-head) {
+ background: linear-gradient(var(--game-raised), var(--game-rail));
+ color: var(--game-light);
+ border-bottom: 1px solid var(--game-edge);
+ border-radius: 6px 6px 0 0;
+ padding: 4px 8px;
+}
+#app :is(#manage,#economyDialog,#inventoryDialog,#serviceDialog,#statisticsDialog,#playerMenu,#noticeDialog,#shopDialog)
+ > :is(.dialog-head,.resource-top,.shop-head) h2 {
+ color: var(--game-light);
+ font-size: clamp(15px, 3.4vw, 19px);
+ line-height: 1.2;
+}
+#app :is(#manage,#economyDialog,#inventoryDialog,#serviceDialog,#statisticsDialog,#playerMenu,#noticeDialog,#shopDialog)
+ > :is(.dialog-head,.resource-top,.shop-head) button:last-child {
+ min-width: 44px;
+ min-height: 44px;
+ padding: 2px;
+ border-radius: 4px;
+ background: var(--game-deep) !important;
+ color: var(--game-light);
+ border: 1px solid #a4815878;
+ box-shadow: none;
+}
+#app .manage-dialog::backdrop { background: #1a172c88; }
+#app .manage-dialog.unit-inspector::backdrop { background: #19152b38; }
+#app .manage-dialog :is(button,select,input):focus-visible { outline-color: #6e4779; }
+@media (max-width:760px) {
+ #app > .hud.game-chrome {
+  padding-inline: max(5px, env(safe-area-inset-left)) max(5px, env(safe-area-inset-right));
+  gap: 4px;
+ }
+ #app .hud .stats { column-gap: 0; }
+ #app .hud .stats > button { min-height: 36px; }
+ #app .hud .hud-actions :is(button,.hud-menu) { min-width: 44px; }
+ #app .hud #dayStat { gap: 3px; padding-inline: 5px; }
+ #app > .world-nav.game-chrome { padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right)); }
+ #app .world-nav.game-chrome > button[data-scale] { min-width: 50px; padding-inline: 4px; font-size: 10px; }
+ #app .world-nav.game-chrome .map-activities { gap: 3px; flex-wrap: wrap; justify-content: end; }
+ #app .map-activities #viewToolsToggle .game-icon { width: 15px; height: 15px; }
+ #app #worldContent .game-page-actions { justify-content: flex-start; }
+ #app[data-scale] #worldContent .game-page-header { flex-wrap: nowrap; }
+ #app[data-scale] #worldContent .game-page-header .game-page-actions { width: auto; flex: none; flex-wrap: nowrap; }
+ #app[data-scale=globe] #worldContent .game-page-header .game-page-button { white-space: nowrap; }
+}
+@media (max-width:480px) {
+ #app > .hud.game-chrome { gap: 1px 6px; }
+ #app #worldContent :is(.game-page-actions button,.game-page-button) { padding-inline: 6px; font-size: .69rem; }
+ #app[data-scale] #worldContent .game-page-header { gap: 4px 6px; }
+ #app .game-page-header .world-emblem { width: 25px; height: 25px; }
+ #app .hud .hud-currency { gap: 3px; font-size: clamp(9px, 2.65vw, 11px); }
+ #app .hud .hud-currency > .currency-icon { width: 15px; height: 15px; }
+ #app .hud .hud-currency > small { font-size: .84em; }
+ #app #worldContent .game-page-header .rival-season { font-size: 10px; white-space: nowrap; }
+}
+@media (min-width:760px) and (orientation:landscape) {
+ #app.building-open > .world-nav.game-chrome { inset-inline-end: calc(var(--workbench-width) + 6px) !important; }
+}
+@media (max-height:520px) and (min-width:701px) and (orientation:landscape) {
+ #app { --game-control: 40px; }
+ #app > .hud.game-chrome { min-height: 46px; }
+ #app[data-scale] #worldContent .game-page-header { padding-block: 3px; }
+}

@@ -24,6 +24,9 @@ export function permitAllows(permit:BuildingPermit|undefined,id:string){
 }
 export function classifyBuilding(game:Game):PermitClassification{
  const types=[...game.building.rooms.map(r=>r.type),...game.jobs.flatMap(j=>j.target.kind==='room'?[j.target.type]:[])];
+ return classifyUnitPermits(types);
+}
+export function classifyUnitPermits(types:readonly string[]):PermitClassification{
  const permits=new Set(types.flatMap(id=>{const permit=permitForUnit(id);return permit?[permit]:[];}));
  return permits.size===2?'mixed':permits.values().next().value??'unassigned';
 }

@@ -120,6 +120,8 @@ import './navigation.css';
 import './menu-layout.css';
 import './world-navigation.css';
 import './unit-inspector.css';
+import './district-view.css';
+import './game-shell.css';
 import {newManagement,decodeManagement,simulate,setting,setTransportRole,transportRolePlan,canUpgrade,hasUpgrade,terminalExpansion,canToggle,upgrade,upgradeCost,toggle,prune,roomKey,source,theme,BALANCE,UTILITIES,PRIORITIES,type Priority,type Management} from './management';
 import type {Room} from './building';
 import {CATALOG,STRUCTURE_ASSET,roomType} from './catalog';
@@ -2938,7 +2940,10 @@ viewToolsToggle.onclick=()=>{viewTools.hidden=!viewTools.hidden;viewToolsToggle.
 for(const nav of document.querySelectorAll<HTMLButtonElement>('.world-nav button[data-scale]'))nav.addEventListener('click',closeViewTools);
 $('world').addEventListener('pointerdown',closeViewTools);
 const worldNav=document.querySelector<HTMLElement>('.world-nav')!;
-new ResizeObserver(()=>document.documentElement.style.setProperty('--world-nav-height',`${Math.ceil(worldNav.getBoundingClientRect().height)}px`)).observe(worldNav);
+new ResizeObserver(()=>{
+ const height=Math.ceil(worldNav.getBoundingClientRect().height);
+ if(height)document.documentElement.style.setProperty('--world-nav-height',height+'px');
+}).observe(worldNav);
 const hud=document.querySelector<HTMLElement>('.hud')!;new ResizeObserver(()=>document.documentElement.style.setProperty('--hud-height',`${Math.ceil(hud.getBoundingClientRect().height)}px`)).observe(hud);
 window.setInterval(tick,1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick();});
 
@@ -2963,7 +2968,7 @@ function applyOnline(v:Projection){
  }
  if(catalogResearchSignature!==catalogSignature(v))renderCatalog();renderContext();refreshManagement();world?.draw();stats();dailyFeedback(previousDay,previousAt,previousCredit);refreshWorld();if($<HTMLDialogElement>('achievementDialog').open)showAchievements();}
 initOnline(applyOnline,message,enterVisitor);
-function localTower():PublicTower{const p=onlineView()?.me;return {id:p?.id??'local',slot:p?.slot??0,identity:p?.identity??{name:'Gedung uji',emblem:'◆',color:'#849b75'},land:b.land,cells:b.cells,rooms:b.rooms.map(r=>{const d=economy.report?.rooms[roomKey(r)],t=roomType(r.type)!;return {...r,customerQueue:liveQueue(economy,roomKey(r)),stockout:ownStockout(r),stockLive:!!economy.liveDay,stock:liveStore(economy,roomKey(r))?{remaining:liveStore(economy,roomKey(r))!.remaining,direct:liveStore(economy,roomKey(r))!.direct,reserve:liveStore(economy,roomKey(r))!.availableReserve??0}:undefined,active:!!snapshot.rooms.get(roomKey(r))?.active&&!economy.bankrupt,level:setting(management,r).level,price:['business','housing'].includes(t.kind)?price(economy,management,r):null,capacity:d?.capacity??0,activity:d?.sold??0,occupants:d?.occupants??0,productivity:d?.productivity??0};}),population:economy.bankrupt?0:economy.report?.population??0,height:Math.max(0,...b.cells.map(c=>c.f+1))};}
+function localTower():PublicTower{const p=onlineView()?.me;return {buildingPermit:p?.buildingPermit,id:p?.id??'local',slot:p?.slot??0,identity:p?.identity??{name:'Gedung uji',emblem:'◆',color:'#849b75'},land:b.land,cells:b.cells,rooms:b.rooms.map(r=>{const d=economy.report?.rooms[roomKey(r)],t=roomType(r.type)!;return {...r,customerQueue:liveQueue(economy,roomKey(r)),stockout:ownStockout(r),stockLive:!!economy.liveDay,stock:liveStore(economy,roomKey(r))?{remaining:liveStore(economy,roomKey(r))!.remaining,direct:liveStore(economy,roomKey(r))!.direct,reserve:liveStore(economy,roomKey(r))!.availableReserve??0}:undefined,active:!!snapshot.rooms.get(roomKey(r))?.active&&!economy.bankrupt,level:setting(management,r).level,price:['business','housing'].includes(t.kind)?price(economy,management,r):null,capacity:d?.capacity??0,activity:d?.sold??0,occupants:d?.occupants??0,productivity:d?.productivity??0};}),population:economy.bankrupt?0:economy.report?.population??0,height:Math.max(0,...b.cells.map(c=>c.f+1))};}
 initWorldview(onlineView,localTower,()=>world?.resumeView(),enterVisitor,()=>{
  unitDiagnosis.close();
  visitorInspection.close();

@@ -44,6 +44,7 @@ const icons={
  tax:'currency/finance/tax.png',
  district:'paket_ui_apartemen_jilid4/ikon/distrik.png',
  globe:'paket_ui_apartemen_jilid4/ikon/globe.png',
+ trophy:'paket_ui_apartemen_jilid4/ikon/piala.png',
 };
 export type GameIcon=keyof typeof icons;
 export function gameImage(path:string,className:string){
