@@ -1,5 +1,5 @@
 import type {MarketPricing} from './market-pricing';
-import {BUILDING_EFFECTS,EFFECT_DAYS,FAST_REPAIR_RATE,effectStock,isBuildingEffect,serviceGroup,type BuildingEffectId} from './building-effect-shop';
+import {BUILDING_EFFECTS,FAST_REPAIR_RATE,MALL_EVENTS,effectDuration,effectStock,isBuildingEffect,isMallEvent,serviceGroup,type BuildingEffectId} from './building-effect-shop';
 import {roomType} from './catalog';
 import type {Result} from './building';
 import type {Game} from './construction';
@@ -7,12 +7,18 @@ import type {Economy} from './economy';
 import {externalVisits,roomKey,type Management,type simulate} from './management';
 import {roomProfile} from './room-profile';
 import {repairOf} from './resources';
+import type {BuildingPermit} from './building-permits';
 
 type Snapshot=ReturnType<typeof simulate>;
 type EffectTarget={id:string;label:string;floor?:number;x?:number;saving?:number};
 export const BUILDING_EFFECT_ACTIONS=['buyBuildingEffect','activateBuildingEffect'];
 export function effectTargets(g:Game,m:Management,s:Snapshot,id:BuildingEffectId,now:number):EffectTarget[]{
  const rooms=g.building.rooms;
+ if(isMallEvent(id))return rooms.flatMap(room=>{
+  if(!s.rooms.get(roomKey(room))?.active||!s.publicAccess.has(`${room.x}:${room.f}`)||
+   !(/ruang_event|ruang_serbaguna/.test(room.type)||id==='concert'&&room.type==='relax1_ruang_musik'))return [];
+  return [{id:roomKey(room),label:roomType(room.type)!.name,floor:room.f,x:room.x}];
+ });
  if(id==='repair')return rooms.flatMap(room=>{
   const job=m.resources&&repairOf(m.resources,room);
   return job&&!job.quickened&&Math.floor((job.ends-now)*FAST_REPAIR_RATE)>0
@@ -45,9 +51,10 @@ export function effectVisitEstimate(g:Game,s:Snapshot,e:Economy){
 }
 
 const invalid=(reason:string):Result=>({ok:false,reason});
-export function buildingEffectCommand(g:Game,m:Management,e:Economy,s:Snapshot,op:Record<string,unknown>,now:number,prices?:MarketPricing['effects']):Result{
+export function buildingEffectCommand(g:Game,m:Management,e:Economy,s:Snapshot,op:Record<string,unknown>,now:number,prices?:MarketPricing['effects'],permit?:BuildingPermit):Result{
  const {action,id,target}=op;
  if(e.bankrupt||!isBuildingEffect(id))return invalid('Item efek tidak tersedia.');
+ if(isMallEvent(id)&&permit==='housing')return invalid('Acara ini memerlukan izin Menara Mall.');
  if(action==='buyBuildingEffect'){
   const price=prices?.[id]??BUILDING_EFFECTS[id].price,count=effectStock(m.effects,id);
   if(op.expectedCost!==price)return invalid('Harga item berubah. Periksa kembali.');
@@ -67,11 +74,16 @@ export function buildingEffectCommand(g:Game,m:Management,e:Economy,s:Snapshot,o
   job.ends-=kit.saving;job.quickened=true;
  }else{
   const previous=state.campaigns[id];
-  if(previous&&previous.fromDay+EFFECT_DAYS>e.day)return invalid('Efek ini sudah aktif atau terjadwal.');
-  if(id!=='double'&&!effectTargets(g,m,s,id,now).some(option=>option.id===target))return invalid('Pilih sasaran kampanye yang aktif.');
+  if(previous&&previous.fromDay+effectDuration(id)>e.day)return invalid('Efek ini sudah aktif atau terjadwal.');
+  if(isMallEvent(id)&&MALL_EVENTS.some(kind=>{
+   const event=state.campaigns[kind];
+   return !!event&&event.fromDay+effectDuration(kind)>e.day+1;
+  }))return invalid('Sudah ada acara yang bertabrakan dengan jadwal berikutnya.');
+  if(id==='sale'&&!effectTargets(g,m,s,'discount',now).length)return invalid('Aktifkan setidaknya satu toko untuk mengadakan obral.');
+  if(id!=='double'&&id!=='sale'&&!effectTargets(g,m,s,id,now).some(option=>option.id===target))return invalid('Pilih sasaran kampanye yang aktif.');
   if((id==='discount'||id==='double'||id==='floor')&&!externalVisits(g.building,s,1))
    return invalid('Aktifkan halte atau terminal untuk menjangkau pengunjung dari luar.');
-  state.campaigns[id]={fromDay:e.day+1,target:typeof target==='string'&&id!=='double'?target:undefined};
+  state.campaigns[id]={fromDay:e.day+1,target:typeof target==='string'&&id!=='double'&&id!=='sale'?target:undefined};
  }
  state.items[id]=count-1;
  return {ok:true};

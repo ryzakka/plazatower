@@ -31,12 +31,17 @@ import {releaseResidentPurchase,residentAccounts} from './resident-finances.ts';
 import {finishQueue} from './customer-queue.ts';
 import {newEconomy,upgradeEconomyRate,settleDistrict,prepareLiveDistrict,advanceLiveSales,redirectLiveCustomers,closeLiveDistrict,DAY,INSOLVENCY,updateDebt,exchange,exchangeQuote,setPrice,pruneEconomy,profile,GROUPS,type Economy,type MarketLine} from './economy.ts';
 import {roomType,CATALOG} from './catalog.ts';
+import {HOUSING_SYSTEMS,HOUSING_FACILITY_RESEARCH,THEMED_HOMES} from './tower-operations.ts';
 export const DISTRICTS=[{name:'Arunika',color:'#c79c56',emblem:'☀'},{name:'Embun',color:'#6fa6bd',emblem:'❋'},{name:'Nirmala',color:'#849b75',emblem:'◆'},{name:'Savana',color:'#b28d68',emblem:'✦'},{name:'Cakrawala',color:'#a291bf',emblem:'✧'}];
 export const COLORS=['#b57c78','#c79c56','#849b75','#6fa6bd','#a291bf','#89766b','#568f88','#536b8b'];
 export const EMBLEMS=['☀','◆','✦','✧','❋','▲','●','♜'];
 const DORMANT=7*INSOLVENCY,EXPIRE=10*INSOLVENCY,SEASON=7*INSOLVENCY;
 // Provisional research and project parameters.
-export const RESEARCH=[{id:'technology',name:'Teknologi',max:5},{id:'economy',name:'Ekonomi',max:5}];
+export const RESEARCH=[
+ {id:'technology',name:'Teknologi',max:5,description:'Mempercepat konstruksi.'},
+ {id:'economy',name:'Ekonomi',max:5,description:'Mengurangi biaya operasional langsung.'},
+ ...HOUSING_SYSTEMS,
+];
 export type Identity={name:string;emblem:string;color:string};
 export type Member={buildingPermit?:BuildingPermit;permitAssignedAt?:number;permitNoticeReadAt?:number;permitArchive?:PermitArchive;brandOutcomes?:Partial<Record<string,PartnershipOutcome>>;packMarket?:PackMarket;packUnlocks?:string[];blueprints?:BlueprintInventory;joinedAt?:number;achievements?:AchievementState;id:string;district:number;slot:number;identity:Identity;game:Game;management:Management;economy:Economy;lastSeen:number;status:'active'|'dormant'|'bankrupt';frozenAt:number|null;transferSeason:number;sent:number;seasonIncome:number;priorIncome:number;research:Record<string,number>;researchJob:{id:string;ends:number;cost:number}|null;contribution:number;international:Record<string,number>;lastAction:number;receipts:string[]};
 export type District={liveDayAt?:number;dayLengthMs?:number;lastSettledAt?:number;mobility?:MobilityDay[];economicPolicy?:EconomicPolicy;nextAt:number;rate:number;market:Record<string,MarketLine>;projects:Project[]};
@@ -61,9 +66,14 @@ function regulationPermit(p:Member|undefined,permitsAt:number|undefined){
 export function initializeBuildingPermits(w:World){
  if(w.permitRulesAt===undefined)return;
  for(const p of w.members){
-  if(p.buildingPermit)continue;
-  const classification=classifyBuilding(p.game);
-  if(isBuildingPermit(classification))assignRegulationPermit(p,classification,w.permitRulesAt);
+  if(!p.buildingPermit){
+   const classification=classifyBuilding(p.game);
+   if(isBuildingPermit(classification))assignRegulationPermit(p,classification,w.permitRulesAt);
+  }
+  if(p.buildingPermit==='housing'){
+   const owned=[...p.game.building.rooms.map(r=>r.type),...p.game.jobs.flatMap(j=>j.target.kind==='room'?[j.target.type]:[])];
+   for(const id of owned)if(HOUSING_FACILITY_RESEARCH[id])p.research['room:'+id]??=1;
+  }
  }
 }
 
@@ -175,7 +185,11 @@ function settleBrandPartnerships(w:World,p:Member,at:number){
   pushNotice(w,p.id,`Kontrak ${brand} selesai · ${result}. Kembali G ${outcome.refund}.${bonus}`,outcome.endedAt);
  }
 }
-function finalize(w:World,p:Member,at:number){initializePeople(p);const oldStatus=p.status;if(p.researchJob&&p.researchJob.ends<=at){const id=p.researchJob.id;p.research[id]=(p.research[id]??0)+1;p.researchJob=null;pushNotice(w,p.id,'Penelitian selesai: '+(id.startsWith('room:')?(roomType(id.slice(5))?.name??id):id),at);}const openingJobs=p.game.jobs.filter(job=>job.ends<=at&&job.target.kind==='room'&&p.management.brandLicenses?.[job.target.type]?.partnership);
+function finalize(w:World,p:Member,at:number){initializePeople(p);const oldStatus=p.status;if(p.researchJob&&p.researchJob.ends<=at){const id=p.researchJob.id;p.research[id]=(p.research[id]??0)+1;
+ if(THEMED_HOMES.some(home=>id==='room:'+home)){
+  for(const home of THEMED_HOMES)p.research['room:'+home]??=1;
+ }
+ p.researchJob=null;pushNotice(w,p.id,'Penelitian selesai: '+(id.startsWith('room:')?(roomType(id.slice(5))?.name??id):id),at);}const openingJobs=p.game.jobs.filter(job=>job.ends<=at&&job.target.kind==='room'&&p.management.brandLicenses?.[job.target.type]?.partnership);
  const completed=settle(p.game,at);
  for(const job of openingJobs)if(job.target.kind==='room'){
   const room=exactRoom(p.game.building,job.target.x,job.target.f,job.target.type);
@@ -290,20 +304,23 @@ function advanceWorldSlice(w:World,now:number,limit:number,clockNow:number,setti
 const validText=(v:unknown,min:number,max:number)=>typeof v==='string'&&v.trim().length>=min&&v.trim().length<=max&&!/[\p{Cc}\p{Cf}]/u.test(v);
 const norm=(s:string)=>s.normalize('NFKC').trim().replace(/\s+/g,' ').toLocaleLowerCase('id-ID');
 const integer=(v:unknown)=>typeof v==='number'&&Number.isSafeInteger(v);
-export const starter=(id:string)=>{
+export const starter=(id:string,permit?:BuildingPermit)=>{
  const t=roomType(id);
+ if(permit==='housing'&&HOUSING_FACILITY_RESEARCH[id])return false;
  return !!t&&id!==EXCLUSIVE_UNIT_ID&&!licensedStore(id)&&!nationalRestaurant(id)&&(t.kind!=='business'||['food','daily','health'].includes(profile(t).group));
 };
 export const isUnitResearch=(id:string,permit?:BuildingPermit)=>
- !!roomType(id)&&id!==EXCLUSIVE_UNIT_ID&&!licensedStore(id)&&!starter(id)&&permitAllows(permit,id);
+ !!roomType(id)&&id!==EXCLUSIVE_UNIT_ID&&!licensedStore(id)&&!starter(id,permit)&&permitAllows(permit,id);
 export const researchFitsPermit=(permit:BuildingPermit|undefined,id:string)=>
- !id.startsWith('room:')||permitAllows(permit,id.slice(5));
+ id.startsWith('room:')?permitAllows(permit,id.slice(5)):!HOUSING_SYSTEMS.some(branch=>branch.id===id)||permit==='housing';
 export const unlocked=(p:Pick<Member,'research'>&Partial<Pick<Member,'management'|'packUnlocks'|'buildingPermit'>>,id:string,now=Date.now())=>
  permitAllows(p.buildingPermit,id)&&(id===EXCLUSIVE_UNIT_ID?!!p.packUnlocks?.includes(id):
- licensedStore(id)?hasBrandLicense(p.management?.brandLicenses,id,now):starter(id)||!!p.research['room:'+id]);
+ licensedStore(id)?hasBrandLicense(p.management?.brandLicenses,id,now):starter(id,p.buildingPermit)||!!p.research['room:'+id]);
 
 // A smaller room in the same operational family can be a prerequisite if the permit allows it.
 export function researchRequirement(t:NonNullable<ReturnType<typeof roomType>>,permit?:BuildingPermit){
+ const housing=permit==='housing'&&HOUSING_FACILITY_RESEARCH[t.id];
+ if(housing)return {technology:housing.blueprints?1:0,economy:0,room:housing.previous??null};
  const national=nationalRestaurant(t.id);
  if(national)return {technology:t.width===4?2:0,economy:0,room:national.prerequisite};
  const pr=profile(t);
@@ -316,6 +333,14 @@ export function researchRequirement(t:NonNullable<ReturnType<typeof roomType>>,p
 export function unitResearchOffer(type:NonNullable<ReturnType<typeof roomType>>,pricing?:MarketPricing,permit?:BuildingPermit){
  const requirement=researchRequirement(type,permit);
  const complexity=1+requirement.technology*.15+requirement.economy*.12+(requirement.room?.length ? .1 : 0);
+ const housing=permit==='housing'&&HOUSING_FACILITY_RESEARCH[type.id];
+ if(housing){
+  const seconds=120*type.width;
+  if(housing.blueprints)return {tier:'intermediate' as const,cost:0,
+   blueprint:{field:'housing',ordinary:housing.blueprints,legendary:0} satisfies BlueprintRecipe,requirement,seconds};
+  const base=pricing?.research?.basic??DEFAULT_RESEARCH_PRICES.basic;
+  return {tier:'basic' as const,cost:Math.round(base.upgrade_local_per_level*type.width/5),blueprint:undefined,requirement,seconds};
+ }
  return {...unitResearchPayment(type,complexity,pricing),requirement,seconds:120*type.width*complexity};
 }
 
@@ -323,6 +348,7 @@ export function researchQuote(p:Pick<Member,'research'|'buildingPermit'>,id:stri
  const factor=district?projectEffects(district).researchFactor:1;
  const branch=RESEARCH.find(r=>r.id===id);
  if(branch){
+  if(!researchFitsPermit(p.buildingPermit,id))return null;
   const level=(p.research[id]??0)+1;
   const price=pricing?.research?.basic??DEFAULT_RESEARCH_PRICES.basic;
   return level>branch.max?null:{cost:price.upgrade_local_per_level*level,seconds:Math.ceil(180*level*factor),blueprint:undefined};
@@ -456,7 +482,13 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number,p
   return advanceTutorial(m,op.stage,op.stage==='utilities'&&op.skip===true);
  }
  if(PEOPLE_ACTIONS.includes(String(a)))result=peopleCommand(active(w,p.district),p,r,op,building=>!blockedPair(w,id,building));
- else if(BUILDING_EFFECT_ACTIONS.includes(String(a)))result=buildingEffectCommand(g,m,e,simulate(g.building,m,e.activity,now),op,now,pricing?.effects);
+ else if(a==='mallStaffAgency'){
+  if(p.buildingPermit!=='mall'||e.bankrupt||typeof op.enabled!=='boolean')return no('Atur pegawai agensi melalui Menara Mall aktif.');
+  if(op.enabled)delete m.agencyOptOut;
+  else m.agencyOptOut=true;
+  result=yes;
+ }
+ else if(BUILDING_EFFECT_ACTIONS.includes(String(a)))result=buildingEffectCommand(g,m,e,simulate(g.building,m,e.activity,now),op,now,pricing?.effects,p.buildingPermit);
  else if(FACADE_ACTIONS.includes(String(a)))result=e.bankrupt?no('Gedung tidak aktif.'):facadeCommand(g,m,op);
  else if(RESOURCE_ACTIONS.includes(String(a)))result=resourceCommand(g,m,simulate(g.building,m,e.activity,now),op,now);
  else if(a==='unlockTransit'&&!e.bankrupt)result=unlockTransit(g,op.type,op.expectedCost);

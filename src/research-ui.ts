@@ -8,6 +8,7 @@ import {BLUEPRINT_FIELDS,BLUEPRINT_DAYS,LEGENDARY_BLUEPRINT,LEGENDARY_BLUEPRINT_
 import {RESEARCH,isUnitResearch,researchFitsPermit,researchQuote,unitResearchOffer,type Member,type District,projectEffects} from './world';
 import {openStoreDetail,shopButton,shopTile} from './storefront-ui';
 import {confirmMoneyAction} from './money-confirm-ui';
+import {THEMED_HOMES} from './tower-operations';
 import './blueprint-research.css';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string,cls?:string){
@@ -81,6 +82,7 @@ export function renderResearch(root:HTMLElement,p:ResearchMember,now:number,remo
  };
  const branches=el('div',undefined,'research-branches');
  for(const branch of RESEARCH){
+  if(!researchFitsPermit(p.buildingPermit,branch.id))continue;
   const card=el('article',undefined,'research-branch');
   const steps=el('div',undefined,'research-steps');
   for(let i=1;i<=branch.max;i++)steps.append(el('span',String(i),i<=(p.research[branch.id]??0)?'done':''));
@@ -88,12 +90,12 @@ export function renderResearch(root:HTMLElement,p:ResearchMember,now:number,remo
   const control=el('button',quote?`${formatCurrency(quote.cost,currency)} · ${quote.seconds} dtk`:'Level maksimum');
   control.type='button';control.disabled=!quote||!!p.researchJob||p.game.local<quote.cost;
   control.onclick=()=>start(branch.id,control);
-  card.append(el('strong',branch.name),steps,control);
+  card.append(el('strong',branch.name),el('p',branch.description,'manage-note'),steps,control);
   branches.append(card);
  }
  const upgrades=el('div');
  upgrades.append(el('p','Teknologi mempercepat konstruksi dan Ekonomi mengurangi biaya langsung. Satu riset dapat berjalan dalam satu waktu.','manage-note'),branches);
- root.append(researchTools('Koleksi cetak biru',blueprintInventory(p.blueprints)),researchTools('Peningkatan Teknologi dan Ekonomi',upgrades));
+ root.append(researchTools('Koleksi cetak biru',blueprintInventory(p.blueprints)),researchTools('Peningkatan Gedung',upgrades));
 
  const available=CATALOG.filter(t=>isUnitResearch(t.id,p.buildingPermit)).map(t=>{
   const path=facilityCatalogPath(facilityCatalogPlacement(t));
@@ -154,6 +156,8 @@ export function renderResearch(root:HTMLElement,p:ResearchMember,now:number,remo
     if(complete)facts.append(el('dt','Status'),el('dd','Sudah dibuka'));
     else{
      facts.append(el('dt','Tingkatan'),rank,el('dt','Biaya riset'),payment,el('dt','Teknologi'),el('dd',String(req.technology)),el('dt','Ekonomi'),el('dd',String(req.economy)));
+     if(p.buildingPermit==='housing'&&THEMED_HOMES.some(home=>home===t.id))
+      facts.append(el('dt','Hasil'),el('dd','Kelima hunian tema Jepang, Tiongkok, Indonesia, Thailand, dan Arab terbuka bersama.'));
      if(req.room)facts.append(el('dt','Riset sebelumnya'),el('dd',roomType(req.room)?.name??req.room));
      if(quote)facts.append(el('dt','Durasi'),el('dd',`${quote.seconds} dtk`));
     }

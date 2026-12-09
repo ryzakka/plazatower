@@ -2,6 +2,7 @@ import {GROUPS,LABELS,profile,type Group} from './economy';
 import {marketOpportunity,marketShare,type DistrictMarket} from './district-market';
 import {avatar,showPublicProfile} from './player-identity-ui';
 import {CATALOG} from './catalog';
+import {RESIDENT_PROFILES,type ResidentProfile} from './tower-operations';
 import './district-market.css';
 const el=(tag:string,text?:string,cls?:string)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const fmt=(n:number)=>n.toLocaleString('id-ID',{maximumFractionDigits:1});
@@ -15,6 +16,17 @@ export function renderDistrictMarket(root:HTMLElement,market:DistrictMarket|null
  page.append(el('small',`Laporan terakhir: ${new Date(market.at).toLocaleString('id-ID')} · bukan transaksi waktu nyata`,'market-muted'));
  const data=market.market;const summary=el('div',undefined,'market-summary');const totals=GROUPS.reduce((a,k)=>({demand:a.demand+(data[k]?.demand??0),sold:a.sold+(data[k]?.sold??0)}),{demand:0,sold:0});const own=market.sellers.find(s=>s.id===ownId);const ownSold=own?GROUPS.reduce((a,k)=>a+own.groups[k].sold,0):null;
  for(const [label,value] of [['Permintaan distrik',fmt(totals.demand)],['Terpenuhi',percent(marketShare(totals.sold,totals.demand))],['Pangsa Anda',ownSold===null?'—':percent(marketShare(ownSold,totals.sold))]]){const item=el('div');item.append(el('small',label),el('strong',value));summary.append(item);}page.append(summary);
+ if(market.life){
+  const life=market.life,stats=el('div',undefined,'market-summary');
+  page.append(el('h3','Hunian dan pekerjaan distrik'),stats);
+  for(const [profile,definition] of Object.entries(RESIDENT_PROFILES)){
+   const item=el('div');
+   item.append(el('small',definition.label),el('strong',fmt(life.profiles[profile as ResidentProfile]??0)));
+   stats.append(item);
+  }
+  page.append(el('p',`Layanan mal memberi hingga +${life.interest}% minat sewa. ${fmt(life.complaints)} penghuni mengeluh dan ${fmt(life.departures)} pindah saat perpanjangan.`,'market-muted'),
+   el('p',`${fmt(life.jobs)} posisi kosong · ${fmt(life.agency)} posisi diisi pegawai agensi.`,'market-muted'));
+ }
  const heading=el('h3','Peluang & kejenuhan pasar');page.append(heading);const selector=el('div',undefined,'market-category-list');page.append(selector);const detail=el('section',undefined,'market-category-detail');page.append(detail);
  const renderDetail=()=>{detail.replaceChildren();const m=data[group];if(!m){detail.append(el('p','Belum ada data kategori ini.'));return;}const o=marketOpportunity(m);detail.append(el('h3',LABELS[group]));const s=el('div',undefined,'market-summary');for(const [label,value] of ([['Permintaan',m.demand],['Kapasitas',m.capacity],['Terjual',m.sold]] as const)){const n=el('div');n.append(el('small',label),el('strong',fmt(value)));s.append(n);}detail.append(s);
  const note=o.kind==='no-demand'?'Belum ada permintaan. Menambah usaha tidak menjamin pelanggan.':o.shortage>0?`Kapasitas kurang ${fmt(o.shortage)} transaksi. Peluang ekspansi jika warga mampu membeli.`:o.unmet>0?`Masih ada ${fmt(o.unmet)} kebutuhan tidak terpenuhi meski kapasitas cukup. Periksa harga dan daya beli; menambah toko belum tentu membantu.`:'Permintaan saat ini terpenuhi. Usaha baru akan berbagi pelanggan dengan usaha yang sudah ada.';

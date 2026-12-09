@@ -3,13 +3,14 @@ import {roomType} from './catalog.ts';
 import {roomKey,simulate,type Management} from './management.ts';
 import {roomProfile} from './room-profile.ts';
 import {readResidentFinance,type ResidentFinance} from './resident-finances.ts';
+import {LEASE_DAYS,RESIDENT_PROFILES,residentProfile,type ResidentLife} from './tower-operations.ts';
 
-export type Resident={id:string;home:string;finance?:ResidentFinance};
+export type Resident={id:string;home:string;finance?:ResidentFinance;life?:ResidentLife};
 export type People={next:number;residents:Resident[];staff:Record<string,string[]>;manual:Record<string,string[]>};
 type RoomTotals={staff:number;jobs:number};
 export type PeopleMember={
  id?:string;joinedAt?:number;identity?:{name:string};game:{building:Building};management:Management;
- economy:{residents:Record<string,number[]>;activity:Record<string,number>;people?:People;bankrupt:boolean;
+ economy:{day?:number;residents:Record<string,number[]>;activity:Record<string,number>;people?:People;bankrupt:boolean;
   report?:{rooms:Record<string,RoomTotals>}|null;liveDay?:{report:{rooms:Record<string,RoomTotals>}}};
 };
 type Source={building:string;name:string;people:People};
@@ -43,7 +44,7 @@ function residentState(member:PeopleMember,index=0):People{
  for(const room of homes){
   const home=roomKey(room),count=(e.residents[home]??[]).reduce((a,b)=>a+b,0);
   const old=residentsByHome.get(home)??[];
-  const staying=old.splice(0,count);residents.push(...staying);
+  const staying=old.splice(0,count);residents.push(...staying.map(person=>({...person})));
   if(count>staying.length)vacancies.push({home,count:count-staying.length});
  }
  const relocating=[...residentsByHome.values()].flat();
@@ -53,6 +54,28 @@ function residentState(member:PeopleMember,index=0):People{
   const id=previous?.id??`${buildingId(member,index)}/${member.joinedAt??0}/${next++}`;
   residents.push({...previous,id,home});
  }
+ const current=new Map<string,Resident[]>();
+ for(const person of residents){
+  const group=current.get(person.home)??[];
+  group.push(person);current.set(person.home,group);
+ }
+ for(const room of homes){
+  const home=roomKey(room);
+  const remaining=[...(e.residents[home]??[0,0,0])];
+  const group=(current.get(home)??[]).sort((a,b)=>personSeed(a.id)-personSeed(b.id)||a.id.localeCompare(b.id));
+  const unassigned:Resident[]=[];
+  for(const person of group){
+   const cls=person.life?.class;
+   if(cls!==undefined&&remaining[cls]>0)remaining[cls]--;
+   else unassigned.push(person);
+  }
+  for(const person of unassigned){
+   const cls=remaining.findIndex(count=>count>0) as 0|1|2;
+   remaining[cls]--;
+   const seed=personSeed(person.id);
+   person.life={...(person.life??{profile:residentProfile(room.type,seed),renewal:(e.day??0)+1+seed%LEASE_DAYS,satisfaction:75,complaints:0}),class:cls};
+  }
+ }
  const shops=new Set(member.game.building.rooms.filter(r=>roomType(r.type)?.kind==='business').map(roomKey));
  const livePosts=(posts:People['staff']|undefined)=>Object.fromEntries(Object.entries(posts??{}).filter(([key])=>shops.has(key)));
  return {next,residents,staff:livePosts(previous?.staff),manual:livePosts(previous?.manual)};
@@ -60,7 +83,7 @@ function residentState(member:PeopleMember,index=0):People{
 
 export function initializePeople(member:PeopleMember,index=0){
  const economy=member.economy;
- if(economy.people||economy.bankrupt||!Object.values(economy.residents).some(counts=>counts.some(n=>n>0)))return;
+ if(economy.people?.residents.every(person=>person.life)||economy.bankrupt||!Object.values(economy.residents).some(counts=>counts.some(n=>n>0)))return;
  economy.people=residentState(member,index);
 }
 
@@ -77,7 +100,8 @@ function roster(sources:Source[]){
  const eligible=new Map<string,Candidate>();
  const preferred=new Set(sources.flatMap(s=>Object.values(s.people.manual).flat()));
  const employed=new Set(sources.flatMap(s=>Object.values(s.people.staff).flat()));
- const priority=(person:Resident)=>preferred.has(person.id)?2:employed.has(person.id)?1:0;
+ const priority=(person:Resident)=>(preferred.has(person.id)?8:employed.has(person.id)?4:0)+
+  (person.life?RESIDENT_PROFILES[person.life.profile].work:0);
  const serial=(person:Resident)=>Number(person.id.split('/').at(-1));
  for(const {source,eligible:limit} of ranked){
   const people=source.people.residents.slice().sort((a,b)=>priority(b)-priority(a)||serial(a)-serial(b));
@@ -234,8 +258,11 @@ export function readPeople(value:unknown):People{
  const validId=(id:unknown)=>typeof id==='string'&&id.length>0&&id.length<=128;
  const validPosts=(posts:unknown)=>object(posts)&&Object.values(posts as Record<string,unknown>)
   .every(ids=>Array.isArray(ids)&&ids.every(validId)&&new Set(ids).size===ids.length);
+ const validLife=(life:ResidentLife)=>!!life&&Object.hasOwn(RESIDENT_PROFILES,life.profile)&&[0,1,2].includes(life.class)&&
+  [life.renewal,life.satisfaction,life.complaints].every(n=>Number.isSafeInteger(n)&&n>=0)&&life.satisfaction<=100;
  if(!data||!Number.isSafeInteger(data.next)||typeof data.next!=='number'||data.next<1||!Array.isArray(data.residents)||
-  data.residents.some(person=>!person||!validId(person.id)||typeof person.home!=='string'||person.finance!==undefined&&!readResidentFinance(person.finance))||
+  data.residents.some(person=>!person||!validId(person.id)||typeof person.home!=='string'||person.finance!==undefined&&!readResidentFinance(person.finance)||
+   person.life!==undefined&&!validLife(person.life))||
   new Set(data.residents.map(p=>p.id)).size!==data.residents.length||!validPosts(data.staff)||!validPosts(data.manual))
   throw Error('Data identitas penduduk tidak valid.');
  return data as People;

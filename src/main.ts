@@ -69,6 +69,7 @@ import {publicTransport,roleLabel,transportRole,transportRoles,type TransportRol
 import {BUS_TERMINAL,LARGE_TERMINAL,TICKET_OFFICE,LEFT_TRANSIT_EDGE,TRANSIT_PLOTS,externalCapacity,externalRate,facility,facilityUnits,goodsFamily,transitWingRoom,transitPlot,transitWingSlot,transitWingSlotAt} from './facilities';
 import {GOODS,GOODS_LABEL,stockCommodity,stockTotal,warehouseCapacity,loadingBonus} from './supply-chain';
 import {housingCapacity,housingComfortBonus,housingMix,housingPowerFactor} from './room-profile';
+import {HOUSING_ISSUES} from './tower-operations';
 import {roomAdvice} from './akbar-ui';
 import {ACHIEVEMENTS,observeAchievements,claimAchievement,decodeAchievements,type AchievementState} from './achievements';
 import {initPolish,renderAchievements} from './polish';
@@ -1746,6 +1747,8 @@ function drawPeople(root:HTMLElement){
  }):[];
  renderPeople(root,{view,viewer,online:onlineMode(),editable:!blocked&&!economy.bankrupt,
   locate:locatePeopleRoom,operations,
+  agency:onlineView()?.me?.buildingPermit==='mall'?{enabled:!management.agencyOptOut,
+   change:()=>remote({action:'mallStaffAgency',enabled:!!management.agencyOptOut})}:undefined,
   openFlows:onlineMode()&&onlineView()?.mobilityPolicy?.enabled?()=>{
    $<HTMLDialogElement>('manage').close();openDistrictFlows();
   }:undefined,
@@ -1980,7 +1983,28 @@ function updateEconomyHud(){
  $('debtStat').hidden=!(economy.bankrupt||economy.negativeSince!==null);
  $('debtStat').textContent=economy.bankrupt?'Bangkrut':`Defisit · ${Math.max(0,Math.ceil((INSOLVENCY-(now-(economy.negativeSince??now)))/3600000))} jam tersisa`;
 }
-function appendRoomEconomy(root:HTMLElement,r:Room){const t=roomType(r.type)!;const q=priceBounds(t,setting(management,r).level);const d=economy.report?.rooms[roomKey(r)];roomAdvice(root,t,snapshot.rooms.get(roomKey(r)),d,economy);if(t.kind==='business'&&!profile(t).office){root.append(action('Lihat persaingan kategori ini',()=>{selectMarketGroup(profile(t).group);$<HTMLDialogElement>('roomInfo').close();openEconomy('competition');}));}root.append(el('h3','Ekonomi ruangan'),row('Jam operasional',`${String(profile(t).start).padStart(2,'0')}.00 – ${String((profile(t).start+profile(t).hours)%24).padStart(2,'0')}.00 (${profile(t).hours} jam)`),row('Profil operasional',t.kind==='housing'?'Sewa hunian':profile(t).label),row('Pekerja dasar',String(t.kind==='housing'?0:profile(t).staff*t.width)));const pr=profile(t);if(t.kind==='housing'){root.append(row('Kapasitas saat ini',`${housingCapacity(t,setting(management,r).level)} orang`),row('Kapasitas dasar',`${housingCapacity(t,1)} orang`),row('Peluang penghuni baru (dasar/menengah/premium)',housingMix(t).map(chance=>chance+'%').join(' / ')));}else{root.append(row('Kapasitas nominal sebelum penyesuaian',String(pr.capacity*t.width)),row('Harga dasar layanan',`${ownCurrency().code} ${fmt(pr.price)}`),row('Biaya tetap dasar/hari',`${ownCurrency().code} ${fmt(pr.fixed*t.width)}`),row('Biaya variabel',`${Math.round(pr.variable*100)}% pendapatan`),row('Listrik / air dasar',`${pr.power*t.width} / ${pr.water*t.width}`));}if(d){root.append(row(t.kind==='housing'?'Penghuni / kapasitas hari terakhir':'Transaksi / kapasitas efektif',t.kind==='housing'?`${d.occupants} / ${d.capacity}`:`${d.sold} / ${d.capacity}`),row('Pekerja / lowongan',`${d.staff} / ${d.jobs}`),row('Produktivitas',`${d.productivity}%`),row('Pendapatan hari terakhir',`${ownCurrency().code} ${fmt(d.revenue)}`),row('Biaya langsung hari terakhir',`${ownCurrency().code} ${fmt(d.expense)}`));}else root.append(el('p','Belum ada laporan hari virtual untuk ruangan ini.','manage-note'));const wrap=el('div',undefined,'price-form');const input=document.createElement('input');input.type='number';input.min=String(q.min);input.max=String(q.max);input.step='1';input.value=String(price(economy,management,r));input.setAttribute('aria-label','Harga dalam '+ownCurrency().code);input.disabled=blocked||economy.bankrupt;wrap.append(el('label',`${t.kind==='housing'?'Sewa per penghuni / hari':'Harga per transaksi'} · ${q.min}–${q.max} ${ownCurrency().code}`),input,action('Simpan harga',()=>{const val=Number(input.value);tick();if(!b.rooms.includes(r))return;if(onlineMode()){void remote({action:'price',x:r.x,f:r.f,type:r.type,value:val});return;}const result=setPrice(economy,management,r,val,ownCurrency());if(result.ok)changed('Harga diperbarui untuk periode selanjutnya.');else message(result.reason,true);}));root.append(wrap);const history=economy.roomHistory?.[roomKey(r)]??[];if(history.length){root.append(el('h3','Riwayat 7 hari virtual'),el('p','Margin langsung; belum termasuk utilitas bersama dan pajak.','manage-note'));for(const h of [...history].reverse())root.append(row(`Hari ${h.day} · ${h.sold} transaksi`,`${h.revenue-h.expense>=0?'+':''}${fmt(h.revenue-h.expense)} ${ownCurrency().code}`));}}
+function appendRoomOperations(root:HTMLElement,r:Room){
+ const d=(economy.liveDay?.report??economy.report)?.rooms[roomKey(r)];
+ if(d?.housing){
+  const home=d.housing;
+  root.append(el('h3','Pengalaman penyewa'),
+   row('Minat sewa dari layanan distrik',`+${home.interest}%`),
+   row('Kepuasan penghuni',home.satisfaction?`♥ ${home.satisfaction}/100`:'—'),
+   row('Penghuni dengan keluhan',fmt(home.complaints)),
+   row('Pindah saat perpanjangan',fmt(home.departures)));
+  if(home.issues.length)root.append(el('p',home.issues.map(issue=>HOUSING_ISSUES[issue]).join(' · '),'manage-note'));
+ }
+ if(d?.mall){
+  const mall=d.mall;
+  root.append(el('h3','Operasional mal'),row('Sinergi food court',`+${mall.zoning}%`),
+   row('Peluang dari rute bioskop atau arkade',`+${mall.passing}%`),
+   row('Dampak kepadatan pada kapasitas',`−${Math.min(18,mall.crowd)}%`),
+   row('Pegawai agensi / biaya dasar',`${mall.staffAgency} · ${ownCurrency().code} ${fmt(mall.agencyCost)}`),
+   row('Kunjungan acara teralokasi',fmt(mall.eventVisits)),
+   row('Kiriman menunggu bongkar',fmt(mall.deliveryQueue)));
+ }
+}
+function appendRoomEconomy(root:HTMLElement,r:Room){appendRoomOperations(root,r);const t=roomType(r.type)!;const q=priceBounds(t,setting(management,r).level);const d=economy.report?.rooms[roomKey(r)];roomAdvice(root,t,snapshot.rooms.get(roomKey(r)),d,economy);if(t.kind==='business'&&!profile(t).office){root.append(action('Lihat persaingan kategori ini',()=>{selectMarketGroup(profile(t).group);$<HTMLDialogElement>('roomInfo').close();openEconomy('competition');}));}root.append(el('h3','Ekonomi ruangan'),row('Jam operasional',`${String(profile(t).start).padStart(2,'0')}.00 – ${String((profile(t).start+profile(t).hours)%24).padStart(2,'0')}.00 (${profile(t).hours} jam)`),row('Profil operasional',t.kind==='housing'?'Sewa hunian':profile(t).label),row('Pekerja dasar',String(t.kind==='housing'?0:profile(t).staff*t.width)));const pr=profile(t);if(t.kind==='housing'){root.append(row('Kapasitas saat ini',`${housingCapacity(t,setting(management,r).level)} orang`),row('Kapasitas dasar',`${housingCapacity(t,1)} orang`),row('Peluang penghuni baru (dasar/menengah/premium)',housingMix(t).map(chance=>chance+'%').join(' / ')));}else{root.append(row('Kapasitas nominal sebelum penyesuaian',String(pr.capacity*t.width)),row('Harga dasar layanan',`${ownCurrency().code} ${fmt(pr.price)}`),row('Biaya tetap dasar/hari',`${ownCurrency().code} ${fmt(pr.fixed*t.width)}`),row('Biaya variabel',`${Math.round(pr.variable*100)}% pendapatan`),row('Listrik / air dasar',`${pr.power*t.width} / ${pr.water*t.width}`));}if(d){root.append(row(t.kind==='housing'?'Penghuni / kapasitas hari terakhir':'Transaksi / kapasitas efektif',t.kind==='housing'?`${d.occupants} / ${d.capacity}`:`${d.sold} / ${d.capacity}`),row('Pekerja / lowongan',`${d.staff} / ${d.jobs}`),row('Produktivitas',`${d.productivity}%`),row('Pendapatan hari terakhir',`${ownCurrency().code} ${fmt(d.revenue)}`),row('Biaya langsung hari terakhir',`${ownCurrency().code} ${fmt(d.expense)}`));}else root.append(el('p','Belum ada laporan hari virtual untuk ruangan ini.','manage-note'));const wrap=el('div',undefined,'price-form');const input=document.createElement('input');input.type='number';input.min=String(q.min);input.max=String(q.max);input.step='1';input.value=String(price(economy,management,r));input.setAttribute('aria-label','Harga dalam '+ownCurrency().code);input.disabled=blocked||economy.bankrupt;wrap.append(el('label',`${t.kind==='housing'?'Sewa per penghuni / hari':'Harga per transaksi'} · ${q.min}–${q.max} ${ownCurrency().code}`),input,action('Simpan harga',()=>{const val=Number(input.value);tick();if(!b.rooms.includes(r))return;if(onlineMode()){void remote({action:'price',x:r.x,f:r.f,type:r.type,value:val});return;}const result=setPrice(economy,management,r,val,ownCurrency());if(result.ok)changed('Harga diperbarui untuk periode selanjutnya.');else message(result.reason,true);}));root.append(wrap);const history=economy.roomHistory?.[roomKey(r)]??[];if(history.length){root.append(el('h3','Riwayat 7 hari virtual'),el('p','Margin langsung; belum termasuk utilitas bersama dan pajak.','manage-note'));for(const h of [...history].reverse())root.append(row(`Hari ${h.day} · ${h.sold} transaksi`,`${h.revenue-h.expense>=0?'+':''}${fmt(h.revenue-h.expense)} ${ownCurrency().code}`));}}
 let selectedLicenseLine:BrandLine='computers';
 const researchFilters:ResearchFilters={search:'',group:'all',method:'all',done:false};
 function effectShopState(){
@@ -1988,6 +2012,7 @@ function effectShopState(){
  return {
   prices:onlineMode()?onlineView()?.marketPricing?.effects:undefined,balance:game.local,day:economy.day,effects:management.effects,
   enabled:!blocked&&!economy.bankrupt&&(!onlineMode()||onlineView()?.me?.status==='active'),
+  housing:onlineView()?.me?.buildingPermit==='housing',
   transit:b.rooms.some(room=>transitWingRoom(room)&&snapshot.rooms.get(roomKey(room))?.active),
   estimate:effectVisitEstimate(game,snapshot,economy),
   targets:{
@@ -1995,6 +2020,8 @@ function effectShopState(){
    floor:effectTargets(game,management,snapshot,'floor',now),
    service:effectTargets(game,management,snapshot,'service',now),
    repair:effectTargets(game,management,snapshot,'repair',now),
+   expo:effectTargets(game,management,snapshot,'expo',now),
+   concert:effectTargets(game,management,snapshot,'concert',now),
   },
  };
 }
