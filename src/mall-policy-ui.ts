@@ -89,7 +89,7 @@ export function renderMallPolicies(root:HTMLElement,c:Controls){
   save('Simpan aturan agensi',()=>submit('agency',category.control.value),disabled));
  mark(agency.card,'agency');grid.append(agency.card);
 
- const hours=disclosure('mall:shift','settings','Jam buka toko',Object.keys(active.shifts).length?
+ const hours=disclosure('mall:shift','settings','Jadwal toko per kategori',Object.keys(active.shifts).length?
   `${Object.keys(active.shifts).length} kategori punya jadwal khusus`:'Jam bawaan tiap toko');
  const group=select('Kategori toko',groups,selectedGroup,disabled);
  const shift=select('Jadwal kategori',shifts,next.shifts[selectedGroup]??'standard',disabled);

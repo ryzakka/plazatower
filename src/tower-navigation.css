@@ -1,0 +1,106 @@
+#app [data-game-icon] > .game-icon,
+#app #dayStat > .game-icon {
+ width:20px;
+ height:20px;
+ flex:none;
+ object-fit:contain;
+ image-rendering:pixelated;
+}
+#app :is(#manageTabs,#economyTabs,#inventoryTabs,#serviceTabs,.build-pages,#exteriorTabs) button[data-game-icon]:not([hidden]) {
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ gap:.32rem;
+}
+#app #manageTabs:has(#managePolicies:not([hidden])) {
+ grid-template-columns:repeat(4,minmax(0,1fr));
+}
+#app :is(#manageTabs,#economyTabs,#inventoryTabs,#serviceTabs) button[data-game-icon] { min-height:46px; }
+#app .manage-overview-hero {
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ flex-wrap:wrap;
+ gap:.5rem;
+ padding:.75rem;
+ border:1px solid #9c7850;
+ border-radius:.55rem;
+ background:linear-gradient(95deg,#4b3544 16%,#553e4bf2 55%,#513644b0),url('/assets/paket_aset_toko_2_blok_78/256x128/lobi_mini.png') right center/auto 100%,#60404a;
+ color:#fff1d2;
+}
+#app .manage-overview-hero h3 { color:inherit;margin:0;font-size:1.13rem;overflow-wrap:anywhere; }
+#app .manage-overview-hero p:not(.building-hours-badge) { color:#efce9d;font-size:.8rem;margin:.22rem 0 0; }
+#app #manageOverview .summary-stats { grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr)); }
+#app .summary-stats div[data-game-icon] {
+ display:flex;
+ align-items:center;
+ gap:.45rem;
+ padding:.5rem .58rem;
+ border:1px solid #d3b68d;
+ border-radius:.45rem;
+ background:#fff3dc;
+}
+#app .summary-stats div[data-game-icon] > span { padding:0;background:none;font-size:.76rem; }
+#app .summary-stats strong { display:block;color:#493443;font-size:.92rem; }
+#app .manage-detail-link:not([hidden]),#app #timePolicyOpen:not([hidden]) {
+ display:inline-flex;
+ align-items:center;
+ gap:.45rem;
+ padding:.4rem .62rem;
+ min-height:44px;
+}
+#app .resource-subpage {
+ display:flex;
+ align-items:center;
+ gap:.6rem;
+ margin:0 .4rem .23rem;
+}
+#app .resource-subpage h3 { margin:0;min-width:0;font-size:1rem; }
+#app .resource-subpage button { min-height:44px; flex:none; }
+.resource-back-arrow { padding-inline-end:.35rem;font-size:1.2rem; }
+.building-hours-card .housing-card-summary { border-inline-start:4px solid #9d7641; }
+#app .building-hours-badge:not([hidden]) {
+ display:inline-flex;
+ align-items:center;
+ justify-self:start;
+ padding:.25rem .48rem;
+ margin:0;
+ border-radius:.32rem;
+ color:#65302b;
+ background:#f2d9ce;
+ font-size:.8rem;
+ font-weight:700;
+}
+#app .building-hours-badge[data-open=true] { color:#264637;background:#d9e8c9; }
+.building-hours-preview {
+ display:grid;
+ gap:.22rem;
+ padding:.5rem;
+ border-radius:.4rem;
+ border:1px solid #c6ad87;
+ background:#f5e6c9;
+}
+.building-hours-track { display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px; }
+.building-hours-track span { height:10px;background:#bca285;border-radius:2px; }
+.building-hours-track span.open { background:#517457; }
+.building-hours-scale { display:flex;justify-content:space-between;font-size:.71rem; }
+.building-hours-fields { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem; }
+.building-hours-fields[hidden] { display:none; }
+#app #dayStat { display:inline-flex;align-items:center;gap:.22rem; }
+#app #dayStat > .game-icon { width:15px;height:15px; }
+.hud-closed { color:#ffdeb1;font-size:.7rem; }
+#visitorBuilding .visit-hours { display:block;color:#eddbc4;font-size:.75rem; }
+
+@media (max-width:600px) {
+ #app #manageTabs:has(#managePolicies:not([hidden])) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ #app :is(#economyTabs,#inventoryTabs,#serviceTabs) { grid-template-columns:repeat(auto-fit,minmax(85px,1fr)); }
+ #app :is(#manageTabs,#economyTabs,#inventoryTabs,#serviceTabs,.build-pages) [data-game-icon] > .game-icon {
+  width:17px;height:17px;
+ }
+}
+@media (max-width:425px) {
+ #app .build-pages button[data-game-icon] { flex-direction:column;gap:.1rem;padding:.16rem; }
+ #app #dayStat > .game-icon { width:13px;height:13px; }
+ #app #manageOverview .summary-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+#app .resource-subnav [data-game-icon] { display:inline-flex;align-items:center;justify-content:center;gap:.25rem; }
