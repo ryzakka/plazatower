@@ -336,6 +336,10 @@ const HOUSING_MIX:Record<string,readonly [number,number,number]>={
  home_menengah:[25,60,15],
  home2:[80,18,2],
  home3:[50,40,10],
+ home3_mewah:[20,40,40],
+ home3_privat:[50,40,10],
+ home3_kos:[90,10,0],
+ home3_kapsul:[95,5,0],
  toko4_apartemen_keluarga:[50,40,10],
 };
 export function housingMix(t:RoomType){return HOUSING_MIX[t.id]??[80,18,2];}
@@ -351,6 +355,17 @@ export const ROOM_PROFILES:Readonly<Record<string,OperationalProfile>>={
  relax2_toilet_wanita:BASE_ROOM_PROFILES.relax1_kamar_mandi,
  relax2_gym:BASE_ROOM_PROFILES.relax1_gym_mini,
  relax2_kolam_hangat:BASE_ROOM_PROFILES.relax1_kolam_air_hangat,
+ home3_mewah:{...BASE_ROOM_PROFILES.home3,housing:2,price:28,segment:2},
+ home3_privat:{...BASE_ROOM_PROFILES.home3,housing:2},
+ home3_kos:{...BASE_ROOM_PROFILES.home_kos,housing:4},
+ home3_kapsul:{...BASE_ROOM_PROFILES.home_kapsul,housing:6},
+ relax3_fasilitas_senam:BASE_ROOM_PROFILES.relax1_gym_mini,
+ relax3_pojok_studi:BASE_ROOM_PROFILES.relax1_ruang_kerja_bersama,
+ relax3_pojok_merenung:BASE_ROOM_PROFILES.relax3_ruang_relaksasi_jepang,
+ relax3_pojok_baca:BASE_ROOM_PROFILES.relax3_ruang_baca_santai,
+ toko3_kafe_ringan:{...BASE_ROOM_PROFILES.toko3_kedai_kopi,label:'Kafe & kudapan'},
+ relax3_informasi_saran:BASE_ROOM_PROFILES.relax1_pusat_informasi,
+ relax3_konter_penitipan:BASE_ROOM_PROFILES.relax1_loker_penyimpanan,
  [NIGHT_CAFE.id]:{...BASE_ROOM_PROFILES.toko2_kedai_kopi,label:'Kedai malam',start:18,hours:13,capacity:37},
  ...Object.fromEntries(LICENSED_STORES.map(store=>[store.id,BASE_ROOM_PROFILES[BRAND_LINES[store.line].profile]])),
  ...Object.fromEntries(NATIONAL_RESTAURANTS.map(restaurant=>[

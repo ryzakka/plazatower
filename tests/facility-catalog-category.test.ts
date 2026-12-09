@@ -34,21 +34,34 @@ const examplePaths={
  toko2_toko_komputer:'Usaha › Teknologi › Komputer & elektronik',
  toko2_arena_arkade:'Usaha › Hiburan, olahraga & edukasi › Pusat gim & arkade',
  toko2_toko_gim:'Usaha › Belanja & gaya hidup › Gim, mainan & koleksi',
+ toko3_kafe_ringan:'Usaha › Kuliner › Kedai & minuman',
+ relax3_informasi_saran:'Fasilitas umum › Pusat informasi',
 };
 for(const [id,path] of Object.entries(examplePaths)){
  equal(facilityCatalogPath(facilityCatalogPlacement(roomType(id)!)).join(' › '),path,id);
 }
 
-for(const id of [
- 'home2_ringkas','home2_feminin','home2_maskulin','home2_tradisional','home2_gothic','home2_pasangan',
- 'relax2_toilet_pria','relax2_toilet_wanita','relax2_gym','relax2_kolam_hangat',
-]){
- const building=emptyBuilding();
- const target={kind:'room' as const,x:1,f:0,type:id};
- equal(JSON.stringify(footprint(target)),JSON.stringify([{x:1,f:0},{x:2,f:0}]),`${id} spans two blocks on the same floor`);
- addStructure(building,1,0);
- equal(addRoom(building,id,1,0).ok,false,`${id} requires both structures`);
- addStructure(building,2,0);
- equal(addRoom(building,id,1,0).ok,true,`${id} can be placed on both structures`);
- equal(roomAt(building,2,0)?.type,id,`${id} can be selected from the second block`);
+const roomSizes=[
+ {width:2,ids:[
+  'home2_ringkas','home2_feminin','home2_maskulin','home2_tradisional','home2_gothic','home2_pasangan',
+  'relax2_toilet_pria','relax2_toilet_wanita','relax2_gym','relax2_kolam_hangat',
+ ]},
+ {width:3,ids:[
+  'home3_mewah','home3_privat','home3_kos','home3_kapsul',
+  'relax3_fasilitas_senam','relax3_pojok_studi','relax3_pojok_merenung','relax3_pojok_baca',
+  'toko3_kafe_ringan','relax3_informasi_saran','relax3_konter_penitipan',
+ ]},
+];
+for(const {width,ids} of roomSizes){
+ for(const id of ids){
+  const building=emptyBuilding();
+  const target={kind:'room' as const,x:1,f:0,type:id};
+  const expected=Array.from({length:width},(_,index)=>({x:index+1,f:0}));
+  equal(JSON.stringify(footprint(target)),JSON.stringify(expected),`${id} spans ${width} blocks on the same floor`);
+  for(let x=1;x<width;x++)addStructure(building,x,0);
+  equal(addRoom(building,id,1,0).ok,false,`${id} requires all structures`);
+  addStructure(building,width,0);
+  equal(addRoom(building,id,1,0).ok,true,`${id} can be placed once all structures exist`);
+  equal(roomAt(building,width,0)?.type,id,`${id} can be selected from its last block`);
+ }
 }
