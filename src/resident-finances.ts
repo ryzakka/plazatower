@@ -9,7 +9,7 @@ export type ResidentFinance={
  period:number;bankHeld:number;cashHeld:number;
  feesPaid?:number;arrears?:number;arrearsDays?:number;arrearsPaid?:number;
 };
-type HousingInvoice={fees:number;lease:HousingLease};
+type HousingInvoice={fees:number;lease:HousingLease;renewalArrearsPaid?:number};
 export type ResidentPurchase={resident:string;period:number;cls:CustomerClass;cash:number;bank:number;state?:'paid'|'released'};
 export type ResidentAccounts=Map<string,ResidentFinance>;
 
@@ -29,10 +29,28 @@ export function readResidentFinance(value:unknown):value is ResidentFinance{
 }
 
 function collect(f:ResidentFinance,amount:number){
- const bank=Math.min(f.bank,amount),cash=Math.min(f.cash,amount-bank);
+ const bank=Math.min(f.bank-f.bankHeld,amount),cash=Math.min(f.cash-f.cashHeld,amount-bank);
  f.bank-=bank;f.cash-=cash;
  return bank+cash;
 }
+function collectOverdueRent(f:ResidentFinance,lease:HousingLease){
+ const debt=f.arrears??0;
+ if(!debt||(f.arrearsDays??0)<=lease.grace)return 0;
+ const installment=Math.max(1,Math.ceil(lease.rent*.25));
+ const paid=collect(f,lease.installments?Math.min(debt,installment):debt);
+ f.arrears=debt-paid;
+ if(!f.arrears)f.arrearsDays=0;
+ return paid;
+}
+
+export function settleRenewalArrears(person:Resident,period:number,lease:HousingLease){
+ const f=person.finance;
+ if(!f||f.period>=period)return {paid:0,blocksRenewal:false};
+ const paid=collectOverdueRent(f,lease);
+ const overdue=(f.arrearsDays??0)>lease.grace;
+ return {paid,blocksRenewal:overdue&&(!lease.installments||!paid)};
+}
+
 export function openResidentPeriod(person:Resident,period:number,salary:number,rent:number,startingBudget:number,invoice?:HousingInvoice){
  const starter=Math.max(1,Math.round(startingBudget));
  const f=person.finance??={bank:starter*3+rent*3,cash:starter,salary:0,rentPaid:0,period:0,bankHeld:0,cashHeld:0};
@@ -43,13 +61,11 @@ export function openResidentPeriod(person:Resident,period:number,salary:number,r
  f.bank+=salary;
  f.rentPaid=collect(f,rent);
  if(invoice){
-  const oldDebt=f.arrears??0,oldDays=f.arrearsDays??0;
   f.feesPaid=collect(f,invoice.fees);
   const missed=rent-f.rentPaid+invoice.fees-f.feesPaid;
-  const installment=Math.max(1,Math.ceil(invoice.lease.rent*.25));
-  f.arrearsPaid=oldDays>invoice.lease.grace?collect(f,Math.min(oldDebt,invoice.lease.installments?installment:oldDebt)):0;
-  f.arrears=oldDebt-f.arrearsPaid+missed;
-  f.arrearsDays=f.arrears?oldDays+1:0;
+  f.arrearsPaid=invoice.renewalArrearsPaid??collectOverdueRent(f,invoice.lease);
+  f.arrears=(f.arrears??0)+missed;
+  f.arrearsDays=f.arrears?(f.arrearsDays??0)+1:0;
  }
  // Residents bring a basic amount of cash from their own account before the first outing.
  const pocket=Math.min(f.bank,Math.max(0,Math.round(starter*.32)-f.cash));

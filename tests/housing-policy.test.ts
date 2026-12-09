@@ -33,6 +33,7 @@ economy.residents[oneKey]=[3,2,1];
 economy.residents[twoKey]=[2,2,1];
 initializePeople(home);
 for(const resident of economy.people!.residents)resident.life!.renewal=3;
+const billingFixture=structuredClone(home);
 const id=economy.people!.residents.find(p=>p.home===oneKey)!.id;
 const tenant=()=>economy.people!.residents.find(p=>p.id===id)!;
 const send=(op:Record<string,unknown>)=>command(world,home.id,op,now);
@@ -108,3 +109,80 @@ check(!startAutomaticRepairs(game,management,active(),now,{mode:'manual',thresho
 check(!startAutomaticRepairs(game,management,active(),now,{mode:'auto',threshold:50,priority:'transport'}),'automatic threshold limits dispatch');
 check(startAutomaticRepairs(game,management,active(),now,{mode:'auto',threshold:80,priority:'transport'})
  &&repairOf(resources,lift)&&!repairOf(resources,generator),'transport priority selects the escalator before the lower-condition generator');
+
+function renewalFixture(bank:number,installments=true,arrearsPaid=0){
+ const tower=structuredClone(billingFixture);
+ const e=tower.economy;
+ e.residents={[oneKey]:[1,0,0]};
+ delete e.people;
+ initializePeople(tower);
+ const person=e.people!.residents[0];
+ person.life={...person.life!,renewal:1,profile:'student',complaints:0,satisfaction:85};
+ person.lease=leaseOffer(oneKey,base,{...DEFAULT_HOUSING_POLICY,arrears:{grace:3,installments}},0);
+ person.finance={bank,cash:0,salary:0,rentPaid:0,period:now,bankHeld:0,cashHeld:0,arrears:15,arrearsDays:4,arrearsPaid};
+ return {tower,person};
+}
+
+const renewed=renewalFixture(500);
+settleDistrict([renewed.tower],now+DAY);
+const kept=renewed.tower.economy.people!.residents.find(person=>person.id===renewed.person.id);
+check(kept?.finance?.arrearsPaid===4&&kept.finance.arrears===11&&kept.finance.rentPaid===base,
+ 'a payable installment is collected before renewal without a second arrears debit during rent billing');
+check(kept.finance.bank+kept.finance.cash===500-4-base,'the installment and rent each debit cash only once');
+const fullyPaid=renewalFixture(500,false);
+settleDistrict([fullyPaid.tower],now+DAY);
+check(fullyPaid.tower.economy.people!.residents.some(person=>person.id===fullyPaid.person.id&&person.finance?.arrears===0),
+ 'a resident on the full-payment plan can settle old debt and keep the lease');
+const skipped=renewalFixture(0,true,4);
+settleDistrict([skipped.tower],now+DAY);
+check(skipped.tower.economy.report!.rooms[oneKey].housing?.departuresByReason?.arrears===1,
+ 'a previous installment does not count as payment at this renewal');
+
+const priceJump=renewalFixture(500);
+priceJump.tower.research.housingMonitoring=1;
+priceJump.tower.economy.housingRents={[kind.id]:2*base};
+prepareLiveDistrict([priceJump.tower],now,now+DAY,undefined,true,true);
+const planned=priceJump.tower.economy.liveDay!.report.rooms[oneKey];
+check(planned.housing?.departuresByReason?.rentIncrease===1&&!planned.housing.departuresByReason.conditions
+ &&!planned.housing.departuresByReason.arrears,'the 18% rent-increase rule is reported separately from a complaint streak and arrears');
+check(planned.occupants===0&&planned.revenue===4&&planned.housing?.billing?.arrearsPaid===4,
+ 'a departing tenant pays a single installment at the signed rate and it stays in the report when a unit empties');
+const reopened=JSON.parse(JSON.stringify(priceJump.tower)) as typeof priceJump.tower;
+const projectedReport=reopened.economy.liveDay!.report;
+closeLiveDistrict([reopened],now+DAY);
+check(reopened.economy.report===projectedReport&&reopened.economy.report!.rooms[oneKey].revenue===4
+ &&!closeLiveDistrict([reopened],now+DAY),'renewal arrears and the departure reason survive replay of the live day');
+
+const complaints=renewalFixture(500);
+delete complaints.person.finance;
+complaints.person.life!.complaints=1;
+complaints.tower.management.settings[roomKey(generator)]={level:1,off:true};
+settleDistrict([complaints.tower],now+DAY);
+check(complaints.tower.economy.report!.rooms[oneKey].housing?.departuresByReason?.conditions===1,
+ 'repeated service complaints have a separate departure reason');
+
+for(const timing of ['daily','before live plan','after live plan'] as const){
+ const tower=structuredClone(billingFixture);
+ const e=tower.economy,m=tower.management;
+ const resources=m.resources!;
+ const opening=tower.game.local;
+ if(timing==='after live plan')prepareLiveDistrict([tower],now,now+DAY);
+ resources.waste=60;
+ check(startAutomaticHaul(tower.game,m,simulate(tower.game.building,m,e.activity,now),now,75),
+  'dispatch a paid haul '+timing);
+ check(tower.game.local===opening-AUTO_HAUL_COST,'cash is charged on dispatch');
+ if(timing==='before live plan')prepareLiveDistrict([tower],now,now+DAY);
+ const restored=JSON.parse(JSON.stringify(tower)) as typeof tower;
+ if(timing!=='daily')closeLiveDistrict([restored],now+DAY);
+ else settleDistrict([restored],now+DAY);
+ const report=restored.economy.report!;
+ const ledger=restored.economy.history.at(-1)!;
+ check(report.haulExpense===AUTO_HAUL_COST&&ledger.finance?.haulExpense===AUTO_HAUL_COST,
+  'the daily report and finance history include the haul');
+ const finance=ledger.finance;
+ check(finance.directOther===0&&report.net===report.income-report.expenses-report.tax
+  &&restored.game.local-opening===report.net,'the itemized expense changes reported profit and is not debited twice');
+ settleDistrict([restored],now+2*DAY);
+ check(!restored.economy.report!.haulExpense&&!restored.management.resources?.pendingHaulExpense,
+  'the next day does not repost the previous haul');
+}

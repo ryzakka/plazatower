@@ -72,7 +72,7 @@ import {publicTransport,roleLabel,transportRole,transportRoles,type TransportRol
 import {BUS_TERMINAL,LARGE_TERMINAL,TICKET_OFFICE,LEFT_TRANSIT_EDGE,TRANSIT_PLOTS,externalCapacity,externalRate,facility,facilityUnits,goodsFamily,transitWingRoom,transitPlot,transitWingSlot,transitWingSlotAt} from './facilities';
 import {GOODS,GOODS_LABEL,stockCommodity,stockTotal,warehouseCapacity,loadingBonus} from './supply-chain';
 import {housingCapacity,housingComfortBonus,housingMix,housingPowerFactor} from './room-profile';
-import {HOUSING_ISSUES} from './tower-operations';
+import {HOUSING_DEPARTURE_REASONS,HOUSING_ISSUES,type HousingDepartureReason} from './tower-operations';
 import {roomAdvice} from './akbar-ui';
 import {ACHIEVEMENTS,observeAchievements,claimAchievement,decodeAchievements,type AchievementState} from './achievements';
 import {initPolish,renderAchievements} from './polish';
@@ -2063,9 +2063,16 @@ function appendRoomOperations(root:HTMLElement,r:Room){
    row('Kepuasan penghuni',home.satisfaction?`♥ ${home.satisfaction}/100`:'—'),
    row('Penghuni dengan keluhan',fmt(home.complaints)),
    row('Pindah saat perpanjangan',fmt(home.departures)));
+  if(home.departuresByReason){
+   for(const reason of Object.keys(HOUSING_DEPARTURE_REASONS) as HousingDepartureReason[]){
+    const count=home.departuresByReason[reason];
+    if(count)root.append(row(HOUSING_DEPARTURE_REASONS[reason],fmt(count)));
+   }
+  }
   if(home.issues.length)root.append(el('p',home.issues.map(issue=>HOUSING_ISSUES[issue]).join(' · '),'manage-note'));
   if(home.billing){
    root.append(row('Iuran dibayar',localMoney(home.billing.feesPaid)),row('Tunggakan penghuni',localMoney(home.billing.arrears)));
+   if(home.billing.arrearsPaid)root.append(row('Tunggakan dibayar',localMoney(home.billing.arrearsPaid)));
   }
  }
  if(d?.mall){

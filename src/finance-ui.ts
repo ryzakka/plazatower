@@ -67,6 +67,7 @@ function expenseLedger(amounts:FinanceBreakdown,tax:number){
   ['Biaya variabel penjualan',amounts.variable,icon('invoice')],
   ['Operasional hunian',amounts.housing,icon('maintenance')],
   ['Fasilitas pendukung',amounts.support,gameIcon('settings')],
+  ['Angkut sampah otomatis',amounts.haulExpense,gameIcon('waste')],
   ['Biaya langsung lainnya',amounts.directOther,icon('expense')],
   ['Relaksasi',amounts.relaxation,gameIcon('relax')],
  ] as const)if(amount)list.append(ledgerRow(label,amount,art));
@@ -96,6 +97,7 @@ function unitLedger(units:UnitLedger|undefined,totals:FinanceBreakdown,tax:numbe
  const unallocated=totals.utilities-unitUtilities;
  if(unallocated)common.append(ledgerRow('Utilitas tanpa rincian per unit',unallocated,gameIcon('power')));
  if(totals.relaxation)common.append(ledgerRow('Relaksasi bersama',totals.relaxation,gameIcon('relax')));
+ if(totals.haulExpense)common.append(ledgerRow('Angkut sampah otomatis',totals.haulExpense,gameIcon('waste')));
  common.append(ledgerRow('Pajak gedung',tax,gameIcon('tax')));
  shared.append(heading('Biaya bersama',icon('invoice')),common);
  const list=node('div',undefined,'finance-unit-list');

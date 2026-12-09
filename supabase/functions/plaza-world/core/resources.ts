@@ -59,6 +59,7 @@ export interface Resources {
  recycled:number;
  haulAt?:number;
  autoHaulSpent?:number;
+ pendingHaulExpense?:number;
  lastHaul:number;
 }
 export const newResources=():Resources=>({
@@ -486,8 +487,14 @@ export function startAutomaticHaul(g:Game,m:Management,s:ResourceSnapshot,now:nu
  if(!capacity||state.waste*100<capacity*threshold)return false;
  state.haulAt=now+DELIVERY_MS;
  state.autoHaulSpent=(state.autoHaulSpent??0)+AUTO_HAUL_COST;
+ state.pendingHaulExpense=(state.pendingHaulExpense??0)+AUTO_HAUL_COST;
  g.local-=AUTO_HAUL_COST;
  return true;
+}
+export function takeHaulExpense(state:Resources|undefined){
+ const expense=state?.pendingHaulExpense??0;
+ if(state)delete state.pendingHaulExpense;
+ return expense;
 }
 export function startManagerRestock(g:Game,m:Management,s:ResourceSnapshot,now:number){
  if(!m.resources||!managerAutomation(m.managers,'restock'))return;

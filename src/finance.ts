@@ -17,6 +17,7 @@ export type FinanceBreakdown={
  utilities:number;
  utilityCosts?:Record<Utility,number>;
  relaxation:number;
+ haulExpense?:number;
 };
 type UnitAmounts=[income:number,direct:number,utility?:number|null,fixed?:number|null];
 export type UnitLedger=Record<string,UnitAmounts>;
@@ -39,6 +40,7 @@ export function reportFinance(report:Report):FinanceBreakdown{
   income:report.income,expenses:report.expenses,revenue:{},external:0,
   fixed:0,variable:0,housing:0,support:0,directOther:0,utilities:report.utility,
   utilityCosts:report.utilityCosts,relaxation:report.relaxation,
+  ...(report.haulExpense?{haulExpense:report.haulExpense}:undefined),
  };
  for(const [key,room] of Object.entries(report.rooms)){
   const type=roomType(key.split(':')[2]);
@@ -54,7 +56,7 @@ export function reportFinance(report:Report):FinanceBreakdown{
   }
  }
  totals.revenue.other=(totals.revenue.other??0)+totals.income-Object.values(totals.revenue).reduce((sum,amount)=>sum+amount,0);
- totals.directOther=totals.expenses-totals.utilities-totals.relaxation-totals.fixed-totals.variable-totals.housing-totals.support;
+ totals.directOther=totals.expenses-totals.utilities-totals.relaxation-(totals.haulExpense??0)-totals.fixed-totals.variable-totals.housing-totals.support;
  return totals;
 }
 
