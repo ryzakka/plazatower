@@ -36,7 +36,7 @@ function button(text:string,run:()=>void){
 }
 const roomTitle=(r:Room)=>roomType(r.type)?.name??'Ruangan';
 const roomLocation=(r:Room)=>`${floorName(r.f)} · Blok ${r.x+1}`;
-function avatar(id:string){
+export function personAvatar(id:string){
  const icon=node('span',undefined,'people-avatar');
  icon.style.backgroundImage=`url("${import.meta.env.BASE_URL}assets/${NPC_ASSET}")`;
  icon.style.backgroundPosition=npcBackgroundPosition(residentNpc(id),'front',48);
@@ -48,7 +48,7 @@ function personRow(person:Person,description:string,open:()=>void){
  control.className='people-person';
  const text=node('span');
  text.append(node('strong',residentName(person.id)),node('small',description));
- control.append(avatar(person.id),text);
+ control.append(personAvatar(person.id),text);
  return control;
 }
 function popup(title:string,fill:(body:HTMLElement,close:()=>void)=>void){
@@ -79,7 +79,7 @@ function profile(c:Controls,p:Person,shop?:Shop){
  let refresh:((view:PeopleView)=>void)|undefined;
  const dialog=popup('Profil penduduk',(body,close)=>{
   const header=node('div',undefined,'people-profile');
-  header.append(avatar(p.id),node('h3',residentName(p.id)));
+  header.append(personAvatar(p.id),node('h3',residentName(p.id)));
   body.append(header,node('h4','Tempat tinggal'),node('p',origin(c,p)));
   if(p.building===c.viewer)body.append(button('Lihat unit hunian',()=>{close();c.locate(p.building,p.home);}));
   if(own?.life){
