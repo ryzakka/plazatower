@@ -10,7 +10,7 @@ import {readTutorial,type TutorialProgress} from './tutorial';
 import {ELECTRICAL,DEPOT,WASTE_FACILITIES,assignedOperators,crewCapacity,conditionOf,canRepair,isPlant,patrolOf,repairOf,pruneResources,resourceKey,type Resources} from './resources';
 import {BUS_TERMINAL,LARGE_TERMINAL,externalCapacity,externalRate,facility,facilityEffects,facilityUnits,goodsFamily,transitWingRoom,transitWingSlot,utilityScale} from './facilities';
 import {transportPenalties} from './transport-comfort';
-import {utilityLoad,roomProfile} from './room-profile';
+import {housingComfortBonus,utilityLoad,roomProfile} from './room-profile';
 import {accessCells,accessNetwork,key,landings,isFrontTransport,type Building,type Room,type Result} from './building';
 import {roomType,type RoomType} from './catalog';
 import {liftShaft,type Game} from './construction';
@@ -76,7 +76,7 @@ export function roomUtilityDemand(t:RoomType,central:boolean,activity:number,lev
  if(central&&t.id==='water')need.power=t.width*2;
  else if(t.kind==='lift'||t.kind==='escalator')need.power=t.width*(t.kind==='lift'?3:2);
  else if(!source(t,central)&&PRIORITIES.includes(t.kind as Priority)&&(!central||t.id!==ELECTRICAL&&!WASTE_FACILITIES.includes(t.id))){
-  return utilityLoad(t,activity,1+(level-1)*.25);
+  return utilityLoad(t,activity,1+(level-1)*.25,level);
  }
  return need;
 }
@@ -121,7 +121,7 @@ export function simulate(b:Building,m:Management,activity?:Record<string,number>
   }
   providerStatus.set(id,{active:true,reason:'Penyedia utilitas',draw});
  }
- for(const r of ordered){const t=roomType(r.type)!;const s=setting(m,r);const k=source(t,!!resources);if(!resources&&k&&!s.off&&reachable(r,potential))capacity[k]+=providerCapacity(t,k,s.level);rooms.set(roomKey(r),{condition:resources&&canRepair(r)?conditionOf(resources,r):undefined,repairing:resources&&!!repairOf(resources,r),provider:k,active:false,reason:s.off?'Dinonaktifkan':'Belum mendapat akses',need:vec(),used:vec(),comfort:100,relax:0,synergy:0,level:s.level,capacityFactor:1+(s.level-1)*.25,qualityFactor:1+(s.level-1)*.1,priceFactor:1+(s.level-1)*.15,operatingFactor:1+(s.level-1)*.2});}
+ for(const r of ordered){const t=roomType(r.type)!;const s=setting(m,r);const k=source(t,!!resources);if(!resources&&k&&!s.off&&reachable(r,potential))capacity[k]+=providerCapacity(t,k,s.level);const upgradeSteps=t.kind==='housing'?0:s.level-1;rooms.set(roomKey(r),{condition:resources&&canRepair(r)?conditionOf(resources,r):undefined,repairing:resources&&!!repairOf(resources,r),provider:k,active:false,reason:s.off?'Dinonaktifkan':'Belum mendapat akses',need:vec(),used:vec(),comfort:100,relax:0,synergy:0,level:s.level,capacityFactor:1+upgradeSteps*.25,qualityFactor:1+upgradeSteps*.1,priceFactor:1+upgradeSteps*.15,operatingFactor:1+upgradeSteps*.2});}
  // Infrastructure power is reserved before category allocations; providers use physical maintenance access to avoid circular dependencies.
  const transport=ordered.filter(r=>!setting(m,r).off&&reachable(r,potential)&&['lift','escalator'].includes(roomType(r.type)!.kind));
  for(const r of transport){const t=roomType(r.type)!;const st=rooms.get(roomKey(r))!;st.need.power=roomUtilityDemand(t,!!resources,0,st.level).power;requested.power+=st.need.power;st.reason='Listrik atau akses transportasi tidak cukup';}
@@ -164,7 +164,7 @@ export function simulate(b:Building,m:Management,activity?:Record<string,number>
  for(const r of ordered){const t=roomType(r.type)!;const st=rooms.get(roomKey(r))!;if(!st.active||!['business','housing'].includes(t.kind))continue;for(const facility of relax){const ft=roomType(facility.type)!;const center=facility.x+(ft.width-1)/2;const nearest=Math.max(r.x,Math.min(r.x+t.width-1,Math.round(center)));const distance=Math.hypot(nearest-center,r.f-facility.f);const radius=BALANCE.radius[setting(m,facility).level-1];if(distance<=radius){const strength=distance<=radius/3?1:distance<=radius*2/3?.75:.5;st.relax+=ft.width*BALANCE.relaxPerBlock*strength*managerMultiplier(m.managers,'relaxation',ft);}}st.relax=Math.min(BALANCE.relaxCap,st.relax);const f=floors.get(r.f);if(f?.theme===theme(t))st.synergy=f.bonus;}
  let storage=0,loading=0,transit=0,goodsBlocks=0;for(const r of ordered){const t=roomType(r.type)!,st=rooms.get(roomKey(r))!;if(!st.active)continue;const p=facility(t);if(p){const units=facilityUnits(p,st.level);if(p.kind==='storage')storage+=units;else if(p.kind==='loading')loading+=units;else transit+=units;}if(t.kind==='business'&&goodsFamily(roomProfile(t).key))goodsBlocks+=t.width;}
  const facilities=facilityEffects(storage,loading,transit,goodsBlocks);
- for(const r of ordered){const st=rooms.get(roomKey(r))!,t=roomType(r.type)!;if(st.active&&['business','housing'].includes(t.kind))st.comfort=Math.min(100,st.comfort+facilities.accessBonus);}
+ for(const r of ordered){const st=rooms.get(roomKey(r))!,t=roomType(r.type)!;if(st.active&&['business','housing'].includes(t.kind))st.comfort=Math.min(100,st.comfort+facilities.accessBonus)+(t.kind==='housing'?housingComfortBonus(st.level):0);}
  const dailyFacility=ordered.reduce((sum,r)=>sum+(rooms.get(roomKey(r))!.active?(facility(roomType(r.type)!)?.daily??0):0),0);
  const dailyUtility=UTILITIES.reduce((s,k)=>s+used[k]*BALANCE.tariff[k],0);const dailyRelax=relax.reduce((s,r)=>s+roomType(r.type)!.width*BALANCE.relaxCostPerBlock,0);return {rooms,capacity,requested,used,access,publicAccess,floors,dailyUtility,dailyRelax,facilities,dailyFacility};}
 export function decodeManagement(v:unknown):Management{const m=newManagement();if(!v||typeof v!=='object')throw Error('Data manajemen tidak valid');const p=v as Partial<Management>;if(p.version!==1||!p.settings||!p.floorNames||!Array.isArray(p.priority)||p.priority.length!==4||new Set(p.priority).size!==4||p.priority.some(x=>!PRIORITIES.includes(x))||typeof p.activity!=='number'||!Number.isInteger(p.activity)||p.activity<0||p.activity>100)throw Error('Data manajemen tidak valid');m.resources=p.resources;m.exterior=readExterior(p.exterior);m.facade=readFacade(p.facade);m.effects=readBuildingEffects(p.effects);if(p.tutorial)m.tutorial=readTutorial(p.tutorial);m.priority=p.priority;m.activity=p.activity;for(const [id,s] of Object.entries(p.settings)){if(!s||![1,2,3].includes(s.level)||typeof s.off!=='boolean')throw Error('Level tidak valid');m.settings[id]=s;}for(const [f,n] of Object.entries(p.floorNames)){if(typeof n==='string'&&n.length<=40&&/^-?\d+$/.test(f))m.floorNames[f]=n;}return m;}

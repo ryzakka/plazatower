@@ -52,13 +52,13 @@ export type OperationalProfile=ReturnType<typeof legacyRoomProfile>&{role:string
 const BASE_ROOM_PROFILES:Readonly<Record<string,OperationalProfile>>={
  "entry":{"label":"Pintu masuk","group":"shopping","staff":0,"capacity":0,"price":1,"fixed":0,"variable":0,"hours":24,"start":0,"power":2,"water":1,"key":"entry","segment":1,"office":false,"housing":0,"role":"entry"},
  "lift":{"label":"Lift","group":"shopping","staff":0,"capacity":0,"price":1,"fixed":0,"variable":0,"hours":24,"start":0,"power":2,"water":1,"key":"lift","segment":1,"office":false,"housing":0,"role":"lift"},
- "home1":{"label":"Hunian","group":"shopping","staff":0,"capacity":0,"price":14,"fixed":6,"variable":0,"hours":24,"start":0,"power":2,"water":1,"key":"housing","segment":0,"office":false,"housing":10,"role":"housing"},
+ "home1":{"label":"Hunian","group":"shopping","staff":0,"capacity":0,"price":14,"fixed":6,"variable":0,"hours":24,"start":0,"power":2,"water":1,"key":"housing","segment":0,"office":false,"housing":4,"role":"housing"},
  "drink":{"label":"Minuman & kafe","group":"food","staff":2,"capacity":32,"price":12,"fixed":6,"variable":0.27,"hours":15,"start":7,"power":2,"water":2,"key":"drink","segment":1,"office":false,"housing":0,"role":"transaction"},
  "pharmacy":{"label":"Apotek","group":"health","staff":2,"capacity":28,"price":20,"fixed":7,"variable":0.33,"hours":15,"start":7,"power":2,"water":1,"key":"pharmacy","segment":0,"office":false,"housing":0,"role":"transaction"},
  "grocery":{"label":"Kebutuhan harian","group":"daily","staff":1,"capacity":34,"price":13,"fixed":6,"variable":0.4,"hours":16,"start":7,"power":2,"water":1,"key":"grocery","segment":0,"office":false,"housing":0,"role":"transaction"},
- "home2":{"label":"Hunian","group":"shopping","staff":0,"capacity":0,"price":16,"fixed":6,"variable":0,"hours":24,"start":0,"power":2,"water":1,"key":"housing","segment":1,"office":false,"housing":18,"role":"housing"},
+ "home2":{"label":"Hunian","group":"shopping","staff":0,"capacity":0,"price":16,"fixed":6,"variable":0,"hours":24,"start":0,"power":2,"water":1,"key":"housing","segment":1,"office":false,"housing":7,"role":"housing"},
  "restaurant":{"label":"Restoran","group":"food","staff":3,"capacity":24,"price":24,"fixed":10,"variable":0.33,"hours":14,"start":9,"power":3,"water":3,"key":"dining","segment":1,"office":false,"housing":0,"role":"transaction"},
- "home3":{"label":"Hunian","group":"shopping","staff":0,"capacity":0,"price":18,"fixed":6,"variable":0,"hours":24,"start":0,"power":2,"water":1,"key":"housing","segment":1,"office":false,"housing":33,"role":"housing"},
+ "home3":{"label":"Hunian","group":"shopping","staff":0,"capacity":0,"price":18,"fixed":6,"variable":0,"hours":24,"start":0,"power":2,"water":1,"key":"housing","segment":1,"office":false,"housing":5,"role":"housing"},
  "supermarket":{"label":"Kebutuhan harian","group":"daily","staff":3,"capacity":42,"price":18,"fixed":10,"variable":0.43,"hours":16,"start":7,"power":4,"water":1,"key":"grocery","segment":1,"office":false,"housing":0,"role":"transaction"},
  "power":{"label":"Utilitas","group":"shopping","staff":0,"capacity":0,"price":1,"fixed":0,"variable":0,"hours":24,"start":0,"power":2,"water":1,"key":"utility","segment":1,"office":false,"housing":0,"role":"utility"},
  "water":{"label":"Utilitas","group":"shopping","staff":0,"capacity":0,"price":1,"fixed":0,"variable":0,"hours":24,"start":0,"power":2,"water":1,"key":"utility","segment":1,"office":false,"housing":0,"role":"utility"},
@@ -219,7 +219,7 @@ const BASE_ROOM_PROFILES:Readonly<Record<string,OperationalProfile>>={
  "toko3_toko_sepatu":{"label":"Busana & aksesori","group":"shopping","staff":2,"capacity":17,"price":38,"fixed":7,"variable":0.38,"hours":12,"start":9,"power":1,"water":0,"key":"fashion","segment":1,"office":false,"housing":0,"role":"transaction"},
  "toko3_toko_tanaman":{"label":"Pertokoan umum","group":"shopping","staff":1,"capacity":13,"price":35,"fixed":7,"variable":0.36,"hours":11,"start":8,"power":1,"water":2,"key":"retail","segment":1,"office":false,"housing":0,"role":"transaction"},
  "toko3_travel_dan_tour":{"label":"Produk premium","group":"luxury","staff":2,"capacity":8,"price":88,"fixed":8,"variable":0.17,"hours":10,"start":9,"power":2,"water":0,"key":"luxury","segment":2,"office":false,"housing":0,"role":"transaction"},
- "toko4_apartemen_keluarga":{"label":"Hunian","group":"shopping","staff":0,"capacity":0,"price":21,"fixed":6,"variable":0,"hours":24,"start":0,"power":2,"water":1,"key":"housing","segment":1,"office":false,"housing":48,"role":"housing"},
+ "toko4_apartemen_keluarga":{"label":"Hunian","group":"shopping","staff":0,"capacity":0,"price":21,"fixed":6,"variable":0,"hours":24,"start":0,"power":2,"water":1,"key":"housing","segment":1,"office":false,"housing":5,"role":"housing"},
  "toko4_apotek_besar":{"label":"Apotek","group":"health","staff":2,"capacity":31,"price":22,"fixed":7,"variable":0.33,"hours":15,"start":7,"power":2,"water":1,"key":"pharmacy","segment":1,"office":false,"housing":0,"role":"transaction"},
  "toko4_arena_arkade":{"label":"Hiburan aktif","group":"leisure","staff":2,"capacity":31,"price":15,"fixed":10,"variable":0.16,"hours":14,"start":10,"power":4,"water":1,"key":"arcade","segment":1,"office":false,"housing":0,"role":"transaction"},
  "toko4_bank_dan_layanan":{"label":"Jasa & administrasi","group":"services","staff":3,"capacity":22,"price":20,"fixed":10,"variable":0.1,"hours":9,"start":8,"power":3,"water":0,"key":"service","segment":1,"office":false,"housing":0,"role":"transaction"},
@@ -326,7 +326,12 @@ const BASE_ROOM_PROFILES:Readonly<Record<string,OperationalProfile>>={
  "escalator_kanan":{"label":"Eskalator","group":"shopping","staff":0,"capacity":0,"price":1,"fixed":0,"variable":0,"hours":24,"start":0,"power":2,"water":1,"key":"escalator","segment":1,"office":false,"housing":0,"role":"escalator"},
  "escalator_kiri":{"label":"Eskalator","group":"shopping","staff":0,"capacity":0,"price":1,"fixed":0,"variable":0,"hours":24,"start":0,"power":2,"water":1,"key":"escalator","segment":1,"office":false,"housing":0,"role":"escalator"},
 };
-const HOUSING_MIX:Record<string,[number,number,number]>={"home1":[80,18,2],"home2":[55,40,5],"home3":[30,48,22],"toko4_apartemen_keluarga":[20,50,30]};
+const HOUSING_MIX:Record<string,readonly [number,number,number]>={
+ home1:[80,18,2],
+ home2:[80,18,2],
+ home3:[50,40,10],
+ toko4_apartemen_keluarga:[50,40,10],
+};
 export function housingMix(t:RoomType){return HOUSING_MIX[t.id]??[80,18,2];}
 export const ROOM_PROFILES:Readonly<Record<string,OperationalProfile>>={
  ...BASE_ROOM_PROFILES,
@@ -339,4 +344,25 @@ export const ROOM_PROFILES:Readonly<Record<string,OperationalProfile>>={
 export function roomProfile(t:RoomType):OperationalProfile{
  return ROOM_PROFILES[t.id]??{...legacyRoomProfile(t),role:t.kind};
 }
-export function utilityLoad(t:RoomType,activity:number,capacityFactor:number){const w=t.width,load=w*Math.max(0,Math.min(1,activity))*(t.kind==='housing'||t.kind==='business'?capacityFactor:1);const f=facility(t);if(f)return {power:Math.ceil(f.power+load),water:Math.ceil(f.water+(f.water?load*.5:0)),clean:Math.ceil(w+load),security:Math.ceil(w+load)};const p=roomProfile(t);const special=t.kind==='business';return {power:Math.ceil(w*(special?p.power:2)+load*(special?Math.max(1,p.power):3)),water:Math.ceil(w*(special?p.water:1)+load*(special?p.water:3)),clean:Math.ceil(w+load*2),security:Math.ceil(w+load)};}
+export function housingCapacity(t:RoomType,level:number){
+ return t.kind==='housing'?roomProfile(t).housing+(level>=2?1:0):0;
+}
+export const housingComfortBonus=(level:number)=>Math.max(0,level-1)*5;
+export const housingPowerFactor=(level:number)=>Math.max(60,100-(level-1)*20)/100;
+
+export function utilityLoad(t:RoomType,activity:number,capacityFactor:number,level=1){
+ const w=t.width;
+ const business=t.kind==='business';
+ const load=w*Math.max(0,Math.min(1,activity))*(business?capacityFactor:1);
+ const f=facility(t);
+ if(f)return {power:Math.ceil(f.power+load),water:Math.ceil(f.water+(f.water?load*.5:0)),clean:Math.ceil(w+load),security:Math.ceil(w+load)};
+ const p=roomProfile(t);
+ const power=w*(business?p.power:2)+load*(business?Math.max(1,p.power):3);
+ const powerFactor=t.kind==='housing'?housingPowerFactor(level):1;
+ return {
+  power:Math.ceil(power*powerFactor),
+  water:Math.ceil(w*(business?p.water:1)+load*(business?p.water:3)),
+  clean:Math.ceil(w+load*2),
+  security:Math.ceil(w+load),
+ };
+}
