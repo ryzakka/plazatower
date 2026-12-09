@@ -203,6 +203,270 @@
         1
       ],
       "anchor": "bottom"
+    },
+    {
+      "id": "dinding-kayu-jati",
+      "name": "Kayu Jati",
+      "category": "material",
+      "asset": "dinding-kayu-jati.png",
+      "cells": [
+        1,
+        1
+      ],
+      "anchor": "cell"
+    },
+    {
+      "id": "dinding-plester-gading",
+      "name": "Plester Gading",
+      "category": "material",
+      "asset": "dinding-plester-gading.png",
+      "cells": [
+        1,
+        1
+      ],
+      "anchor": "cell"
+    },
+    {
+      "id": "dinding-bata-arang",
+      "name": "Bata Arang",
+      "category": "material",
+      "asset": "dinding-bata-arang.png",
+      "cells": [
+        1,
+        1
+      ],
+      "anchor": "cell"
+    },
+    {
+      "id": "dinding-ubin-giok",
+      "name": "Ubin Giok",
+      "category": "material",
+      "asset": "dinding-ubin-giok.png",
+      "cells": [
+        1,
+        1
+      ],
+      "anchor": "cell"
+    },
+    {
+      "id": "kaca-jalusi-tropis-1x1",
+      "name": "Kaca Jalusi Tropis",
+      "category": "glass",
+      "asset": "kaca-jalusi-tropis-1x1.png",
+      "cells": [
+        1,
+        1
+      ],
+      "anchor": "cell"
+    },
+    {
+      "id": "kaca-lengkung-klasik-1x1",
+      "name": "Kaca Lengkung Klasik",
+      "category": "glass",
+      "asset": "kaca-lengkung-klasik-1x1.png",
+      "cells": [
+        1,
+        1
+      ],
+      "anchor": "cell"
+    },
+    {
+      "id": "kaca-pabrik-panoramik-3x1",
+      "name": "Kaca Pabrik Panoramik",
+      "category": "glass",
+      "asset": "kaca-pabrik-panoramik-3x1.png",
+      "cells": [
+        3,
+        1
+      ],
+      "anchor": "cell"
+    },
+    {
+      "id": "kaca-atrium-emas-2x2",
+      "name": "Kaca Atrium Emas",
+      "category": "glass",
+      "asset": "kaca-atrium-emas-2x2.png",
+      "cells": [
+        2,
+        2
+      ],
+      "anchor": "cell"
+    },
+    {
+      "id": "lis-jati-1x1",
+      "name": "Lis Jati",
+      "category": "trim",
+      "asset": "lis-jati-1x1.png",
+      "cells": [
+        1,
+        1
+      ],
+      "anchor": "floor-line"
+    },
+    {
+      "id": "lis-ukir-gading-2x1",
+      "name": "Lis Ukir Gading",
+      "category": "trim",
+      "asset": "lis-ukir-gading-2x1.png",
+      "cells": [
+        2,
+        1
+      ],
+      "anchor": "floor-line"
+    },
+    {
+      "id": "lis-baja-keling-1x1",
+      "name": "Lis Baja Paku Keling",
+      "category": "trim",
+      "asset": "lis-baja-keling-1x1.png",
+      "cells": [
+        1,
+        1
+      ],
+      "anchor": "floor-line"
+    },
+    {
+      "id": "lis-geometri-emas-3x1",
+      "name": "Lis Geometri Emas",
+      "category": "trim",
+      "asset": "lis-geometri-emas-3x1.png",
+      "cells": [
+        3,
+        1
+      ],
+      "anchor": "floor-line"
+    },
+    {
+      "id": "kanopi-atap-tropis-2x1",
+      "name": "Kanopi Atap Tropis",
+      "category": "canopy",
+      "asset": "kanopi-atap-tropis-2x1.png",
+      "cells": [
+        2,
+        1
+      ],
+      "anchor": "top"
+    },
+    {
+      "id": "kanopi-portiko-klasik-2x1",
+      "name": "Kanopi Portiko Klasik",
+      "category": "canopy",
+      "asset": "kanopi-portiko-klasik-2x1.png",
+      "cells": [
+        2,
+        1
+      ],
+      "anchor": "top"
+    },
+    {
+      "id": "kanopi-baja-gelombang-2x1",
+      "name": "Kanopi Baja Gelombang",
+      "category": "canopy",
+      "asset": "kanopi-baja-gelombang-2x1.png",
+      "cells": [
+        2,
+        1
+      ],
+      "anchor": "top"
+    },
+    {
+      "id": "kanopi-kipas-art-deco-2x1",
+      "name": "Kanopi Kipas Art Deco",
+      "category": "canopy",
+      "asset": "kanopi-kipas-art-deco-2x1.png",
+      "cells": [
+        2,
+        1
+      ],
+      "anchor": "top"
+    },
+    {
+      "id": "lampu-anyaman-bambu-1x1",
+      "name": "Lampu Anyaman Bambu",
+      "category": "light",
+      "asset": "lampu-anyaman-bambu-1x1.png",
+      "cells": [
+        1,
+        1
+      ],
+      "anchor": "center"
+    },
+    {
+      "id": "lampu-bola-opal-1x1",
+      "name": "Lampu Bola Opal",
+      "category": "light",
+      "asset": "lampu-bola-opal-1x1.png",
+      "cells": [
+        1,
+        1
+      ],
+      "anchor": "center"
+    },
+    {
+      "id": "lampu-sangkar-baja-1x1",
+      "name": "Lampu Sangkar Baja",
+      "category": "light",
+      "asset": "lampu-sangkar-baja-1x1.png",
+      "cells": [
+        1,
+        1
+      ],
+      "anchor": "center"
+    },
+    {
+      "id": "lampu-tiga-tabung-1x1",
+      "name": "Lampu Tiga Tabung",
+      "category": "light",
+      "asset": "lampu-tiga-tabung-1x1.png",
+      "cells": [
+        1,
+        1
+      ],
+      "anchor": "center"
+    },
+    {
+      "id": "balkon-monstera-2x1",
+      "name": "Balkon Monstera",
+      "category": "planter",
+      "asset": "balkon-monstera-2x1.png",
+      "cells": [
+        2,
+        1
+      ],
+      "anchor": "bottom"
+    },
+    {
+      "id": "balkon-lavender-1x1",
+      "name": "Balkon Lavender",
+      "category": "planter",
+      "asset": "balkon-lavender-1x1.png",
+      "cells": [
+        1,
+        1
+      ],
+      "anchor": "bottom"
+    },
+    {
+      "id": "balkon-palung-baja-2x1",
+      "name": "Balkon Palung Baja",
+      "category": "planter",
+      "asset": "balkon-palung-baja-2x1.png",
+      "cells": [
+        2,
+        1
+      ],
+      "anchor": "bottom"
+    },
+    {
+      "id": "balkon-anggrek-emas-2x1",
+      "name": "Balkon Anggrek Emas",
+      "category": "planter",
+      "asset": "balkon-anggrek-emas-2x1.png",
+      "cells": [
+        2,
+        1
+      ],
+      "anchor": "bottom"
     }
   ]
 }
