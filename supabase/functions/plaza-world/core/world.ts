@@ -1,3 +1,4 @@
+import {mallAgency,mallGroup,mallPolicyAt,mallShift,mallUnitPolicy,queueMallPolicy,readMallOverride,readMallRestock,stockoutMode,type MallPolicy} from './mall-policy.ts';
 import {housingPolicyAt} from './housing-policy.ts';
 import {BUILDING_PERMITS,classifyBuilding,isBuildingPermit,permitAllows,permitCompensation,permitForUnit,type BuildingPermit,type PermitCompensation} from './building-permits.ts';
 import {FACADE_ACTIONS,facadeCommand} from './facade-modules.ts';
@@ -14,7 +15,7 @@ export {PROJECTS} from './district-projects.ts';
 export type {Project} from './district-projects.ts';
 import {initializePeople,PEOPLE_ACTIONS,peopleCommand,peopleView} from './people.ts';
 import {advanceTutorial,dismissTutorial,observeTutorial} from './tutorial.ts';
-import {advanceResources,enableResources,finishRepairs,packRelocationStock,RESOURCE_ACTIONS,resourceCommand,startAutomaticHaul,startAutomaticRepairs,startManagerRestock,stockedProducts,stockPrize} from './resources.ts';
+import {advanceResources,enableResources,finishRepairs,merchandise,packRelocationStock,RESOURCE_ACTIONS,resourceCommand,startAutomaticHaul,startAutomaticRepairs,startManagerRestock,stockedProducts,stockPrize} from './resources.ts';
 import {DEFAULT_MOBILITY,keepMobility,visibleMobility,type MobilityPolicy,type MobilityDay} from './district-mobility.ts';
 import {DEFAULT_POLICY,localWorkerFee,type EconomicPolicy} from './economic-policy.ts';
 import {publicDistrictMarket} from './district-market.ts';
@@ -134,7 +135,7 @@ function release(p:Member){for(const k of Object.keys(p.international))if(!p.gam
 function scheduleMaintenance(p:Member,at:number){
  if(p.status!=='active'||p.economy.bankrupt||!p.management.resources)return;
  const {managers,resources}=p.management;
- const policy=p.buildingPermit==='housing'?housingPolicyAt(p.management.housingPolicy,p.economy.day+1):undefined;
+ const policy=p.buildingPermit?housingPolicyAt(p.management.housingPolicy,p.economy.day+1):undefined;
  const repair=policy?.maintenance.mode!=='manual'&&(policy?.maintenance.mode==='auto'||managerAutomation(managers,'repair')||Object.keys(resources.autoRepair??{}).length>0);
  const restock=managerAutomation(managers,'restock');
  const haul=policy?.waste.haul??0;
@@ -142,7 +143,14 @@ function scheduleMaintenance(p:Member,at:number){
  const snapshot=simulate(p.game.building,p.management,p.economy.activity,at);
  if(repair)startAutomaticRepairs(p.game,p.management,snapshot,at,policy?.maintenance);
  if(haul)startAutomaticHaul(p.game,p.management,snapshot,at,haul);
- if(restock)startManagerRestock(p.game,p.management,snapshot,at);
+ if(restock){
+  const day=p.economy.day+1;
+  const mall=p.buildingPermit==='mall'?mallPolicyAt(p.management.mallPolicy,day,p.management.agencyOptOut):undefined;
+  startManagerRestock(p.game,p.management,snapshot,at,mall?{
+   day,policy:mall.restock,
+   allows:room=>mallUnitPolicy(mall,roomKey(room),profile(roomType(room.type)!).group).restock,
+  }:undefined);
+ }
 }
 function brandOffer(w:World,p:Member,id:string,pricing?:MarketPricing){
  const store=licensedStore(id)!;
@@ -488,14 +496,47 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number,p
  if(PEOPLE_ACTIONS.includes(String(a)))result=peopleCommand(active(w,p.district),p,r,op,building=>!blockedPair(w,id,building));
  else if(a==='mallStaffAgency'){
   if(p.buildingPermit!=='mall'||e.bankrupt||typeof op.enabled!=='boolean')return no('Atur pegawai agensi melalui Menara Mall aktif.');
-  if(op.enabled)delete m.agencyOptOut;
+  if(m.mallPolicy){
+   m.mallPolicy=queueMallPolicy(m.mallPolicy,e.day+1,!!m.agencyOptOut,{agency:op.enabled?'all':'none'});
+  }else if(op.enabled)delete m.agencyOptOut;
   else m.agencyOptOut=true;
+  result=yes;
+ }
+ else if(a==='mallPolicy'){
+  if(p.buildingPermit!=='mall'||e.bankrupt)return no('Kebijakan toko memerlukan Menara Mall aktif.');
+  const {section,value}=op;
+  const saved=mallPolicyAt(m.mallPolicy,e.day+2,m.agencyOptOut);
+  let change:Partial<MallPolicy>;
+  if(section==='stockout'&&stockoutMode(value))change={stockout:value};
+  else if(section==='agency'&&mallAgency(value))change={agency:value};
+  else if(section==='restock'){
+   const restock=value===null?null:readMallRestock(value);
+   if(restock===undefined)return no('Tentukan ambang dan batas anggaran stok yang valid.');
+   change={restock};
+  }else if(section==='shift'&&mallGroup(op.group)&&mallShift(value)){
+   const shifts={...saved.shifts};
+   if(value==='standard')delete shifts[op.group];
+   else shifts[op.group]=value;
+   change={shifts};
+  }else if(section==='unit'&&r){
+   const type=roomType(r.type)!;
+   if(type.kind!=='business'||profile(type).office)return no('Pilih unit toko yang dapat melayani pengunjung.');
+   const unit=readMallOverride(value);
+   if(!unit)return no('Pengecualian unit tidak valid.');
+   if(!merchandise(r.type)&&(unit.stockout!==undefined||unit.restock!==undefined))
+    return no('Toko ini tidak menggunakan persediaan.');
+   const units={...saved.units},key=roomKey(r);
+   if(Object.keys(unit).length)units[key]=unit;
+   else delete units[key];
+   change={units};
+  }else return no('Pengaturan toko tidak valid.');
+  m.mallPolicy=queueMallPolicy(m.mallPolicy,e.day+1,!!m.agencyOptOut,change);
   result=yes;
  }
  else if(BUILDING_EFFECT_ACTIONS.includes(String(a)))result=buildingEffectCommand(g,m,e,simulate(g.building,m,e.activity,now),op,now,pricing?.effects,p.buildingPermit);
  else if(FACADE_ACTIONS.includes(String(a)))result=e.bankrupt?no('Gedung tidak aktif.'):facadeCommand(g,m,op);
  else if(RESOURCE_ACTIONS.includes(String(a)))result=resourceCommand(g,m,simulate(g.building,m,e.activity,now),op,now,
-  p.buildingPermit==='housing'?housingPolicyAt(m.housingPolicy,e.day+1).maintenance:undefined);
+  p.buildingPermit?housingPolicyAt(m.housingPolicy,e.day+1).maintenance:undefined);
  else if(a==='housingPolicy'||a==='housingRentType'||a==='housingRentUnit')
   result=changeHousingPolicy(p,r,op,w.districts[p.district].economicPolicy?.operatingCost??w.economicPolicy?.operatingCost,districtCurrency(p.district));
  else if(a==='unlockTransit'&&!e.bankrupt)result=unlockTransit(g,op.type,op.expectedCost);
