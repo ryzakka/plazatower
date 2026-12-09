@@ -10,7 +10,7 @@ import {mergeHistory} from './competitive-history';
 import {refreshServerNotices} from './interface-ui';
 import './final-release.css';
 import {avatar,showOwnProfile} from './player-identity-ui';
-import {renderDistrictNeighbors} from './district-neighbors-ui';
+import {renderDistrictNeighbors,updateDistrictNeighborHours} from './district-neighbors-ui';
 import {confirmMoneyAction} from './money-confirm-ui';
 import type {PublicTower} from './competition';
 import {districtImage} from './immersion-ui';
@@ -244,7 +244,10 @@ function applyView(v:Projection){
  }
  updatePermitReadOnly();
  if(dialog().open&&(first||before!==(v.me?.status??'none')))render();
- if(serviceDialog().open&&(servicePage==='chat'||servicePage==='neighbors'&&neighborsSignature!==neighborSignature(v)))renderService();
+ if(serviceDialog().open){
+  if(servicePage==='chat'||servicePage==='neighbors'&&neighborsSignature!==neighborSignature(v))renderService();
+  else if(servicePage==='neighbors')updateDistrictNeighborHours($('serviceBody'),v,Date.now());
+ }
  if(v.me?.status==='active'&&pendingService&&dialog().open){const page=pendingService;queueMicrotask(()=>openService(page));}
  $('permitNoticeOpen').hidden=!v.permitRegulation;
  const districtLetter=v.permitCase??v.permitRegulation;
@@ -386,7 +389,11 @@ function render(){const root=$('onlineBody');root.classList.remove('auth-screen'
 }
 async function logout(){resetJourney();stopLive();if(client)await client.auth.signOut();sessionStorage.removeItem('plaza-online');location.reload();}
 document.addEventListener('visibilitychange',()=>{if(enabled&&!document.hidden){signalRefresh();chat?.acknowledge();}});
-window.setInterval(()=>updateProjectCountdowns(Date.now()),1000);
+window.setInterval(()=>{
+ const now=Date.now();
+ updateProjectCountdowns(now);
+ if(view&&servicePage==='neighbors'&&serviceDialog().open)updateDistrictNeighborHours($('serviceBody'),view,now);
+},1000);
 export function initOnline(onView:(v:Projection)=>void,onMessage:(s:string,error?:boolean)=>void,onVisit:(tower:PublicTower)=>void){apply=onView;notify=onMessage;visitNeighbor=onVisit;$('homeProfile').onclick=$('playerProfileAction').onclick=openPlayerProfile;$('servicesOpen').onclick=()=>openService(servicePage==='transfer'?'projects':servicePage);
  $('permitNoticeOpen').onclick=openPermitNotice;
  $('permitReadOnlyOpen').onclick=openPermitNotice;

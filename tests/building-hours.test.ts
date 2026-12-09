@@ -1,5 +1,6 @@
+import {publicTower} from '../src/competition';
 import {addRoom,addStructure} from '../src/building';
-import {buildingHoursAt,buildingOpenAt,hoursIn,overlappingHours,readOperatingHours} from '../src/building-hours';
+import {buildingHoursAt,buildingOpenAt,hoursIn,overlappingHours,publicGateOpen,readOperatingHours,trafficHoursPhase} from '../src/building-hours';
 import {advanceLiveSales,closeLiveDistrict,DAY,prepareLiveDistrict,settleDistrict} from '../src/economy';
 import {roomKey,simulate,decodeManagement} from '../src/management';
 import {enableResources} from '../src/resources';
@@ -85,4 +86,31 @@ mall.economy.day=1;
 const visitor=projection(w,home.id,now).competition?.towers.find(t=>t.id===mall.id);
 check(visitor?.publicHours?.hours.hours===4&&!('pending' in visitor.publicHours),
  'visitors see the current public schedule without pending settings');
+const defaultTower=structuredClone(mall);
+delete defaultTower.management.buildingHours;
+check(publicTower(defaultTower,now).publicHours.hours.hours===24,'publish explicit all-day hours for towers with the default schedule');
+const clock={hours:{start:8,hours:4},nextAt:now+DAY,dayLengthMs:DAY};
+check(publicGateOpen(clock,now+DAY*8/24)===true&&publicGateOpen(clock,now+DAY*12/24)===false,
+ 'the public gate updates at the opening and closing boundary');
+check(publicGateOpen(clock,clock.nextAt)===undefined&&publicGateOpen(undefined,now)===undefined,
+ 'missing and expired public snapshots cannot claim an opening status');
+check(trafficHoursPhase([[8,12]],7.5,false)===undefined&&trafficHoursPhase([[8,12]],7.5,true)==='depart',
+ 'shoppers stay away before opening while staff may travel to their shift');
+check(trafficHoursPhase([[8,12]],11,false)==='shopping'&&trafficHoursPhase([[8,12]],12,false)==='return'
+ &&trafficHoursPhase([[8,12]],12,true)==='return'&&trafficHoursPhase([],12,false)===undefined,
+ 'shopping and work traffic return at closing without inbound trips to closed shops');
+check(trafficHoursPhase([[0,10],[22,24]],0.25,false)==='shopping'
+ &&trafficHoursPhase([[0,10],[22,24]],0.25,true)===undefined,
+ 'a shift continuing through midnight does not produce an extra commute');
+check(trafficHoursPhase([[8,12]],10,false,true)==='return','stock standby stops inbound shopping traffic');
+const snapshot=structuredClone(mall);
+snapshot.economy.day=1;
+snapshot.economy.nextAt=now+DAY;
+prepareLiveDistrict([snapshot],now,now+DAY,undefined,true,true);
+const unit=()=>publicTower(snapshot,now).rooms.find(room=>roomKey(room)===sk)!;
+check(JSON.stringify(unit().serviceHours?.windows)==='[[8,12]]','publish the same effective windows that the live sales plan uses');
+snapshot.economy.liveDay!.sales[sk].stockoutShift={mode:'immediate',standby:true,openSeconds:0,cursor:-1};
+check(unit().serviceHours?.standby===true,'publish stock standby without exposing store policy');
+snapshot.economy.liveDay!.sales[sk].cancelled=true;
+check(unit().serviceHours?.windows.length===0,'a cancelled shift has no public opening window');
 check(roomKey(home.game.building.rooms.find(r=>r.type==='home2')!)===hk,'apartment room location is stable across the test');
