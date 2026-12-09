@@ -6,6 +6,7 @@ import {BASE_EXCHANGE_RATE,LOCAL_CURRENCY,formatCurrency,indexedExchangeRate,isL
 import {initializePeople,readPeople,settlePeople,shopJobs,type People} from './people';
 import {advanceResources,enableResources,finishRepairs,reserveLeft,inventoryCount,merchandise,resourceLayout,sellFromStock,settleResources,startAutomaticRepairs,starterLeft} from './resources';
 import {newQueue,advanceQueue,queueStats,queueCorridor,receiveRedirect,finishQueue,type CustomerQueue,type QueueStats,type CustomerClass} from './customer-queue';
+import {visitorFacility,visitorNeeds,type VisitorMovement} from './visitor-needs';
 import {DAY,LEGACY_DAY,nextDay} from './day-clock';
 import {dailyStock,stockCommodity,planSupply,warehouseCapacity,normalizeInventory,type Inventory,type StoreSupply,type SupplyReport,stockTotal as stockTotalForRoom} from './supply-chain';
 import {mobilityRecorder,splitVisits} from './district-mobility';
@@ -270,14 +271,14 @@ export function settleDistrict(members:DistrictMember[],at:number,policy:Settlem
 // The daily allocation is calculated once; only completed, server-timed sales are paid.
 // Building changes affect tomorrow's allocation; closed/demolished outlets skip due sales.
 export type LiveSale={queue?:CustomerQueue;planned:number;externalPlanned?:number;externalSold?:number;externalUnit?:number;sold:number;attempted:number;unit:number;start:number;hours:number;group:Group;office:boolean;cancelled?:boolean;fixed:number;variable:number;factor:number;operating:number};
-export type LiveDay={deliveryThrough?:number;start:number;at:number;report:Report;sales:Record<string,LiveSale>;supply?:SupplyReport;credited:number};
+export type LiveDay={deliveryThrough?:number;start:number;at:number;report:Report;sales:Record<string,LiveSale>;supply?:SupplyReport;credited:number;visitorMoves?:VisitorMovement[]};
 export function prepareLiveDistrict(members:DistrictMember[],start:number,at:number,policy:SettlementPolicy=DEFAULT_POLICY,supplyEnabled=true,customerExperience=false){
  const copies=members.map(p=>{const c=structuredClone(p);delete c.economy.liveDay;return c;});
  const result=settleDistrict(copies,at,policy,false,supplyEnabled,true,start);
  members.forEach((p,i)=>{const e=p.economy,c=copies[i].economy,report=c.report!;const sales:Record<string,LiveSale>={};for(const r of p.game.building.rooms){const k=roomKey(r),d=report.rooms[k],t=roomType(r.type)!;if(t.kind!=='business'||!d)continue;const terms=result.terms?.[i]?.[k];if(!terms)continue;const pr=profile(t);sales[k]={planned:d.sold,...(d.externalSales?{externalPlanned:d.externalSales,externalUnit:d.externalUnit}:{}),sold:0,attempted:0,unit:price(e,p.management,r),start:pr.start,hours:pr.hours,group:pr.group,office:!!pr.office,...terms};if(customerExperience&&!pr.office){const cls=d.saleClasses??[d.sold-(d.externalSales??0),0,0];const queue=newQueue(pr.key,t.width,setting(p.management,r).level,d.staff,d.jobs,cls,queueCorridor(p.game.building,r).length);
   queue.seconds=Math.max(1,Math.round(queue.seconds/serviceSpeed(p.management,t,e.day)));sales[k].queue=queue;}}
  const supply=report.supply?structuredClone(report.supply):undefined;if(supply&&!supply.manual){e.inventory=structuredClone(result.opening?.[i]??{});for(const [k,w] of Object.entries(supply.warehouses)){w.stock=structuredClone(e.inventory[k]??{});w.issued=0;}for(const s of Object.values(supply.stores)){s.sold=0;s.used=0;s.remaining=s.direct;s.outOfStock=false;s.serviceLimitReached=false;s.availableReserve=s.reserved;}supply.issued=0;supply.stock=Object.values(e.inventory).reduce((n,v)=>n+stockTotalForRoom(v),0);}
- e.residents=c.residents;e.people=c.people;e.liveDay={start,at,report,sales,supply,credited:0};});
+ e.residents=c.residents;e.people=c.people;e.liveDay={start,at,report,sales,supply,credited:0,...(customerExperience?{visitorMoves:[]}:undefined)};});
 }
 function openFraction(s:LiveSale,progress:number){const h=clamp(progress,0,1)*24;const elapsed=(a:number,b:number)=>Math.max(0,Math.min(h,b)-a);return clamp((elapsed(s.start,Math.min(24,s.start+s.hours))+elapsed(0,Math.max(0,s.start+s.hours-24)))/Math.max(1,s.hours),0,1);}
 export function liveStore(e:Economy,k:string){return e.liveDay?.sales[k]?.cancelled?undefined:e.liveDay?.supply?.stores[k];}
@@ -308,6 +309,10 @@ function advanceLiveSalesThrough(p:DistrictMember,now:number,allow:boolean,deliv
  const {storage}=resources?resourceLayout(p.game.building,p.management,simulation):{storage:[]};
  const managed=!!(day.supply?.manual&&resources);
  let changed=(allow&&deliver&&advanceResources(p.game,p.management,simulation,now))||repaired;const progress=clamp((now-day.start)/Math.max(1,day.at-day.start),0,1);const active=simulation.rooms;const byKey=new Map(p.game.building.rooms.map(r=>[roomKey(r),r]));const keys=new Set(byKey.keys());const available=(commodity:string)=>Object.entries(e.inventory??{}).reduce((n,[k,v])=>n+(keys.has(k)&&active.get(k)?.active?(v[commodity as keyof typeof v]??0):0),0);
+ const seconds=Math.ceil((day.at-day.start)/1000),through=Math.min(seconds,Math.floor((now-day.start)/1000));
+ const visitors=day.visitorMoves&&visitorNeeds(p.game.building,active,seconds,day.start,day.visitorMoves,
+  Object.values(day.sales).flatMap(s=>s.queue?.trips?.map(entry=>entry.trip)??[]));
+ const timed:{queue:CustomerQueue;run:(second:number)=>boolean}[]=[];
  for(const [k,s] of Object.entries(day.sales)){const quota=day.supply?.stores[k];const pace=!managed&&quota&&s.planned===quota.direct+quota.reserved?Math.max(s.planned,quota.target):s.planned;const eligible=allow&&!s.cancelled&&keys.has(k)&&!!active.get(k)?.active;
  const room=byKey.get(k);
  const arrivalSplit=(due:number)=>{
@@ -321,11 +326,27 @@ function advanceLiveSalesThrough(p:DistrictMember,now:number,allow:boolean,deliv
  else if(quota){let refill=Math.max(0,count-Math.max(0,quota.direct-s.sold));for(const [wk,v] of Object.entries(e.inventory??{})){if(!keys.has(wk)||!active.get(wk)?.active)continue;const n=Math.min(refill,v[quota.commodity]??0);if(!n)continue;v[quota.commodity]=(v[quota.commodity]??0)-n;refill-=n;quota.used+=n;const w=day.supply!.warehouses[wk];if(w){w.issued+=n;w.stock=structuredClone(v);}day.supply!.issued+=n;if(!refill)break;}}
  if(count&&room)recordBrandSales(p.management.brandLicenses,room,now,count);
  s.sold+=count;if(external)s.externalSold=(s.externalSold??0)+count;const amount=count*(external?s.externalUnit??s.unit:s.unit);p.game.local+=amount;day.credited+=amount;return count;};
- if(s.queue){const seconds=Math.ceil((day.at-day.start)/1000),through=Math.floor((now-day.start)/1000);const open=(second:number)=>{const hour=second/seconds*24;return ((hour-s.start+24)%24)<s.hours;};
+ if(s.queue){const queue=s.queue,open=(second:number)=>{const hour=second/seconds*24;return ((hour-s.start+24)%24)<s.hours;};
  // Small deterministic arrival batches make rushes visible, but do not invent extra demand.
  const dueAt=(second:number)=>{if(second%4!==0&&second!==seconds)return 0;const due=Math.max(0,Math.min(s.planned,Math.floor(pace*openFraction(s,second/seconds)+1e-9))-s.attempted);return arrivalSplit(due);};
- changed=advanceQueue(s.queue,through,seconds,dueAt,open,eligible,()=>stockLeft()>0,(_,external)=>book(1,external)===1)||changed;continue;}
+ const travel=visitors&&(room&&!visitorFacility(room.type)?visitors.forShop(room)
+  :queue.trips?.length?{begin:()=>undefined,advance:()=> 'leave' as const,cancel:visitors.cancel}:undefined);
+ const run=(second:number)=>advanceQueue(queue,second,seconds,dueAt,open,eligible,()=>stockLeft()>0,(_,external)=>book(1,external)===1,
+  travel?{queue:travel,price:external=>external?s.externalUnit??s.unit:s.unit}:undefined);
+ if(travel)timed.push({queue,run});
+ else changed=run(through)||changed;
+ continue;}
  const due=Math.max(0,Math.min(s.planned,Math.floor(pace*openFraction(s,progress)+1e-9))-s.attempted);if(!due)continue;const arrivals=arrivalSplit(due);changed=true;if(eligible){book(arrivals.local);book(arrivals.external,true);}
+ }
+ // Process neighboring shops at the same clock tick so they share facility capacity.
+ const first=Math.min(...timed.map(({queue})=>queue.cursor+1));
+ for(let second=first;second<=through;second++){
+  for(const {queue,run} of timed)if(queue.cursor<second)changed=run(second)||changed;
+ }
+ if(visitors){
+  const before=day.visitorMoves!.length;
+  visitors.trim(through);
+  changed=changed||before!==day.visitorMoves!.length;
  }
  if(managed&&day.supply){
  for(const [k,store] of Object.entries(day.supply.stores)){
