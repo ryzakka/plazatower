@@ -8,20 +8,15 @@
  <div class="stats" id="hudBalances" role="group" aria-label="Saldo dan waktu">
   <button id="cashStat" class="hud-currency" type="button" aria-haspopup="dialog" aria-controls="economyDialog">100.000 L</button>
   <button id="globalStat" class="hud-currency" type="button" aria-haspopup="dialog" aria-controls="economyDialog">0</button>
-  <button id="premiumStat" class="hud-currency" type="button" aria-label="Saldo Koin Premium belum tersedia. Buka Top Up Premium" title="Koin Premium · Top Up" aria-haspopup="dialog" aria-controls="shopDialog"><img class="currency-icon" src="/assets/currency/premium/tier-1.webp" alt="">—</button>
+  <button id="premiumStat" class="hud-currency" type="button" aria-label="Saldo Koin Premium belum tersedia. Buka Top Up Premium" title="Koin Premium · Top Up" aria-haspopup="dialog" aria-controls="shopDialog"><img class="currency-icon" src="/assets/currency/premium/tier-1.webp" alt=""><bdi class="hud-currency-amount">—</bdi></button>
   <button id="dayStat" type="button" aria-label="Waktu virtual">H1</button>
  </div>
  <div class="hud-actions">
-  <button id="balancesToggle" type="button" aria-label="Saldo dan waktu" aria-controls="hudBalances" aria-expanded="false">
-   <img id="balanceLocalIcon" alt="" src="/assets/paket_ui_apartemen_jilid2_HUD/ikon/mata_uang_lokal.png">
-   <img alt="" src="/assets/currency/coin/global.png">
-   <img alt="" src="/assets/currency/premium/tier-1.webp">
-  </button>
   <button id="shopOpen" type="button" aria-label="Toko" title="Toko" aria-haspopup="dialog" aria-controls="shopDialog"><img src="/assets/paket_ui_apartemen_36/navigasi/toko.png" alt=""><span>Toko</span></button>
   <button id="noticeOpen" type="button" class="notice-button" aria-label="Notifikasi permainan"><img src="/assets/paket_ui_apartemen_36/kontrol/notifikasi.png" alt=""><span id="noticeCount" hidden>0</span></button>
   <button id="menuOpen" type="button" class="hud-menu" aria-label="Menu pemain" aria-haspopup="dialog" aria-controls="playerMenu">
    <span id="playerProfileOpen" hidden></span><img id="menuFallback" src="/assets/paket_ui_apartemen_36/navigasi/pengaturan.png" alt="">
-   <span class="devtag">Uji lokal</span><img id="districtHud" hidden alt="Distrik saat ini">
+   <span class="devtag">Uji lokal</span><img id="districtHud" hidden alt="Distrik saat ini"><span id="menuNoticeDot" hidden aria-hidden="true"></span>
   </button>
  </div>
 </header>
@@ -361,6 +356,11 @@
 </dialog><dialog id="guideDialog" class="manage-dialog guide-dialog"><header class="dialog-head"><h2>Panduan Plaza Tower</h2><button id="guideClose" aria-label="Tutup">×</button></header><div id="guideBody"></div></dialog><dialog id="achievementDialog" class="manage-dialog"><header class="dialog-head"><h2>Pencapaian gedung</h2><button id="achievementClose" aria-label="Tutup">×</button></header><div id="achievementBody"></div></dialog><dialog id="playerMenu" class="manage-dialog interface-hub" aria-labelledby="playerMenuTitle">
  <header class="dialog-head"><h2 id="playerMenuTitle">Menu pemain</h2><button type="button" id="playerMenuClose" aria-label="Tutup menu pemain">×</button></header>
  <div id="playerMenuIdentity" class="hub-identity"></div>
+ <nav class="hub-quick-links" aria-label="Pintasan menu pemain">
+  <button id="playerShop" class="hub-card" type="button" data-game-icon="market">Toko</button>
+  <button id="playerNotices" class="hub-card" type="button"><img src="/assets/paket_ui_apartemen_36/kontrol/notifikasi.png" alt="">Notifikasi<span id="playerNoticeTotal" hidden></span></button>
+  <button id="playerTime" class="hub-card" type="button" data-game-icon="clock">Waktu virtual</button>
+ </nav>
  <nav class="hub-grid" aria-label="Profil dan pengaturan">
   <button id="playerProfileAction" class="hub-card" type="button"><img src="/assets/paket_ui_apartemen_jilid4/ikon/teman.png" alt="">Profil saya</button>
   <button id="playerAccount" class="hub-card" type="button"><img src="/assets/paket_ui_apartemen_jilid4/ikon/distrik.png" alt="">Akun online</button>

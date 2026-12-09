@@ -172,7 +172,7 @@ function updateMaintenanceAlert(){
  notice.textContent=count?`Perbaikan · ${count} unit rusak`:'Perbaikan';
  $('manageOpen').title=count?`${count} unit perlu perbaikan`:'Kelola';
 }
-function stats(){updateMaintenanceAlert();renderStarterChecklist();updateEconomyHud();updateLandShortcut();const ov=onlineView();setHudMoney($('cashStat'),game.local,ownCurrency());$<HTMLImageElement>('balanceLocalIcon').src=asset(currencyArt(ownCurrency()));$('workersStat').textContent=ov?`${ov.workers.available} / ${ov.workers.capacity}`:`${availableWorkers(game)} / ${RULES.localWorkers}`;refreshJobs();setMoneyText($('landCost'),landQuote(game,Number($<HTMLInputElement>('landCount').value))===null?'—':`${ownCurrency().code} ${fmt(landQuote(game,Number($<HTMLInputElement>('landCount').value))!)}`);$('landStat').textContent=`${b.land} / ${MAX_LAND} blok`;updateBuildCounts();$('floorStat').textContent=`${new Set(b.cells.filter(c=>c.f>=0).map(c=>c.f)).size} lantai`;$('roomStat').textContent=`${b.rooms.filter(r=>!isFrontTransport(r.type)).length} ruang`;$<HTMLButtonElement>('expand').disabled=blocked||economy.bankrupt||game.local<0||b.land>=MAX_LAND;}
+function stats(){updateMaintenanceAlert();renderStarterChecklist();updateEconomyHud();updateLandShortcut();const ov=onlineView();setHudMoney($('cashStat'),game.local,ownCurrency());$('workersStat').textContent=ov?`${ov.workers.available} / ${ov.workers.capacity}`:`${availableWorkers(game)} / ${RULES.localWorkers}`;refreshJobs();setMoneyText($('landCost'),landQuote(game,Number($<HTMLInputElement>('landCount').value))===null?'—':`${ownCurrency().code} ${fmt(landQuote(game,Number($<HTMLInputElement>('landCount').value))!)}`);$('landStat').textContent=`${b.land} / ${MAX_LAND} blok`;updateBuildCounts();$('floorStat').textContent=`${new Set(b.cells.filter(c=>c.f>=0).map(c=>c.f)).size} lantai`;$('roomStat').textContent=`${b.rooms.filter(r=>!isFrontTransport(r.type)).length} ruang`;$<HTMLButtonElement>('expand').disabled=blocked||economy.bankrupt||game.local<0||b.land>=MAX_LAND;}
 type Mode='view'|'structure'|'room'|'remove'|'exterior';let mode:Mode='view';let removalTool:DemolitionTarget['kind']|undefined;let selected='entry';let transportVisible=true,transportSelect=false;let focusRoom:Room|undefined;let focusStructure:Cell|undefined;let choices:Room[]=[];let quickRemovalPending=false;
 let world:Tower|undefined;
 let facadeMode:FacadeMode='street';
@@ -2933,6 +2933,12 @@ document.addEventListener('keydown',event=>{
 $('projectOpen').onclick=()=>{refreshJobs();if(game.jobs.length)$<HTMLDialogElement>('projectDialog').showModal();};
 $('projectClose').onclick=()=>$<HTMLDialogElement>('projectDialog').close();
 $('dayStat').onclick=()=>{$<HTMLDialogElement>('timeDialog').showModal();updateEconomyHud();};
+for(const [shortcut,target] of [['playerShop','shopOpen'],['playerNotices','noticeOpen'],['playerTime','dayStat']]){
+ $(shortcut).onclick=()=>{
+  $<HTMLDialogElement>('playerMenu').close();
+  $(target).click();
+ };
+}
 $('timeClose').onclick=()=>$<HTMLDialogElement>('timeDialog').close();
 $('timePolicyOpen').onclick=()=>{
  $('timeClose').click();focusBuildingHours();openManagement('housingPolicy');
@@ -2944,27 +2950,6 @@ for(const nav of document.querySelectorAll<HTMLButtonElement>('.world-nav button
 $('world').addEventListener('pointerdown',closeViewTools);
 const hud=document.querySelector<HTMLElement>('.hud')!;
 new ResizeObserver(()=>document.documentElement.style.setProperty('--hud-height',Math.ceil(hud.getBoundingClientRect().height)+'px')).observe(hud);
-const balancesToggle=$<HTMLButtonElement>('balancesToggle'),balances=$('hudBalances');
-function closeBalances(){balancesToggle.setAttribute('aria-expanded','false');}
-balancesToggle.onclick=()=>{
- const expanded=balancesToggle.getAttribute('aria-expanded')==='true';
- balancesToggle.setAttribute('aria-expanded',String(!expanded));
- if(!expanded)$('cashStat').focus({preventScroll:true});
-};
-balances.addEventListener('click',()=>{if(balancesToggle.getAttribute('aria-expanded')==='true'){closeBalances();balancesToggle.focus({preventScroll:true});}});
-hud.addEventListener('keydown',event=>{
- if(event.key==='Escape'&&balancesToggle.getAttribute('aria-expanded')==='true'){
-  event.stopPropagation();
-  closeBalances();balancesToggle.focus({preventScroll:true});
- }
-});
-document.addEventListener('pointerdown',event=>{
- if(event.target instanceof Node&&!balances.contains(event.target)&&!balancesToggle.contains(event.target))closeBalances();
-});
-hud.addEventListener('focusout',event=>{
- if(event.relatedTarget instanceof Node&&!balances.contains(event.relatedTarget)&&!balancesToggle.contains(event.relatedTarget))closeBalances();
-});
-matchMedia('(max-width:1140px)').addEventListener('change',closeBalances);
 window.setInterval(tick,1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick();});
 
 let serverFingerprint='',serverScope='';
