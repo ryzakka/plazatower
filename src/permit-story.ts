@@ -1,40 +1,45 @@
 import {BUILDING_PERMITS,type BuildingPermit} from './building-permits';
 import {roomType} from './catalog';
-import {districtCurrency,formatCurrency,GLOBAL_CURRENCY} from './currency';
-import {setMoneyText} from './currency-ui';
-import {avatar} from './player-identity-ui';
+import {districtCurrency,GLOBAL_CURRENCY,type Currency} from './currency';
+import {currencyAmount,currencyLabel} from './currency-ui';
+import {playerIdentity,portraitPath,type PlayerIdentity} from './player-identity';
 import type {PermitArchive,Projection} from './world';
 import './permit-story.css';
 
 type Line={speaker:'official'|'player';text:string};
-type Scene={official:string;role:string;welcome:boolean;lines:Line[]};
+type Scene={official:string;role:string;portrait:PlayerIdentity['avatarId'];welcome:boolean;lines:Line[]};
+type Assessment={official:string;role:string;animate:boolean};
+const countDuration=420;
 const official=(text:string):Line=>({speaker:'official',text});
 const player=(text:string):Line=>({speaker:'player',text});
 
 export function welcomeScene(district:string):Scene{
- return {official:'Arman',role:'Petugas Perizinan',welcome:true,lines:[
-  official(`Selamat datang di Distrik ${district}. Saya Arman dari Dinas Perizinan. Sebelum memilih lahan, mari kita tentukan kegiatan utama menara Anda.`),
-  player('Saya ingin membangun menara sendiri. Kenapa izinnya dibagi dua?'),
-  official('Pasal 1 menetapkan dua izin untuk lahan yang sama. Menara Mall melayani arus belanja, makan, dan hiburan. Menara Hunian menyediakan tempat tinggal dengan layanan sehari-hari seperti penatu dan minimarket lingkungan.'),
-  official('Pasal 2 menjaga agar rute pembeli, pengiriman barang, dan kebutuhan penghuni sesuai dengan daya dukung bangunan. Pasal 3 mengizinkan fasilitas bersama seperti toilet, ATM, tempat duduk, dan utilitas di kedua jenis menara.'),
-  player('Setelah memilih, apa yang bisa saya bangun?'),
-  official('Katalog Bangun dan Pasar Riset mengikuti izin Anda. Pilih jenis menara yang ingin Anda kelola, lalu ambil satu lahan kosong dan daftarkan identitas gedung.'),
+ return {official:'Arman',role:'Petugas Perizinan',portrait:'arsitek-lk',welcome:true,lines:[
+  official(`Selamat datang di Distrik ${district}! Saya Arman. Sebelum kita lihat lahannya, sudah terbayang seperti apa menara yang ingin Anda bangun?`),
+  player('Saya masih menimbang. Apa bedanya kalau saya membangun mal atau apartemen?'),
+  official('Kalau ingin membuka gerai, restoran, dan tempat hiburan, pilih izin Menara Mall. Kalau ingin mengelola apartemen dengan layanan harian seperti penatu dan minimarket, pilih Menara Hunian.'),
+  player('Kalau saya pilih hunian, penghuni masih bisa punya ATM dan tempat duduk, kan?'),
+  official('Tentu. ATM, toilet, tempat duduk, dan utilitas boleh ada di kedua menara. Satu lahan memakai satu izin supaya akses penghuni, pengunjung, dan pengiriman barang bisa ditata sesuai kapasitas gedung.'),
+  player('Berarti pilihan saya juga menentukan apa yang bisa saya bangun dan riset nanti?'),
+  official('Betul. Katalog Bangun dan Pasar Riset mengikuti izin yang Anda ambil. Silakan pilih jenis menaranya. Setelah itu, kita cari lahan kosong dan daftarkan identitas gedung Anda.'),
  ]};
 }
 
 export function takeoverScene(district:string,stamp:number):Scene{
  const date=new Intl.DateTimeFormat('id-ID',{dateStyle:'long',timeZone:'Asia/Jakarta'}).format(stamp);
- return {official:'Ratri',role:'Penata Bangunan Distrik',welcome:false,lines:[
-  official(`Selamat datang kembali. Saya Ratri, dari Dinas Penataan Distrik ${district}. Saya membawa surat penataan untuk lahan Anda. Peraturan Distrik Nomor 01 tentang Izin Menara mulai berlaku pada ${date}.`),
-  player('Saya sudah lama membangun di sini. Apa yang berubah?'),
-  official('Dalam audit distrik, jalur penghuni, antrean usaha, dan bongkar muat pada menara campuran sering bertemu di akses yang sama. Distrik kesulitan menetapkan kapasitas layanan, akses penghuni pada malam hari, dan jalur evakuasi yang layak.'),
-  official('Pasal 1 menetapkan satu izin pada setiap lahan, Menara Mall atau Menara Hunian. Pasal 2 menetapkan fungsi tiap izin. Gerai besar dan restoran masuk izin Mall, sedangkan apartemen, penatu, dan minimarket lingkungan masuk izin Hunian. Pasal 3 mengizinkan utilitas dan fasilitas umum di keduanya.'),
-  player('Menara saya sudah memuat unit dari kedua izin. Apa yang terjadi pada gedungnya?'),
-  official('Pasal 4 memerintahkan pengambilalihan menara campuran. Ketika Anda menandatangani berita acara, gedung dibongkar, kontrak jenama ditutup, dan lahannya kembali kosong. Anda berhak memilih lahan yang tersedia di distrik ini dan memulai dengan satu izin.'),
-  player('Bagaimana dengan biaya pembangunan, proyek belum selesai, dan persediaan saya?'),
-  official('Pasal 5 menetapkan ganti rugi dalam mata uang lokal distrik. Lembar penilaian menghitung lahan tambahan, struktur, unit, peningkatan, proyek yang sudah dibayar, dan bonus kontrak yang telah tercapai. Setoran Global yang masih ditahan dan biaya pekerja internasional dalam proyek dikembalikan dalam Global.'),
-  official('Persediaan pindah ke cadangan sampai gudang baru memiliki ruang. Cetak biru, riset, dan barang yang bisa digunakan tetap tersimpan. Arsip gedung mencatat bentuk menara dan rincian penilaian agar Anda bisa melihatnya kembali.'),
-  player('Baik. Saya mau memeriksa rincian sebelum mengambil keputusan.'),
+ return {official:'Ratri',role:'Penata Bangunan Distrik',portrait:'polisi-pr',welcome:false,lines:[
+  official(`Selamat datang kembali. Saya Ratri dari Dinas Penataan Distrik ${district}. Saya membawa surat mengenai izin menara Anda. Mari kita lihat isinya bersama.`),
+  player('Soal izin menara saya? Selama ini saya bisa memadukan berbagai jenis unit dalam satu gedung. Apa yang berubah?'),
+  official(`Sejak ${date}, Peraturan Distrik Nomor 01 mewajibkan satu izin per lahan. Audit kami menemukan akses penghuni, antrean pelanggan, dan bongkar muat sering berebut jalur yang sama. Itu menyulitkan penataan layanan, akses malam, dan evakuasi.`),
+  player('Satu izin per lahan. Lalu, apa saja yang boleh dibangun dengan tiap izin?'),
+  official('Gerai besar dan restoran masuk izin Menara Mall. Apartemen, penatu, dan minimarket lingkungan masuk izin Menara Hunian. Fasilitas umum dan utilitas boleh ada di keduanya.'),
+  player('Gedung saya punya unit dari kedua izin. Saya sudah lama membangunnya. Apa yang akan terjadi?'),
+  official('Saya tahu keputusan ini berat. Aturan distrik mengharuskan pengambilalihan menara campuran. Pembongkaran dan penutupan kontrak jenama baru dilakukan setelah Anda mengonfirmasi. Setelah lahannya kosong, Anda bisa memilih lahan yang tersedia di distrik ini dan membangun kembali dengan satu izin.'),
+  player('Kalau saya setuju, bagaimana dengan biaya yang sudah saya keluarkan dan proyek yang belum selesai?'),
+  official('Ganti rugi dibayar dalam mata uang distrik. Penilaiannya mencakup perluasan lahan, struktur, unit, peningkatan, proyek yang sudah dibayar, dan bonus kontrak yang sudah tercapai. Setoran yang masih ditahan dan biaya pekerja internasional pada proyek dikembalikan dalam Global.'),
+  player('Lalu, apakah saya masih bisa memakai stok dan hasil riset saya di gedung baru?'),
+  official('Bisa. Stok disimpan di cadangan sampai gudang baru punya ruang. Riset, cetak biru, dan barang yang bisa digunakan tetap tersimpan. Bentuk gedung lama dan rincian ganti rugi juga bisa Anda lihat lagi di arsip.'),
+  player('Baik. Saya ingin melihat perhitungannya dulu sebelum mengambil keputusan.'),
  ]};
 }
 
@@ -53,21 +58,41 @@ export function permitButton(text:string,action:()=>void,cls=''){
 export function renderPermitLine(scene:Scene,index:number,district:string,advance:()=>void,previous:()=>void,skip:()=>void,profile?:Projection['playerProfile']){
  const line=scene.lines[index];
  const stage=el('section','',`permit-stage ${scene.welcome?'permit-morning':'permit-evening'}`);
- stage.style.setProperty('--permit-camera',`${(index%3-1)*9}px`);
- const location=el('small',`Kantor Distrik ${district}`,'permit-location');
+ stage.dataset.speaker=line.speaker;
+ const cast=el('div','','permit-cast');
+ cast.setAttribute('aria-hidden','true');
+ const portraits={official:scene.portrait,player:playerIdentity(profile).avatarId};
+ for(const [speaker,id] of Object.entries(portraits)){
+  const portrait=el('img','','permit-portrait');
+  portrait.dataset.character=speaker;
+  portrait.src=import.meta.env.BASE_URL+'assets/'+portraitPath(id).replace('player/','player/display/');
+  portrait.alt='';
+  portrait.decoding='async';
+  cast.append(portrait);
+ }
+ cast.append(el('small',`Kantor Distrik ${district}`,'permit-location'));
  const dialog=el('div','','permit-speech');
- dialog.setAttribute('aria-live','polite');
- const officer={avatarId:scene.welcome?'arsitek-lk':'polisi-pr',avatarBackgroundId:scene.welcome?'03':'06'};
- const portrait=avatar(line.speaker==='player'?profile:officer,'large');
- const speech=el('div');
- speech.append(el('strong',line.speaker==='official'?`${scene.official} · ${scene.role}`:'Anda'),el('p',line.text));
- dialog.append(portrait,speech);
+ dialog.id=scene.welcome?'permit-welcome-speech':'permit-takeover-speech';
+ const speaker=el('div','','permit-speaker');
+ speaker.append(el('strong',line.speaker==='official'?scene.official:'Anda'));
+ if(line.speaker==='official')speaker.append(el('span',scene.role));
+ dialog.append(speaker,el('p',line.text,'permit-utterance'));
+
+ const move=(action:()=>void,selector:string)=>()=>{
+  const modal=stage.closest('dialog');
+  action();
+  const target=modal?.querySelector<HTMLElement>(selector)
+   ??modal?.querySelector<HTMLElement>('.permit-choice, .permit-assessment-heading');
+  target?.focus();
+ };
  const nav=el('div','','permit-controls');
- const back=permitButton('Sebelumnya',previous);
+ const back=permitButton('Sebelumnya',move(previous,'.permit-previous:enabled'),'permit-previous');
  back.disabled=index===0;
- const next=permitButton(index===scene.lines.length-1?(scene.welcome?'Pilih izin':'Tinjau penilaian'):'Lanjut bicara',advance,'permit-primary');
- nav.append(back,next,permitButton(scene.welcome?'Lewati ke pilihan':'Lewati ke penilaian',skip,'permit-skip'));
- stage.append(location,dialog,nav);
+ const next=permitButton(index===scene.lines.length-1?(scene.welcome?'Pilih izin':'Tinjau penilaian'):'Lanjut bicara',move(advance,'.permit-stage .permit-primary'),'permit-primary');
+ back.setAttribute('aria-describedby',dialog.id);
+ next.setAttribute('aria-describedby',dialog.id);
+ nav.append(back,next,permitButton(scene.welcome?'Lewati ke pilihan':'Lewati ke penilaian',move(skip,'.permit-choice, .permit-assessment-heading'),'permit-skip'));
+ stage.append(cast,dialog,nav);
  return stage;
 }
 
@@ -93,8 +118,24 @@ export function permitChoices(selected:BuildingPermit|undefined,choose:(permit:B
  return grid;
 }
 
-export function permitArchivePanel(archive:PermitArchive,district:string){
+function countPermitTotal(amount:HTMLElement,value:number,currency:Currency){
+ const digits=amount.lastChild;
+ if(!(digits instanceof Text))return;
+ const started=performance.now();
+ digits.data=currencyLabel(0,currency);
+ const frame=(now:number)=>{
+  if(!amount.isConnected)return;
+  const progress=Math.max(0,Math.min(1,(now-started)/countDuration));
+  digits.data=currencyLabel(Math.round(value*progress),currency);
+  if(progress<1)requestAnimationFrame(frame);
+ };
+ requestAnimationFrame(frame);
+}
+
+export function permitArchivePanel(archive:PermitArchive,district:string,assessment?:Assessment){
  const section=el('section','','permit-archive');
+ if(assessment)section.classList.add('permit-assessment');
+ if(assessment?.animate)section.classList.add('permit-assessment-animated');
  const art=el('div','','permit-silhouette');
  art.setAttribute('aria-hidden','true');
  const height=Math.max(1,archive.floors);
@@ -107,27 +148,46 @@ export function permitArchivePanel(archive:PermitArchive,district:string){
  const rows=el('dl','','permit-values');
  const local=districtCurrency(archive.district);
  const c=archive.compensation;
- const add=(label:string,value:string,variant='')=>{
+ let rowAt=80;
+ const add=(label:string,value:number,currency:Currency,variant='')=>{
+  const term=el('dt',label,variant);
   const amount=el('dd','',variant);
-  setMoneyText(amount,value);
-  rows.append(el('dt',label,variant),amount);
+  const formatted=currencyAmount(value,currency);
+  amount.append(formatted);
+  if(assessment?.animate){
+   for(const cell of [term,amount])cell.style.setProperty('--permit-at',`${rowAt}ms`);
+   if(variant==='permit-total')amount.addEventListener('animationstart',()=>countPermitTotal(formatted,value,currency),{once:true});
+   rowAt+=variant==='permit-total'?countDuration+80:125;
+  }
+  rows.append(term,amount);
  };
- add('Perluasan lahan',formatCurrency(c.land,local));
- add('Struktur',formatCurrency(c.structure,local));
- add('Unit terbangun',formatCurrency(c.rooms,local));
- add('Peningkatan unit',formatCurrency(c.upgrades,local));
- add('Proyek berjalan',formatCurrency(c.projects,local));
- add('Bonus jenama tercapai',formatCurrency(c.bonus,local));
- add('Total ganti rugi',formatCurrency(c.local,local),'permit-total');
- if(c.deposit)add('Pengembalian setoran jenama',formatCurrency(c.deposit,GLOBAL_CURRENCY));
- if(archive.workerRefund)add('Pengembalian pekerja internasional',formatCurrency(archive.workerRefund,GLOBAL_CURRENCY));
+ add('Perluasan lahan',c.land,local);
+ add('Struktur',c.structure,local);
+ add('Unit terbangun',c.rooms,local);
+ add('Peningkatan unit',c.upgrades,local);
+ add('Proyek berjalan',c.projects,local);
+ add('Bonus jenama tercapai',c.bonus,local);
+ add('Total ganti rugi',c.local,local,'permit-total');
+ if(c.deposit)add('Pengembalian setoran jenama',c.deposit,GLOBAL_CURRENCY);
+ if(archive.workerRefund)add('Pengembalian pekerja internasional',archive.workerRefund,GLOBAL_CURRENCY);
  section.append(rows);
+ if(assessment){
+  const marks=el('footer','','permit-assessment-marks');
+  marks.style.setProperty('--permit-sign-at',`${rowAt+80}ms`);
+  const signature=el('div','','permit-signature');
+  signature.append(el('span',assessment.official,'permit-signature-ink'),el('small',assessment.role));
+  const stamp=el('div','','permit-assessment-stamp');
+  stamp.append(el('small','Dinas Penataan'),el('strong','Penilaian'));
+  marks.append(signature,stamp);
+  section.append(marks);
+ }
  return section;
 }
 
 export function renderPermitNotice(root:HTMLElement,getView:()=>Projection|null,submit:(op:Record<string,unknown>)=>Promise<boolean>,close:()=>void,errorText:()=>string){
  let beat=0;
  let accept=false;
+ let assessmentShown=false;
  let selected:BuildingPermit|undefined;
  let saving=false;
  function draw(error=''){
@@ -153,9 +213,13 @@ export function renderPermitNotice(root:HTMLElement,getView:()=>Projection|null,
   const b=p.game.building;
   const heights=Array<number>(b.land).fill(0);
   for(const cell of b.cells)heights[cell.x]=Math.max(heights[cell.x],cell.f+1);
-  root.append(el('h3',accept?'Konfirmasi pengambilalihan':'Penilaian ganti rugi'));
+  const heading=el('h3',accept?'Konfirmasi pengambilalihan':'Penilaian ganti rugi','permit-assessment-heading');
+  heading.tabIndex=-1;
+  root.append(heading);
   root.append(permitArchivePanel({identity:p.identity,district:p.district,slot:notice.plot,at:view.now,rooms:b.rooms.length,
-   floors:Math.max(0,...heights),heights,compensation:notice.compensation,workerRefund:notice.workerRefund},district));
+   floors:Math.max(0,...heights),heights,compensation:notice.compensation,workerRefund:notice.workerRefund},district,
+   {official:scene.official,role:scene.role,animate:!assessmentShown}));
+  assessmentShown=true;
   const controls=el('div','','permit-controls');
   if(accept){
    root.append(el('p',`Lahan ${notice.plot+1} akan dikosongkan dan segera tersedia bagi pemain lain. Pembongkaran permanen. Saldo lama dan ganti rugi dapat digunakan ketika Anda membuka menara baru di distrik ini.`,'permit-warning'));
