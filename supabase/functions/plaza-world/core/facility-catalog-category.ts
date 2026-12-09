@@ -14,6 +14,7 @@ export const FACILITY_CATALOG_GROUPS:Readonly<Record<FacilityCategory,readonly C
    {id:'compact',name:'Kos & kapsul',roomIds:['home_kos','home_kapsul']},
    {id:'middle',name:'Hunian menengah',roomIds:['home_menengah']},
    {id:'studio',name:'Apartemen studio',roomIds:['home2']},
+   {id:'themed',name:'Apartemen tematik',roomIds:['home2_ringkas','home2_feminin','home2_maskulin','home2_tradisional','home2_gothic','home2_pasangan']},
    {id:'family',name:'Apartemen keluarga',roomIds:['home3','toko4_apartemen_keluarga']},
   ]},
  ],
@@ -146,7 +147,7 @@ export const FACILITY_CATALOG_GROUPS:Readonly<Record<FacilityCategory,readonly C
   {id:'visitors',name:'Layanan pengunjung',sections:[
    {id:'lobby',name:'Lobi & pintu masuk',roomIds:['entry','toko3_lobi_apartemen','toko4_lobi_apartemen']},
    {id:'information',name:'Pusat informasi',roomIds:['toko1_loket_informasi','toko2_informasi','relax1_pusat_informasi']},
-   {id:'toilet',name:'Toilet & sanitasi',roomIds:['toko1_toilet','relax1_toilet','relax1_kamar_mandi']},
+   {id:'toilet',name:'Toilet & sanitasi',roomIds:['toko1_toilet','relax1_toilet','relax1_kamar_mandi','relax2_toilet_pria','relax2_toilet_wanita']},
   ]},
  ],
  relaxation:[
@@ -177,13 +178,13 @@ export const FACILITY_CATALOG_GROUPS:Readonly<Record<FacilityCategory,readonly C
   {id:'body',name:'Perawatan tubuh',sections:[
    {id:'massage-seats',name:'Kursi pijat',roomIds:['relax1_kursi_pijat','relax2_relaksasi_kursi_pijat']},
    {id:'massage',name:'Spa & pijat',roomIds:['relax1_spa_dan_pijat']},
-   {id:'baths',name:'Sauna & kolam hangat',roomIds:['relax1_kolam_air_hangat','relax1_sauna']},
+   {id:'baths',name:'Sauna & kolam hangat',roomIds:['relax1_kolam_air_hangat','relax1_sauna','relax2_kolam_hangat']},
   ]},
   {id:'activities',name:'Aktivitas & ruang bersama',sections:[
    {id:'game-room',name:'Ruang gim & hobi',roomIds:['relax1_ruang_gim','relax1_ruang_hobi']},
    {id:'media-room',name:'Film & karaoke',roomIds:['relax1_bioskop_mini','relax1_karaoke_mini']},
    {id:'art-room',name:'Seni, musik & observasi',roomIds:['relax1_observatorium','relax1_ruang_musik','relax1_ruang_seni']},
-   {id:'exercise',name:'Ruang olahraga',roomIds:['relax1_gym_mini']},
+   {id:'exercise',name:'Ruang olahraga',roomIds:['relax1_gym_mini','relax2_gym']},
    {id:'events',name:'Acara & ruang serbaguna',roomIds:['relax1_ruang_event','relax1_ruang_serbaguna']},
    {id:'work',name:'Ruang kerja & rapat',roomIds:['relax1_ruang_kerja_bersama','relax1_ruang_rapat']},
   ]},

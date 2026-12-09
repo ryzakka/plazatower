@@ -1,5 +1,7 @@
 import {CATALOG,roomType} from '../src/catalog';
 import {FACILITY_CATALOG_GROUPS,facilityCatalogPath,facilityCatalogPlacement} from '../src/facility-catalog-category';
+import {addRoom,addStructure,emptyBuilding,roomAt} from '../src/building';
+import {footprint} from '../src/construction';
 
 function equal(actual:unknown,expected:unknown,message:string){
  if(actual!==expected)throw new Error(`${message}: expected ${expected}, got ${actual}`);
@@ -35,4 +37,18 @@ const examplePaths={
 };
 for(const [id,path] of Object.entries(examplePaths)){
  equal(facilityCatalogPath(facilityCatalogPlacement(roomType(id)!)).join(' › '),path,id);
+}
+
+for(const id of [
+ 'home2_ringkas','home2_feminin','home2_maskulin','home2_tradisional','home2_gothic','home2_pasangan',
+ 'relax2_toilet_pria','relax2_toilet_wanita','relax2_gym','relax2_kolam_hangat',
+]){
+ const building=emptyBuilding();
+ const target={kind:'room' as const,x:1,f:0,type:id};
+ equal(JSON.stringify(footprint(target)),JSON.stringify([{x:1,f:0},{x:2,f:0}]),`${id} spans two blocks on the same floor`);
+ addStructure(building,1,0);
+ equal(addRoom(building,id,1,0).ok,false,`${id} requires both structures`);
+ addStructure(building,2,0);
+ equal(addRoom(building,id,1,0).ok,true,`${id} can be placed on both structures`);
+ equal(roomAt(building,2,0)?.type,id,`${id} can be selected from the second block`);
 }
