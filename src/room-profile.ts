@@ -53,6 +53,9 @@ const BASE_ROOM_PROFILES:Readonly<Record<string,OperationalProfile>>={
  "entry":{"label":"Pintu masuk","group":"shopping","staff":0,"capacity":0,"price":1,"fixed":0,"variable":0,"hours":24,"start":0,"power":2,"water":1,"key":"entry","segment":1,"office":false,"housing":0,"role":"entry"},
  "lift":{"label":"Lift","group":"shopping","staff":0,"capacity":0,"price":1,"fixed":0,"variable":0,"hours":24,"start":0,"power":2,"water":1,"key":"lift","segment":1,"office":false,"housing":0,"role":"lift"},
  "home1":{"label":"Hunian","group":"shopping","staff":0,"capacity":0,"price":14,"fixed":6,"variable":0,"hours":24,"start":0,"power":2,"water":1,"key":"housing","segment":0,"office":false,"housing":4,"role":"housing"},
+ "home_kos":{"label":"Rumah kos","group":"shopping","staff":0,"capacity":0,"price":11,"fixed":6,"variable":0,"hours":24,"start":0,"power":2,"water":1,"key":"housing","segment":0,"office":false,"housing":2,"role":"housing"},
+ "home_kapsul":{"label":"Hunian kapsul","group":"shopping","staff":0,"capacity":0,"price":9,"fixed":6,"variable":0,"hours":24,"start":0,"power":2,"water":1,"key":"housing","segment":0,"office":false,"housing":4,"role":"housing"},
+ "home_menengah":{"label":"Hunian menengah","group":"shopping","staff":0,"capacity":0,"price":19,"fixed":6,"variable":0,"hours":24,"start":0,"power":2,"water":1,"key":"housing","segment":1,"office":false,"housing":3,"role":"housing"},
  "drink":{"label":"Minuman & kafe","group":"food","staff":2,"capacity":32,"price":12,"fixed":6,"variable":0.27,"hours":15,"start":7,"power":2,"water":2,"key":"drink","segment":1,"office":false,"housing":0,"role":"transaction"},
  "pharmacy":{"label":"Apotek","group":"health","staff":2,"capacity":28,"price":20,"fixed":7,"variable":0.33,"hours":15,"start":7,"power":2,"water":1,"key":"pharmacy","segment":0,"office":false,"housing":0,"role":"transaction"},
  "grocery":{"label":"Kebutuhan harian","group":"daily","staff":1,"capacity":34,"price":13,"fixed":6,"variable":0.4,"hours":16,"start":7,"power":2,"water":1,"key":"grocery","segment":0,"office":false,"housing":0,"role":"transaction"},
@@ -328,6 +331,9 @@ const BASE_ROOM_PROFILES:Readonly<Record<string,OperationalProfile>>={
 };
 const HOUSING_MIX:Record<string,readonly [number,number,number]>={
  home1:[80,18,2],
+ home_kos:[90,10,0],
+ home_kapsul:[95,5,0],
+ home_menengah:[25,60,15],
  home2:[80,18,2],
  home3:[50,40,10],
  toko4_apartemen_keluarga:[50,40,10],

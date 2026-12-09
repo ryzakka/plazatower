@@ -34,6 +34,11 @@ check(permitForUnit('toko2_laundry')==='housing'&&permitForUnit('relax1_ruang_la
  &&permitForUnit('toko2_minimarket')==='housing'&&permitForUnit('toko2_atm_premium')===undefined
  &&permitForUnit('toko3_bank')===undefined,'Residential services and shared banking');
 check(LICENSED_STORES.every(store=>permitForUnit(store.id)==='mall'),'Every licensed brand requires Mall');
+for(const id of ['home_kos','home_kapsul','home_menengah']){
+ check(permitForUnit(id)==='housing'&&unlocked({research:{},buildingPermit:'housing'},id)
+  &&!unlocked({research:{},buildingPermit:'mall'},id),`${id} is available at the start for Menara Hunian`);
+}
+check(permitForUnit('relax1_loker_penyimpanan')===undefined,'Existing locker keeps its shared facility access');
 b.land=7;
 mixed.game.local=8000;
 mixed.economy.global=39;

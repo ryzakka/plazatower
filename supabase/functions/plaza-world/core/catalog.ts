@@ -10,6 +10,9 @@ const legacy: RoomType[] = [
  {id:'entry',name:'Lobi masuk',width:2,kind:'entry',asset:two+'lobi_mini.png'},
  {id:'lift',name:'Lift',width:1,kind:'lift',asset:'paket_transportasi_vertikal/standar/lift/biasa/frame/pintu_00.png'},
  {id:'home1',name:'Hunian sederhana',width:1,kind:'housing',asset:one+'hunian_sederhana.png'},
+ {id:'home_kos',name:'Rumah kos',width:1,kind:'housing',asset:one+'rumah_kos.png'},
+ {id:'home_kapsul',name:'Hunian kapsul',width:1,kind:'housing',asset:one+'hunian_kapsul.png'},
+ {id:'home_menengah',name:'Hunian menengah',width:1,kind:'housing',asset:one+'hunian_menengah.png'},
  {id:'drink',name:'Kedai minuman',width:1,kind:'business',asset:one+'kedai_minuman.png'},
  {id:'pharmacy',name:'Apotek mini',width:1,kind:'business',asset:one+'apotek_mini.png'},
  {id:'grocery',name:'Kios kelontong',width:1,kind:'business',asset:one+'kios_kelontong.png'},
@@ -1425,10 +1428,10 @@ const additional: RoomType[] = [
  },
  {
   "id": "relax1_loker_penyimpanan",
-  "name": "Loker penyimpanan",
+  "name": "Ruang loker",
   "width": 1,
   "kind": "relaxation",
-  "asset": "paket_ruang_relaksasi_59/128x128/loker_penyimpanan.png"
+  "asset": "paket_aset_toko_1_blok_46/128px/ruang_loker.png"
  },
  {
   "id": "relax1_lounge",

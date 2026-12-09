@@ -11,6 +11,8 @@ export const FACILITY_CATALOG_GROUPS:Readonly<Record<FacilityCategory,readonly C
  housing:[
   {id:'residence',name:'Hunian berdasarkan tipe',sections:[
    {id:'simple',name:'Hunian sederhana',roomIds:['home1']},
+   {id:'compact',name:'Kos & kapsul',roomIds:['home_kos','home_kapsul']},
+   {id:'middle',name:'Hunian menengah',roomIds:['home_menengah']},
    {id:'studio',name:'Apartemen studio',roomIds:['home2']},
    {id:'family',name:'Apartemen keluarga',roomIds:['home3','toko4_apartemen_keluarga']},
   ]},

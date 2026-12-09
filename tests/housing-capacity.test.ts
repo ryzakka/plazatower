@@ -15,6 +15,9 @@ for(const [id,base,mix] of [
  ['home2',7,[80,18,2]],
  ['home3',5,[50,40,10]],
  ['toko4_apartemen_keluarga',5,[50,40,10]],
+ ['home_kos',2,[90,10,0]],
+ ['home_kapsul',4,[95,5,0]],
+ ['home_menengah',3,[25,60,15]],
 ] as const){
  const type=roomType(id)!;
  check(housingMix(type).join()===mix.join(),`${id} has the requested class weights`);
