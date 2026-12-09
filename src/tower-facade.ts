@@ -8,7 +8,7 @@ const texture=(id:FacadeId)=>'modular-facade-'+id;
 export function preloadFacade(scene:Phaser.Scene,asset:(path:string)=>string){
  for(const module of FACADE_MODULES)scene.load.image(texture(module.id),asset(module.asset));
 }
-export type FacadePreview={cell:Cell;id?:FacadeId;valid?:boolean;ghost?:boolean;width?:number;height?:number};
+export type FacadePreview={cell:Cell;id?:FacadeId;valid?:boolean;ghost?:boolean;removing?:boolean;width?:number;height?:number};
 export class TowerFacade {
  private readonly surface:Phaser.GameObjects.Container;
  private readonly grid:Phaser.GameObjects.Graphics;
@@ -54,6 +54,7 @@ export class TowerFacade {
   if(signature===this.previewSignature)return;
   this.previewSignature=signature;
   this.outline.clear();
+  const replacing=previews.some(preview=>preview.removing);
   let count=0;
   for(const preview of previews){
    const module=facadeModule(preview.id);
@@ -61,7 +62,7 @@ export class TowerFacade {
    const floors=module?.height??preview.height??1;
    const width=(module?.width??preview.width??1)*this.cell,height=floors*this.cell;
    const x=cell.x*this.cell,y=this.yFor(cell.f+floors-1);
-   const color=valid===false?0xe27161:valid?0x87edb3:0xffdf88;
+   const color=preview.removing?0xf5a04b:valid===false?0xe27161:valid?0x87edb3:0xffdf88;
    if(preview.ghost&&module&&this.scene.textures.exists(texture(module.id))){
     const id=texture(module.id);
     let ghost=this.ghosts[count++] as Phaser.GameObjects.Image|undefined;
@@ -73,8 +74,9 @@ export class TowerFacade {
     ghost.setTexture(id).setPosition(x,y).setDisplaySize(width,height).setDepth(facadeOrder(module)*2+1)
      .setAlpha(valid ? .62 : .38).setVisible(true);
    }
-   this.outline.fillStyle(color,.08).fillRect(x,y,width,height);
-   this.outline.lineStyle(4,color,1).strokeRect(x+2,y+2,width-4,height-4);
+   const inset=replacing&&preview.ghost?7:2;
+   this.outline.fillStyle(color,preview.removing ? .14 : .08).fillRect(x,y,width,height);
+   this.outline.lineStyle(preview.removing?5:4,color,1).strokeRect(x+inset,y+inset,width-2*inset,height-2*inset);
   }
   for(let i=count;i<this.ghosts.length;i++)this.ghosts[i].setVisible(false);
   this.surface.sort('depth');

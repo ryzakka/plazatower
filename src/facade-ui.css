@@ -48,6 +48,12 @@
  background:#f3e3bb;border-top:1px solid #c4a482
 }
 #app .facade-actions[hidden],#app .facade-actions [hidden] {display:none}
+#app #facadeReplacement {
+ flex:0 0 100%;margin:0;padding:3px 6px;
+ border-inline-start:3px solid #b86a31;border-radius:3px;
+ background:#fff2d7;color:#5c382a;font-size:.8rem;line-height:1.25
+}
+#app #facadeConfirm.is-replacement {background:linear-gradient(#f7d29a,#e7a35d);border-color:#95603d;color:#4a3022}
 .facade-shop-tools {
  display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap;margin:0 0 8px;
 }
