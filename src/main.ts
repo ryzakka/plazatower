@@ -35,6 +35,7 @@ import {licensedStore,nationalRestaurant,type BrandLine} from './specialty-store
 import {initBuildResize} from './build-panel';
 import './resources.css';
 import {queueCorridor,type QueueStats} from './customer-queue';
+import {VisitorWalkers,VISITOR_ICONS,visitingNpc} from './visitor-walkers';
 import {visitorModel,visitRoom} from './visitor-model';
 import {DEFAULT_POLICY,localWorkerFee} from './economic-policy';
 import {initHome} from './home-screen';
@@ -740,6 +741,8 @@ class Tower extends Phaser.Scene {
  private frontage!:TowerFrontage;
  private duty!:TowerDuty;
  private queueLayer!:Phaser.GameObjects.Container;
+ private visitorWalkers!:VisitorWalkers;
+ private returningVisitors=new Map<string,Phaser.GameObjects.Image>();
  private previousQueueSales:Record<string,number>={};
  private queueSaleDay?:number;
  private walkers:{sprite:Phaser.GameObjects.Image;journey:Journey;offset:number;character:number;worker:boolean;target:Room;street:boolean;side:1|-1;bubble:Phaser.GameObjects.Text;icon:Phaser.GameObjects.Image}[]=[];
@@ -777,6 +780,7 @@ class Tower extends Phaser.Scene {
 
  constructor(){super('tower');}
  preload(){
+ for(const [goal,path] of Object.entries(VISITOR_ICONS))this.load.image('visitor-'+goal,asset(path));
  this.load.image('billboard-single',asset('district-transit/ads-single.webp'));
  this.load.image('billboard-wide',asset('district-transit/ads-double.webp'));
  for(const currency of [LOCAL_CURRENCY,...Array.from({length:5},(_,i)=>districtCurrency(i))])
@@ -786,7 +790,7 @@ class Tower extends Phaser.Scene {
  for(const n of ['dipilih','valid','tidak_valid'])this.load.image('marker-'+n,asset('paket_ui_apartemen_jilid5/penanda/'+n+'.png'));
  for(const n of ['debu_konstruksi','kilau_pendapatan','hati_kepuasan','percikan_air','bintang_kilap','koin_lokal','level_up','pop_interaksi','uap'])this.load.spritesheet('fx-'+n,asset('paket_partikel_apartemen_vol1/spritesheet_64/'+n+'.png'),{frameWidth:64,frameHeight:64});for(const n of ['hati','lalu_lalang','pengunjung_toko','populasi','kepuasan','pemeliharaan','informasi','peringatan'])this.load.image('thought-'+n,asset('paket_ui_apartemen_jilid2_HUD/ikon/'+n+'.png'));}
 
- create(){world=this;this.unitMarkers=mountUnitMarkers($('unitMarkers'),openUnitDiagnosis);this.cameras.main.setBackgroundColor('#c7e2e5');this.sky=this.add.graphics().setDepth(-1);this.scenery=this.add.graphics();this.grid=this.add.graphics().setDepth(1);this.landMarker=this.add.text(0,0,'',{align:'center',fontFamily:'system-ui',fontSize:'17px',fontStyle:'bold',color:'#fff1bd',backgroundColor:'#674b28',padding:{left:26,right:5,top:3,bottom:3}}).setOrigin(.5).setDepth(6).setVisible(false);this.landCoin=this.add.image(0,0,'coin-L').setDepth(6.1).setVisible(false);this.shell=this.add.graphics().setDepth(1.5);this.layer=this.add.container(0,0).setDepth(2);this.front=this.add.container(0,0).setDepth(3);this.transportMotion=this.add.graphics();this.front.add(this.transportMotion);this.glow=this.add.graphics().setDepth(3.2);this.people=this.add.container(0,0).setDepth(4);this.outsideWalkers=this.add.container().setDepth(4.89);this.frontage=new TowerFrontage(this,CELL);this.duty=new TowerDuty(this,CELL);this.queueLayer=this.add.container(0,0).setDepth(4.5);this.selectedOutline=this.add.graphics().setDepth(5);this.highlight=this.add.graphics().setDepth(6);this.overlay=this.add.container(0,0).setDepth(7);this.burstLayer=this.add.container(0,0).setDepth(9);this.hoverImage=this.add.image(0,0,'marker-valid').setOrigin(0).setDepth(8).setVisible(false);this.ghost=this.add.image(0,0,'structure').setOrigin(0).setDepth(5.6).setAlpha(.62).setVisible(false);this.inspectLayer=this.add.container(0,0).setDepth(8.5);this.input.addPointer(1);this.input.mouse?.disableContextMenu();this.home();this.draw();stats();if(!blocked)save();setMode('view');if(this.failed.size){const notice=$('loadErrors');notice.textContent=`${this.failed.size} aset gagal dimuat: ${[...this.failed].slice(0,8).join(', ')}. Periksa public/assets.`;notice.hidden=false;$('loadDismiss').hidden=false;$('loadHeading').textContent='Aset belum lengkap';message(`Gagal memuat ${this.failed.size} aset. Periksa folder public/assets.`,true);}else {$('loadingScreen').hidden=true;if(saveWarning)message(saveWarning,true);}
+ create(){world=this;this.unitMarkers=mountUnitMarkers($('unitMarkers'),openUnitDiagnosis);this.cameras.main.setBackgroundColor('#c7e2e5');this.sky=this.add.graphics().setDepth(-1);this.scenery=this.add.graphics();this.grid=this.add.graphics().setDepth(1);this.landMarker=this.add.text(0,0,'',{align:'center',fontFamily:'system-ui',fontSize:'17px',fontStyle:'bold',color:'#fff1bd',backgroundColor:'#674b28',padding:{left:26,right:5,top:3,bottom:3}}).setOrigin(.5).setDepth(6).setVisible(false);this.landCoin=this.add.image(0,0,'coin-L').setDepth(6.1).setVisible(false);this.shell=this.add.graphics().setDepth(1.5);this.layer=this.add.container(0,0).setDepth(2);this.front=this.add.container(0,0).setDepth(3);this.transportMotion=this.add.graphics();this.front.add(this.transportMotion);this.glow=this.add.graphics().setDepth(3.2);this.people=this.add.container(0,0).setDepth(4);this.outsideWalkers=this.add.container().setDepth(4.89);this.frontage=new TowerFrontage(this,CELL);this.duty=new TowerDuty(this,CELL);this.visitorWalkers=new VisitorWalkers(this,CELL,yFor);this.queueLayer=this.add.container(0,0).setDepth(4.5);this.selectedOutline=this.add.graphics().setDepth(5);this.highlight=this.add.graphics().setDepth(6);this.overlay=this.add.container(0,0).setDepth(7);this.burstLayer=this.add.container(0,0).setDepth(9);this.hoverImage=this.add.image(0,0,'marker-valid').setOrigin(0).setDepth(8).setVisible(false);this.ghost=this.add.image(0,0,'structure').setOrigin(0).setDepth(5.6).setAlpha(.62).setVisible(false);this.inspectLayer=this.add.container(0,0).setDepth(8.5);this.input.addPointer(1);this.input.mouse?.disableContextMenu();this.home();this.draw();stats();if(!blocked)save();setMode('view');if(this.failed.size){const notice=$('loadErrors');notice.textContent=`${this.failed.size} aset gagal dimuat: ${[...this.failed].slice(0,8).join(', ')}. Periksa public/assets.`;notice.hidden=false;$('loadDismiss').hidden=false;$('loadHeading').textContent='Aset belum lengkap';message(`Gagal memuat ${this.failed.size} aset. Periksa folder public/assets.`,true);}else {$('loadingScreen').hidden=true;if(saveWarning)message(saveWarning,true);}
   // Pointer capture keeps drag coherent when the pointer leaves the canvas.
   // Native pointer events cover mouse, pen and touch with one gesture state.
   const canvas=this.game.canvas as HTMLCanvasElement,region=$('world');
@@ -1006,12 +1010,26 @@ if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;focusStructure=undefine
   const canCollect=!!resources&&!economy.bankrupt&&resources.waste<resourceLayout(b,management,snapshot).wasteCapacity;
   this.duty.sync(b,resources,active,canCollect,onlineMode()?onlineView()?.me?.id??'pending':'local',economy.day);
  }
- private drawQueues(){if(!this.queueLayer)return;this.queueLayer.removeAll(true);const state=visualState(),building=state.b;const hasSprites=!this.failed.has(NPC_TEXTURE);const qday=visitor?undefined:economy.liveDay?.at;let count=0,bursts=0;const occupied=new Set<string>();const nextSales:Record<string,number>={};
- for(const r of building.rooms){if(!floorVisible(r.f))continue;const k=roomKey(r),q=displayQueue(r);if(!q)continue;nextSales[k]=q.served;if(!state.snapshot.rooms.get(k)?.active||state.economy.bankrupt)continue;const t=roomType(r.type)!,start=r.x*CELL,wide=t.width*CELL,y=yFor(r.f)+CELL-9;const sprite=(x:number,index:number)=>{if(count>=96||!hasSprites)return;count++;const character=civilianNpc(npcSeed(r)+index);const obj=this.npcImage(x,y,character,40).setFrame(npcFrame(character,'back'));this.queueLayer.add(obj);};
+ private drawQueues(){if(!this.queueLayer)return;this.queueLayer.removeAll(true);this.returningVisitors.clear();
+ const day=!visitor&&!economy.bankrupt&&!this.failed.has(NPC_TEXTURE)?economy.liveDay:undefined;
+ this.visitorWalkers.setMoves(day?.start??0,day?.visitorMoves?[...day.visitorMoves]:undefined);
+ const state=visualState(),building=state.b;const hasSprites=!this.failed.has(NPC_TEXTURE);const qday=visitor?undefined:economy.liveDay?.at;let count=0,bursts=0;const occupied=new Set<string>();const nextSales:Record<string,number>={};
+ for(const r of building.rooms){if(!floorVisible(r.f))continue;const k=roomKey(r),q=displayQueue(r);if(!q)continue;nextSales[k]=q.served;if(!state.snapshot.rooms.get(k)?.active||state.economy.bankrupt)continue;const t=roomType(r.type)!,start=r.x*CELL,wide=t.width*CELL,y=yFor(r.f)+CELL-9;const occupants=day?.sales[k]?.queue;
+ const sprite=(x:number,index:number,id?:string)=>{
+  if(count>=96||!hasSprites)return;
+  count++;
+  const character=id?visitingNpc(id):civilianNpc(npcSeed(r)+index);
+  const obj=this.npcImage(x,y,character,40).setFrame(npcFrame(character,'back'));
+  this.queueLayer.add(obj);
+  if(id){
+   this.returningVisitors.set(id,obj);
+   obj.setVisible(!this.visitorWalkers.isVisible(id));
+  }
+ };
  // Active customers use the shop's own foreground. Queue overflow is restricted to built empty corridors.
- const serving=Math.min(q.serving,Math.max(1,t.width*2));for(let i=0;i<serving;i++)sprite(start+wide*(.62+.30*(i+.5)/serving),i);
- const inside=Math.min(q.waiting,q.inside,t.width*2);for(let i=0;i<inside;i++)sprite(start+wide*.07+wide*.49*(i+.5)/Math.max(1,inside),i+serving);
- const corridor=queueCorridor(building,r);for(let i=0;i<Math.min(q.overflow,corridor.length*2);i++){const cell=corridor[Math.floor(i/2)],slot=i%2,place=`${r.f}:${cell}:${slot}`;if(occupied.has(place))continue;occupied.add(place);sprite((cell+.25+slot*.5)*CELL,i+inside+serving);}
+ const serving=Math.min(q.serving,Math.max(1,t.width*2));for(let i=0;i<serving;i++)sprite(start+wide*(.62+.30*(i+.5)/serving),i,occupants?.service[i]?.visit);
+ const inside=Math.min(q.waiting,q.inside,t.width*2);for(let i=0;i<inside;i++)sprite(start+wide*.07+wide*.49*(i+.5)/Math.max(1,inside),i+serving,occupants?.wait[i]?.visit);
+ const corridor=queueCorridor(building,r);for(let i=0;i<Math.min(q.overflow,corridor.length*2);i++){const cell=corridor[Math.floor(i/2)],slot=i%2,place=`${r.f}:${cell}:${slot}`;if(occupied.has(place))continue;occupied.add(place);sprite((cell+.25+slot*.5)*CELL,i+inside+serving,occupants?.wait[q.inside+i]?.visit);}
  const label=!visitor&&queueFull(q)?'':q.overflow?`ANTRE ${q.waiting} · KORIDOR +${q.overflow}`
   :q.waiting?`${queueFull(q)?'ANTREAN PENUH':'ANTRE'} ${q.waiting}`
   :q.serving?`LAYANI ${q.serving}/${q.slots}`
@@ -1088,6 +1106,8 @@ if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;focusStructure=undefine
  for(const v of this.staffVisuals){const d=report?.rooms[roomKey(v.room)],active=!!snapshot.rooms.get(roomKey(v.room))?.active&&!economy.bankrupt&&openAt(v.room,h)&&!!d?.staff;v.image.setVisible(active&&floorVisible(v.room.f)).setPosition(v.x+(this.motion?Math.sin(now/850+v.x)*8:0),v.y).setFrame(npcFrame(v.character,'front'));}
  const doors=new Map<string,number>();
  this.duty.update(now,this.motion,floorVisible,doors,floorAlpha);
+ this.visitorWalkers.update(now,onlineView()?.now,this.motion,f=>floorVisible(f)?floorAlpha(f):0,doors);
+ for(const [id,image] of this.returningVisitors)image.setVisible(!this.visitorWalkers.isVisible(id));
  const bubblePositions:{x:number;y:number}[]=[];for(const w of this.walkers){const {journey:j,sprite,character,bubble,icon}=w;const sidewalkEnd=w.street&&this.motion?(w.side<0?(visitor?-1.8:LEFT_TRANSIT_EDGE-1.8):b.land+1.8):undefined;const p=sampleEntryJourney(j,this.motion?now+w.offset:j.travel,sidewalkEnd);const x=(p.x+.5)*CELL,y=yFor(p.f)+CELL-9+p.streetOffset;const dx=p.direction|| (p.leg?(p.leg.b.x-p.leg.a.x)*(p.back?-1:1):0);const lift=p.kind==='lift'&&!!p.leg;const d=lift?doorMotion(p.p):undefined;const stationary=p.standing||p.kind==='escalator'||lift;const pose=p.door?(p.back?'front':'back'):stationary?(lift&&!p.back?'back':'front'):(dx<0?'left':'right');const group=p.outside?this.outsideWalkers:this.people;if(sprite.parentContainer!==group)group.add(sprite);const queued=!w.worker&&p.arrived&&displayQueue(w.target);sprite.setPosition(x,y).setFrame(npcFrame(character,pose,Math.floor((now+w.offset)/(p.kind==='stairs'?210:140)))).setAlpha(p.alpha*floorAlpha(p.f)).setVisible(floorVisible(p.f)&&!d?.hidden&&!queued);
  const type=roomType(w.target.type)!;const pr=profile(type);const word=w.worker?'Kerja':type.kind==='housing'?'Pulang':type.kind==='relaxation'?'Bersantai':pr.group==='food'?'Makan':pr.office?'Kerja':pr.group==='health'?'Sehat':pr.group==='leisure'?'Rekreasi':'Belanja';const thought=type.kind==='housing'?'populasi':type.kind==='relaxation'?'kepuasan':pr.office?'pemeliharaan':pr.group==='health'?'hati':pr.group==='leisure'?'kepuasan':'pengunjung_toko';const show=this.motion&&floorVisible(p.f)&&p.arrived&&!queued&&(w.offset/1907)%3===0&&bubblePositions.length<4&&!bubblePositions.some(q=>Math.abs(q.x-x)<130&&Math.abs(q.y-y)<65);if(show)bubblePositions.push({x,y});const hasIcon=!this.failed.has('thought-'+thought);bubble.setText(word).setPosition(x,y-53).setVisible(show);icon.setTexture(hasIcon?'thought-'+thought:'thought-informasi').setPosition(x-bubble.width/2+13,y-64).setVisible(show&&hasIcon);
  if(lift&&d&&p.leg){for(const [cell,value] of [[p.leg.a,d.source],[p.leg.b,d.destination]] as const){const k=key(cell.x,cell.f);doors.set(k,Math.max(doors.get(k)??0,value));}}}
