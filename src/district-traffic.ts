@@ -32,7 +32,7 @@ export function sampleRoutes(routes:MobilityRoute[],limit:number):MobilityRoute[
  while(samples.length<limit){let best=-1,score=-1;for(let i=0;i<selected.length;i++){if(shown[i]>=selected[i].count)continue;const w=Math.sqrt(selected[i].count)/(shown[i]+1);if(w>score){best=i;score=w;}}if(best<0)break;shown[best]++;samples.push(selected[best]);}return samples;
 }
 interface Point{x:number;y:number}
-interface TrafficInput{host:HTMLElement;scene:HTMLElement;street:HTMLElement;strip:HTMLElement;spriteSize:number;towers:PublicTower[];history:MobilityDay[];policy?:MobilityPolicy;own:string;scope:string;now:number;nextAt?:number;dayLengthMs?:number;door:(t:PublicTower)=>Point|null;inspect:(t:PublicTower)=>void;showMap:()=>void;online:boolean;people?:PeopleView}
+interface TrafficInput{host:HTMLElement;scene:HTMLElement;street:HTMLElement;strip:HTMLElement;spriteSize:number;towers:PublicTower[];history:MobilityDay[];ambient?:MobilityRoute[];policy?:MobilityPolicy;own:string;scope:string;now:number;nextAt?:number;dayLengthMs?:number;door:(t:PublicTower)=>Point|null;inspect:(t:PublicTower)=>void;showMap:()=>void;online:boolean;people?:PeopleView}
 export function mountDistrictTraffic(input:TrafficInput){
  const {host,scene,street,strip,spriteSize,towers,history,own,scope,door,inspect,online}=input,policy=input.policy??DEFAULT_MOBILITY;
  if(preference.scope!==scope)preference=freshPreferences(scope,own);
@@ -317,11 +317,15 @@ export function mountDistrictTraffic(input:TrafficInput){
  panel.dataset.mode=pref.mode;
  panel.replaceChildren();
  panel.hidden=!online||!policy.enabled||pref.mode==='normal'&&!pref.selected;
- if(!online||!policy.enabled||!day){
+ const ambient=pref.mode==='normal'?input.ambient??[]:[];
+ if(!online||!policy.enabled||!day&&!ambient.length){
   if(!panel.hidden)panel.append(make('h2','','Arus NPC'),make('p','traffic-empty','Menunggu penyelesaian hari virtual berikutnya untuk mencatat perjalanan.'));
   return;
  }
- const routes=filteredRoutes();const sample=day===current?sampleRoutes(routes.filter(r=>valid(r)&&!!point(r,'from')&&!!point(r,'to')),Math.min(40,Math.ceil(Math.min(24,Math.sqrt(routes.reduce((n,r)=>n+(r.from!==r.to?r.count:0),0))*2)*policy.density))):[];
+ const routes=filteredRoutes();
+ const currentRoutes=[...(day===current?routes:[]),...ambient];
+ const sample=sampleRoutes(currentRoutes.filter(r=>valid(r)&&!!point(r,'from')&&!!point(r,'to')),
+  Math.min(40,Math.ceil(Math.min(24,Math.sqrt(currentRoutes.reduce((n,r)=>n+(r.from!==r.to?r.count:0),0))*2)*policy.density)));
  for(const [index,route] of sample.entries()){
   const tower=towerMap.get(route.to)!;
   const room=tower.rooms.find(x=>x.type===route.sample.type&&x.f===route.sample.f&&x.x===route.sample.x);
@@ -330,6 +334,7 @@ export function mountDistrictTraffic(input:TrafficInput){
   const clock=tower.publicHours;
   const windows=room.serviceHours?.windows??overlappingHours(clock?.hours??ALWAYS_OPEN,profile(type));
   const el=btn('',()=>{
+   if(ambient.includes(route)){inspect(tower);return;}
    setSelected(route);
    if(!host.closest('dialog[open]'))host.dispatchEvent(new Event('plaza:show-flows',{bubbles:true}));
   },'traffic-agent');
