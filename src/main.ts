@@ -1,3 +1,4 @@
+import {canLinkWaitingRoom,linkedWaitingRoom,waitingRoomChoices,waitingSeats} from './waiting-rooms';
 import {mountUnitInspector,unitButton,unitCue,type UnitAction,type UnitCue,type UnitMetric,type UnitSummary,type UnitRoster,type UnitPerson,type UnitSection} from './unit-inspector-ui';
 import './tower-navigation.css';
 import {focusBuildingHours,renderBuildingHours} from './building-hours-ui';
@@ -28,7 +29,7 @@ import {renderBuildingStatistics,renderComparisonStatistics,renderDistrictStatis
 import {renderTowerDaily} from './tower-daily-ui';
 import type {TowerDailyAction} from './tower-daily';
 import {peopleCommand,peopleView,residentName} from './people';
-import {openPeoplePage,renderPeople} from './people-ui';
+import {residentLeaseSummary,openPeoplePage,renderPeople} from './people-ui';
 import {economyTile,renderMarketOverview} from './market-overview-ui';
 import {buildingEffects,gameIcon,managementTab,utilityLabels,utilityLevelIcons,utilityPreview,type GameIcon} from './building-ui';
 import {openStoreDetail,shopButton,shopTile} from './storefront-ui';
@@ -124,7 +125,7 @@ import './world-navigation.css';
 import './unit-inspector.css';
 import './district-view.css';
 import './game-shell.css';
-import {newManagement,decodeManagement,simulate,setting,setTransportRole,transportRolePlan,canUpgrade,hasUpgrade,terminalExpansion,canToggle,upgrade,upgradeCost,toggle,prune,roomKey,source,theme,BALANCE,UTILITIES,PRIORITIES,type Priority,type Management} from './management';
+import {newManagement,decodeManagement,simulate,setting,setTransportRole,setWaitingRoom,transportRolePlan,canUpgrade,hasUpgrade,terminalExpansion,canToggle,upgrade,upgradeCost,toggle,prune,roomKey,source,theme,BALANCE,UTILITIES,PRIORITIES,type Priority,type Management} from './management';
 import type {Room} from './building';
 import {CATALOG,STRUCTURE_ASSET,roomType} from './catalog';
 import {type Building,type Result,MIN_FLOOR,MAX_FLOOR,MAX_LAND,emptyBuilding,decodeBuilding,checkStructure,checkRoom,addStructure,addRoom,removeRoom,expand,key,floorName,roomAt,inLand,isFrontTransport,isTransportLayer,transportAt,exactRoom} from './building';
@@ -1351,7 +1352,7 @@ if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;focusStructure=undefine
  const state=visualState(),building=state.b;const hasSprites=!this.failed.has(NPC_TEXTURE);const qday=visitor?undefined:economy.liveDay?.at;let count=0,bursts=0;const occupied=new Set<string>();const nextSales:Record<string,number>={};
  for(const r of building.rooms){if(!floorVisible(r.f))continue;const k=roomKey(r),q=displayQueue(r);if(!q)continue;nextSales[k]=q.served;if(!state.snapshot.rooms.get(k)?.active||state.economy.bankrupt)continue;const t=roomType(r.type)!,start=r.x*CELL,wide=t.width*CELL,y=yFor(r.f)+CELL-9;const occupants=day?.sales[k]?.queue;
  const sale=day?.sales[k];
- const sprite=(x:number,index:number,customer:Customer|undefined,serving=false)=>{
+ const sprite=(x:number,index:number,customer:Customer|undefined,serving=false,seated=false)=>{
   if(count>=96||!hasSprites)return;
   count++;
   const id=customer?.visit??(customer?.arrival===undefined?undefined:visitorId(k,customer.arrival));
@@ -1360,7 +1361,7 @@ if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;focusStructure=undefine
   this.queueLayer.add(image);
   if(id&&customer&&sale&&occupants){
    this.queueVisitors.set(id,{image,card:{
-    id,shop:t.name,resident:customer.purchase?.resident,activity:serving?'Sedang dilayani':'Mengantre di toko',
+    id,shop:t.name,resident:customer.purchase?.resident,activity:serving?'Sedang dilayani':seated?'Duduk di ruang tunggu':'Mengantre di toko',
     knownNeeds:!!customer.visit,
     patience:serving?undefined:Math.max(0,1-(occupants.cursor-customer.since)/occupants.patience),
     cash:customer.purchase?.cash??(customer.external?sale.externalUnit??sale.unit:sale.unit),reserve:customer.purchase?.bank??0,
@@ -1370,8 +1371,18 @@ if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;focusStructure=undefine
  };
  // Active customers use the shop's own foreground. Queue overflow is restricted to built empty corridors.
  const serving=Math.min(q.serving,Math.max(1,t.width*2));for(let i=0;i<serving;i++)sprite(start+wide*(.62+.30*(i+.5)/serving),i,occupants?.service[i],true);
- const inside=Math.min(q.waiting,q.inside,t.width*2);for(let i=0;i<inside;i++)sprite(start+wide*.07+wide*.49*(i+.5)/Math.max(1,inside),i+serving,occupants?.wait[i]);
- const corridor=queueCorridor(building,r);for(let i=0;i<Math.min(q.overflow,corridor.length*2);i++){const cell=corridor[Math.floor(i/2)],slot=i%2,place=`${r.f}:${cell}:${slot}`;if(occupied.has(place))continue;occupied.add(place);sprite((cell+.25+slot*.5)*CELL,i+inside+serving,occupants?.wait[q.inside+i]);}
+ const standing=occupants?.wait.filter(c=>!c.seat);
+ const inside=Math.min(q.waiting-(q.seated??0),q.inside,t.width*2);for(let i=0;i<inside;i++)sprite(start+wide*.07+wide*.49*(i+.5)/Math.max(1,inside),i+serving,standing?.[i]);
+ for(const customer of occupants?.wait??[]){
+  const seat=customer.seat;
+  if(!seat)continue;
+  const room=building.rooms.find(site=>roomKey(site)===seat.room);
+  const st=room&&state.snapshot.rooms.get(seat.room);
+  if(!room||!st?.active)continue;
+  const width=roomType(room.type)!.width,capacity=waitingSeats(room,st.level);
+  sprite((room.x+width*(seat.slot+.5)/capacity)*CELL,seat.slot,customer,false,true);
+ }
+ const corridor=queueCorridor(building,r);for(let i=0;i<Math.min(q.overflow,corridor.length*2);i++){const cell=corridor[Math.floor(i/2)],slot=i%2,place=`${r.f}:${cell}:${slot}`;if(occupied.has(place))continue;occupied.add(place);sprite((cell+.25+slot*.5)*CELL,i+inside+serving,standing?.[q.inside+i]);}
  const label=!visitor&&queueFull(q)?'':q.overflow?`ANTRE ${q.waiting} · KORIDOR +${q.overflow}`
   :q.waiting?`${queueFull(q)?'ANTREAN PENUH':'ANTRE'} ${q.waiting}`
   :q.serving?`LAYANI ${q.serving}/${q.slots}`
@@ -1963,7 +1974,7 @@ function drawPeople(root:HTMLElement){
   if(repair)posts.push({room,label:`${repair.technicians} teknisi`,status:'Sedang memperbaiki'});
   return posts;
  }):[];
- renderPeople(root,{view,viewer,online:onlineMode(),editable:!blocked&&!economy.bankrupt,
+ renderPeople(root,{view,viewer,day:economy.day+1,online:onlineMode(),editable:!blocked&&!economy.bankrupt,
   locate:locatePeopleRoom,operations,
   openAgencyPolicy:onlineView()?.me?.buildingPermit==='mall'?()=>openManagement('housingPolicy'):undefined,
   openFlows:onlineMode()&&onlineView()?.mobilityPolicy?.enabled?()=>{
@@ -2188,7 +2199,7 @@ function ownUnitSummary(room:Room):UnitSummary{
    if(person.finance)facts.push(unitMetric('money','Gaji harian',localMoney(person.finance.salary),true),
     unitMetric('money','Tunai',localMoney(person.finance.cash),true),unitMetric('money','Rekening',localMoney(person.finance.bank),true));
    if(person.life)facts.push(unitMetric('relax','Kepuasan',fmt(person.life.satisfaction)+'/100'));
-   return {id:person.id,name:residentName(person.id),role,facts};
+   return {id:person.id,name:residentName(person.id),role,facts,lease:residentLeaseSummary(person,economy.day+1)};
   });
   roster={title:'Penghuni',count:`${fmt(occupied)} / ${fmt(capacity)}`,people,
    empty:occupied?'Daftar penghuni belum tersedia.':'Belum ada penghuni.'};
@@ -2229,7 +2240,7 @@ function ownUnitSummary(room:Room):UnitSummary{
   if(stats.length<4&&canUpgrade(room))stats.push(unitMetric('items','Level',fmt(state.level)));
  }
  return {...unitBase(room),...status,metrics:stats,roster,details:ownUnitSections.filter(section=>
-  (section.label!=='Pelayanan'||!!(queue??economy.report?.rooms[key]?.customerQueue))&&
+  (section.label!=='Pelayanan'||canLinkWaitingRoom(room.type)||!!(queue??economy.report?.rooms[key]?.customerQueue))&&
   (section.label!=='Ekonomi'||type.kind==='housing'||type.kind==='business')&&
   (section.label!=='Stok'||type.kind==='business'||facility(type)?.kind==='storage'||facility(type)?.kind==='loading'))};
 }
@@ -2248,6 +2259,53 @@ function publicUnitSummary(room:VisitedUnit,tower:PublicTower):UnitSummary{
   details:publicUnitSections.filter(section=>section.label!=='Pelayanan'||!!room.customerQueue)};
 }
 
+function renderWaitingRoom(root:HTMLElement,r:Room,q:QueueStats|undefined){
+ if(!canLinkWaitingRoom(r.type))return;
+ const choices=waitingRoomChoices(b,r),preferred=setting(management,r).waitingRoom;
+ const linked=linkedWaitingRoom(choices,preferred,site=>snapshot.rooms.get(roomKey(site))?.active===true);
+ const panel=el('section',undefined,'waiting-room-panel');
+ const title=el('h3','Ruang tunggu');title.prepend(gameIcon('relax'));panel.append(title);
+ if(linked){
+  const status=snapshot.rooms.get(roomKey(linked))!;
+  const count=waitingSeats(linked,status.level);
+  const free=q?.waitingRoom?.room===roomKey(linked)?q.waitingRoom.available:undefined;
+  panel.append(el('strong',`${roomType(linked.type)!.name} · Blok ${linked.x+1}`),
+   el('small',free===undefined?`${count} kursi bersama`:`${free}/${count} kursi kosong · ${q?.seated??0} dari antrean ini`));
+ }else panel.append(el('small',choices.length?'Ruang tunggu sekitar sedang nonaktif.':'Bangun ruang tunggu aktif di lantai ini, hingga 4 blok dari unit.'));
+ if(choices.length>1||preferred){
+  const form=el('label',undefined,'waiting-room-link');
+  const select=document.createElement('select');
+  const automatic=new Option('Otomatis · Ruang aktif terdekat','');
+  select.append(automatic);
+  for(const site of choices){
+   const active=snapshot.rooms.get(roomKey(site))?.active;
+   select.append(new Option(`${roomType(site.type)!.name} · Blok ${site.x+1}${active?'':' · Nonaktif'}`,roomKey(site)));
+  }
+  select.value=choices.some(site=>roomKey(site)===preferred)?preferred!:'';
+  select.disabled=blocked||economy.bankrupt;
+  select.onchange=async()=>{
+   const value=select.value||null;
+   select.disabled=true;
+   if(onlineMode()){
+    const ok=await remote({action:'waitingRoom',type:r.type,x:r.x,f:r.f,value});
+    if(!ok){select.value=preferred??'';select.disabled=false;return;}
+   }else{
+    tick();
+    const current=exactRoom(b,r.x,r.f,r.type);
+    if(!current){select.disabled=false;return;}
+    const result=setWaitingRoom(b,management,current,value);
+    if(!result.ok){select.disabled=false;message(result.reason,true);return;}
+    changed('Tautan ruang tunggu tersimpan.');
+   }
+   select.blur();
+   const current=inspected;
+   if(current&&roomKey(current)===roomKey(r))ownerInspector.update(ownUnitSummary(current),section=>renderRoom(current,section));
+  };
+  form.append(el('span','Tautan'),select);panel.append(form);
+ }
+ root.append(panel);
+}
+
 function renderRoom(r:Room,section:string){
  const root=$('roomBody'),room=roomKey(r);
  const openShipments=new Set(root.dataset.stockRoom===room
@@ -2263,6 +2321,7 @@ function renderRoom(r:Room,section:string){
  }
  if(section==='Pelayanan'){
   const queue=liveQueue(economy,room);
+  renderWaitingRoom(root,r,queue);
   renderCustomerStats(root,queue??economy.report?.rooms[room]?.customerQueue,!!queue);
   return;
  }

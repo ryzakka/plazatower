@@ -13,7 +13,7 @@ export const RESIDENT_PROFILES={
 } as const;
 export type ResidentProfile=keyof typeof RESIDENT_PROFILES;
 export const RESIDENT_CLASSES=['Dasar','Menengah','Premium'] as const;
-export type ResidentLife={profile:ResidentProfile;class:0|1|2;renewal:number;satisfaction:number;complaints:number};
+export type ResidentLife={profile:ResidentProfile;class:0|1|2;renewal:number;satisfaction:number;complaints:number;mainIssue?:HousingIssue};
 export const LEASE_DAYS=4;
 export function residentProfile(type:string,seed:number):ResidentProfile{
  const choices:readonly ResidentProfile[]=type==='home1'||/kos|kapsul/.test(type)
@@ -105,12 +105,17 @@ const priorities:Record<ResidentProfile,Issues>={
  privacy:{noise:2,security:1.6,rent:.65},
 };
 export function assessResident(life:ResidentLife,issues:Issues,comfort:number,interest:number,today:number,monitoring:boolean){
- const cost=Object.entries(issues).reduce((total,[kind,n])=>total+n*(priorities[life.profile][kind as HousingIssue]??1),0);
+ let cost=0,largest=0,mainIssue:HousingIssue|undefined;
+ for(const [issue,value] of Object.entries(issues) as [HousingIssue,number][]){
+  const impact=value*(priorities[life.profile][issue]??1);
+  cost+=impact;
+  if(impact>largest){mainIssue=issue;largest=impact;}
+ }
  const satisfaction=Math.round(within(78+(comfort-85)*.34+interest*.33-cost,0,100));
  const complaints=satisfaction<58?life.complaints+1:0;
  const renewal=today>=life.renewal;
  const leaving=renewal&&complaints>=(monitoring?3:2);
- return {life:{...life,satisfaction,complaints,renewal:renewal?today+LEASE_DAYS:life.renewal},leaving};
+ return {life:{...life,satisfaction,complaints,mainIssue,renewal:renewal?today+LEASE_DAYS:life.renewal},leaving};
 }
 
 export function mallLayout(b:Building,m:Management,s:Snapshot,at:number){

@@ -1,3 +1,4 @@
+import type {QueueSeating} from './waiting-rooms.ts';
 import {buildingHoursAt,openingWindows,overlappingHours,hoursIn,opensAt,type OpeningWindow} from './building-hours.ts';
 import {mallOpening,mallPolicyAt,mallUnitPolicy,trackStockout,type StockoutShift} from './mall-policy.ts';
 import {campaignOn,FAST_SERVICE_RATE,FLOOR_VISIT_SHARE,MALL_EVENTS,serviceGroup,VISITOR_DISCOUNT,VISITOR_PROMO_RATE} from './building-effect-shop.ts';
@@ -8,7 +9,7 @@ import {BASE_EXCHANGE_RATE,LOCAL_CURRENCY,formatCurrency,indexedExchangeRate,isL
 import {initializePeople,personSeed,readPeople,settlePeople,shopJobs,type People,type Resident} from './people.ts';
 import {openResidentPeriod,payResidentPurchase,releaseResidentPurchase,reserveResidentPurchase,residentAccounts,residentAvailable,residentWage,settleRenewalArrears,withdrawResidentPurchase,type ResidentAccounts,type ResidentPurchase} from './resident-finances.ts';
 import {advanceResources,enableResources,finishRepairs,reserveLeft,inventoryCount,merchandise,resourceLayout,sellFromStock,settleResources,startAutomaticRepairs,starterLeft,takeHaulExpense} from './resources.ts';
-import {newQueue,advanceQueue,queueStats,queueCorridor,receiveRedirect,finishQueue,type CustomerQueue,type QueueStats,type CustomerClass} from './customer-queue.ts';
+import {newQueue,advanceQueue,queueStats,queueCorridor,regularQueueHasSpace,receiveRedirect,finishQueue,type CustomerQueue,type QueueStats,type CustomerClass} from './customer-queue.ts';
 import {visitorFacility,visitorNeeds,type VisitorMovement} from './visitor-needs.ts';
 import {DAY,LEGACY_DAY,nextDay} from './day-clock.ts';
 import {dailyStock,stockCommodity,planSupply,warehouseCapacity,normalizeInventory,type Inventory,type StoreSupply,type SupplyReport,stockTotal as stockTotalForRoom} from './supply-chain.ts';
@@ -651,8 +652,10 @@ function advanceLiveSalesThrough(p:DistrictMember,now:number,allow:boolean,deliv
  let changed=(allow&&deliver&&advanceResources(p.game,p.management,simulation,now))||repaired;const progress=clamp((now-day.start)/Math.max(1,day.at-day.start),0,1);const active=simulation.rooms;const byKey=new Map(p.game.building.rooms.map(r=>[roomKey(r),r]));const keys=new Set(byKey.keys());const available=(commodity:string)=>Object.entries(e.inventory??{}).reduce((n,[k,v])=>n+(keys.has(k)&&active.get(k)?.active?(v[commodity as keyof typeof v]??0):0),0);
  const seconds=Math.ceil((day.at-day.start)/1000),through=Math.min(seconds,Math.floor((now-day.start)/1000));
  const visitors=day.visitorMoves&&visitorNeeds(p.game.building,active,seconds,day.start,day.visitorMoves,
-  Object.values(day.sales).flatMap(s=>s.queue?.trips?.map(entry=>entry.trip)??[]),purchase=>withdrawResidentPurchase(accounts,purchase));
- const timed:{queue:CustomerQueue;run:(second:number)=>boolean}[]=[];
+  Object.values(day.sales).flatMap(s=>s.queue?.trips?.map(entry=>entry.trip)??[]),purchase=>withdrawResidentPurchase(accounts,purchase),
+  Object.values(day.sales).flatMap(s=>s.queue?.wait.flatMap(c=>c.seat?[c.seat]:[])??[]),
+  room=>setting(p.management,room).waitingRoom);
+ const timed:{queue:CustomerQueue;run:(second:number)=>boolean;area?:QueueSeating}[]=[];
  for(const [k,s] of Object.entries(day.sales)){const quota=day.supply?.stores[k];const pace=!managed&&quota&&s.planned===quota.direct+quota.reserved?Math.max(s.planned,quota.target):s.planned;const eligible=allow&&!s.cancelled&&keys.has(k)&&!!active.get(k)?.active;
  const room=byKey.get(k);
  const arrivalSplit=(due:number)=>{
@@ -680,6 +683,7 @@ function advanceLiveSalesThrough(p:DistrictMember,now:number,allow:boolean,deliv
   return !trackStockout(s.stockoutShift,second,seconds,stockLeft(),duringShift)&&duringShift;
  };
  if(s.queue){const queue=s.queue;
+ const area=room&&eligible?visitors?.waitingArea(room):undefined;
  // Small deterministic arrival batches make rushes visible, but do not invent extra demand.
  const dueAt=(second:number)=>{if(second%4!==0&&second!==seconds)return 0;const due=Math.max(0,Math.min(s.planned,Math.floor(pace*openFraction(windows,second/seconds*24,hours)+1e-9))-s.attempted);return arrivalSplit(due);};
  const travel=visitors&&(room&&!visitorFacility(room.type)?visitors.forShop(room)
@@ -689,15 +693,18 @@ function advanceLiveSalesThrough(p:DistrictMember,now:number,allow:boolean,deliv
    if(customer?.purchase&&(stockLeft()<1||!payResidentPurchase(accounts,customer.purchase,s.unit)))return false;
    return book(1,external,second)===1;
   },travel?{queue:travel,price:external=>external?s.externalUnit??s.unit:s.unit}:undefined,
-  s.purchases?cls=>s.purchases?.[cls]?.shift():undefined);
+  s.purchases?cls=>s.purchases?.[cls]?.shift():undefined,visitors?{area,release:visitors.releaseSeat}:undefined);
   if(queue.refunds){
    for(const purchase of queue.refunds)releaseResidentPurchase(accounts,purchase);
    delete queue.refunds;
   }
   return changed;
  };
- if(travel)timed.push({queue,run});
- else changed=run(through)||changed;
+ if(travel||area||queue.wait.some(c=>c.seat))timed.push({queue,run,area});
+ else {
+  if(queue.waitingRoom){delete queue.waitingRoom;changed=true;}
+  changed=run(through)||changed;
+ }
  continue;}
  if(s.stockoutShift){
   for(let second=s.stockoutShift.cursor+1;second<=through;second++){
@@ -718,6 +725,14 @@ function advanceLiveSalesThrough(p:DistrictMember,now:number,allow:boolean,deliv
  const first=Math.min(...timed.map(({queue})=>queue.cursor+1));
  for(let second=first;second<=through;second++){
   for(const {queue,run} of timed)if(queue.cursor<second)changed=run(second)||changed;
+ }
+ for(const {queue,area} of timed){
+  const available=area?.available(through),previous=queue.waitingRoom;
+  if(area&&available!==undefined){
+   if(previous?.room!==area.room||previous.capacity!==area.capacity||previous.available!==available){
+    queue.waitingRoom={room:area.room,capacity:area.capacity,available};changed=true;
+   }
+  }else if(previous){delete queue.waitingRoom;changed=true;}
  }
  if(visitors){
   const before=day.visitorMoves!.length;
@@ -753,7 +768,7 @@ export function redirectLiveCustomers(members:DistrictMember[],now:number,accoun
    if(!opensAt(b.s.windows??openingWindows(b.s),h)||now+b.q.seconds*1000>=b.day.at)return false;
    const stock=b.day.supply?.stores[b.k];
    const capacity=Math.min(b.day.report.rooms[b.k].capacity,stock&&!b.day.supply?.manual?stock.direct+stock.reserved:Infinity);
-   return b.s.planned+b.q.incoming<capacity&&b.q.wait.length+b.q.service.length<b.q.inside+b.q.corridor+b.q.slots&&(!stock||!stock.outOfStock);
+   return b.s.planned+b.q.incoming<capacity&&regularQueueHasSpace(b.q)&&(!stock||!stock.outOfStock);
   }).sort((x,y)=>x.q.wait.length+x.q.service.length-y.q.wait.length-y.q.service.length||x.k.localeCompare(y.k))[0];
   const send=(cls:CustomerClass,purchase?:ResidentPurchase)=>{
    const dest=destination();

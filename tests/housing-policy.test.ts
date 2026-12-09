@@ -79,6 +79,8 @@ const installment=leaseOffer('unit',12,{...DEFAULT_HOUSING_POLICY,arrears:{grace
 const person={id:'r',home:'unit',finance:{bank:0,cash:0,salary:0,rentPaid:0,period:1,bankHeld:0,cashHeld:0}};
 const invoice={lease:installment,fees:2};
 const missing=openResidentPeriod(person,2,0,12,80,invoice);
+check(missing.rentDue===12&&missing.feesDue===invoice.fees&&missing.rentPaid<missing.rentDue,
+ 'A lease card can show billed rent and fees even when the resident underpays');
 check(missing.arrears===14&&missing.arrearsDays===1,'unpaid current rent and fees are recorded without minting revenue');
 const grace=openResidentPeriod(person,3,20,12,80,invoice);
 check(grace.arrears===14&&grace.arrearsPaid===0,'old debt collection waits through the grace period');
