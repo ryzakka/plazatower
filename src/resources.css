@@ -240,7 +240,22 @@
 .unit-operations .resource-state { margin: 0; }
 .patrol-duty { display:grid; gap:.45rem; min-width:0; margin-block:.6rem; }
 .patrol-duty :is(select,button) { min-height:44px; }
-.patrol-duty > button { justify-self:start; }
+.patrol-state { color:#665044; }
+.patrol-facts { display:flex; flex-wrap:wrap; align-items:center; gap:.35rem .7rem; font-size:.82rem; }
+.patrol-form { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.4rem; align-items:start; }
+.patrol-modes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.25rem; }
+.patrol-modes label {
+ display:flex; flex-wrap:wrap; align-content:center; align-items:center; justify-content:center;
+ gap:.12rem .3rem; min-height:44px; padding:.25rem; border:1px solid #b39167; border-radius:.35rem;
+ background:#fbefd7; font-size:.73rem; font-weight:750; text-align:center; cursor:pointer;
+}
+.patrol-modes label:has(input:checked) { background:#e3ead3; border-color:#6f8863; color:#36553a; }
+.patrol-modes label:has(input:focus-visible) { outline:2px solid #62483c; outline-offset:-3px; }
+.patrol-modes .game-icon { width:15px; height:15px; }
+.patrol-form > button { grid-column:2; grid-row:1; }
+.patrol-range:not([hidden]) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-column:1 / -1; gap:.4rem; }
+.patrol-range label { display:grid; gap:.15rem; font-size:.8rem; }
+.patrol-range select { width:100%; min-width:0; }
 .resource-repair-warning { accent-color: #a04e29 !important; }
 #repairDialog .economy-tiles { grid-template-columns: repeat(auto-fit,minmax(min(100%, 116px),1fr)); }
 

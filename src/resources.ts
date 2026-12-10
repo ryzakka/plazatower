@@ -75,10 +75,11 @@ export const newResources=():Resources=>({
 });
 export const conditionOf=(state:Resources,r:Room)=>canRepair(r)?state.condition[resourceKey(r)]??100:100;
 export const autoRepairOn=(state:Resources,r:Room)=>canRepair(r)&&state.autoRepair?.[resourceKey(r)]===true;
-export const patrolOf=(state:Resources,r:Room)=>state.patrols[resourceKey(r)]??{from:r.f,to:r.f};
+// Stored ranges are manual assignments, including ranges saved by older clients.
+export const patrolOf=(state:Resources,r:Room):Patrol|undefined=>state.patrols?.[resourceKey(r)];
 export function patrolFloorRange(state:Resources,r:Room,builtFloors:readonly number[]){
- const {from,to}=patrolOf(state,r);
- return builtFloors.filter(f=>f>=from&&f<=to);
+ const range=patrolOf(state,r);
+ return range?builtFloors.filter(f=>f>=range.from&&f<=range.to):builtFloors;
 }
 export type Product={id:string;label:string;price:number};
 type Merchandise={commodity:Commodity;products:Product[];dishMenu?:true};
@@ -155,7 +156,7 @@ export function enableResources(m:Management,b:Building,previous?:Inventory){
 }
 export function pruneResources(state:Resources,b:Building){
  const keys=new Set(b.rooms.map(resourceKey));
- for(const dict of [state.crew,state.patrols,state.starter,state.shelf,state.inventory,state.refills]){
+ for(const dict of [state.crew,state.patrols??={},state.starter,state.shelf,state.inventory,state.refills]){
   for(const key of Object.keys(dict))if(!keys.has(key))delete dict[key];
  }
  const maintainable=new Set(b.rooms.filter(canRepair).map(resourceKey));
@@ -607,18 +608,30 @@ export function settleResources(b:Building,m:Management,s:ResourceSnapshot,repor
    const after=active(r)&&!repairOf(state,r)?Math.max(0,before-wear):before;
    if(after!==before)state.condition[key]=after;
   }
-  if(r.type==='clean'&&active(r)){
-   const status=s.rooms.get(key);
-   if(status?.patrolFloors&&!status.patrolDepot)continue;
-   const floors=status?.patrolFloors??patrolFloorRange(state,r,[...new Set(b.cells.map(c=>c.f))]);
-   let throughput=Math.round(20*level(m,r)*managerMultiplier(m.managers,'clean',roomType(r.type)!));
-   const priority=policy?.floor;
-   if(priority!==undefined&&priority!==null&&floors.includes(priority)){
-    const reserved=Math.min(throughput,Math.max(0,(state.floorWaste[priority]??0)-(collection.get(priority)??0)));
-    collection.set(priority,(collection.get(priority)??0)+reserved);
-    throughput-=reserved;
+ }
+ const cleaners=b.rooms.filter(r=>r.type==='clean'&&active(r))
+  .sort((a,z)=>Number(!!patrolOf(state,z))-Number(!!patrolOf(state,a)));
+ const unclaimed=(f:number)=>Math.max(0,(state.floorWaste[f]??0)-(collection.get(f)??0));
+ const add=(f:number,units:number)=>{if(units)collection.set(f,(collection.get(f)??0)+units);};
+ for(const r of cleaners){
+  const status=s.rooms.get(resourceKey(r));
+  const floors=status?.patrolFloors??[];
+  if(!floors.length||!status?.patrolDepot)continue;
+  let throughput=Math.round(20*level(m,r)*managerMultiplier(m.managers,'clean',roomType(r.type)!));
+  const priority=policy?.floor;
+  if(priority!==undefined&&priority!==null&&floors.includes(priority)){
+   const reserved=Math.min(throughput,unclaimed(priority));
+   add(priority,reserved);throughput-=reserved;
+  }
+  if(patrolOf(state,r)){
+   floors.forEach((f,i)=>add(f,Math.floor(throughput/floors.length)+Number(i<throughput%floors.length)));
+  }else{
+   const dirty=floors.filter(f=>unclaimed(f)>0).sort((a,z)=>unclaimed(z)-unclaimed(a)||a-z);
+   for(const f of dirty){
+    if(!throughput)break;
+    const amount=Math.min(throughput,unclaimed(f));
+    add(f,amount);throughput-=amount;
    }
-   floors.forEach((f,i)=>collection.set(f,(collection.get(f)??0)+Math.floor(throughput/floors.length)+(i<throughput%floors.length?1:0)));
   }
  }
  const lastCollected:Record<string,number>={};
@@ -745,9 +758,14 @@ export function resourceCommand(g:Game,m:Management,s:ResourceSnapshot,op:Record
   if(!repairReachable(b,m,r))return invalid('Teknisi belum bisa menjangkau unit ini dari lobi.');
   return beginRepair(g,m,r,quote,now);
  }else if(op.action==='assignPatrol'){
-  const r=b.rooms.find(r=>resourceKey(r)===op.key), {from,to}=op;
-  if(!r||!['clean','security'].includes(r.type)||typeof from!=='number'||typeof to!=='number'||![from,to].every(n=>Number.isInteger(n)&&n>=MIN_FLOOR&&n<=MAX_FLOOR&&b.cells.some(c=>c.f===n))||from>to)return invalid('Pilih rentang lantai gedung yang valid.');
-  state.patrols[resourceKey(r)]={from,to};
+  const r=b.rooms.find(r=>resourceKey(r)===op.key), {mode,from,to}=op;
+  if(!r||r.type!=='clean'&&r.type!=='security')return invalid('Pilih pos keamanan atau kebersihan.');
+  if(mode==='auto')delete state.patrols?.[resourceKey(r)];
+  else{
+   if(mode!==undefined&&mode!=='manual')return invalid('Pilih mode patroli yang valid.');
+   if(typeof from!=='number'||typeof to!=='number'||![from,to].every(n=>Number.isInteger(n)&&n>=MIN_FLOOR&&n<=MAX_FLOOR&&b.cells.some(c=>c.f===n))||from>to)return invalid('Pilih rentang lantai gedung yang valid.');
+   (state.patrols??={})[resourceKey(r)]={from,to};
+  }
  }else if(op.action==='moveStock'){
   const {from,to,sku,quantity,expectedCount,expectedFree}=op;
   if(typeof sku!=='string'||sku==='__proto__'||typeof quantity!=='number'||!Number.isSafeInteger(quantity)||quantity<1||from===to)

@@ -37,7 +37,7 @@ export const GUIDE_TOPICS = {
    'Ruang Kelistrikan aktif menambah daya genset sebesar 15%, 17%, atau 19% sesuai level. Gedung memakai bonus dari ruang aktif dengan level tertinggi.',
    'Genset, pompa, lift, dan eskalator bisa aus. Buka Kelola → Perawatan untuk menugaskan teknisi atau mengaktifkan perbaikan otomatis saat kondisi 80% atau lebih rendah.',
    'Bengkel Teknisi menyediakan 1 teknisi per level aktif. Buka bengkel untuk melihat pekerjaan tim dan mendahulukan unit dalam antrean otomatis.',
-   'Gedung mulai dengan layanan dasar. Ruang keamanan dan kebersihan memberi bonus di lantai yang dijangkau. Di Kelola, atur lantai awal dan akhir patroli atau pilih lantai yang sama untuk fokus.',
+   'Pos keamanan dan kebersihan otomatis melayani lantai yang terjangkau. Di Kelola, pilih Lantai khusus untuk memusatkan satu pos pada lantai atau rentang tertentu.',
   ],
  },
  stock: {

@@ -11,7 +11,7 @@ import {managerMultiplier,type ManagerRoster} from './manager-catalog';
 import {facilityTheme} from './facility-category';
 import {publicTransport,transportRole,validTransportRole,type TransportRole} from './transport-role';
 import {readTutorial,type TutorialProgress} from './tutorial';
-import {ELECTRICAL,DEPOT,WASTE_FACILITIES,operatorPosts,conditionOf,canRepair,isPlant,patrolFloorRange,repairOf,maintenanceAccess,pruneResources,resourceKey,type Resources} from './resources';
+import {ELECTRICAL,DEPOT,WASTE_FACILITIES,operatorPosts,conditionOf,canRepair,isPlant,patrolFloorRange,patrolOf,repairOf,maintenanceAccess,pruneResources,resourceKey,type Resources} from './resources';
 import {routeFinder} from './tower-routes';
 import {BUS_TERMINAL,LARGE_TERMINAL,externalCapacity,externalRate,facility,facilityEffects,facilityUnits,goodsFamily,transitWingRoom,transitWingSlot,utilityScale} from './facilities';
 import {transportPenalties} from './transport-comfort';
@@ -111,6 +111,14 @@ export function simulate(b:Building,m:Management,activity?:Record<string,number>
  const operators=resources?operatorPosts(b,m,physicallyOpen):new Map<string,Room>();
  const providerStatus=new Map<string,{active:boolean;reason:string;draw?:number}>();
  const serviceByFloor={clean:new Map<number,number>(),security:new Map<number,number>()};
+ const automaticPatrols:{service:FloorServiceKind;floors:number[];output:number}[]=[];
+ const addService=(k:FloorServiceKind,f:number,units:number)=>{
+  const supply=serviceByFloor[k];
+  supply.set(f,(supply.get(f)??0)+units);
+ };
+ const splitPatrol=(k:FloorServiceKind,floors:readonly number[],units:number)=>{
+  floors.forEach((f,i)=>addService(k,f,Math.floor(units/floors.length)+Number(i<units%floors.length)));
+ };
  let generatorBoost=0;
  for(const r of ordered)if(r.type===OPERATIONS_OFFICE||r.type===TECHNICIAN_WORKSHOP||r.type===ELECTRICAL){
   const active=physicallyOpen(r);
@@ -207,10 +215,8 @@ export function simulate(b:Building,m:Management,activity?:Record<string,number>
     const type=roomType(post.type)!;
     const output=Math.ceil(providerCapacity(type,service,status.level)*managerMultiplier(m.managers,service,type));
     capacity[service]+=output;
-    floors.forEach((f,i)=>{
-     const share=Math.floor(output/floors.length)+(i<output%floors.length?1:0);
-     serviceByFloor[service].set(f,(serviceByFloor[service].get(f)??0)+share);
-    });
+    if(patrolOf(resources,post))splitPatrol(service,floors,output);
+    else automaticPatrols.push({service,floors,output});
    }
   }
  }else for(const r of ordered){
@@ -227,22 +233,39 @@ export function simulate(b:Building,m:Management,activity?:Record<string,number>
   ?accessCells(b,r=>publicTransport(r)&&rooms.get(roomKey(r))?.active===true)
   :access;
  normal.sort((a,c)=>m.priority.indexOf(roomType(a.type)!.kind as Priority)-m.priority.indexOf(roomType(c.type)!.kind as Priority)||a.f-c.f||a.x-c.x);
- const occupied=new Map<number,{rooms:RoomStatus[];crowd:number}>();
+ const occupied=new Map<number,{rooms:RoomStatus[];crowd:number;demand:Record<FloorServiceKind,number>}>();
  for(const r of normal){const t=roomType(r.type)!;const st=rooms.get(roomKey(r))!;if(licensedStore(r.type)&&!brandCanOperate(m.brandLicenses,r,at)){st.reason='Kontrak jenama tidak aktif';continue;}if(st.repairing){st.reason='Sedang diperbaiki';continue;}if(setting(m,r).off||!reachable(r,access))continue;if(st.condition===0){st.reason='Peralatan rusak';continue;}if(usesPublicAccess(r)&&!reachable(r,publicAccess)){st.reason='Tidak ada akses umum';continue;}if(facility(t)?.groundOnly&&r.f!==0){st.reason='Fasilitas ini hanya beroperasi di lantai 1';continue;}const a=activity?Math.max(0,Math.min(1,activity[roomKey(r)]??0)):m.activity/100;st.need=roomUtilityDemand(t,!!resources,a,st.level);requested.power+=st.need.power;requested.water+=st.need.water;if(st.need.power>capacity.power-used.power||st.need.water>capacity.water-used.water){st.shortages=(['power','water'] as const).filter(k=>st.need[k]>capacity[k]-used[k]);st.reason='Listrik atau air tidak cukup';continue;}st.active=true;st.reason='Beroperasi';
   st.used.power=st.need.power;st.used.water=st.need.water;
   used.power+=st.used.power;used.water+=st.used.water;
-  const floor=occupied.get(r.f)??{rooms:[],crowd:0};
+  const floor=occupied.get(r.f)??{rooms:[],crowd:0,demand:{clean:0,security:0}};
   floor.rooms.push(st);
+  for(const k of FLOOR_SERVICES)floor.demand[k]+=st.need[k];
   if(activity&&t.kind==='business')floor.crowd+=t.width*a*st.capacityFactor*2;
   else if(activity&&t.kind==='housing')floor.crowd+=t.width*a*.5;
   occupied.set(r.f,floor);
  }
+ for(const {service,floors,output} of automaticPatrols){
+  const unmet=(f:number)=>Math.max(0,(occupied.get(f)?.demand[service]??0)-(serviceByFloor[service].get(f)??0));
+  const pressure=(f:number)=>service==='clean'?(resources?.floorWaste[f]??0):(occupied.get(f)?.crowd??0);
+  const priority=floors.filter(f=>unmet(f)>0).sort((a,z)=>pressure(z)-pressure(a)||unmet(z)-unmet(a)||a-z);
+  // Spread basic coverage across occupied floors before using the rest where it has the most impact.
+  const first=priority.slice(0,output);
+  for(const f of first)addService(service,f,1);
+  let remaining=output-first.length;
+  for(const f of priority){
+   if(!remaining)break;
+   const amount=Math.min(remaining,unmet(f));
+   addService(service,f,amount);remaining-=amount;
+  }
+  if(remaining)splitPatrol(service,floors,remaining);
+ }
  const floorServices=new Map<number,FloorService>();
  for(const f of new Set([...occupied.keys(),...serviceByFloor.clean.keys(),...serviceByFloor.security.keys()])){
-  const rooms=occupied.get(f)?.rooms??[];
-  const clean=floorCoverage(serviceByFloor.clean.get(f)??0,rooms.reduce((sum,room)=>sum+room.need.clean,0));
-  const security=floorCoverage(serviceByFloor.security.get(f)??0,rooms.reduce((sum,room)=>sum+room.need.security,0));
-  const service={clean,security,waste:resources?.floorWaste[f]??0,crowd:occupied.get(f)?.crowd??0};
+  const floor=occupied.get(f);
+  const rooms=floor?.rooms??[];
+  const clean=floorCoverage(serviceByFloor.clean.get(f)??0,floor?.demand.clean??0);
+  const security=floorCoverage(serviceByFloor.security.get(f)??0,floor?.demand.security??0);
+  const service={clean,security,waste:resources?.floorWaste[f]??0,crowd:floor?.crowd??0};
   floorServices.set(f,service);
   for(const k of FLOOR_SERVICES){
    const {coverage,demand,capacity}=service[k];

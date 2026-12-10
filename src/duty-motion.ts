@@ -1,16 +1,16 @@
 import {type Building,type Cell,type Room} from './building';
 import {routeFinder,routeLegKind} from './life';
-import {patrolOf,DEPOT,type Resources} from './resources';
+import {patrolFloorRange,patrolOf,DEPOT,type Resources} from './resources';
 import {journey,sampleJourney,type Journey} from './tower-motion';
 
-type StopAction='stand'|'check'|'pickup'|'drop';
+type StopAction='stand'|'check'|'sweep'|'pickup'|'drop';
 type Stop={end:number;at:Cell;action:StopAction};
 type Trip={end:number;journey:Journey;carrying:boolean};
 export type DutyRound={post:Room;steps:(Stop|Trip)[];duration:number;repeat:boolean};
 
 export const isDutyPost=(room:Room)=>room.type==='security'||room.type==='clean';
 
-export function planDutyRounds(building:Building,resources:Resources,active:(room:Room)=>boolean,canCollect:boolean){
+export function planDutyRounds(building:Building,resources:Resources,active:(room:Room)=>boolean,canCollect:boolean,busyFloors:readonly number[]=[]){
  const find=routeFinder(building,active,true),legKind=routeLegKind(building,active);
  const cellsByFloor=new Map<number,Cell[]>();
  for(const cell of building.cells){
@@ -19,12 +19,15 @@ export function planDutyRounds(building:Building,resources:Resources,active:(roo
   floor.push(cell);
  }
  const depots=canCollect?building.rooms.filter(room=>room.type===DEPOT&&active(room)):[];
+ const builtFloors=[...cellsByFloor.keys()];
+ const crowdRank=new Map(busyFloors.map((floor,rank)=>[floor,rank]));
  return building.rooms.filter(room=>isDutyPost(room)&&active(room)).map(post=>{
-  const {from,to}=patrolOf(resources,post);
-  const floors=[...cellsByFloor.keys()].filter(f=>f>=from&&f<=to)
-   .sort((a,b)=>Math.abs(a-post.f)-Math.abs(b-post.f)||a-b);
+  const automatic=!patrolOf(resources,post);
+  const priority=(f:number)=>post.type==='clean'?-(resources.floorWaste[f]??0):crowdRank.get(f)??busyFloors.length;
+  const floors=[...patrolFloorRange(resources,post,builtFloors)]
+   .sort((a,b)=>(automatic?priority(a)-priority(b):0)||Math.abs(a-post.f)-Math.abs(b-post.f)||a-b);
   const dirty=floors.filter(f=>resources.floorWaste[f]>0);
-  const round:DutyRound={post,steps:[],duration:0,repeat:post.type==='security'||dirty.length>0};
+  const round:DutyRound={post,steps:[],duration:0,repeat:automatic||post.type==='security'||dirty.length>0};
   let at:Cell=post;
   const pause=(action:StopAction,ms:number)=>{
    round.steps.push({at,action,end:round.duration+=ms});
@@ -52,15 +55,18 @@ export function planDutyRounds(building:Building,resources:Resources,active:(roo
     walk(path);
     pause('check',1450);
    }
-  }else if(depots.length){
-   const pickups=dirty.length?dirty:floors.filter(f=>(resources.lastCollected?.[f]??0)>0);
-   for(const f of pickups){
+  }else if(automatic||depots.length){
+   const pickups=new Set(automatic||dirty.length?dirty:floors.filter(f=>(resources.lastCollected?.[f]??0)>0));
+   for(const f of automatic?floors:pickups){
     const path=pathOnFloor(f);
     if(!path.length)continue;
     const pickup=path[path.length-1];
-    const drop=depots.map(depot=>find(pickup,depot)).filter(route=>route.length)
-     .sort((a,b)=>a.length-b.length)[0];
-    if(!drop)continue;
+    const drop=pickups.has(f)?depots.map(depot=>find(pickup,depot)).filter(route=>route.length)
+     .sort((a,b)=>a.length-b.length)[0]:undefined;
+    if(!drop){
+     if(automatic){walk(path);pause('sweep',1200);}
+     continue;
+    }
     walk(path);
     pause('pickup',1200);
     walk(drop,true);

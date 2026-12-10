@@ -14,7 +14,7 @@ export function patrolStatus(b:Building,m:Management,s:ResourceSnapshot,post:Roo
  const planned=patrolFloorRange(state,post,[...new Set(b.cells.map(cell=>cell.f))].sort((a,b)=>a-b));
  const roomStatus=s.rooms.get(resourceKey(post));
  const floors=roomStatus?.patrolFloors??[];
- const unreachable=planned.filter(f=>!floors.includes(f));
+ const unreachable=settings?planned.filter(f=>!floors.includes(f)):[];
  const backlog=floors.reduce((total,f)=>total+(state.floorWaste[f]??0),0);
  const depotReachable=!!roomStatus?.patrolDepot;
  const destination=b.rooms.find(room=>resourceKey(room)===roomStatus?.patrolDepot)
@@ -50,7 +50,8 @@ export function patrolAlerts(b:Building,m:Management,s:ReturnType<typeof simulat
  const nearby=(kind:PatrolKind,floor:number)=>posts.filter(post=>post.type===kind).sort((a,b)=>{
   const rank=(post:Room)=>{
    const duty=status.get(post)!;
-   return duty.floors.includes(floor)?0:floor>=duty.settings.from&&floor<=duty.settings.to?1:roomActive(s,post)?2:3;
+   const range=duty.settings;
+   return duty.floors.includes(floor)?0:range&&floor>=range.from&&floor<=range.to?1:roomActive(s,post)?2:3;
   };
   return rank(a)-rank(b)||Math.abs(a.f-floor)-Math.abs(b.f-floor)||a.x-b.x;
  })[0];
