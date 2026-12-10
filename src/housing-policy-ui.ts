@@ -115,7 +115,7 @@ export function renderHousingPolicy(root:HTMLElement,c:Controls,scope:'housing'|
   button('Buka pengelolaan sampah',c.openWaste));
 
  const modeNames={perUnit:'Mengikuti unit',manual:'Manual',auto:'Otomatis'};
- const repairs=section(grid,c,'maintenance','technician','Perawatan',modeNames[terms.maintenance.mode]+
+ const repairs=section(grid,c,'maintenance','technician','Aturan perawatan',modeNames[terms.maintenance.mode]+
   (terms.maintenance.mode==='auto'?` · Kondisi ≤ ${terms.maintenance.threshold}%`:''));
  const mode=select('Cara perbaikan',Object.entries(modeNames),repairs.current.mode,disabled);
  const threshold=select('Ambang kondisi',REPAIR_THRESHOLDS.map(n=>[n,`≤ ${n}%`]),repairs.current.threshold,disabled);
@@ -125,7 +125,7 @@ export function renderHousingPolicy(root:HTMLElement,c:Controls,scope:'housing'|
  repairs.body.append(mode.field,threshold.field,priority.field,save('Simpan perawatan',()=>repairs.commit({
   mode:mode.control.value as HousingPolicy['maintenance']['mode'],threshold:Number(threshold.control.value),
   priority:priority.control.value as HousingPolicy['maintenance']['priority'],
- }),disabled),button('Buka panel Perbaikan',c.openMaintenance));
+ }),disabled),button('Buka panel Perawatan',c.openMaintenance));
 
  }
  if(scope==='housing'){

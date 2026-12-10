@@ -180,7 +180,13 @@ export function renderMaintenance(root:HTMLElement,c:Controls){
   item.dataset.focusKey='maintenance:filter:'+key;
   tabs.append(item);
  }
- panel.append(summary,tabs,list);
+ panel.append(summary);
+ if(c.openPolicy){
+  const policy=button('settings','Atur kebijakan perawatan',c.openPolicy);
+  policy.dataset.focusKey='maintenance:policy';
+  panel.append(policy);
+ }
+ panel.append(tabs,list);
  root.append(panel);
  render();
  if(target)requestAnimationFrame(()=>{

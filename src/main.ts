@@ -246,7 +246,7 @@ const tutorialCopy={
  welcome:{title:'Selamat datang',hint:'Bangun menara pertamamu. Seret untuk menggeser kamera. Tombol L1 membawamu kembali ke lantai dasar.'},
  utilities:{title:'Bangun utilitas dasar',hint:'Ketuk langkah yang belum dicentang. Ruang kelistrikan menyediakan operator untuk genset dan pompa.'},
  business:{title:'Buka usaha pertama',hint:'Hunian mendatangkan pelanggan. Gunakan Pasar untuk melihat kebutuhan mereka, lalu pilih toko dari daftar Ruangan.'},
- stock:{title:'Kelola stok',hint:'Stok awal bisa habis. Pesan barang dari Katalog Pemasok dan pantau truk di Inventaris → Stok → Kiriman.'},
+ stock:{title:'Kelola stok',hint:'Stok awal bisa habis. Pesan barang dari Katalog Pemasok dan pantau truk di Inventaris → Kiriman.'},
  district:{title:'Jelajahi distrik',hint:'Lihat gedung tetangga dan Stasiun Induk di Distrik. Panduan bermain tersedia di Menu Pemain.'},
 } as const;
 let tutorialSignature='',tutorialPending=false;
@@ -2068,8 +2068,12 @@ function openShipmentTracker(){
  $<HTMLDialogElement>('manage').close();
  inventory.open('orders');
 }
+function openStockInventory(){
+ $<HTMLDialogElement>('manage').close();
+ inventory.open('goods');
+}
 function mallStockPolicyShortcut(){
- if(onlineView()?.me?.buildingPermit!=='mall')return;
+ if(!onlineMode()||onlineView()?.me?.buildingPermit!=='mall')return;
  return ()=>{
   $<HTMLDialogElement>('roomInfo').close();shopHub.close();inventory.close();
   focusMallStock();openManagement('housingPolicy');
@@ -2153,6 +2157,7 @@ function openMaintenance(r?:Room){
  $<HTMLDialogElement>('roomInfo').close();
  focusMaintenance(b,r);
  openManagement('technician');
+ if(!r)$('manageMaintenance').focus({preventScroll:true});
 }
 function openRepair(r:Room){
  if(visitor||blocked||economy.bankrupt)return;
@@ -2255,7 +2260,7 @@ function renderManagement(tab?:GameIcon){
   openWaste:()=>openManagement('waste'),
  }:undefined;
  renderResources(root,{building:b,management,snapshot,balance:game.local,dispatch:editResources,
-  openInventory:()=>{$<HTMLDialogElement>('manage').close();inventory.open('goods');},
+  openInventory:openStockInventory,openShipments:openShipmentTracker,
   toggleRoom:r=>changeResourceRoom(r,'toggle'),upgradeRoom:r=>changeResourceRoom(r,'upgrade'),
   editLayout:renderManagementSettings,openRepair,drawPeople,
   drawPolicy:policies?panel=>{
@@ -2277,7 +2282,7 @@ function renderManagement(tab?:GameIcon){
    building:b,management,snapshot,balance:game.local,activity:economy.activity,editable:!blocked&&!economy.bankrupt,
    openRepair,dispatch:editResources,locate:r=>locatePeopleRoom(peopleViewer(),r),
    maintenanceMode:policies?housingPolicyAt(management.housingPolicy,economy.day+1).maintenance.mode:undefined,
-   openPolicy:policies?()=>openManagement('housingPolicy'):undefined,
+   openPolicy:policies?openMaintenancePolicy:undefined,
    openUtility:(service,r)=>{
     if(!b.rooms.some(room=>room.type===service||service==='power'&&room.type===ELECTRICAL)){
      $<HTMLDialogElement>('manage').close();
@@ -2722,25 +2727,28 @@ function managerCatalogState(){
 }
 function openManagement(tab?:GameIcon|'managers'){
  const dialog=$<HTMLDialogElement>('manage');
- if(tab==='stock'){dialog.close();inventory.open('goods');return;}
+ if(tab==='stock'){openStockInventory();return;}
  const policies=tab==='housingPolicy'||tab==='housingRents';
+ const maintenance=tab==='technician';
  const owner=onlineView()?.me;
  $('manageOverviewName').textContent=owner?.identity.name??'Gedung saya';
  const permit=$('manageOverviewPermit');
  permit.hidden=!owner?.buildingPermit;
  permit.textContent=owner?.buildingPermit?BUILDING_PERMITS[owner.buildingPermit]:'';
  updateManagementHours();
- const operations=tab!==undefined&&tab!=='managers'&&!policies;
  const managers=tab==='managers';
+ const operations=tab!==undefined&&!managers&&!policies&&!maintenance;
+ const showResources=operations||policies||maintenance;
  const catalog=$('managerCatalog');
- $('manageOverview').hidden=operations||policies||managers;
- $('manageBody').hidden=!operations&&!policies;
+ $('manageOverview').hidden=showResources||managers;
+ $('manageBody').hidden=!showResources;
  catalog.hidden=!managers;
  $('manageGuide').hidden=managers;
- $('managePolicies').hidden=!onlineView()?.me?.buildingPermit;
- $('manageSummary').setAttribute('aria-pressed',String(!operations&&!policies&&!managers));
+ $('managePolicies').hidden=$('managePolicyLink').hidden=!onlineMode()||!owner?.buildingPermit;
+ $('manageSummary').setAttribute('aria-pressed',String(!showResources&&!managers));
  $('managePolicies').setAttribute('aria-pressed',String(policies));
  $('manageOperations').setAttribute('aria-pressed',String(operations));
+ $('manageMaintenance').setAttribute('aria-pressed',String(maintenance));
  $('manageManagers').setAttribute('aria-pressed',String(managers));
  resourceFeedback('');
  if(managers){
@@ -2750,13 +2758,25 @@ function openManagement(tab?:GameIcon|'managers'){
   });
   else updateManagerRoster();
  }
- else if(operations||policies)renderManagement(tab);
+ else if(showResources)renderManagement(tab);
  if(!dialog.open)dialog.showModal();
+}
+function openMaintenancePolicy(){
+ openManagement('housingPolicy');
+ const policy=$('manageBody').querySelector<HTMLDetailsElement>('[data-disclosure="housing-policy:maintenance"]');
+ if(!policy)return;
+ policy.open=true;
+ policy.querySelector('summary')?.focus({preventScroll:true});
+ policy.scrollIntoView({block:'nearest'});
 }
 $('manageOpen').onclick=()=>openManagement();
 $('manageSummary').onclick=()=>openManagement();
 $('manageOperations').onclick=()=>openManagement('overview');
+$('manageMaintenance').onclick=$('manageRepairLink').onclick=()=>openMaintenance();
 $('managePolicies').onclick=()=>openManagement('housingPolicy');
+$('managePolicyLink').onclick=()=>{openManagement('housingPolicy');$('managePolicies').focus({preventScroll:true});};
+$('manageStockLink').onclick=()=>openStockInventory();
+$('manageOrdersLink').onclick=()=>openShipmentTracker();
 $('manageManagers').onclick=()=>openManagement('managers');
 $('manageStatistics').onclick=()=>openStatistics();
 $('manageClose').onclick=()=>$<HTMLDialogElement>('manage').close();
@@ -2967,6 +2987,7 @@ async function editBuildingEffect(op:Record<string,unknown>){
 }
 const stockSearch={value:''};
 const inventory=initInventory($<HTMLDialogElement>('inventoryDialog'),{
+ hasStockPages:()=>!!management.resources,
  renderItems:root=>{
   const items=mountBuildingEffectShop(root,effectShopState,editBuildingEffect,openSupplier,()=>{
    inventory.close();shopHub.open('effects');
@@ -2976,18 +2997,18 @@ const inventory=initInventory($<HTMLDialogElement>('inventoryDialog'),{
   });
   return ()=>{items.refresh();blueprints();};
  },
- renderStock:(root,page,select,watchProduct)=>renderInventoryStock(root,{
+ renderStock:(root,page,watchProduct)=>renderInventoryStock(root,{
   building:b,management,snapshot,balance:game.local,dispatch:editResources,openSupplier,openStockOrder,openRoomSupplier,
   editable:!blocked&&!economy.bankrupt,
   openOrders:openShipmentTracker,latestWarehouses,liveStores:ownLiveDay()?.supply?.stores,
   openStockPolicies:mallStockPolicyShortcut(),
   toggleRoom:r=>changeResourceRoom(r,'toggle'),upgradeRoom:r=>changeResourceRoom(r,'upgrade'),
   openRepair,legacyStock:renderSupplySummary,stockSearch,watchProduct,
- },page,select),
+ },page),
  stockSignature:page=>{
   const stock=management.resources;
   return JSON.stringify([b.rooms,game.local,blocked,economy.bankrupt,ownCurrency().code,management.settings,
-   stock?.inventory,stock?.relocationStock,stock?.orders,stock?.starter,stock?.shelf,stock?.condition,
+   stock?.inventory,stock?.relocationStock,stock?.orders,stock?.starter,stock?.shelf,stock?.condition,stock?.repairs,onlineView()?.me?.buildingPermit,
    [...snapshot.rooms].map(([key,state])=>[key,state.active,state.reason]),
    page==='shops'?ownLiveDay()?.supply?.stores:undefined,stock?undefined:economy.report?.supply]);
  },

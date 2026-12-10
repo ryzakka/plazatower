@@ -6,7 +6,8 @@ import './inventory-ui.css';
 type Page='items'|StockPage;
 type Options={
  renderItems:(root:HTMLElement)=>()=>void;
- renderStock:(root:HTMLElement,page:StockPage,select:(page:StockPage)=>void,watch:(update:()=>void)=>void)=>void;
+ renderStock:(root:HTMLElement,page:StockPage,watch:(update:()=>void)=>void)=>void;
+ hasStockPages:()=>boolean;
  stockSignature:(page:StockPage)=>string;
 };
 
@@ -15,12 +16,15 @@ export function initInventory(dialog:HTMLDialogElement,options:Options){
  const feedback=dialog.querySelector<HTMLElement>('#inventoryFeedback')!;
  const root=dialog.querySelector<HTMLElement>('#inventoryBody')!;
  const tabs=[...dialog.querySelectorAll<HTMLButtonElement>('[data-inventory]')];
- let page:Page='items',stockPage:StockPage='goods';
+ const stockNav=dialog.querySelector<HTMLElement>('#inventoryStockTabs')!;
+ const stockTabs=[...stockNav.querySelectorAll<HTMLButtonElement>('[data-stock-page]')];
+ let page:Page='items',stockPage:Exclude<StockPage,'orders'>='goods';
  let updateItems:(()=>void)|undefined,updateProduct:(()=>void)|undefined;
  let previous='';
 
  function refresh(force=false){
   if(!dialog.open)return;
+  stockNav.hidden=page==='items'||page==='orders'||!options.hasStockPages();
   if(page==='items'){
    if(updateItems)updateItems();
    else{root.replaceChildren();updateItems=options.renderItems(root);}
@@ -29,21 +33,20 @@ export function initInventory(dialog:HTMLDialogElement,options:Options){
   const signature=options.stockSignature(page);
   if(!force&&signature===previous)return;
   previous=signature;
+  const scroll=root.scrollTop;
   const expanded=new Set([...root.querySelectorAll<HTMLDetailsElement>('details[open][data-disclosure]')].map(disclosure));
   const active=document.activeElement;
   const key=active instanceof HTMLElement&&root.contains(active)?active.dataset.focusKey:undefined;
   const selection=active instanceof HTMLInputElement&&active.type==='search'&&key?[active.selectionStart,active.selectionEnd] as const:undefined;
   root.replaceChildren();
-  options.renderStock(root,page,next=>{
-   select(next);
-   root.querySelector<HTMLElement>(`[data-focus-key="stock:${next}"]`)?.focus({preventScroll:true});
-  },next=>{updateProduct=next;});
+  options.renderStock(root,page,next=>{updateProduct=next;});
   for(const detail of root.querySelectorAll<HTMLDetailsElement>('details[data-disclosure]'))detail.open=expanded.has(disclosure(detail));
   if(key){
    const next=root.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(key)}"]`);
    next?.focus({preventScroll:true});
    if(selection&&next instanceof HTMLInputElement)next.setSelectionRange(...selection);
   }
+  root.scrollTop=scroll;
   updateProduct?.();
  }
 
@@ -52,14 +55,17 @@ export function initInventory(dialog:HTMLDialogElement,options:Options){
    page=next;updateItems=updateProduct=undefined;root.replaceChildren();
    root.scrollTop=0;feedback.hidden=true;
   }
-  if(page!=='items')stockPage=page;
+  const section=page==='items'||page==='orders'?page:'stock';
+  if(page!=='items'&&page!=='orders')stockPage=page;
   dialog.dataset.page=page;
-  for(const tab of tabs)tab.setAttribute('aria-pressed',String(tab.dataset.inventory===(page==='items'?'items':'stock')));
+  for(const tab of tabs)tab.setAttribute('aria-pressed',String(tab.dataset.inventory===section));
+  for(const tab of stockTabs)tab.setAttribute('aria-pressed',String(tab.dataset.stockPage===page));
   refresh(true);
  }
 
  function open(next:Page=page,warehouse?:string){
   const wasOpen=dialog.open;
+  const changeFromContents=page!==next&&root.contains(document.activeElement);
   if(!wasOpen)dialog.showModal();
   select(next);
   const card=warehouse&&root.querySelector<HTMLElement>(`[data-room-key="${CSS.escape(warehouse)}"]`);
@@ -67,10 +73,14 @@ export function initInventory(dialog:HTMLDialogElement,options:Options){
    const contents=card.querySelector<HTMLDetailsElement>('[data-disclosure="warehouse-items"]');
    if(contents){contents.open=true;contents.querySelector('summary')?.focus({preventScroll:true});}
    card.scrollIntoView({block:'nearest'});
+  }else if(changeFromContents){
+   const activeTab=[...stockTabs,...tabs].find(tab=>!tab.parentElement?.hidden&&tab.getAttribute('aria-pressed')==='true');
+   activeTab?.focus({preventScroll:true});
   }else if(!wasOpen)title.focus({preventScroll:true});
  }
 
- for(const tab of tabs)tab.onclick=()=>select(tab.dataset.inventory==='items'?'items':stockPage);
+ for(const tab of tabs)tab.onclick=()=>select(tab.dataset.inventory==='stock'?stockPage:tab.dataset.inventory as Page);
+ for(const tab of stockTabs)tab.onclick=()=>select(tab.dataset.stockPage as StockPage);
  dialog.querySelector<HTMLButtonElement>('#inventoryClose')!.onclick=()=>dialog.close();
  return {open,refresh,close:()=>dialog.close()};
 }
