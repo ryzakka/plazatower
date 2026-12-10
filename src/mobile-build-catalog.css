@@ -6,15 +6,8 @@
 #app #buildCatalogTitle {grid-column:2}
 #app #buildCatalogClose {grid-column:3;width:44px;font-size:1.2rem}
 #app #buildCatalogBody {overflow:auto;overscroll-behavior:contain;padding:.55rem;min-width:0}
-#app .build-utility-legend {margin:0 0 .5rem;padding:.3rem .45rem;background:#ecd8b2;border-radius:.3rem;color:#5e4437;font-size:.75rem}
 #app #buildCatalogBody .build-filters {display:grid;gap:.35rem;margin:0 0 .55rem}
-#app #buildCatalogBody :is(input[type=search],select) {
- min-width:0;width:100%;min-height:44px;border:1px solid #b59164;border-radius:.3rem;
- padding:.4rem;background:#fff4d9;color:#47342e;font:inherit;
-}
-#app #buildCatalogBody #catalogNarrowing {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem}
 #app #buildCatalogBody [hidden] {display:none!important}
-#app #buildCatalogBody .build-filter-more summary {cursor:pointer;padding:.45rem 0}
 #app #buildCatalogBody .catalog-label {font-size:.8rem;color:#684e40}
 #app .mobile-build-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
 #app .build-utility-levels {display:flex;flex-wrap:wrap;gap:.22rem .3rem;padding:.15rem .22rem .25rem}

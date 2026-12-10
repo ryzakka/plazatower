@@ -87,14 +87,13 @@
 #app:has(.panel:not(.closed) #catalogWrap:not([hidden])) #status:not(.error) { visibility: hidden; }
 .build-filters {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(122px, 1fr) auto;
   align-items: start;
   gap: .35rem;
   margin-top: .45rem;
 }
-#app .build-filters input[type="search"], #app .build-filters select {
+#app .build-filters select {
   width: 100%;
-  min-height: 36px;
+  min-height: 44px;
   min-width: 0;
   padding: .3rem .45rem;
   border: 1px solid #b69773;
@@ -103,28 +102,6 @@
   background: #fffaf0;
   color: #493440;
 }
-.build-filter-more { position: relative; }
-.build-filter-more summary {
-  display: list-item;
-  padding: .36rem .5rem;
-  border: 1px solid #b69773;
-  border-radius: .4rem;
-  min-height: 36px;
-  cursor: pointer;
-}
-.build-filter-more > div {
-  position: absolute;
-  z-index: 3;
-  right: 0;
-  width: min(225px, 65vw);
-  padding: .55rem;
-  border: 1px solid #b69773;
-  border-radius: .4rem;
-  background: #fff7e6;
-  box-shadow: 0 3px 9px #492a3f3d;
-}
-#app .panel .catalog-label { text-align: right; margin: .35rem .25rem 0; }
-#app .panel .catalog-label span { float: none; }
 #app .panel #catalog {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr));
@@ -266,7 +243,6 @@
   .build-pages { margin-inline: -.5rem; padding-inline: .5rem; }
   .build-pages button { flex: 1; }
   .build-toolbar { align-items: start; font-size: .85rem; }
-  .build-filters { grid-template-columns: minmax(0,1fr) minmax(105px,.82fr) auto; }
   #app .panel #catalog { grid-template-columns: repeat(2,minmax(0,1fr)); }
   #app #catalog > button[data-room] { overflow-wrap: anywhere; }
   #order footer.actions { padding-bottom: max(.55rem,env(safe-area-inset-bottom)); }
@@ -284,7 +260,6 @@
 @media(max-width: 360px) {
   #app .panel .panel-head { gap: .28rem; }
   #app .panel .panel-head #buildResize { padding-inline: .4rem; }
-  .build-filters { grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; }
 }
 #app #economyDialog .dialog-head #marketGuide {
   flex: 0 0 auto;

@@ -262,7 +262,7 @@ const roomLocation=(r:Room)=>transitWingRoom(r)?'Sayap kiri · L1':`${floorName(
 const tutorialCopy={
  welcome:{title:'Selamat datang',hint:'Bangun menara pertamamu. Seret untuk menggeser kamera. Tombol L1 membawamu kembali ke lantai dasar.'},
  utilities:{title:'Siapkan utilitas & petugas',hint:'Kantor Operasional menyediakan operator untuk genset dan pompa. Bengkel Teknisi diperlukan untuk perbaikan.'},
- business:{title:'Buka usaha pertama',hint:'Hunian mendatangkan pelanggan. Gunakan Pasar untuk melihat kebutuhan mereka, lalu pilih toko dari daftar Ruangan.'},
+ business:{title:'Buka usaha pertama',hint:'Hunian mendatangkan pelanggan. Lihat kebutuhan mereka di Pasar, lalu pilih toko dari Bangun → Fasilitas → Usaha.'},
  stock:{title:'Kelola stok',hint:'Stok awal bisa habis. Pesan barang dari Katalog Pemasok dan pantau truk di Inventaris → Kiriman.'},
  district:{title:'Jelajahi distrik',hint:'Lihat gedung tetangga dan Stasiun Induk di Distrik. Panduan bermain tersedia di Menu Pemain.'},
 } as const;
@@ -273,7 +273,7 @@ function showTutorialBuild(type?:string){
  setPanel(true);
  if(type){
   selected=type;
-  setMode('room',false);
+  setMode('room');
  }else setMode('structure');
  world?.jumpFloor(0);
 }
@@ -467,7 +467,7 @@ function setPanel(open:boolean){
  if(open){closeViewTools();updateBuildCounts();}
  world?.setLandGrid(open);
 }
-type BuildPage='land'|'structure'|'room'|'remove'|'exterior';
+type BuildPage='room'|'land'|'exterior';
 let exteriorTab:'facade'|'billboard'='facade';
 const editingFacade=()=>mode==='exterior'&&exteriorTab==='facade';
 const exteriorEditable=()=>!visitor&&!blocked&&!economy.bankrupt&&(!onlineMode()||onlineView()?.me?.status==='active');
@@ -577,10 +577,9 @@ function updateBuildCounts(){
 }
 function showBuildPage(page:BuildPage){
  markNavigation(document.querySelectorAll<HTMLButtonElement>('[data-build-page]'),button=>button.dataset.buildPage===page);
- $('buildPane').hidden=page==='land'||page==='exterior';
+ $('buildPane').hidden=page!=='room';
  $('exteriorTabs').hidden=page!=='exterior';
  $('landPane').hidden=page!=='land';
- $('demolitionTools').hidden=page!=='remove';
  $('tools').scrollTop=0;
 }
 const mobileBuild=matchMedia('(max-width:700px), (pointer:coarse) and (max-width:1000px)');
@@ -601,12 +600,25 @@ function showBuildCatalog(open:boolean){
   wrap.hidden=!open;
  }
  $('app').classList.toggle('catalog-open',open&&!modal);
- $('buildHeading').textContent=open&&!modal?'Katalog fasilitas':mode==='remove'?'Bongkar':mode==='exterior'?'Kustomisasi':'Pembangunan';
- $('toggleCatalog').textContent=open?'Tutup katalog':'Buka katalog';
+ $('buildHeading').textContent=mode==='structure'?'Struktur':mode==='remove'?'Bongkar':mode==='exterior'?'Kustomisasi':'Bangun';
+ $('buildToolbar').hidden=open;
+ $('toggleCatalog').textContent=mode==='view'?'Buka kategori fasilitas':mode==='room'?'Ganti ruangan':'Kembali ke Fasilitas';
  $('toggleCatalog').setAttribute('aria-expanded',String(open));
  if(!open)$('tools').scrollTop=0;
 }
-function setMode(m:Mode,openCatalog=true){if(visitor)return;const enteringExterior=m==='exterior'&&mode!=='exterior';if(mode==='exterior'&&m!=='exterior'){exteriorEditor.end();facadeEditor.end();$('exteriorPane').hidden=true;$('exteriorTabs').hidden=true;}if(m!=='view'){setInspection('none');showBuildPage(m);}mode=m;removalTool=undefined;focusStructure=undefined;focusRoom=undefined;choices=[];renderContext();$('toggleCatalog').hidden=mode!=='room';showBuildCatalog(mode==='room'&&openCatalog);$('rangeWrap').hidden=mode!=='structure';$('app').dataset.mode=m;
+function setMode(m:Mode){
+ if(visitor)return;
+ const enteringExterior=m==='exterior'&&mode!=='exterior';
+ if(mode==='exterior'&&m!=='exterior'){
+  exteriorEditor.end();facadeEditor.end();$('exteriorPane').hidden=true;$('exteriorTabs').hidden=true;
+ }
+ if(m!=='view'){setInspection('none');showBuildPage(m==='exterior'?'exterior':'room');}
+ mode=m;removalTool=undefined;focusStructure=undefined;focusRoom=undefined;choices=[];
+ renderContext();showBuildCatalog(false);
+ $('rangeWrap').hidden=m!=='structure';
+ $('demolitionTools').hidden=m!=='remove';
+ $('buildTip').hidden=m==='view';
+ $('app').dataset.mode=m;
  const selectedRoom=roomType(selected);
  const wing=m==='room'&&transitWingSlot(selected)!==undefined;
  $('buildWing').hidden=!wing;
@@ -713,41 +725,65 @@ function catalogSignature(view=onlineView()){
 }
 function selectBuildRoom(id:string){
  selected=id;
+ const type=roomType(id);
+ if(type)buildCategory=facilityCatalogPlacement(type).category;
  $('catalog').querySelectorAll<HTMLButtonElement>('[data-room]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.room===selected)));
- setMode('room',false);
+ setMode('room');
  const slot=transitWingSlot(selected);
  if(slot!==undefined){
   world?.jumpRoom({x:slot,f:0,type:selected});
   $('buildWing').focus({preventScroll:true});
  }else $('toggleCatalog').focus({preventScroll:true});
 }
-function renderCatalog(){
- const search=$<HTMLInputElement>('search').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
- const category=$<HTMLSelectElement>('category').value as keyof typeof FACILITY_CATEGORIES|'all';
- const groups=category==='all'?[]:FACILITY_CATALOG_GROUPS[category];
- const groupSelect=$<HTMLSelectElement>('facilityGroup');
- const subcategorySelect=$<HTMLSelectElement>('subcategory');
- if(groupSelect.dataset.category!==category){
-  groupSelect.dataset.category=category;
-  groupSelect.replaceChildren(new Option('Semua kelompok','all'),...groups.map(group=>new Option(group.name,group.id)));
- }
- groupSelect.hidden=groups.length<2;
- const group=groups.length===1?groups[0]:groups.find(group=>group.id===groupSelect.value);
- const groupKey=group?category+'/'+group.id:'';
- if(subcategorySelect.dataset.group!==groupKey){
-  subcategorySelect.dataset.group=groupKey;
-  subcategorySelect.replaceChildren(new Option('Semua subkategori','all'),...(group?.sections??[]).map(section=>new Option(section.name,section.id)));
- }
- subcategorySelect.hidden=!group;
- $('catalogNarrowing').hidden=groupSelect.hidden&&subcategorySelect.hidden;
+type BuildCategory=keyof typeof FACILITY_CATEGORIES;
+const buildCategories=[
+ {id:'operations',label:'Operasional & utilitas',icon:'power',hint:'Listrik, air, petugas, dan logistik'},
+ {id:'housing',label:FACILITY_CATEGORIES.housing,icon:'housing',hint:'Kos, studio, dan apartemen'},
+ {id:'access',label:FACILITY_CATEGORIES.access,icon:'access',hint:'Lift, tangga, dan eskalator'},
+ {id:'business',label:FACILITY_CATEGORIES.business,icon:'business',hint:'Kuliner, toko, dan jasa'},
+ {id:'public',label:FACILITY_CATEGORIES.public,icon:'brand',hint:'Lobi, toilet, dan informasi'},
+ {id:'relaxation',label:FACILITY_CATEGORIES.relaxation,icon:'relax',hint:'Taman, ruang santai, dan olahraga'},
+ {id:'transport',label:FACILITY_CATEGORIES.transport,icon:'transport',hint:'Halte, stasiun, dan terminal'},
+] as const satisfies readonly {id:BuildCategory;label:string;icon:GameIcon;hint:string}[];
+let buildCategory:BuildCategory|undefined;
 
- const subcategory=subcategorySelect.hidden?'all':subcategorySelect.value;
- const width=$<HTMLSelectElement>('widthFilter').value;
+function showBuildCategory(category?:BuildCategory){
+ const previous=buildCategory;
+ buildCategory=category;
+ renderCatalog();
+ $('tools').scrollTop=0;
+ $('buildCatalogBody').scrollTop=0;
+ const focus=!category&&previous?$('buildCategories').querySelector<HTMLElement>(`[data-build-category="${previous}"]`):null;
+ (focus??$('buildCategoryTitle')).focus({preventScroll:true});
+}
+function openFacilityCatalog(){
+ setMode('view');
+ showBuildPage('room');
+ showBuildCatalog(true);
+ showBuildCategory();
+}
+function renderCatalog(){
  const member=onlineView()?.me;
+ const available=CATALOG.filter(type=>type.id!==LARGE_TERMINAL&&permitAllows(member?.buildingPermit,type.id))
+  .map(t=>({t,placement:facilityCatalogPlacement(t)}));
+ const availableCategories=new Set(available.map(item=>item.placement.category));
+ for(const card of $('buildCategories').querySelectorAll<HTMLElement>('[data-build-category]')){
+  card.hidden=!availableCategories.has(card.dataset.buildCategory as BuildCategory);
+ }
+ if(buildCategory&&!availableCategories.has(buildCategory))buildCategory=undefined;
+ const category=buildCategory;
+ $('buildFacilityMenu').hidden=!!category;
+ $('buildFacilityItems').hidden=!category;
+ $('buildCategoryBack').hidden=!category;
+ $('buildCategoryTitle').textContent=buildCategories.find(item=>item.id===category)?.label??'Kategori fasilitas';
+ const width=$<HTMLSelectElement>('widthFilter').value;
  $('buildCatalogTitle').textContent=member?.buildingPermit?BUILDING_PERMITS[member.buildingPermit]+' · Katalog Fasilitas':'Katalog Fasilitas';
  $('buildResearchLink').hidden=member?.status!=='active'||blocked;
- const onlyUnlocked=$<HTMLInputElement>('onlyUnlocked').checked;
  catalogResearchSignature=catalogSignature();
+ const catalog=$('catalog');
+ catalog.replaceChildren();
+ if(!category)return;
+ const onlyUnlocked=$<HTMLInputElement>('onlyUnlocked').checked;
  const now=Date.now();
  const lockReason=(id:string)=>{
   if(id===EXCLUSIVE_UNIT_ID&&(!member||!unlocked(member,id,now)))return 'Hadiah eksklusif Pasar Paket';
@@ -757,24 +793,22 @@ function renderCatalog(){
    return milestone?`${milestone.label}${milestone.research?' atau riset':''}`:'Butuh penelitian';
   }
  };
- const items=CATALOG.filter(t=>{
-  if(t.id===LARGE_TERMINAL||!permitAllows(member?.buildingPermit,t.id)||onlyUnlocked&&lockReason(t.id))return false;
-  const placement=facilityCatalogPlacement(t);
-  if(category!=='all'&&category!==placement.category)return false;
-  if(groups.length>1&&group&&group.id!==placement.group?.id)return false;
-  if(subcategory!=='all'&&subcategory!==placement.section?.id)return false;
-  if(width!=='all'&&Number(width)!==t.width)return false;
-  if(!search.length)return true;
-  const searchable=[t.name,...facilityCatalogPath(placement)].join(' ').toLowerCase();
-  return search.every(term=>searchable.includes(term));
- });
- const catalog=$('catalog');
+ const catalogGroups=FACILITY_CATALOG_GROUPS[category];
+ const items=available.flatMap(({t,placement})=>{
+  if(category!==placement.category)return [];
+  if(width!=='all'&&Number(width)!==t.width)return [];
+  const reason=lockReason(t.id);
+  return onlyUnlocked&&reason?[]:[{t,placement,reason}];
+ }).sort((a,b)=>(a.placement.group?catalogGroups.indexOf(a.placement.group):catalogGroups.length)
+              -(b.placement.group?catalogGroups.indexOf(b.placement.group):catalogGroups.length));
  const mobile=mobileBuild.matches;
  catalog.className=mobile?'store-grid store-grid-wide mobile-build-grid':'catalog';
- catalog.replaceChildren();
- $('catalogCount').textContent=`${items.length} fasilitas`;
- for(const t of items){
-  const reason=lockReason(t.id);
+ $('catalogCount').textContent=items.length?`${items.length} fasilitas`:'';
+ const showGroups=new Set(items.map(item=>item.placement.group)).size>1;
+ for(const [i,{t,placement,reason}] of items.entries()){
+  if(showGroups&&(i===0||placement.group!==items[i-1].placement.group)){
+   catalog.append(el('h4',placement.group?.name??'Lainnya','build-result-group'));
+  }
   const milestone=reason&&unitMilestone(t.id,member?.buildingPermit);
   const progress=milestone&&Math.min(milestone.required,unitMilestoneProgress(t.id,member?.economy.report));
   const size=`${t.width} blok${t.height===2?' × 2 lantai':''}`;
@@ -828,8 +862,7 @@ function renderCatalog(){
   img.alt='';
   img.loading='lazy';
   button.append(img,el('span',t.name,'catalog-room-name'));
-  const section=facilityCatalogPlacement(t).section;
-  if(section&&subcategory==='all')button.append(el('small',section.name,'catalog-room-category'));
+  if(placement.section)button.append(el('small',placement.section.name,'catalog-room-category'));
   button.append(el('small',`${size} · ${price}${plot?'':'+'}`,'catalog-price'),buildingEffects(t,1,!!management.resources,false));
   const utilities=utilityPreview(t,1,!!management.resources);
   if(utilities.childElementCount)button.append(utilities);
@@ -841,18 +874,52 @@ function renderCatalog(){
   }:choose;
   catalog.append(button);
  }
- if(!items.length)catalog.textContent='Tidak ada ruangan yang cocok.';
+ if(!items.length)catalog.append(el('p','Tidak ada fasilitas yang cocok.','build-result-group'));
 }
-$('category').replaceChildren(new Option('Semua kategori','all'),...Object.entries(FACILITY_CATEGORIES).map(([key,label])=>new Option(label,key)));
-for(const [id,event] of [['facilityGroup','change'],['subcategory','change'],['onlyUnlocked','change'],['search','input'],['category','change'],['widthFilter','change']]){
- $(id).addEventListener(event,()=>{$('tools').scrollTop=0;$('buildCatalogBody').scrollTop=0;renderCatalog();});
+function buildCategoryCard(label:string,hint:string,icon:GameIcon,activate:()=>void){
+ const card=document.createElement('button');
+ card.type='button';card.onclick=activate;
+ card.className='build-category-card';
+ const copy=el('span'),chevron=el('span','›','build-category-chevron');
+ copy.append(el('strong',label),el('small',hint));
+ chevron.setAttribute('aria-hidden','true');
+ card.append(gameIcon(icon),copy,chevron);
+ return card;
 }
-$('buildCatalogClose').onclick=()=>showBuildCatalog(false);
+const categoriesRoot=$('buildCategories');
+categoriesRoot.append(buildCategoryCard('Struktur','Petak lantai untuk membangun','structure',()=>{
+ setMode('structure');
+ $('rangeBuild').focus({preventScroll:true});
+}));
+for(const {id,label,icon,hint} of buildCategories){
+ const card=buildCategoryCard(label,hint,icon,()=>showBuildCategory(id));
+ card.dataset.buildCategory=id;
+ categoriesRoot.append(card);
+}
+$('buildDemolish').onclick=()=>{
+ setMode('remove');
+ $('demolitionTools').querySelector('button')?.focus({preventScroll:true});
+};
+$('buildCategoryBack').onclick=()=>showBuildCategory();
+for(const id of ['onlyUnlocked','widthFilter']){
+ $(id).addEventListener('change',()=>renderCatalog());
+}
+$('buildCatalogClose').onclick=()=>{
+ showBuildCatalog(false);
+ $('toggleCatalog').focus({preventScroll:true});
+};
 $('buildResearchLink').onclick=()=>{
  openLinkedPanel(buildCatalogDialog,$<HTMLDialogElement>('shopDialog'),()=>shopHub.open('research'),'Katalog Fasilitas');
 };
 buildCatalogDialog.addEventListener('close',()=>{
- if(!buildCatalogDialog.open&&$('catalogWrap').parentElement!==catalogHome)showBuildCatalog(false);
+ if(buildCatalogDialog.open||$('catalogWrap').parentElement===catalogHome)return;
+ showBuildCatalog(false);
+ $('toggleCatalog').focus({preventScroll:true});
+});
+buildCatalogDialog.addEventListener('cancel',event=>{
+ if(!buildCategory)return;
+ event.preventDefault();
+ showBuildCategory();
 });
 mobileBuild.addEventListener('change',()=>{
  if(buildCatalogDialog.open||!$('catalogWrap').hidden)showBuildCatalog(true);
@@ -867,14 +934,16 @@ $('buildWing').onclick=()=>{
  else showTransitUnlock(selected);
 };
 $('toggleCatalog').onclick=()=>{
- const open=$('catalogWrap').hidden;
- showBuildCatalog(open);
- if(open&&matchMedia('(pointer:fine)').matches)$('search').focus({preventScroll:true});
+ if(mode!=='room'){openFacilityCatalog();return;}
+ showBuildCatalog(true);
+ world?.clearPreview();
+ showBuildCategory(buildCategory);
 };
 for(const button of document.querySelectorAll<HTMLButtonElement>('[data-build-page]'))button.onclick=()=>{
  const page=button.dataset.buildPage as BuildPage;
  if(page==='land'){setMode('view');showBuildPage('land');}
- else setMode(page);
+ else if(page==='exterior')setMode('exterior');
+ else openFacilityCatalog();
 };
 const demolitionNames={room:'Bongkar ruang',structure:'Bongkar struktur',layer:'Bongkar lapis'} as const;
 const demolitionHints={
@@ -890,7 +959,6 @@ for(const button of document.querySelectorAll<HTMLButtonElement>('button[data-de
  button.onclick=()=>{
   setMode('remove');
   removalTool=button.dataset.demolish as DemolitionTarget['kind'];
-  showBuildCatalog(false);
   $('buildTip').textContent=demolitionHints[removalTool];
   updateDemolitionTools();
   world?.draw();
@@ -1371,7 +1439,7 @@ class Tower extends Phaser.Scene {
  const slot=v.x<0?transitWingSlotAt(wingX,f):undefined;
  return {x:Math.floor(v.x/CELL),f,wingX,slot};}
  clearPreview(){this.highlight?.clear();this.hoverImage?.setVisible(false);this.ghost?.setVisible(false);if($('placementHint'))$('placementHint').hidden=true;}
- private hover(p:ScreenPoint){this.clearPreview();if(editingFacade()){facadeEditor.hover(this.location(p));return;}if(visitor||mode==='view'||mode==='remove'||mode==='exterior')return;const {x,f}=this.location(p);if(!floorVisible(f)||!inLand(b,x,f)||mode==='room'&&transitWingSlot(selected)!==undefined)return;const base=target(x,f),t=base.kind==='room'&&base.type==='lift'?{...base,role:transportRole(liftShaft(game,base)[0]??base)}:base,type=t.kind==='room'?roomType(t.type):undefined,w=type?.width??1,h=type?.height??1,at=Date.now(),q=quote(t,at),check=placementCheck(t,q,at),color=check.ok?0x3cbf91:0xea7764;const texture=type&&t.kind==='room'?transportTexture(type,transportRole(t)):'structure';const tex=this.failed.has(texture)?type?.id??'structure':texture;if(!this.failed.has(tex))this.ghost.setTexture(tex).setPosition(x*CELL,yFor(f+h-1)).setDisplaySize(w*CELL,h*CELL).setTint(check.ok?0xffffff:0xffaaaa).setVisible(true);this.brackets(this.highlight,x*CELL,yFor(f+h-1),w*CELL,h*CELL,color,true);const marker=check.ok?'marker-valid':'marker-tidak_valid';if(!this.failed.has(marker))this.hoverImage.setTexture(marker).setPosition(x*CELL,yFor(f+h-1)).setDisplaySize(w*CELL,h*CELL).setVisible(true);setMoneyText($('placementHint'),`${nameFor(t)} · ${floorName(f)} / ${x+1} · ${check.ok?`${ownCurrency().code} ${fmt(q.cost)} · ${constructionDuration(q.seconds)}`:check.reason}`);$('placementHint').classList.toggle('invalid',!check.ok);$('placementHint').hidden=false;}
+ private hover(p:ScreenPoint){this.clearPreview();if(editingFacade()){facadeEditor.hover(this.location(p));return;}if(visitor||mode==='view'||mode==='remove'||mode==='exterior'||!$('catalogWrap').hidden)return;const {x,f}=this.location(p);if(!floorVisible(f)||!inLand(b,x,f)||mode==='room'&&transitWingSlot(selected)!==undefined)return;const base=target(x,f),t=base.kind==='room'&&base.type==='lift'?{...base,role:transportRole(liftShaft(game,base)[0]??base)}:base,type=t.kind==='room'?roomType(t.type):undefined,w=type?.width??1,h=type?.height??1,at=Date.now(),q=quote(t,at),check=placementCheck(t,q,at),color=check.ok?0x3cbf91:0xea7764;const texture=type&&t.kind==='room'?transportTexture(type,transportRole(t)):'structure';const tex=this.failed.has(texture)?type?.id??'structure':texture;if(!this.failed.has(tex))this.ghost.setTexture(tex).setPosition(x*CELL,yFor(f+h-1)).setDisplaySize(w*CELL,h*CELL).setTint(check.ok?0xffffff:0xffaaaa).setVisible(true);this.brackets(this.highlight,x*CELL,yFor(f+h-1),w*CELL,h*CELL,color,true);const marker=check.ok?'marker-valid':'marker-tidak_valid';if(!this.failed.has(marker))this.hoverImage.setTexture(marker).setPosition(x*CELL,yFor(f+h-1)).setDisplaySize(w*CELL,h*CELL).setVisible(true);setMoneyText($('placementHint'),`${nameFor(t)} · ${floorName(f)} / ${x+1} · ${check.ok?`${ownCurrency().code} ${fmt(q.cost)} · ${constructionDuration(q.seconds)}`:check.reason}`);$('placementHint').classList.toggle('invalid',!check.ok);$('placementHint').hidden=false;}
  private previewRange(a:Cell,z:Cell){this.clearPreview();if(!floorVisible(z.f))return;const cells=structureRange(a,z,b.land),p=rangePlan(a,z);for(const c of cells)this.brackets(this.highlight,c.x*CELL,yFor(c.f),CELL,CELL,p.ok?0x3cbf91:0xea7764,true);setMoneyText($('placementHint'),p.ok?`${cells.length} blok · ${ownCurrency().code} ${fmt(p.local)} · ${constructionDuration(p.seconds)}`:p.reason);$('placementHint').classList.toggle('invalid',!p.ok);$('placementHint').hidden=false;}
  drawInspection(){if(!this.inspectLayer)return;this.inspectLayer.removeAll(true);if(visitor||inspection==='none'||viewScale()!=='tower')return;const g=this.add.graphics();this.inspectLayer.add(g);const label=(x:number,y:number,text:string,color:number,align=.5)=>{const coin=inspection==='profit'&&/\d/.test(text)&&!this.failed.has('coin-'+ownCurrency().code);const obj=this.add.text(x,y,text,{fontFamily:'system-ui',fontSize:'16px',fontStyle:'bold',color:'#ffffff',backgroundColor:'#'+color.toString(16).padStart(6,'0'),stroke:'#273d38',strokeThickness:2,padding:{left:coin?21:4,right:4,top:2,bottom:2}}).setOrigin(align,.5);this.inspectLayer.add(obj);if(coin)this.inspectLayer.add(this.add.image(x-obj.width*align+10,y,'coin-'+ownCurrency().code).setDisplaySize(15,15));};
  if(inspection==='relax'&&focusRoom&&roomType(focusRoom.type)?.kind==='relaxation'){const st=snapshot.rooms.get(roomKey(focusRoom));if(st?.active&&!economy.bankrupt){for(const c of relaxationCells(b,focusRoom,st.level)){g.fillStyle(0x66c9aa,c.strength*.28).fillRect(c.x*CELL+2,yFor(c.f)+2,CELL-4,CELL-4);g.lineStyle(2,0x63c9ab,c.strength).strokeRect(c.x*CELL+2,yFor(c.f)+2,CELL-4,CELL-4);}}}
@@ -1380,7 +1448,9 @@ class Tower extends Phaser.Scene {
  }
  private overlayGraphics(){const g=this.add.graphics();this.overlay.add(g);return g;}
  private brackets(g:Phaser.GameObjects.Graphics,x:number,y:number,w:number,h:number,color:number,fill=false){if(fill)g.fillStyle(color,.13).fillRect(x,y,w,h);const k=15;g.lineStyle(4,color,1);for(const [px,py,dx,dy] of [[x+3,y+3,1,1],[x+w-3,y+3,-1,1],[x+3,y+h-3,1,-1],[x+w-3,y+h-3,-1,-1]]){g.lineBetween(px,py,px+dx*k,py);g.lineBetween(px,py,px,py+dy*k);}}
- private tap(p:ScreenPoint,at:number){if(editingFacade()){facadeEditor.tap(this.location(p));return;}if(mode==='exterior'){
+ private tap(p:ScreenPoint,at:number){
+  if(mode==='room'&&!$('catalogWrap').hidden)return;
+  if(editingFacade()){facadeEditor.tap(this.location(p));return;}if(mode==='exterior'){
   if(this.billboardHit(p))$<HTMLButtonElement>('exteriorModel').click();
   else{
    const slot=this.billboardZoneAt(p);
@@ -3657,17 +3727,19 @@ $('buildOpen').onclick=()=>{
  if(visitor)return;
  if(viewScale()!=='tower')changeScale('tower');
  $('collapse').click();
- if(!$('tools').hidden)setMode('structure');
+ if(!$('tools').hidden){setInspection('none');setMode('view');showBuildPage('room');}
 };
 document.addEventListener('keydown',event=>{
  if(onlinePermitPending()||event.ctrlKey||event.altKey||event.metaKey||document.querySelector('dialog[open]'))return;
  if(event.key==='Escape'){
   if(!viewTools.hidden){closeViewTools(true);}
+  else if(!$('catalogWrap').hidden&&buildCategory)showBuildCategory();
+  else if(!$('catalogWrap').hidden){showBuildCatalog(false);$('toggleCatalog').focus();}
   else if(!$('tools').hidden){setPanel(false);setMode('view');$('buildOpen').focus();}
   return;
  }
  if((event.target as HTMLElement|null)?.closest('input,select,textarea,button,[contenteditable]'))return;
- if(event.key.toLowerCase()==='b'){if($('tools').hidden)$('buildOpen').click();else setMode('structure');}
+ if(event.key.toLowerCase()==='b'){if($('tools').hidden)$('buildOpen').click();else openFacilityCatalog();}
  else if(event.key.toLowerCase()==='v'){setPanel(false);setMode('view');}
 });
 for(const id of ['projectOpen','buildProjects'])$(id).onclick=()=>{refreshJobs();$<HTMLDialogElement>('projectDialog').showModal();};

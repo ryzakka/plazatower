@@ -7,10 +7,10 @@ export const GUIDE_TOPICS = {
  start: {
   title:'Urutan membangun gedung pertama',
   steps:[
-   'Buka Bangun → Struktur. Bangun petak lantai yang dibutuhkan, lalu tunggu sampai selesai.',
-   'Di Bangun → Ruangan, letakkan lobi di L1. Sambungkan lantai lain dengan tangga atau lift agar penghuni dan petugas bisa lewat.',
+   'Buka Bangun → Fasilitas → Struktur. Bangun petak lantai yang dibutuhkan, lalu tunggu sampai selesai.',
+   'Buka Bangun → Fasilitas → Fasilitas umum untuk menempatkan lobi di L1. Pilih Akses untuk menambah tangga atau lift agar penghuni dan petugas bisa lewat.',
    'Bangun Kantor Operasional, genset, dan pompa. Buka Kelola, lalu tempatkan operator pada genset dan pompa.',
-   'Bangun Bengkel Teknisi dari Bangun → Operasional → Layanan gedung → Pos petugas untuk mengirim teknisi saat ada perbaikan.',
+   'Bangun Bengkel Teknisi dari Bangun → Fasilitas → Operasional & utilitas untuk mengirim teknisi saat ada perbaikan.',
    'Bangun hunian untuk menarik penghuni. Tambahkan toko sesuai permintaan di Pasar, lalu cek hasil dan biaya setelah satu hari virtual.',
   ],
  },
@@ -18,7 +18,7 @@ export const GUIDE_TOPICS = {
   title:'Cara kerja konstruksi',
   steps:[
    'Struktur adalah petak lantai permanen. Lantai atas membutuhkan penopang di bawah, sedangkan basement digali dari tingkat terdekat ke permukaan.',
-   'Ruangan menempati petak yang sudah selesai. Pilih ruangan, cek ukuran, lalu ketuk lokasi. Jika muncul batas lantai atau riset, penuhi syarat itu terlebih dahulu.',
+   'Di Bangun → Fasilitas, pilih kategori ruangan. Saring berdasarkan ukuran blok dan status terbuka, lalu pilih ruangan dan ketuk petak yang sudah selesai.',
    'Ketuk Halte Kota atau Terminal Kecil yang terkunci di sayap kiri untuk melihat harga dan membukanya. Setelah level 3, Terminal Kecil bisa diperluas dari Detail. Loket Tiket Stasiun dibangun di L1 dan terhubung ke Stasiun Induk.',
    'Di Gedung sendiri, ketuk tombol mengambang Kaca L1 untuk berganti antara trotoar berkaca dan potongan gedung yang menampilkan rubanah.',
    'Cek biaya dan durasi saat konfirmasi. Biaya dibayar saat proyek dimulai. Anda bisa memulai proyek lain di petak yang masih tersedia.',
@@ -82,7 +82,7 @@ export const GUIDE_TOPICS = {
   steps:[
    'Seret untuk menggeser kamera. Cubit untuk zoom di ponsel atau gunakan tombol + dan −. Tombol L1 kembali ke dasar.',
    'Buka Lantai untuk langsung menuju tingkat tertentu. Dalam mode Lihat, ketuk ruangan dan buka Detail untuk memeriksa status dan fungsinya.',
-   'Ketika tangga menutupi ruangan, gunakan pengaturan layer untuk menyembunyikan tampilan tangga. Pilih lapis transportasi untuk memeriksa segmennya. Alat bongkar ada di Bangun → Bongkar.',
+   'Ketika tangga menutupi ruangan, gunakan pengaturan layer untuk menyembunyikan tampilan tangga. Pilih lapis transportasi untuk memeriksa segmennya. Alat bongkar ada di Bangun → Fasilitas → Bongkar.',
   ],
  },
 } as const;
