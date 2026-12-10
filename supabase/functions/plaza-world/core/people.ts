@@ -4,9 +4,10 @@ import {roomType} from './catalog.ts';
 import {roomKey,simulate,type Management} from './management.ts';
 import {roomProfile} from './room-profile.ts';
 import {readResidentFinance,type ResidentFinance} from './resident-finances.ts';
+import {validCareer,type Career} from './resident-career.ts';
 import {HOUSING_ISSUES,LEASE_DAYS,RESIDENT_PROFILES,residentProfile,type ResidentLife} from './tower-operations.ts';
 
-export type Resident={id:string;home:string;finance?:ResidentFinance;lease?:HousingLease;life?:ResidentLife};
+export type Resident={id:string;home:string;finance?:ResidentFinance;lease?:HousingLease;life?:ResidentLife;career?:Career};
 export type People={next:number;residents:Resident[];staff:Record<string,string[]>;manual:Record<string,string[]>};
 type RoomTotals={staff:number;jobs:number};
 export type PeopleMember={
@@ -16,7 +17,7 @@ export type PeopleMember={
 };
 type Source={building:string;name:string;people:People};
 type Candidate=Resident&{building:string};
-export type ShopSlot={building:string;key:string;need:number;weight:number};
+export type ShopSlot={building:string;key:string;need:number;weight:number;reserved?:number;hires?:readonly string[]};
 type CrewShop=ShopSlot&{staff:string[];target:number};
 
 const buildingId=(member:PeopleMember,index=0)=>member.id??(index?'local-'+index:'local');
@@ -118,12 +119,18 @@ export function shopJobs(r:Room,capacityFactor:number){
  return Math.round(type.width*roomProfile(type).staff*capacityFactor);
 }
 
-export function settlePeople(members:PeopleMember[],slots:ShopSlot[],allocate:(rooms:CrewShop[],remaining:number)=>void){
+export function settlePeople(members:PeopleMember[],slots:ShopSlot[],allocate:(rooms:CrewShop[],remaining:number)=>void,held:ReadonlySet<string>=new Set()){
  const sources=sourcesFor(members),byBuilding=new Map(sources.map(s=>[s.building,s.people]));
  const {eligible,residents}=roster(sources);
  const current=new Set(residents.map(p=>p.id));
  const available=new Map(eligible);
- const shops:CrewShop[]=slots.map(slot=>({...slot,staff:[],target:0}));
+ for(const id of held)available.delete(id);
+ const contracted=new Set<string>();
+ const shops:CrewShop[]=slots.map(slot=>{
+  const staff=(slot.hires??[]).filter(id=>current.has(id)&&!contracted.has(id)).slice(0,slot.need);
+  for(const id of staff){contracted.add(id);available.delete(id);}
+  return {...slot,need:Math.max(staff.length,slot.need-(slot.reserved??0)),staff,target:staff.length};
+ });
  for(const shop of shops){
   for(const id of byBuilding.get(shop.building)?.manual[shop.key]??[]){
    if(shop.staff.length>=shop.need)break;
@@ -261,10 +268,12 @@ export function readPeople(value:unknown):People{
   .every(ids=>Array.isArray(ids)&&ids.every(validId)&&new Set(ids).size===ids.length);
  const validLife=(life:ResidentLife)=>!!life&&Object.hasOwn(RESIDENT_PROFILES,life.profile)&&[0,1,2].includes(life.class)&&
   [life.renewal,life.satisfaction,life.complaints].every(n=>Number.isSafeInteger(n)&&n>=0)&&life.satisfaction<=100&&
-  (life.mainIssue===undefined||Object.hasOwn(HOUSING_ISSUES,life.mainIssue));
+  (life.mainIssue===undefined||Object.hasOwn(HOUSING_ISSUES,life.mainIssue))&&
+  (life.history===undefined||Array.isArray(life.history)&&life.history.length<=5&&life.history.every(h=>h&&Number.isSafeInteger(h.day)&&h.day>=0&&
+   Number.isSafeInteger(h.satisfaction)&&h.satisfaction>=0&&h.satisfaction<=100&&(h.issue===undefined||Object.hasOwn(HOUSING_ISSUES,h.issue))));
  if(!data||!Number.isSafeInteger(data.next)||typeof data.next!=='number'||data.next<1||!Array.isArray(data.residents)||
   data.residents.some(person=>!person||!validId(person.id)||typeof person.home!=='string'||person.finance!==undefined&&!readResidentFinance(person.finance)||
-   person.life!==undefined&&!validLife(person.life)||person.lease!==undefined&&!readHousingLease(person.lease))||
+   person.life!==undefined&&!validLife(person.life)||person.lease!==undefined&&!readHousingLease(person.lease)||person.career!==undefined&&!validCareer(person.career))||
   new Set(data.residents.map(p=>p.id)).size!==data.residents.length||!validPosts(data.staff)||!validPosts(data.manual))
   throw Error('Data identitas penduduk tidak valid.');
  return data as People;

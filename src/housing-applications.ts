@@ -37,7 +37,8 @@ export function settleHousingApplications(owner:DistrictMember,type:RoomType,cou
  for(const entry of e.housingApplications?.[home]??[]){
   if(entry.accepted&&terms.active&&vacancies>0){
    const people=e.people??={next:1,residents:[],staff:{},manual:{}};
-   people.residents.push({id:entry.id,home,lease:entry.lease,life:{
+   const outside=personSeed(entry.id+'/outside')%5===0?36:undefined;
+   people.residents.push({id:entry.id,home,lease:entry.lease,...(outside?{career:{outside}}:undefined),life:{
     class:entry.class,profile:entry.profile,renewal:day+LEASE_DAYS,satisfaction:75,complaints:0,
    }});
    counts[entry.class]++;vacancies--;arrivals++;

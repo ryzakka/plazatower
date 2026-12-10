@@ -5,7 +5,9 @@ import type {HousingApplication} from './housing-applications';
 import {npcBackgroundPosition,NPC_ASSET,residentNpc} from './npc';
 import {residentName,type PeopleView,type Resident} from './people';
 import {localMoney,setMoneyText} from './currency-ui';
-import {HOUSING_ISSUES,LEASE_DAYS,RESIDENT_CLASSES,RESIDENT_PROFILES} from './tower-operations';
+import {HOUSING_ISSUES,LEASE_DAYS,RESIDENT_CLASSES,RESIDENT_PROFILES,RESIDENT_PRIORITIES} from './tower-operations';
+import {PROFESSIONS,professionOf} from './resident-career';
+import type {JobMarketView} from './district-jobs';
 import {gameIcon,type GameIcon} from './building-ui';
 import './people.css';
 
@@ -19,6 +21,7 @@ type Controls={
  edit:(room:Room,action:string,resident?:string)=>Promise<boolean>;
  openFlows?:()=>void;
  openAgencyPolicy?:()=>void;
+ career?:{market:JobMarketView;monitoring:boolean;openResident:(id:string)=>void;openShop:(room:Room)=>void};
  applications?:{entries:HousingApplication[];active:(room:Room)=>boolean;
   respond:(room:Room,id:string,decision:'accept'|'skip')=>Promise<void>};
  operations:{label:string;status:string;room:Room}[];
@@ -124,21 +127,27 @@ function profile(c:Controls,p:Person,shop?:Shop){
   body.append(header,node('h4','Tempat tinggal'),node('p',origin(c,p)));
   if(p.building===c.viewer)body.append(button('Lihat unit hunian',()=>{close();c.locate(p.building,p.home);}));
   const leaseSlot=node('div');
+  const historySlot=node('section',undefined,'resident-lease');
   if(own?.life){
    const life=own.life,identity=RESIDENT_PROFILES[life.profile];
    body.append(node('h4','Profil penyewa'),
     node('p',`${identity.label} · Daya beli ${RESIDENT_CLASSES[life.class]}`),node('p',identity.needs,'manage-note'),
-    node('p',`Kepuasan ♥ ${life.satisfaction}/100`),leaseSlot);
+    node('p',`Kepuasan ♥ ${life.satisfaction}/100`),leaseSlot,historySlot);
    if(life.complaints)body.append(node('p',`Keluhan beruntun selama ${life.complaints} hari virtual.`,'manage-note'));
   }
   body.append(node('h4','Pekerjaan'));
-  if(job){
+  const placement=c.career?.market.hires.find(entry=>entry.resident===p.id&&entry.status==='scheduled')??c.career?.market.hires.find(entry=>entry.resident===p.id);
+  if(own)body.append(node('p',PROFESSIONS[professionOf(own)]));
+  if(placement?.status==='paused'||placement?.status==='scheduled'){
+   body.append(node('p',`${roomTitle(placement.room)} · ${placement.employer} · ${placement.status==='paused'?'Menunggu toko buka':'Tersedia mulai hari virtual berikutnya'}`));
+  }else if(job){
    body.append(node('p',`${roomTitle(job.room)} · ${roomLocation(job.room)} · ${destination??'Gedung sendiri'}`),
     button('Lihat tempat kerja',()=>{close();c.locate(job.building,job.room);}));
   }else{
    const reserved=own?.pending||c.view.shops.some(s=>s.manual.some(person=>person.id===p.id));
-   body.append(node('p',reserved?'Dijadwalkan mulai hari virtual berikutnya':own&&!own.eligible?'Di luar tenaga kerja aktif':'Tersedia bekerja'));
+   body.append(node('p',reserved?'Dijadwalkan mulai hari virtual berikutnya':own?.career?.outside?'Pemasukan dari luar distrik':own&&!own.eligible?'Di luar tenaga kerja aktif':'Mencari kerja'));
   }
+  if(own&&c.career)body.append(button('Bantu karier',()=>{close();c.career!.openResident(own.id);}));
   if(own){
    const finance=node('section',undefined,'people-finance');
    const facts=node('dl');
@@ -160,6 +169,18 @@ function profile(c:Controls,p:Person,shop?:Shop){
     if(signatureLease!==displayedLease){
      displayedLease=signatureLease??'';
      leaseSlot.replaceChildren(...(lease?[leaseSummaryCard(lease)]:[]));
+    }
+    const life=person?.life;
+    if(life){
+     const risk=life.complaints>=(c.career?.monitoring?3:2)||!!person.finance?.arrearsDays&&person.finance.arrearsDays>(person.lease?.grace??3);
+     const outlook=risk?'Berisiko pindah':life.satisfaction>=68?'Cenderung bertahan':'Masih mempertimbangkan';
+     const priority=RESIDENT_PRIORITIES[life.profile];
+     historySlot.replaceChildren(node('h4','Selama tinggal'),node('p',priority.values.join(' · ')),node('p',`${outlook}${life.mainIssue?' · '+HOUSING_ISSUES[life.mainIssue]:''}`));
+     if(life.history?.length){
+      const timeline=node('ul');
+      for(const entry of life.history.slice().reverse())timeline.append(node('li',`H${entry.day} · ♥ ${entry.satisfaction}${entry.issue?' · '+HOUSING_ISSUES[entry.issue]:''}`));
+      historySlot.append(timeline);
+     }
     }
     const account=person?.finance;
     facts.hidden=!account;
@@ -238,6 +259,8 @@ function renderApplications(root:HTMLElement,c:Controls){
   profile.append(name,node('p',`${RESIDENT_PROFILES[entry.profile].label} · ${RESIDENT_CLASSES[entry.class]}`));
   intro.append(personAvatar(entry.id),profile);
   card.append(intro,node('p',`${roomTitle(room)} · ${roomLocation(room)}`));
+  const preferences=RESIDENT_PRIORITIES[entry.profile];
+  card.append(node('p',preferences.values.join(' · '),'manage-note'),node('p',`Sensitif terhadap ${preferences.sensitive.toLocaleLowerCase('id-ID')}`,'manage-note'));
   const price=node('p',undefined,'people-application-rent');
   setMoneyText(price,`${localMoney(lease.rent)} / hari`);
   const due=node('p',entry.accepted?(active?'Diterima · Masuk pada pergantian hari':'Diterima · Menunggu unit aktif'):`Berlaku sampai awal H${entry.expiresDay}`,'people-application-due');
@@ -340,6 +363,8 @@ function renderShopDetail(root:HTMLElement,c:Controls,shop:Shop){
  }
  const actions=node('div',undefined,'people-actions');
  actions.append(button('Lihat toko',()=>c.locate(c.viewer,shop.room)));
+ if(c.editable&&c.career?.market.units.some(unit=>roomKey(unit.room)===shop.key))
+  actions.append(button('Buka lowongan',()=>c.career!.openShop(shop.room)));
  if(c.editable&&shop.active&&shop.manual.length<shop.need){
   if(c.view.candidates.length)actions.append(button('Pilih pegawai',()=>chooseResident(c,shop)));
   else root.append(node('p','Belum ada calon pegawai yang tersedia.','manage-note'));

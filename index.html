@@ -233,6 +233,7 @@
     <label id="demolitionChoice" hidden>Pilih segmen <select id="demolitionSegment"></select></label>
     <p id="demolitionTarget"></p>
     <p id="demolitionDetail" class="manage-note"></p>
+    <p id="demolitionJobs" class="manage-note" hidden></p>
     <p id="demolitionStatus" class="manage-note" role="status" hidden></p>
     <div class="actions"><button id="demolitionCancel" type="button" class="secondary" autofocus>Batal</button><button id="demolitionConfirm" type="button">Bongkar</button></div>
   </div>
@@ -469,6 +470,7 @@
  <nav id="serviceTabs" class="page-tabs" aria-label="Layanan distrik">
   <button type="button" data-service="neighbors" data-game-icon="neighbors">Tetangga</button>
   <button type="button" data-service="projects" data-game-icon="district">Proyek distrik</button>
+  <button type="button" data-service="jobs" data-game-icon="operator" hidden>Bursa Kerja</button>
   <button type="button" data-service="chat" data-game-icon="chat">Chat</button>
  </nav>
  <div class="service-toolbar"><p id="serviceStatus" role="status"></p><button type="button" id="serviceRefresh" class="secondary">Segarkan</button></div>
@@ -485,5 +487,5 @@
  </nav>
  <div id="statisticsScroll"><div id="statisticsBody"></div><div id="statisticsFlows" hidden></div></div>
 </dialog>
-<dialog id="noticeDialog" class="manage-dialog interface-notices"><header class="dialog-head"><h2>Notifikasi</h2><button id="noticeClose" aria-label="Tutup">×</button></header><div id="noticeEntryLinks" role="group" aria-label="Tindak lanjut gedung"><button type="button" id="noticeDaily" data-game-icon="ledger" hidden>Rekap harian</button><button type="button" id="noticeMaintenance" data-game-icon="technician" hidden><span>Perbaikan</span></button></div><div id="noticeBody"></div><button id="noticeRead" class="secondary">Tandai semua dibaca</button></dialog>
+<dialog id="noticeDialog" class="manage-dialog interface-notices"><header class="dialog-head"><h2>Notifikasi</h2><button id="noticeClose" aria-label="Tutup">×</button></header><div id="noticeEntryLinks" role="group" aria-label="Tindak lanjut gedung"><button type="button" id="noticeJobs" data-game-icon="operator" hidden>Bursa Kerja</button><button type="button" id="noticeDaily" data-game-icon="ledger" hidden>Rekap harian</button><button type="button" id="noticeMaintenance" data-game-icon="technician" hidden><span>Perbaikan</span></button></div><div id="noticeBody"></div><button id="noticeRead" class="secondary">Tandai semua dibaca</button></dialog>
 <button id="onlineOpen" hidden type="button">Akun online</button></main><script type="module" src="/src/main.ts"></script></body></html>
