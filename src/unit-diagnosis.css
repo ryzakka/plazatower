@@ -42,6 +42,27 @@
  background:var(--issue-color);
  box-shadow:0 2px #382a29,0 2px 6px #211813a8;
 }
+:is(.unit-marker,.unit-diagnosis-card)[data-kind='access'] {--issue-color:#544776;--issue-accent:#4f406b}
+.unit-marker[data-kind='access'] .unit-marker-icon::before {
+ content:'';
+ position:absolute;
+ width:72%;
+ height:2px;
+ background:#fff0c4;
+ border-radius:1px;
+ transform:rotate(-43deg);
+ z-index:1;
+}
+.unit-marker[data-kind='access'] .unit-marker-icon::after {
+ content:'';
+ position:absolute;
+ top:100%;
+ inset-inline-start:6px;
+ border:4px solid transparent;
+ border-top-color:#ffe2a2;
+ border-bottom:0;
+}
+.unit-markers-compact .unit-marker-count {display:none}
 :is(.unit-marker,.unit-diagnosis-card)[data-kind='repair'] {--issue-color:#923f38;--issue-accent:#9b3d34}
 :is(.unit-marker,.unit-diagnosis-card)[data-kind='stock'] {--issue-color:#734424;--issue-accent:#834b26}
 :is(.unit-marker,.unit-diagnosis-card)[data-kind='queue'] {--issue-color:#4c506d;--issue-accent:#4c506d}

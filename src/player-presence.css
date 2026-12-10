@@ -1,0 +1,28 @@
+.presence-dot,
+.presence-label::before {
+ width:10px;
+ height:10px;
+ flex:none;
+ border-radius:50%;
+ background:#69e58d;
+ border:1px solid #1c5233;
+ box-shadow:0 0 0 1px #fff1c8;
+}
+.presence-dot {
+ position:absolute;
+ z-index:1;
+ top:1px;
+ inset-inline-end:1px;
+}
+.presence-label {
+ display:inline-flex;
+ align-items:center;
+ gap:.38rem;
+ width:fit-content;
+ max-width:100%;
+ font-size:.76rem;
+ font-weight:750;
+ line-height:1.2;
+}
+.presence-label::before {content:''}
+.presence-label[hidden],.presence-dot[hidden] {display:none}

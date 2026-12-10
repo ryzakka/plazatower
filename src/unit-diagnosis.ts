@@ -3,6 +3,7 @@ import './unit-diagnosis.css';
 
 export const UNIT_ISSUES={
  repair:{label:'Unit rusak',icon:'technician'},
+ access:{label:'Akses terputus',icon:'access'},
  stock:{label:'Stok habis',icon:'stock'},
  queue:{label:'Antrean penuh',icon:'operator'},
 } as const satisfies Record<string,{label:string;icon:GameIcon}>;
@@ -67,6 +68,7 @@ export function mountUnitMarkers(layer:HTMLElement,open:(key:string)=>void){
   const centerX=width/2,centerY=height/2;
   const size=Math.min(44,Math.max(24,Math.floor(cell*zoom)));
   layer.style.setProperty('--unit-marker-size',size+'px');
+  layer.classList.toggle('unit-markers-compact',size<34);
   for(const marker of markers){
    const button=buttons.get(marker.key)!;
    const x=centerX+(marker.x-scrollX-centerX)*zoom,y=centerY+(marker.y-scrollY-centerY)*zoom;

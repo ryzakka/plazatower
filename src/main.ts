@@ -9,6 +9,7 @@ import {mallOpening,mallPolicyAt,mallUnitPolicy} from './mall-policy';
 import {BUILDING_PERMITS,permitAllows,permitForUnit} from './building-permits';
 import {mountBuildingEffectShop} from './building-effect-ui';
 import {serviceGroup,streetPromotion} from './building-effect-shop';
+import {diagnoseUnitAccess,hasAccessIssue} from './unit-access';
 import {mountUnitDiagnosis,mountUnitMarkers,UNIT_ISSUES,type IssueKind,type UnitIssue} from './unit-diagnosis';
 import {buildingEffectCommand,effectTargets,effectVisitEstimate} from './building-effect-orders';
 import {mountPackMarket} from './pack-market-ui';
@@ -1278,6 +1279,16 @@ class Tower extends Phaser.Scene {
   this.landscapeStamp='';this.lastSky=0;this.draw();
  }
  jumpRoom(r:Room){if(!floorVisible(r.f))setFacadeMode('cutaway');const t=roomType(r.type)!;this.cameras.main.centerOn((r.x+t.width/2)*CELL-streetWingOffset(r),yFor(r.f+(t.height??1)-1)+(t.height??1)*CELL/2);this.clampCamera();this.clearPreview();}
+ focusAccess(cell:Cell){
+  if(!floorVisible(cell.f))setFacadeMode('cutaway');
+  const camera=this.cameras.main;
+  camera.setZoom(Math.max(camera.zoom,.65));
+  camera.centerOn((cell.x+.5)*CELL,yFor(cell.f)+CELL/2);
+  this.clampCamera();
+  const pulse=this.add.graphics().setDepth(22);
+  this.brackets(pulse,cell.x*CELL,yFor(cell.f),CELL,CELL,0xffc56a,true);
+  this.time.delayedCall(4200,()=>pulse.destroy());
+ }
  jumpFloor(f:number){if(!floorVisible(f))setFacadeMode('cutaway');const b=displayBuilding();const c=this.cameras.main;c.centerOn(b.land*CELL/2,yFor(f)+CELL/2);this.clampCamera();this.clearPreview();}
  moveFloor(delta:number){const c=this.cameras.main;if(delta<0&&!visitor&&facadeMode==='street'&&c.scrollY+c.height/2+CELL>=0)setFacadeMode('cutaway');c.scrollY-=delta*CELL;this.clampCamera();}
  private location(p:ScreenPoint){const c=this.cameras.main;const v={x:c.scrollX+c.width/2+(p.x-c.width/2)/c.zoom,y:c.scrollY+c.height/2+(p.y-c.height/2)/c.zoom};const f=fAt(v.y);
@@ -1809,9 +1820,10 @@ function queueFull(q:QueueStats){
 }
 function unitIssues(r:Room,storage?:StockStorage):IssueKind[]{
  const status=snapshot.rooms.get(roomKey(r));
- if(status?.condition===0&&!status.repairing)return ['repair'];
- if(!status?.active)return [];
  const issues:IssueKind[]=[];
+ if(status?.condition===0&&!status.repairing)issues.push('repair');
+ if(hasAccessIssue(status))issues.push('access');
+ if(!status?.active&&!issues.includes('access'))return issues;
  if(ownStockout(r,storage))issues.push('stock');
  const queue=liveQueue(economy,roomKey(r));
  if(queue&&queueFull(queue))issues.push('queue');
@@ -1867,6 +1879,37 @@ function renderUnitDiagnosis(){
  if(kinds.includes('repair')){
   issues.push({kind:'repair',detail:'Kondisi 0%. Unit berhenti beroperasi sampai perbaikan selesai.',
    actions:[next('Buka perbaikan','repair',openMaintenance)]});
+ }
+ if(kinds.includes('access')){
+  const problem=diagnoseUnitAccess(b,snapshot,r);
+  const route='route'in problem?problem.route:undefined;
+  const cell=route??('cell'in problem?problem.cell:r);
+  const highlight=next('Sorot jalur','access',()=>world?.focusAccess(cell));
+  const build=(label:string,type?:string)=>next(label,'access',()=>{
+   setPanel(true);
+   if(type)selectBuildRoom(type);
+   else setMode('structure');
+   world?.focusAccess(cell);
+  });
+  const inspect=next('Lihat pengaturan jalur','access',()=>{
+   if(!route)return;
+   world?.jumpRoom(route);
+   showRoom(route,'Operasional');
+  });
+  if(problem.kind==='staff'){
+   issues.push({kind:'access',detail:`${roomType(problem.route.type)?.name??'Jalur'} di ${floorName(problem.route.f)} · Blok ${problem.route.x+1} khusus staf. Pengunjung dan penghuni perlu jalur umum.`,actions:[inspect,highlight]});
+  }else if(problem.kind==='transport'){
+   const state=snapshot.rooms.get(roomKey(problem.route));
+   issues.push({kind:'access',detail:`${roomType(problem.route.type)?.name??'Jalur'} di ${floorName(problem.route.f)} · Blok ${problem.route.x+1} belum aktif.`,note:state?.reason,actions:[inspect,highlight]});
+  }else if(problem.kind==='gap'){
+   issues.push({kind:'access',detail:`Lorong dari lobi terputus di ${floorName(cell.f)} · Blok ${cell.x+1}.`,actions:[highlight,build('Bangun struktur')]});
+  }else if(problem.kind==='lobby'){
+   issues.push({kind:'access',detail:'Unit ini memerlukan lobi aktif yang terhubung ke petaknya.',
+    actions:route?[inspect,highlight]:[build('Pilih lobi','entry')]});
+  }else{
+   issues.push({kind:'access',detail:`${floorName(cell.f)} belum terhubung ke lobi. Sambungkan dengan tangga, eskalator, atau lift umum.`,
+    actions:[build('Bangun jalur','stairs_kanan'),highlight]});
+  }
  }
  if(kinds.includes('stock')){
   const stock=shopStockDetail(b,management,snapshot,r);
@@ -2278,6 +2321,8 @@ function ownUnitStatus(room:Room):UnitStatus{
   const label=usesWater?(shortage?.includes('power')?'Listrik & air kurang':'Air kurang'):'Listrik kurang';
   add({icon:usesWater&&!shortage?.includes('power')?'water':'power',label,tone:'bad'},
    unitAction('power','Lihat utilitas',()=>showRoom(room,'Utilitas')));
+ }else if(hasAccessIssue(state)){
+  add({...UNIT_ISSUES.access,tone:'warn'},unitAction('access','Lihat diagnosis akses',()=>{close();openUnitDiagnosis(key);}));
  }else if(!state?.active){
   add({icon:state?.reason==='Butuh operator'?'operator':'access',label:state?.reason??'Nonaktif',tone:'warn'},
    unitAction('settings','Lihat pengaturan',()=>showRoom(room,'Operasional')));
