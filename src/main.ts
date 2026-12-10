@@ -35,7 +35,8 @@ import {renderCurrencyExchange,renderWallet,type ComparisonDraft} from './curren
 import {currencyArt,currencyLabel,localMoney,ownCurrency,saleIndicator,setCurrencyDistrict,setHudMoney,setMoneyText} from './currency-ui';
 import {renderBuildingStatistics,renderComparisonStatistics,renderDistrictStatistics,renderUnitUtilities} from './statistics-ui';
 import {renderBuildingStatisticsCharts,type BuildingStatisticsSection} from './building-statistics-charts';
-import {renderTowerDaily} from './tower-daily-ui';
+import {renderDailyRecapFindings,renderTowerDaily} from './tower-daily-ui';
+import type {RecapAction} from './daily-recap-findings';
 import type {TowerDailyAction} from './tower-daily';
 import {peopleCommand,peopleView,residentName} from './people';
 import {residentLeaseSummary,openPeoplePage,renderPeople} from './people-ui';
@@ -2762,14 +2763,15 @@ function openManagement(tab?:GameIcon|'managers'){
  else if(showResources)renderManagement(tab);
  if(!dialog.open)dialog.showModal();
 }
-function openMaintenancePolicy(){
+function focusHousingPolicy(section:'maintenance'|'arrears'){
  openManagement('housingPolicy');
- const policy=$('manageBody').querySelector<HTMLDetailsElement>('[data-disclosure="housing-policy:maintenance"]');
+ const policy=$('manageBody').querySelector<HTMLDetailsElement>(`[data-disclosure="housing-policy:${section}"]`);
  if(!policy)return;
  policy.open=true;
  policy.querySelector('summary')?.focus({preventScroll:true});
  policy.scrollIntoView({block:'nearest'});
 }
+function openMaintenancePolicy(){focusHousingPolicy('maintenance');}
 $('manageOpen').onclick=()=>openManagement();
 $('manageSummary').onclick=()=>openManagement();
 $('manageOperations').onclick=()=>openManagement('overview');
@@ -2790,6 +2792,26 @@ function openTowerDailyAction(action:TowerDailyAction){
  }else if(action==='stock')inventory.open('goods');
  else openDistrictAnalysis();
 }
+function openRecapAction(action:RecapAction){
+ switch(action.kind){
+  case 'visits':case 'residents':
+   openStatistics('building',undefined,false,false,action.kind);
+   break;
+  case 'stock':inventory.open('shops');break;
+  case 'queue':{
+   const room=b.rooms.find(room=>roomKey(room)===action.room);
+   if(room){locatePeopleRoom(peopleViewer(),room);showRoom(room,'Pelayanan');}
+   else openStatistics('building',undefined,false,false,'visits');
+   break;
+  }
+  case 'rent':
+   focusHousingRent(b.rooms.find(room=>roomKey(room)===action.room));
+   openManagement('housingRents');
+   break;
+  case 'maintenance':openMaintenance();break;
+  case 'arrears':focusHousingPolicy('arrears');break;
+ }
+}
 function openDailyRecap(){
  const r=economy.report;
  if(!r)return;
@@ -2800,10 +2822,17 @@ function openDailyRecap(){
   row('Saldo penutupan',localMoney(economy.history.find(day=>day.day===r.day)?.balance??game.local)));
  const permit=onlineView()?.me?.buildingPermit;
  const dialog=$<HTMLDialogElement>('dailyRecap');
- if(permit&&!blocked)body.prepend(renderTowerDaily(permit,economy,action=>{
-  dialog.close();
-  openTowerDailyAction(action);
- }));
+ if(permit&&!blocked){
+  body.prepend(renderTowerDaily(permit,economy,action=>{
+   dialog.close();
+   openTowerDailyAction(action);
+  }));
+  const findings=renderDailyRecapFindings(permit,economy,new Set(b.rooms.map(roomKey)),action=>{
+   dialog.close();
+   openRecapAction(action);
+  });
+  if(findings)body.prepend(findings);
+ }
  const completed=(management.resources?.completedRepairs??[])
   .filter(job=>job.at>r.at-(economy.dayLengthMs??LEGACY_DAY)&&job.at<=r.at).length;
  const needsRepair=b.rooms.filter(room=>{
@@ -3394,8 +3423,9 @@ function renderStatistics(force=false){
  for(const tab of $('statisticsTabs').querySelectorAll('button'))tab.setAttribute('aria-pressed',String(tab.dataset.page===statisticsPage));
  for(const tab of buildingStatisticsTabs.querySelectorAll('button'))tab.setAttribute('aria-pressed',String(tab.dataset.buildingStatistics===buildingStatisticsSection));
 }
-function openStatistics(page:StatisticsPage='building',district=onlineView()?.me?.district??0,focusFlows=false,resume=false){
- if(!statisticsDialog.open){
+function openStatistics(page:StatisticsPage='building',district=onlineView()?.me?.district??0,focusFlows=false,resume=false,section?:BuildingStatisticsSection){
+ if(section)buildingStatisticsSection=section;
+ else if(!statisticsDialog.open){
   const permit=onlineMode()?onlineView()?.me?.buildingPermit:undefined;
   buildingStatisticsSection=permit==='mall'?'visits':permit==='housing'?'residents':'overview';
  }
