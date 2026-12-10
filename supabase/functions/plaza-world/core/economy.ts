@@ -131,6 +131,7 @@ export function pruneEconomy(e:Economy,b:Building){
  const keyed=[e.residents,e.prices,e.activity,e.roomHistory??{},e.inventory??{},e.report?.supply?.stores??{},e.report?.supply?.warehouses??{}];
  for(const dict of keyed)for(const k of Object.keys(dict))if(!valid.has(k))delete dict[k];
 }
+export function recordRoomHistory(e:Economy,rooms:Record<string,RoomDay>){const history=e.roomHistory??={};for(const [k,d] of Object.entries(rooms)){const a=history[k]??=[];a.push({day:e.day,revenue:d.revenue,expense:d.expense,sold:d.sold,occupants:d.occupants});if(a.length>7)a.shift();}}
 function addPeople(counts:Classes,arrivals:number,t:RoomType,seed:string,comfort=0){
  const [baseBasic,baseMiddle]=housingMix(t);
  const bonus=Math.min(12,Math.max(0,Math.floor((comfort-110)/2)));
