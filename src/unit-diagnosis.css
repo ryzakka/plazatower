@@ -31,59 +31,26 @@
 .unit-marker[hidden]{display:none}
 .unit-marker:hover,.unit-marker:focus-visible {background:none;z-index:1}
 .unit-marker:focus-visible {outline:2px solid #fff4c1;outline-offset:-2px}
-.unit-marker-icon {
+.status-bubble {
  position:relative;
- display:grid;
- place-items:center;
- width:clamp(21px,calc(var(--unit-marker-size,44px) - 5px),29px);
- aspect-ratio:1;
- border:1px solid #ffe2a2;
- border-radius:7px;
- background:var(--issue-color);
- box-shadow:0 2px #382a29,0 2px 6px #211813a8;
+ display:block;
+ width:var(--unit-bubble-width,32px);
+ aspect-ratio:36/38;
+ pointer-events:none;
 }
-:is(.unit-marker,.unit-diagnosis-card)[data-kind='access'] {--issue-color:#544776;--issue-accent:#4f406b}
-.unit-marker[data-kind='access'] .unit-marker-icon::before {
- content:'';
+.status-bubble img,.unit-diagnosis-card .bubble-icon {image-rendering:pixelated}
+.status-bubble .bubble-frame {display:block;width:100%;height:100%}
+.status-bubble .bubble-icon {
  position:absolute;
- width:72%;
- height:2px;
- background:#fff0c4;
- border-radius:1px;
- transform:rotate(-43deg);
- z-index:1;
+ width:66.667%;
+ height:63.158%;
+ top:10.526%;
+ left:16.667%;
 }
-.unit-marker[data-kind='access'] .unit-marker-icon::after {
- content:'';
- position:absolute;
- top:100%;
- inset-inline-start:6px;
- border:4px solid transparent;
- border-top-color:#ffe2a2;
- border-bottom:0;
-}
-.unit-markers-compact .unit-marker-count {display:none}
-:is(.unit-marker,.unit-diagnosis-card)[data-kind='repair'] {--issue-color:#923f38;--issue-accent:#9b3d34}
-:is(.unit-marker,.unit-diagnosis-card)[data-kind='stock'] {--issue-color:#734424;--issue-accent:#834b26}
-:is(.unit-marker,.unit-diagnosis-card)[data-kind='queue'] {--issue-color:#4c506d;--issue-accent:#4c506d}
-.unit-marker-icon .game-icon {
- width:78%;
- height:78%;
- object-fit:contain;
- image-rendering:pixelated;
-}
-.unit-marker-count {
- position:absolute;
- top:-4px;
- right:-5px;
- min-width:14px;
- height:14px;
- border-radius:8px;
- background:#ffe2a2;
- color:#432e24;
- font:800 10px/14px system-ui,sans-serif;
- text-align:center;
-}
+.unit-diagnosis-card {--issue-accent:#5e4b69}
+.unit-diagnosis-card[data-kind='repair'] {--issue-accent:#9b3d34}
+.unit-diagnosis-card[data-kind='stock'] {--issue-accent:#834b26}
+.unit-diagnosis-card[data-kind='queue'] {--issue-accent:#4c506d}
 #app #unitDiagnosis {
  width:min(430px,calc(100% - 20px));
  max-height:min(85dvh,570px);
@@ -134,7 +101,7 @@
  font-size:1rem;
  color:var(--issue-accent);
 }
-.unit-diagnosis-card h3 .game-icon {width:22px;height:22px}
+.unit-diagnosis-card h3 .bubble-icon {width:22px;height:22px}
 .unit-diagnosis-card p {margin:0;line-height:1.4}
 #unitDiagnosis .unit-diagnosis-note {margin-top:4px;color:#70563f;font-size:.86rem}
 .unit-diagnosis-actions {display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
