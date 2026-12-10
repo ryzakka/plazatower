@@ -1,5 +1,6 @@
 #manage .people-panel { gap: .7rem; }
-.people-nav { margin-bottom: .2rem; }
+#manage .people-nav { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9.25rem),1fr));margin-bottom:.2rem; }
+#manage .people-nav > button { min-height:44px;min-width:0;white-space:normal; }
 .people-content, .people-unit, .people-candidates { display: grid; gap: .55rem; }
 .people-content :is(h3,h4,p), .people-popup-body :is(h3,h4,p) { margin: 0; }
 .people-card {
@@ -66,6 +67,8 @@
 .people-popup-body > button { justify-self: start; }
 .people-profile { display: flex; gap: .65rem; align-items: center; }
 @media (max-width: 620px) {
+ #manage .people-nav { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ #manage .people-nav > button { font-size:.8rem;padding-inline:.22rem; }
  .people-shops { grid-template-columns: minmax(0, 1fr); }
  .people-shop-list { max-height: 13rem; overflow-y: auto; padding: 0 .2rem .35rem .05rem; }
  .people-staff > .secondary { max-width: 6rem; white-space: normal; }
@@ -99,3 +102,18 @@
 .resident-lease dt{display:flex;align-items:center;gap:.3rem}
 .resident-lease dd{text-align:right;font-weight:700}
 .resident-lease .game-icon{width:1rem;height:1rem;flex:none}
+
+.people-applications {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.55rem;align-items:start}
+.people-applications article {display:grid;gap:.42rem;overflow-wrap:anywhere}
+.people-application-profile {display:flex;gap:.55rem;align-items:center}
+.people-application-profile .people-avatar {flex:none}
+.people-application-profile p,.people-application-due {font-size:.82rem;color:#67503e}
+.people-application-due {display:flex;align-items:center;gap:.3rem}
+.people-application-due .game-icon {width:16px;height:16px;flex:none}
+.people-application-rent {font-weight:750;color:#3c5942}
+.people-applications details {border-top:1px solid #decaab;font-size:.8rem}
+.people-applications summary {min-height:38px;padding-block:.45rem;cursor:pointer;font-weight:650}
+.people-applications dl {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.3rem .45rem;margin:.2rem 0 .4rem}
+.people-applications dd {margin:0;text-align:end;font-weight:650}
+.people-application-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem}
+.people-application-actions button {min-height:44px}

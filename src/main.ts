@@ -40,6 +40,7 @@ import type {RecapAction} from './daily-recap-findings';
 import type {TowerDailyAction} from './tower-daily';
 import {peopleCommand,peopleView,residentName} from './people';
 import {residentLeaseSummary,openPeoplePage,renderPeople} from './people-ui';
+import {visibleHousingApplications} from './housing-applications';
 import {economyTile,renderMarketOverview} from './market-overview-ui';
 import {buildingEffects,gameIcon,managementTab,utilityLabels,utilityLevelIcons,utilityPreview,type GameIcon} from './building-ui';
 import {openStoreDetail,shopButton,shopTile} from './storefront-ui';
@@ -236,7 +237,14 @@ function updateMaintenanceAlert(){
  $('manageDaily').hidden=!economy.report;
  $('manageOpen').title=count?`${count} unit perlu perbaikan`:recommend?'Pos operator atau teknisi belum aktif':'Kelola';
 }
-function stats(){updateMaintenanceAlert();refreshActivity();renderStarterChecklist();updateEconomyHud();updateLandShortcut();setHudMoney($('cashStat'),game.local,ownCurrency());refreshJobs();setMoneyText($('landCost'),landQuote(game,Number($<HTMLInputElement>('landCount').value))===null?'—':`${ownCurrency().code} ${fmt(landQuote(game,Number($<HTMLInputElement>('landCount').value))!)}`);$('landStat').textContent=`${b.land} / ${MAX_LAND} blok`;updateBuildCounts();$('floorStat').textContent=`${new Set(b.cells.filter(c=>c.f>=0).map(c=>c.f)).size} lantai`;$('roomStat').textContent=`${b.rooms.filter(r=>!isFrontTransport(r.type)).length} ruang`;$<HTMLButtonElement>('expand').disabled=blocked||economy.bankrupt||game.local<0||b.land>=MAX_LAND;}
+function updateApplicationShortcut(){
+ const member=onlineView()?.me,entry=$('manageApplications');
+ entry.hidden=member?.status!=='active'||member.buildingPermit!=='housing'||blocked||!!visitor;
+ if(entry.hidden)return;
+ const count=visibleHousingApplications(economy).filter(offer=>!offer.accepted).length;
+ entry.querySelector('span')!.textContent=count?`Kontrak masuk · ${fmt(count)} baru`:'Kontrak masuk';
+}
+function stats(){updateMaintenanceAlert();updateApplicationShortcut();refreshActivity();renderStarterChecklist();updateEconomyHud();updateLandShortcut();setHudMoney($('cashStat'),game.local,ownCurrency());refreshJobs();setMoneyText($('landCost'),landQuote(game,Number($<HTMLInputElement>('landCount').value))===null?'—':`${ownCurrency().code} ${fmt(landQuote(game,Number($<HTMLInputElement>('landCount').value))!)}`);$('landStat').textContent=`${b.land} / ${MAX_LAND} blok`;updateBuildCounts();$('floorStat').textContent=`${new Set(b.cells.filter(c=>c.f>=0).map(c=>c.f)).size} lantai`;$('roomStat').textContent=`${b.rooms.filter(r=>!isFrontTransport(r.type)).length} ruang`;$<HTMLButtonElement>('expand').disabled=blocked||economy.bankrupt||game.local<0||b.land>=MAX_LAND;}
 type Mode='view'|'structure'|'room'|'remove'|'exterior';let mode:Mode='view';let removalTool:DemolitionTarget['kind']|undefined;let selected='entry';let transportVisible=true,transportSelect=false;let focusRoom:Room|undefined;let focusStructure:Cell|undefined;let choices:Room[]=[];let quickRemovalPending=false;
 let world:Tower|undefined;
 let facadeMode:FacadeMode='street';
@@ -2458,6 +2466,15 @@ function drawPeople(root:HTMLElement){
  }):[];
  renderPeople(root,{view,viewer,day:economy.day+1,online:onlineMode(),editable:!blocked&&!economy.bankrupt,
   locate:locatePeopleRoom,operations,
+  applications:onlineView()?.me?.buildingPermit==='housing'?{
+   entries:visibleHousingApplications(economy),active:room=>snapshot.rooms.get(roomKey(room))?.active===true,
+   respond:async(room,id,decision)=>{
+    if(visitor||blocked||economy.bankrupt)return;
+    const accepted=await remote({action:'housingApplication',id,decision,x:room.x,f:room.f,type:room.type},true);
+    resourceFeedback(accepted?(decision==='accept'?'Kontrak diterima. Tempat disiapkan untuk pergantian hari.':'Penawaran dilewati. Penawaran berikutnya bisa datang pada hari virtual baru.'):
+     $('onlineStatus').textContent||'Kontrak belum diperbarui.');
+   },
+  }:undefined,
   openAgencyPolicy:onlineView()?.me?.buildingPermit==='mall'?()=>openManagement('housingPolicy'):undefined,
   openFlows:onlineMode()&&onlineView()?.mobilityPolicy?.enabled?()=>{
    $<HTMLDialogElement>('manage').close();openDistrictFlows();
@@ -2970,6 +2987,7 @@ function openManagement(tab?:GameIcon|'managers'){
  updateManagementHours();
  if(!tab){
   renderStaffReminders();
+  updateApplicationShortcut();
   $('manageDaily').hidden=!economy.report;
  }
  const managers=tab==='managers';
@@ -3009,6 +3027,11 @@ $('manageSummary').onclick=()=>openManagement();
 $('manageOperations').onclick=()=>openManagement('overview');
 $('manageMaintenance').onclick=()=>openMaintenance();
 $('manageIssue').onclick=()=>openMaintenance();
+$('manageApplications').onclick=()=>{
+ openPeoplePage(peopleViewer(),'applications');
+ openManagement('housing');
+ $('manageBody').querySelector<HTMLButtonElement>('[data-page="applications"]')?.focus({preventScroll:true});
+};
 $('managePolicies').onclick=()=>openManagement('housingPolicy');
 $('manageManagers').onclick=()=>openManagement('managers');
 $('manageStatistics').onclick=()=>openStatistics('building',undefined,false,false,'overview');

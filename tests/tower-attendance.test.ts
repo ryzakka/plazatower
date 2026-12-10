@@ -1,5 +1,6 @@
 import {addRoom,addStructure,removeRoom} from '../src/building';
 import {newGame} from '../src/construction';
+import {respondHousingApplication} from '../src/housing-applications';
 import {advanceLiveSales,closeLiveDistrict,DAY,newEconomy,prepareLiveDistrict,pruneEconomy,redirectLiveCustomers,settleDistrict,type DistrictMember} from '../src/economy';
 import {newManagement} from '../src/management';
 import {enterMall,markMallBuyer,newMallAttendance,outsideTripBatch,type TrackedTrip} from '../src/tower-attendance';
@@ -83,9 +84,15 @@ check(sum(retryDay.report.mallAttendance!.buyers)===destination.sold&&destinatio
 const housing=tower('housing');
 settleDistrict([housing],end);
 const first=housing.economy.history.at(-1)?.housingTurnover;
-check(first&&first.arrivals>0&&first.departures===0,'the first settled housing day records new tenants');
+check(first&&first.arrivals===0&&first.departures===0,'the first housing day records proposals without any move-ins');
+for(const room of housing.game.building.rooms.filter(room=>room.type==='home2')){
+ const offer=housing.economy.housingApplications?.[`${room.f}:${room.x}:${room.type}`]?.[0];
+ check(offer&&respondHousingApplication(housing,room,{id:offer.id,decision:'accept'},end).ok,'accept a contract for the next day');
+}
+settleDistrict([housing],end+DAY);
+check(housing.economy.history.at(-1)?.housingTurnover?.arrivals===2,'the settled day records accepted tenants moving in');
 for(const person of housing.economy.people!.residents)person.life!.renewal=housing.economy.day+1;
-prepareLiveDistrict([housing],end,end+DAY);
+prepareLiveDistrict([housing],end+DAY,end+2*DAY);
 const planned=housing.economy.liveDay!.report.housingTurnover!;
 check(planned.renewed>0&&planned.renewed===planned.due,'the next day records successful lease renewals');
 const removed=housing.economy.residents['0:13:home2'].reduce((a,b)=>a+b,0);
@@ -93,6 +100,6 @@ check(removed>0&&removeRoom(housing.game.building,13,0,'home2').ok,'demolish occ
 const departures=planned.departures;
 pruneEconomy(housing.economy,housing.game.building);
 pruneEconomy(housing.economy,housing.game.building);
-closeLiveDistrict([housing],end+DAY);
+closeLiveDistrict([housing],end+2*DAY);
 check(housing.economy.history.at(-1)?.housingTurnover?.departures===departures+removed
  &&!housing.economy.removedResidents,'occupied unit removal is counted once in the closing housing history');

@@ -12,6 +12,7 @@ export const GUIDE_TOPICS = {
    'Bangun Kantor Operasional, genset, dan pompa. Buka Kelola, lalu tempatkan operator pada genset dan pompa.',
    'Bangun Bengkel Teknisi dari Bangun → Fasilitas → Operasional & utilitas untuk mengirim teknisi saat ada perbaikan.',
    'Bangun hunian untuk menarik penghuni. Tambahkan toko sesuai permintaan di Pasar, lalu cek hasil dan biaya setelah satu hari virtual.',
+   'Di Menara Hunian, buka Kelola → Kontrak masuk untuk meninjau calon penghuni. Kontrak yang diterima mulai saat pergantian hari virtual.',
   ],
  },
  build: {
