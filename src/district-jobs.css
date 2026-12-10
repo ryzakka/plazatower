@@ -1,0 +1,18 @@
+#app #serviceDialog #serviceTabs:has([data-service=jobs]:not([hidden])) {grid-template-columns:repeat(4,minmax(0,1fr))}
+#app #serviceDialog[data-page=jobs] #serviceBody {display:grid;gap:.6rem}
+#app #serviceDialog[data-page=jobs] #serviceBody :is(h3,h4,p) {margin:0}
+#app #serviceDialog .job-list,#app #serviceDialog .job-assignments {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.55rem}
+#app #serviceDialog .job-list:empty,#app #serviceDialog .job-assignments:empty {display:none}
+#app #serviceDialog .job-card {display:grid;gap:.42rem;margin-block:.35rem}
+#app #serviceDialog .job-card-header {display:flex;gap:.35rem;flex-wrap:wrap;align-items:center;justify-content:space-between}
+#app #serviceDialog .job-training > summary {min-height:44px;padding:.65rem 0;cursor:pointer;font-weight:650}
+#app #serviceDialog .job-form {display:flex;flex-wrap:wrap;align-items:end;gap:.5rem}
+#app #serviceDialog [data-page=jobs] label,#app #serviceDialog[data-page=jobs] label {display:grid;gap:.2rem;min-width:0}
+#app #serviceDialog .job-form label {flex:1 1 8rem}
+#app #serviceDialog[data-page=jobs] :is(select,input,button) {min-height:44px;max-width:100%}
+#app #serviceDialog[data-page=jobs] :is(select,input) {font:inherit;padding:.35rem;background:#fff5dc;color:#48362d;border:1px solid #ae8860;border-radius:.3rem}
+#app #serviceDialog .job-applicant {display:grid;gap:.3rem;border-top:1px solid #d5bc96;padding-top:.45rem}
+#app #serviceDialog .job-actions {display:flex;gap:.35rem;flex-wrap:wrap}
+@media (max-width:375px) {
+ #app #serviceDialog #serviceTabs:has([data-service=jobs]:not([hidden])) {grid-template-columns:repeat(2,minmax(0,1fr))}
+}

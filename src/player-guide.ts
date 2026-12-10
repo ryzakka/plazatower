@@ -13,6 +13,7 @@ export const GUIDE_TOPICS = {
    'Bangun Bengkel Teknisi dari Bangun → Fasilitas → Operasional & utilitas untuk mengirim teknisi saat ada perbaikan.',
    'Bangun hunian untuk menarik penghuni. Tambahkan toko sesuai permintaan di Pasar, lalu cek hasil dan biaya setelah satu hari virtual.',
    'Di Menara Hunian, buka Kelola → Kontrak masuk untuk meninjau calon penghuni. Kontrak yang diterima mulai saat pergantian hari virtual.',
+   'Buka Layanan Distrik → Bursa Kerja. Menara Mall menerbitkan lowongan, dan Menara Hunian dapat mengajukan penghuni atau membantu mereka mengikuti pelatihan.',
   ],
  },
  build: {

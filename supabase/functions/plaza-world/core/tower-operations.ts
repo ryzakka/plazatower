@@ -14,7 +14,8 @@ export const RESIDENT_PROFILES={
 } as const;
 export type ResidentProfile=keyof typeof RESIDENT_PROFILES;
 export const RESIDENT_CLASSES=['Dasar','Menengah','Premium'] as const;
-export type ResidentLife={profile:ResidentProfile;class:0|1|2;renewal:number;satisfaction:number;complaints:number;mainIssue?:HousingIssue};
+export type ResidentLife={profile:ResidentProfile;class:0|1|2;renewal:number;satisfaction:number;complaints:number;mainIssue?:HousingIssue;
+ history?:{day:number;satisfaction:number;issue?:HousingIssue}[]};
 export const LEASE_DAYS=4;
 export function residentProfile(type:string,seed:number):ResidentProfile{
  const choices:readonly ResidentProfile[]=type==='home1'||/kos|kapsul/.test(type)
@@ -105,6 +106,20 @@ const priorities:Record<ResidentProfile,Issues>={
  family:{water:1.25,security:1.5,clean:1.5,waste:1.4},
  privacy:{noise:2,security:1.6,rent:.65},
 };
+export const RESIDENT_PRIORITIES:Record<ResidentProfile,{values:readonly [string,string];sensitive:string}>={
+ student:{values:['Sewa terjangkau','Wi-Fi stabil'],sensitive:'Internet sering terganggu'},
+ worker:{values:['Akses antarlantai','Wi-Fi stabil'],sensitive:'Akses lift atau tangga buruk'},
+ family:{values:['Koridor bersih','Lingkungan aman'],sensitive:'Sampah menumpuk'},
+ privacy:{values:['Hunian tenang','Keamanan'],sensitive:'Kebisingan'},
+};
+export function residentAmenityComfort(b:Building,snapshot:Snapshot){
+ const rooms=b.rooms.filter(room=>snapshot.rooms.get(roomKey(room))?.active).map(room=>room.type);
+ const matches=(pattern:RegExp)=>rooms.some(type=>pattern.test(type))?8:0;
+ return {
+  student:matches(/studi|perpustakaan|ruang_baca|sudut_baca|pojok_baca/),worker:matches(/ruang_kerja|ruang_rapat/),
+  family:matches(/taman|keluarga|ibu_dan_anak/),privacy:matches(/meditasi|merenung|ruang_view|jepang/),
+ };
+}
 export function assessResident(life:ResidentLife,issues:Issues,comfort:number,interest:number,today:number,monitoring:boolean){
  let cost=0,largest=0,mainIssue:HousingIssue|undefined;
  for(const [issue,value] of Object.entries(issues) as [HousingIssue,number][]){
@@ -116,7 +131,11 @@ export function assessResident(life:ResidentLife,issues:Issues,comfort:number,in
  const complaints=satisfaction<58?life.complaints+1:0;
  const renewal=today>=life.renewal;
  const leaving=renewal&&complaints>=(monitoring?3:2);
- return {life:{...life,satisfaction,complaints,mainIssue,renewal:renewal?today+LEASE_DAYS:life.renewal},leaving};
+ const history=life.history??[];
+ const last=history.at(-1);
+ const timeline=!last||last.issue!==mainIssue||Math.abs(last.satisfaction-satisfaction)>=8?
+  [...history.filter(entry=>entry.day!==today),{day:today,satisfaction,issue:mainIssue}].slice(-5):history;
+ return {life:{...life,satisfaction,complaints,mainIssue,history:timeline,renewal:renewal?today+LEASE_DAYS:life.renewal},leaving};
 }
 
 export function mallLayout(b:Building,m:Management,s:Snapshot,at:number){

@@ -20,6 +20,7 @@ import {type Projection} from './world';
 import {CATALOG,roomType} from './catalog';
 import {readEnvelope,describeFailure,OnlineFailure} from './network';
 import {markNavigation,setInterfacePath} from './interface-navigation';
+import {renderJobMarket} from './district-jobs-ui';
 const url=String(import.meta.env.VITE_SUPABASE_URL??'').replace(/\/$/,'');
 const key=String(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY??'');
 const configured=/^https:\/\/[^/]+$/.test(url)&&!!key;
@@ -71,12 +72,18 @@ export const onlineMode=()=>enabled;
 function status(s:string){setMoneyText($('onlineStatus'),s);setMoneyText($('serviceStatus'),s);}
 function dialog(){return $<HTMLDialogElement>('onlineDialog');}
 function open(){dialog().classList.toggle('entry-screen',$<HTMLDialogElement>('homeDialog').open); $('localMode').textContent=$<HTMLDialogElement>('homeDialog').open?'Kembali ke beranda':'Kembali ke mode uji lokal';if(!dialog().open)dialog().showModal();}
-type ServicePage='projects'|'neighbors'|'transfer'|'chat';
+type ServicePage='projects'|'neighbors'|'transfer'|'chat'|'jobs';
 let servicePage:ServicePage='neighbors';let campaignSignature='';let chat:ReturnType<typeof mountChat>|undefined;let pendingService:ServicePage|undefined;
 const serviceDialog=()=>$<HTMLDialogElement>('serviceDialog');
 const serviceLabels:Record<ServicePage,string>={
- projects:'Proyek distrik',neighbors:'Tetangga',transfer:'Transfer Lokal',chat:'Chat',
+ projects:'Proyek distrik',neighbors:'Tetangga',transfer:'Transfer Lokal',chat:'Chat',jobs:'Bursa Kerja',
 };
+let jobSelection:{resident?:string;unit?:string}={},jobSignature='';
+export function openDistrictJobs(selection:{resident?:string;unit?:string}={}){
+ jobSelection=selection;
+ openService('jobs');
+}
+const jobMarketSignature=(v:Projection)=>JSON.stringify([v.me?.id,v.me?.game.local,v.jobMarket,v.people?.residents.map(p=>[p.id,p.job,p.life?.profile,p.career])]);
 const walletDialog=()=>$<HTMLDialogElement>('economyDialog');
 let transferRecipient:string|undefined;
 let neighborsSignature='';
@@ -103,11 +110,12 @@ export function openService(page:ServicePage,recipient?:string){
 function renderService(){
  const root=$('serviceBody'),panel=serviceDialog(),p=view?.me;
  const active=!!(enabled&&p?.status==='active'&&view);
- $('serviceTitle').textContent=servicePage==='transfer'?'Transfer Lokal':'Layanan Distrik';
+ $('serviceTitle').textContent=servicePage==='transfer'||servicePage==='jobs'?serviceLabels[servicePage]:'Layanan Distrik';
  panel.dataset.page=servicePage;
  $('serviceBack').hidden=!(returningToWallet()||returningToNeighbors());
  $('serviceTabs').hidden=servicePage==='transfer';
  $('serviceRefresh').hidden=!active;
+ document.querySelector<HTMLElement>('[data-service="jobs"]')!.hidden=!view?.jobMarket;
  markNavigation(document.querySelectorAll<HTMLButtonElement>('[data-service]'),tab=>tab.dataset.service===servicePage);
  setInterfacePath(panel,servicePage==='transfer'?(returningToNeighbors()?['Layanan Distrik','Tetangga']:['Ekonomi','Dompet']):
   active&&p&&view?[view.districts[p.district].name]:[]);
@@ -140,6 +148,9 @@ function renderService(){
   if(focused)document.getElementById(focused)?.focus({preventScroll:true});
  }else if(servicePage==='transfer'){
   renderTransfer(root,view,p,transferRecipient);
+ }else if(servicePage==='jobs'){
+  jobSignature=jobMarketSignature(view);
+  renderJobMarket(root,view,jobSelection,remote);
  }else{
   root.replaceChildren();
   campaignSignature=JSON.stringify(view.projects);
@@ -267,7 +278,8 @@ function applyView(v:Projection){
  updatePermitReadOnly();
  if(dialog().open&&(first||before!==(v.me?.status??'none')))render();
  if(serviceDialog().open){
-  if(servicePage==='chat'||servicePage==='neighbors'&&neighborsSignature!==neighborSignature(v))renderService();
+  const editingJobs=!!document.activeElement?.closest('#serviceBody :is(input,select)');
+  if(servicePage==='chat'||servicePage==='neighbors'&&neighborsSignature!==neighborSignature(v)||servicePage==='jobs'&&!editingJobs&&jobSignature!==jobMarketSignature(v))renderService();
   else if(servicePage==='neighbors')updateDistrictNeighborHours($('serviceBody'),v,Date.now());
  }
  if(v.me?.status==='active'&&pendingService&&dialog().open){const page=pendingService;queueMicrotask(()=>openService(page));}
