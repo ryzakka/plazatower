@@ -1,6 +1,6 @@
 import {RESEARCH_ACTIVITY_ICON} from './activity-icons';
 import {BUILDING_PERMITS} from './building-permits';
-import {gameImage} from './building-ui';
+import {gameImage,iconValue} from './building-ui';
 import {RESEARCH_TIERS,type MarketPricing} from './market-pricing';
 import {setMoneyText} from './currency-ui';
 import {districtCurrency,formatCurrency} from './currency';
@@ -39,8 +39,12 @@ function blueprintInventory(inventory?:BlueprintInventory){
  for(const item of entries){
   const card=el('div',undefined,'blueprint-balance');
   const balance=el('div');
-  balance.append(el('strong',item.label),el('small',`${item.progress}/${item.days} hari virtual`));
-  card.append(balance,el('strong',`${item.count} Cetak Biru ${item.label}`,'blueprint-count'));
+  const progress=el('small');
+  progress.append(iconValue('calendar','Hari virtual menuju cetak biru',`${item.progress}/${item.days}`));
+  balance.append(el('strong',item.label),progress);
+  const count=el('strong',undefined,'blueprint-count');
+  count.append(iconValue('blueprint',`Cetak Biru ${item.label}`,`×${item.count.toLocaleString('id-ID')}`));
+  card.append(balance,count);
   grid.append(card);
   const line=el('li');
   line.append(el('strong',item.label+' · '),`${item.source} Dapatkan 1 lembar setiap ${item.days} hari yang memenuhi syarat.`);

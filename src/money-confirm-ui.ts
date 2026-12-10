@@ -1,4 +1,5 @@
 import {shopButton,shopNode} from './storefront-ui';
+import {iconControl,setGameIcon} from './building-ui';
 
 let sequence=0;
 export function confirmMoneyAction(title:string,message:string,label:string){
@@ -11,10 +12,12 @@ export function confirmMoneyAction(title:string,message:string,label:string){
   const body=shopNode('div',undefined,'store-detail-scroll money-confirm-body');
   const footer=shopNode('footer',undefined,'store-detail-footer');
   const actions=shopNode('div',undefined,'store-detail-actions');
-  const cancel=shopButton('Batal',()=>dialog.close());
+  const cancel=iconControl(shopButton('',()=>dialog.close()),'cancel','Batal');
+  const confirm=shopButton(label,()=>dialog.close('yes'));
+  setGameIcon(confirm,'accept');
   header.append(heading);
   body.append(shopNode('p',message));
-  actions.append(cancel,shopButton(label,()=>dialog.close('yes')));
+  actions.append(cancel,confirm);
   footer.append(actions);
   dialog.append(header,body,footer);
   dialog.addEventListener('close',()=>{

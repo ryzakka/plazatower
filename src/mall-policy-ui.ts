@@ -110,7 +110,7 @@ export function renderMallPolicies(root:HTMLElement,c:Controls){
   if(JSON.stringify(active[key])!==JSON.stringify(next[key]))pending(card,day+1,label);
  };
 
- const stock=disclosure('mall:stockout','market','Respons saat stok habis',`${STOCKOUT_MODES[active.stockout]} · Tanpa manajer`);
+ const stock=disclosure('mall:stockout','standby','Respons saat stok habis',`${STOCKOUT_MODES[active.stockout]} · Tanpa manajer`);
  const stockMode=select('Tindakan untuk toko kehabisan stok',stockModes,next.stockout,disabled);
  const stockHint=text('p',stockEffects[next.stockout],'housing-hint');
  stockMode.control.onchange=()=>{stockHint.textContent=stockEffects[stockMode.control.value as keyof typeof stockEffects];};
@@ -156,8 +156,8 @@ export function renderMallPolicies(root:HTMLElement,c:Controls){
   const flow=text('div','','mall-stock-flow');
   flow.setAttribute('role','group');flow.setAttribute('aria-label','Alur pasokan stok');
   flow.append(shortcut('stock',c.editable?'Pesan stok manual':'Katalog pemasok','Tanpa manajer',c.openSupplier),
-   shortcut('truck','Kiriman & dock',logistics.dockStatus,c.openOrders),
-   shortcut('structure','Gudang',logistics.warehouseStatus,c.openWarehouses),
+   shortcut('dock','Kiriman & dock',logistics.dockStatus,c.openOrders),
+   shortcut('warehouse','Gudang',logistics.warehouseStatus,c.openWarehouses),
    shortcut('market','Stok toko',`${stockOutlets.length} toko memakai stok`,c.openShops));
   supply.append(flow,text('p','Pesanan manual dan otomatis sama-sama dibongkar di loading dock. Barang masuk ke gudang, lalu tersedia untuk toko yang cocok.','housing-hint'));
  }
@@ -169,7 +169,7 @@ export function renderMallPolicies(root:HTMLElement,c:Controls){
   save('Simpan aturan agensi',()=>submit('agency',category.control.value),disabled));
  mark(agency.card,'agency');grid.append(agency.card);
 
- const hours=disclosure('mall:shift','settings','Jadwal toko per kategori',Object.keys(active.shifts).length?
+ const hours=disclosure('mall:shift','clock','Jadwal toko per kategori',Object.keys(active.shifts).length?
   `${Object.keys(active.shifts).length} kategori punya jadwal khusus`:'Jam bawaan tiap toko');
  const group=select('Kategori toko',groups,selectedGroup,disabled);
  const shift=select('Jadwal kategori',shifts,next.shifts[selectedGroup]??'standard',disabled);

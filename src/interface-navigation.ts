@@ -1,3 +1,5 @@
+import {iconControl} from './building-ui';
+
 export function markNavigation(buttons:Iterable<HTMLButtonElement>,isCurrent:(button:HTMLButtonElement)=>boolean){
  for(const button of buttons){
   const active=isCurrent(button);
@@ -40,7 +42,7 @@ export function openLinkedPanel(source:HTMLDialogElement,target:HTMLDialogElemen
  if(!header)return;
  const back=document.createElement('button');
  back.type='button';back.className='interface-linked-back secondary';
- back.textContent='‹';back.title=`Kembali ke ${label}`;back.setAttribute('aria-label',back.title);
+ iconControl(back,'back',`Kembali ke ${label}`);
  back.onclick=()=>target.close();
  header.prepend(back);
  linkedSources.set(target,source);

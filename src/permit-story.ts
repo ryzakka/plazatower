@@ -1,4 +1,5 @@
 import {BUILDING_PERMITS,type BuildingPermit} from './building-permits';
+import {iconControl,setGameIcon} from './building-ui';
 import {roomType} from './catalog';
 import {districtCurrency,GLOBAL_CURRENCY,type Currency} from './currency';
 import {currencyAmount,currencyLabel} from './currency-ui';
@@ -87,12 +88,13 @@ export function renderPermitLine(scene:Scene,index:number,district:string,advanc
   target?.focus();
  };
  const nav=el('div','','permit-controls');
- const back=permitButton('Sebelumnya',move(previous,'.permit-previous:enabled'),'permit-previous');
+ const back=iconControl(permitButton('',move(previous,'.permit-previous:enabled'),'permit-previous'),'back','Sebelumnya');
  back.disabled=index===0;
  const next=permitButton(index===scene.lines.length-1?(scene.finishLabel??(scene.welcome?'Pilih izin':'Tinjau penilaian')):'Lanjut bicara',move(advance,'.permit-stage .permit-primary'),'permit-primary');
  back.setAttribute('aria-describedby',dialog.id);
  next.setAttribute('aria-describedby',dialog.id);
- nav.append(back,next,permitButton(scene.finishLabel?'Lewati dialog':scene.welcome?'Lewati ke pilihan':'Lewati ke penilaian',move(skip,'.permit-choice, .permit-assessment-heading'),'permit-skip'));
+ const skipLabel=scene.finishLabel?'Lewati dialog':scene.welcome?'Lewati ke pilihan':'Lewati ke penilaian';
+ nav.append(back,next,iconControl(permitButton('',move(skip,'.permit-choice, .permit-assessment-heading'),'permit-skip'),'skip',skipLabel));
  stage.append(cast,dialog,nav);
  return stage;
 }
@@ -235,10 +237,12 @@ export function renderPermitNotice(root:HTMLElement,getView:()=>Projection|null,
   const controls=el('div','','permit-controls');
   if(accept){
    root.append(el('p',`Lahan ${notice.plot+1} akan dikosongkan dan segera tersedia bagi pemain lain. Pembongkaran permanen. Saldo lama dan ganti rugi dapat digunakan ketika Anda membuka menara baru di distrik ini.`,'permit-warning'));
-   controls.append(permitButton('Kembali ke penilaian',()=>{accept=false;draw();}),permitButton('Ambil ganti rugi & kosongkan lahan',()=>void send({
+   const claim=permitButton('Ambil ganti rugi & kosongkan lahan',()=>void send({
     action:'claimPermitCompensation',confirm:true,plot:notice.plot,expectedLocal:notice.compensation.local,
     expectedGlobal:notice.compensation.deposit+notice.workerRefund,
-   }),'permit-primary'));
+   }),'permit-primary');
+   setGameIcon(claim,'sign');
+   controls.append(iconControl(permitButton('',()=>{accept=false;draw();}),'back','Kembali ke penilaian'),claim);
   }else{
    controls.append(permitButton('Baca surat',()=>{beat=0;draw();}),permitButton('Tinjau pengosongan lahan',()=>{accept=true;draw();},'permit-primary'));
   }

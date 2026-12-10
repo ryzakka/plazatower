@@ -17,7 +17,7 @@
 #app .public-hours[data-state=open] { background: #e4eacb; color: #385331; border-color: #94a376; }
 #app .public-hours[data-state=closed] { background: #f5dfb6; color: #78451e; border-color: #cb9b5d; }
 #app .public-hours-status { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
-#app .public-hours .game-icon { width: 13px; height: 13px; flex: none; }
+#app .public-hours .game-icon { width: 17px; height: 17px; flex: none; }
 #app .public-hours .public-hours-next { color: inherit; font-size: .96em; font-weight: 500; }
 #app .public-hours .public-hours-next:not([hidden])::before { content: '· '; }
 #app #visitorBuilding > .public-hours { margin-top: 3px; }

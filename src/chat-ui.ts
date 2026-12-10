@@ -1,5 +1,6 @@
 import type {Projection} from './world';
 import {avatar} from './player-identity-ui';
+import {gameIcon,iconControl} from './building-ui';
 import './chat.css';
 
 export type ChatScope='district'|'global';
@@ -77,6 +78,7 @@ export function mountChat(root:HTMLElement,dialog:HTMLDialogElement,initial:Proj
    if(room===scope)return;
    scope=room;visibleScope=undefined;render();
   });
+  control.prepend(gameIcon(room==='district'?'district':'globe'));
   control.append(unread);channels.append(control);
   return {room,label,control,unread};
  });
@@ -143,7 +145,18 @@ export function mountChat(root:HTMLElement,dialog:HTMLDialogElement,initial:Proj
   channels.hidden=!allowed;form.hidden=!allowed;jump.hidden=true;
   rules.textContent=allowed?(view.chatMode==='direct'?'Jaga privasi. Pesan dapat ditinjau moderator.':'Pesan diperiksa moderator sebelum terbit. Jaga privasi.'):
    'Percakapan publik belum dibuka.';
-  submit.textContent=view.chatMode==='direct'?'Kirim':'Ajukan pesan';
+  const mode=view.chatMode==='direct'?'direct':'moderated';
+  if(submit.dataset.mode!==mode){
+   submit.dataset.mode=mode;
+   if(mode==='moderated'){
+    submit.classList.remove('icon-control');
+    submit.removeAttribute('aria-label');submit.removeAttribute('title');
+    submit.replaceChildren('Ajukan pesan');
+   }else{
+    submit.replaceChildren();
+    iconControl(submit,'forward','Kirim');
+   }
+  }
   pending.textContent=allowed&&view.pendingChatCount?`${view.pendingChatCount} pesan menunggu moderasi`:'';
   list.hidden=!allowed;
   muted.hidden=!allowed||!view.muted.length;
