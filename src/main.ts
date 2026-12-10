@@ -8,7 +8,7 @@ import {mountUnitInspector,unitButton,unitCue,type UnitAction,type UnitCue,type 
 import './tower-navigation.css';
 import {focusBuildingHours,renderBuildingHours} from './building-hours-ui';
 import {buildingHoursAt,buildingOpenAt,clockHour,hoursLabel,opensAt,overlappingHours,publicGateOpen,publicHourAt} from './building-hours';
-import {focusMallPolicy,renderMallPolicies} from './mall-policy-ui';
+import {focusMallPolicy,focusMallStock,renderMallPolicies} from './mall-policy-ui';
 import {mallOpening,mallPolicyAt,mallUnitPolicy} from './mall-policy';
 import {BUILDING_PERMITS,permitAllows,permitForUnit} from './building-permits';
 import {mountBuildingEffectShop} from './building-effect-ui';
@@ -2065,6 +2065,13 @@ function openShipmentTracker(){
  $<HTMLDialogElement>('manage').close();
  inventory.open('orders');
 }
+function mallStockPolicyShortcut(){
+ if(onlineView()?.me?.buildingPermit!=='mall')return;
+ return ()=>{
+  $<HTMLDialogElement>('roomInfo').close();shopHub.close();inventory.close();
+  focusMallStock();openManagement('housingPolicy');
+ };
+}
 const latestWarehouses=()=>inventoryWarehouses(b,management,snapshot);
 function renderRoomSupply(root:HTMLElement,r:Room){if(management.resources){
  const canOrder=!blocked&&!economy.bankrupt;
@@ -2250,8 +2257,15 @@ function renderManagement(tab?:GameIcon){
   editLayout:renderManagementSettings,openRepair,drawPeople,
   drawPolicy:policies?panel=>{
    renderBuildingHours(panel,{...policies,hour:hourAt(economy.nextAt,Date.now(),economy.dayLengthMs??LEGACY_DAY)});
-   panel.append(el('p','Aturan baru berlaku pada hari virtual berikutnya.','housing-hint'));
-   if(permit==='mall')renderMallPolicies(panel,policies);
+   panel.append(el('p','Perubahan kebijakan berlaku mulai hari virtual berikutnya.','housing-hint'));
+   if(permit==='mall'){
+    const close=()=>$<HTMLDialogElement>('manage').close();
+    renderMallPolicies(panel,{...policies,snapshot,balance:game.local,
+     openSupplier:()=>{close();openSupplier();},openOrders:openShipmentTracker,
+     openWarehouses:()=>{close();inventory.open('warehouses');},openShops:()=>{close();inventory.open('shops');},
+     openManagers:()=>openManagement('managers'),
+    });
+   }
    else renderHousingPolicy(panel,policies);
    renderHousingPolicy(panel,policies,'shared');
   }:undefined,
@@ -2963,6 +2977,7 @@ const inventory=initInventory($<HTMLDialogElement>('inventoryDialog'),{
   building:b,management,snapshot,balance:game.local,dispatch:editResources,openSupplier,openStockOrder,openRoomSupplier,
   editable:!blocked&&!economy.bankrupt,
   openOrders:openShipmentTracker,latestWarehouses,liveStores:ownLiveDay()?.supply?.stores,
+  openStockPolicies:mallStockPolicyShortcut(),
   toggleRoom:r=>changeResourceRoom(r,'toggle'),upgradeRoom:r=>changeResourceRoom(r,'upgrade'),
   openRepair,legacyStock:renderSupplySummary,stockSearch,watchProduct,
  },page,select),
@@ -3057,7 +3072,7 @@ function mountShopPage(root:HTMLElement,page:ShopPage){
    }
    renderSupplierStore(root,{building:b,management,snapshot,balance:game.local,draft:currentSupplierDraft(),
     dispatch:editResources,refreshCart:()=>render(true),
-    openOrders:openShipmentTracker,
+    openOrders:openShipmentTracker,openStockPolicies:mallStockPolicyShortcut(),
    });
    if(focused)root.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(focused)}"]`)?.focus({preventScroll:true});
   };

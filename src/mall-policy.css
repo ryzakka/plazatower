@@ -1,0 +1,22 @@
+.mall-policies { gap:1rem; }
+.mall-policy-section { display:grid; gap:.55rem; min-width:0; }
+.mall-policy-section + .mall-policy-section { border-top:1px solid #dec9a6; padding-top:.65rem; }
+.mall-policy-section > h3 { margin:.2rem 0; }
+.mall-policy-pending { color:#2b513a; font-weight:700; }
+.mall-stock-flow { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.4rem; margin-top:.12rem; }
+.mall-policies button.mall-stock-link {
+ display:flex; min-width:0; gap:.42rem; align-items:center; min-height:52px; padding:.42rem;
+ text-align:start; background:#f3e3c8; color:#483523; border:1px solid #d1b089; border-radius:.5rem;
+ box-shadow:none; line-height:1.22;
+}
+.mall-policies button.mall-stock-link:hover { background:#ead6b7; }
+.mall-policies button.mall-stock-link:focus-visible { outline:2px solid #42634b; outline-offset:1px; }
+.mall-stock-link .game-icon { flex:none; width:1.3rem; height:1.3rem; object-fit:contain; }
+.mall-stock-link span { min-width:0; }
+.mall-stock-link strong,.mall-stock-link small { display:block; overflow-wrap:anywhere; }
+.mall-stock-link small { font-weight:400; color:#65504b; margin-top:.12rem; }
+.mall-order-current { display:grid; gap:.18rem; font-size:.83rem; }
+.mall-unit-rules > .housing-hint:first-child { background:#f2e4cb; padding:.45rem .55rem; border-radius:.4rem; }
+@media (max-width:760px) {
+ .mall-stock-flow { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}

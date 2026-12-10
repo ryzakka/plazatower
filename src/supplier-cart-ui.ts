@@ -264,7 +264,7 @@ export function renderSupplierCart(root:HTMLElement,{products,shops,stock,incomi
    actions.append(down,input,up,remove);item.append(nameAndCost,actions);list.append(item);
   }
   const cargoSlots=current?.slots?current.slots*TRUCK_CAPACITY+current.extra:0;
-  limits.textContent=current?`${fmt(current.units)} / ${fmt(cargoSlots)} slot barang · ${current.trucks} / ${current.slots} slot truk · ${fmt(current.free)} unit ruang gudang`:'';
+  limits.textContent=current?`${fmt(current.units)} / ${fmt(cargoSlots)} unit muatan · Butuh ${current.trucks} truk, ${current.slots} slot kosong · ${fmt(current.free)} unit ruang gudang bebas`:'';
   setMoneyText(total,current?`Total ${money(current.cost)}`:'');
   feedback.textContent=draft.message||(items.length?(current?.problem??(current?'':'Hapus barang yang sudah tidak tersedia.')):'');
   toggle.disabled=draft.pending;toggle.checked=draft.useExtra;
