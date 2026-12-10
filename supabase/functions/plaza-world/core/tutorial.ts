@@ -1,23 +1,22 @@
 import type {Building,Result} from './building.ts';
 import {OPERATIONS_OFFICE,TECHNICIAN_WORKSHOP,roomType} from './catalog.ts';
 import type {Management} from './management.ts';
-import {ELECTRICAL,resourceKey} from './resources.ts';
+import {resourceKey} from './resources.ts';
 
 export const tutorialStages=['welcome','utilities','business','stock','district'] as const;
 export type TutorialStage=typeof tutorialStages[number];
 export const utilityTasks=[
  {id:'structure',label:'Bangun struktur L1',room:undefined},
  {id:'lobby',label:'Bangun lobi',room:'entry'},
- {id:'electrical',label:'Bangun ruang kelistrikan',room:ELECTRICAL},
+ {id:'operationsOffice',label:'Bangun Kantor Operasional',room:OPERATIONS_OFFICE},
  {id:'power',label:'Bangun genset',room:'power'},
  {id:'water',label:'Bangun pompa',room:'water'},
  {id:'crew',label:'Tempatkan operator',room:undefined},
- {id:'operationsOffice',label:'Bangun Kantor Operasional',room:OPERATIONS_OFFICE,optional:true},
- {id:'technicianWorkshop',label:'Bangun Bengkel Teknisi',room:TECHNICIAN_WORKSHOP,optional:true},
+ {id:'technicianWorkshop',label:'Bangun Bengkel Teknisi',room:TECHNICIAN_WORKSHOP},
 ] as const;
 type UtilityTask=typeof utilityTasks[number]['id'];
 export type TutorialProgress={stage:TutorialStage|'done';completed:UtilityTask[]};
-export const basicUtilitiesDone=(completed:readonly UtilityTask[])=>utilityTasks.every(task=>'optional' in task||completed.includes(task.id));
+export const basicUtilitiesDone=(completed:readonly UtilityTask[])=>utilityTasks.every(task=>completed.includes(task.id));
 
 export function readTutorial(value:unknown):TutorialProgress{
  const saved=value as Partial<TutorialProgress>|undefined;
@@ -35,10 +34,9 @@ export function observeTutorial(building:Building,management:Management){
  const achieved={
   structure:building.cells.filter(cell=>cell.f===0).length>=2,
   lobby:building.rooms.some(r=>r.f===0&&roomType(r.type)?.kind==='entry'),
-  electrical:types.has(ELECTRICAL),
   power:types.has('power'),
   water:types.has('water'),
-  crew:staffed('power')&&staffed('water'),
+  crew:types.has(OPERATIONS_OFFICE)&&staffed('power')&&staffed('water'),
   operationsOffice:types.has(OPERATIONS_OFFICE),
   technicianWorkshop:types.has(TECHNICIAN_WORKSHOP),
  };

@@ -247,6 +247,9 @@
 #contextStrip .unit-operations[hidden] { display: none; }
 .unit-operations .game-icon, .resource-repair .game-icon { width: 19px; height: 19px; margin-inline-end: .25rem; }
 .unit-operations .resource-state { margin: 0; }
+.patrol-duty { display:grid; gap:.45rem; min-width:0; margin-block:.6rem; }
+.patrol-duty :is(select,button) { min-height:44px; }
+.patrol-duty > button { justify-self:start; }
 .resource-repair-warning { accent-color: #a04e29 !important; }
 #repairDialog .economy-tiles { grid-template-columns: repeat(auto-fit,minmax(min(100%, 116px),1fr)); }
 

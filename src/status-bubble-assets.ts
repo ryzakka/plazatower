@@ -3,6 +3,7 @@ export const BUBBLE_ICONS=[
  'atm','tempat-duduk','toilet','belanja','kerja','mengantre','ruang-tunggu','bantuan-teknisi',
  'operator-dibutuhkan','sampah-penuh','stok-dalam-perjalanan','bongkar-muatan','sewa-diperpanjang','penghuni-pindah',
  'dinonaktifkan','nonaktif','senang','kecewa','tidak-sabar','lelah','segar-kembali','uang-tunai-habis','perlu-toilet','jalur-buntu',
+ 'jangkauan-satpam','jangkauan-kebersihan',
 ] as const;
 export type BubbleIcon=typeof BUBBLE_ICONS[number];
 export const BUBBLE_FRAMES={unit:'plakat-unit',npc:'gelembung-pikiran-npc',event:'penanda-kejadian'} as const;

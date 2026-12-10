@@ -75,7 +75,7 @@ export function buildingIdentity(t:RoomType,level=1,central=true):BuildingIdenti
    benefits:[benefit(k,`+${providerCapacity(t,k,level)} unit`,k==='power'?'Produksi daya maks.':'Produksi air maks.')]};
  }
  if(t.id===ELECTRICAL)return {category,benefits:central
-  ?[benefit('operator',`+${2*level}`,'Slot operator'),benefit('technician',`+${level}`,'Slot teknisi')]
+  ?[]
   :[benefit('power',`+${providerCapacity(t,'power',level)} unit`,'Kapasitas listrik')]};
  if(t.id===OPERATIONS_OFFICE)return {category,benefits:[benefit('operator',`+${2*level}`,'Slot operator')]};
  if(t.id===TECHNICIAN_WORKSHOP)return {category,benefits:[benefit('technician',`+${level}`,'Slot teknisi'),benefit('clock','−25%','Durasi oleh tim bengkel, dibulatkan ke atas')]};

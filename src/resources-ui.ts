@@ -6,10 +6,11 @@ import {openGuide} from './player-guide';
 import {inventoryItemIcon} from './inventory-item-icons';
 import {floorName,type Building,type Room} from './building';
 import {roomType} from './catalog';
+import {patrolStatus} from './patrol-status';
 import {facility,facilityUnits} from './facilities';
 import {providerCapacity,setting,upgradeCost,type Management,type simulate} from './management';
 import {
- autoRepairOn,BURNER,canRepair,combinedInventory,conditionOf,crewCapacity,DEPOT,ELECTRICAL,merchandise,patrolOf,quoteStockCart,RECYCLED_PRICE,RECYCLER,REPAIR_WARNING,repairOf,repairQuote,techniciansBusy,
+ autoRepairOn,BURNER,canRepair,combinedInventory,conditionOf,crewCapacity,DEPOT,ELECTRICAL,merchandise,quoteStockCart,RECYCLED_PRICE,RECYCLER,REPAIR_WARNING,repairOf,repairQuote,techniciansBusy,
  inventoryWarehouses,orderSpace,resourceKey,resourceLayout,roomActive,shipmentCargo,shipmentQuantity,shopStockDetail,stockedProductName,stockedProducts,stockOrderPlan,
  TRUCK_CAPACITY,TRUCKS_PER_DOCK,WASTE_FACILITIES,type InventoryWarehouse,type StockCartItem,
 } from './resources';
@@ -44,6 +45,7 @@ type Controls=RoomControls&{
  editLayout:(root:HTMLElement)=>void;
  drawPeople:(root:HTMLElement)=>void;
  drawOperationsOffice:(root:HTMLElement)=>void;
+ openWaste:(room?:Room)=>void;
  drawMaintenance:(root:HTMLElement)=>void;
  drawPolicy?:(root:HTMLElement)=>void;
  drawHousingRents?:(root:HTMLElement)=>void;
@@ -210,6 +212,46 @@ function appendPlants(body:HTMLElement,rooms:Room[],c:Controls,k:'power'|'water'
  }
  body.append(title(k==='power'?'Genset terpasang':'Pompa terpasang',k),cards);
 }
+export function renderPatrolDuty(body:HTMLElement,post:Room,c:View&Pick<Controls,'openWaste'|'dispatch'>){
+ const {wasteCapacity}=resourceLayout(c.building,c.management,c.snapshot);
+ const duty=patrolStatus(c.building,c.management,c.snapshot,post,wasteCapacity);
+ const floorList=(floors:number[])=>floors.length?floors.map(floorName).join(', '):'—';
+ const assigned=duty.settings.from===duty.settings.to?floorName(duty.settings.from):`${floorName(duty.settings.from)}–${floorName(duty.settings.to)}`;
+ const panel=element('section',undefined,'patrol-duty');
+ panel.append(title(post.type==='clean'?'Petugas kebersihan':'Satpam',post.type==='clean'?'clean':'security'),
+  line('Status tugas',duty.status),line('Penugasan',assigned),line('Jangkauan aktif',floorList(duty.floors)));
+ if(roomActive(c.snapshot,post)&&duty.unreachable.length)panel.append(line('Jalur terputus',floorList(duty.unreachable)));
+ if(post.type==='clean'){
+  panel.append(line('Sampah di lantai jangkauan',`${fmt(duty.backlog)} unit`));
+  const depot=button(duty.destination?'Lihat depo':'Bangun depo',()=>c.openWaste(duty.destination));
+  depot.prepend(gameIcon('waste'));
+  panel.append(depot);
+ }
+ const floors=[...new Set(c.building.cells.map(cell=>cell.f))].sort((a,b)=>a-b);
+ const form=element('form',undefined,'resource-form');
+ const fields=(['from','to'] as const).map(field=>{
+  const label=element('label',field==='from'?'Dari lantai':'Sampai lantai');
+  const select=element('select');
+  for(const f of floors)select.add(new Option(floorName(f),String(f)));
+  select.value=String(floors.includes(duty.settings[field])?duty.settings[field]:post.f);
+  select.disabled=c.editable===false;
+  label.append(select);form.append(label);
+  return select;
+ });
+ const save=element('button','Simpan jangkauan');
+ save.disabled=c.editable===false;
+ form.append(save);
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  if(save.disabled)return;
+  save.disabled=true;
+  try{await c.dispatch({action:'assignPatrol',key:resourceKey(post),from:Number(fields[0].value),to:Number(fields[1].value)});}
+  finally{save.disabled=c.editable===false;}
+ };
+ panel.append(form);
+ body.append(panel);
+}
+
 function appendPatrol(body:HTMLElement,rooms:Room[],c:Controls,k:'clean'|'security'){
  const metrics=element('div',undefined,'resource-metrics');
  const active=rooms.filter(r=>roomActive(c.snapshot,r)).length;
@@ -217,30 +259,11 @@ function appendPatrol(body:HTMLElement,rooms:Room[],c:Controls,k:'clean'|'securi
   metric(k,'Pos layanan',`${active} / ${rooms.length}`,'Aktif dari jumlah terpasang',active,rooms.length));
  body.append(metrics);
  body.append(element('p','Pilih lantai awal dan akhir jangkauan petugas. Untuk fokus di satu lantai, pilih lantai yang sama di kedua kolom.','manage-note'));
- const floors=[...new Set(c.building.cells.map(cell=>cell.f))].sort((a,b)=>a-b);
  const cards=element('div',undefined,'resource-grid');
  for(const r of rooms){
-  const card=roomCard(r,c), patrol=patrolOf(c.management.resources!,r);
-  const form=element('form',undefined,'resource-form');
-  const fields=(['from','to'] as const).map(field=>{
-   const label=element('label',field==='from'?'Dari lantai':'Sampai lantai');
-   const select=element('select');
-   for(const f of floors){
-    const option=element('option',floorName(f));
-    option.value=String(f);
-    select.append(option);
-   }
-   select.value=String(floors.includes(patrol[field])?patrol[field]:r.f);
-   label.append(select);
-   form.append(label);
-   return select;
-  });
-  form.append(element('button','Simpan penempatan'));
-  form.onsubmit=e=>{
-   e.preventDefault();
-   void c.dispatch({action:'assignPatrol',key:resourceKey(r),from:Number(fields[0].value),to:Number(fields[1].value)});
-  };
-  addCardControls(card,form);
+  const card=roomCard(r,c),duty=element('div');
+  renderPatrolDuty(duty,r,c);
+  addCardControls(card,duty);
   cards.append(card);
  }
  body.append(cards);
@@ -818,7 +841,7 @@ function crewMetrics(c:Controls){
 function crewHelp(){
  const help=element('aside',undefined,'resource-room resource-crew-help');
  help.append(title('Cara mendapatkan petugas','operator'),
-  element('p','Ruang kelistrikan menyediakan tim dasar. Bangun Kantor Operasional untuk menambah 2 operator per level dan Bengkel Teknisi untuk menambah 1 teknisi per level.'),
+  element('p','Kantor Operasional menyediakan 2 operator per level. Bengkel Teknisi menyediakan 1 teknisi per level. Pos harus aktif dan terhubung ke lobi.'),
   element('p','Pilih Tempatkan operator pada genset dan pompa. Pompa juga memerlukan listrik dari genset.'),
   element('p',`Genset, pompa, lift, dan eskalator bisa aus. Buka Perawatan untuk menugaskan teknisi atau mengaktifkan perbaikan otomatis saat kondisi ${REPAIR_WARNING}% atau lebih rendah.`));
  return help;
@@ -852,7 +875,7 @@ export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon)
    appendPlants(body,generators,c,'power');
    const cards=element('div',undefined,'resource-grid');
    for(const r of electric)cards.append(roomCard(r,c));
-   if(cards.childElementCount)body.append(title('Ruang kelistrikan','operator'),cards);
+   if(cards.childElementCount)body.append(title('Ruang kelistrikan','power'),cards);
    body.append(crewHelp());
   });
   add('water','Perairan',pumps,'Pompa dan pasokan air',body=>{
@@ -893,8 +916,7 @@ export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon)
    section.append(element('h3',group.label),grid);
    body.append(section);
   }
-  if(electric.length&&state)body.append(crewMetrics(c));
-  if(state&&!electric.length)body.append(crewHelp());
+  if(state)body.append(crewMetrics(c));
  }});
 
  const select=(id:GameIcon,focus=false)=>{

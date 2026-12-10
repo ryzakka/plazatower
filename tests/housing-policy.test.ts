@@ -23,8 +23,8 @@ const {game,management,economy}=home,b=game.building;
 b.land=20;game.local=40_000;
 for(let f=0;f<2;f++)for(let x=0;x<b.land;x++)addStructure(b,x,f);
 for(const [type,x,f] of [
- ['entry',0,0],['power',2,0],['water',4,0],['toko1_ruang_kelistrikan',6,0],['clean',7,0],['security',8,0],
- ['home2',9,0],['home2',11,0],['util_depo_sampah',13,0],['escalator_kanan',16,0],
+ ['entry',0,0],['power',2,0],['water',4,0],['util_kantor_operasional',6,0],['clean',7,0],['security',8,0],
+ ['util_bengkel_teknisi',18,0],['home2',9,0],['home2',11,0],['util_depo_sampah',13,0],['escalator_kanan',16,0],
 ] as const)check(addRoom(b,type,x,f).ok,'install '+type);
 enableResources(management,b);
 const one=b.rooms.find(r=>r.type==='home2')!,two=b.rooms.filter(r=>r.type==='home2')[1];

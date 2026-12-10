@@ -25,7 +25,7 @@ for(const [slot,permit] of ['mall','housing'].entries()){
  const p=w.members.at(-1)!,b=p.game.building;
  b.land=18;
  for(let x=0;x<b.land;x++)addStructure(b,x,0);
- for(const [type,x] of [['entry',0],['power',2],['water',4],['toko1_ruang_kelistrikan',6],['clean',7],['security',8],['util_halte_kota',-2]] as const)
+ for(const [type,x] of [['entry',0],['power',2],['water',4],['util_kantor_operasional',6],['clean',7],['security',8],['util_halte_kota',-2]] as const)
   check(addRoom(b,type,x,0).ok,'shared access and utilities '+type);
 }
 const [mall,home]=w.members;

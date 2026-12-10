@@ -47,7 +47,7 @@ check(largeQuote?.blueprint?.ordinary===10&&largeQuote.blueprint.legendary===1,'
 b.land=24;p.game.local=100_000;
 for(let x=0;x<b.land;x++)addStructure(b,x,0);
 for(const [room,x] of [
- ['entry',0],['power',2],['water',4],['clean',6],['toko1_ruang_kelistrikan',7],['toko1_gudang',8],['toko1_gudang',9],
+ ['entry',0],['power',2],['water',4],['clean',6],['util_kantor_operasional',7],['toko1_gudang',8],['toko1_gudang',9],
  ['util_loading_dock',10],['restoran_spesialis_jepang_kecil',14],[small,16],['grocery',18],
 ] as const)check(addRoom(b,room,x,0).ok,'placed '+room);
 enableResources(p.management,b);

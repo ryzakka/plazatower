@@ -9,8 +9,8 @@ export const GUIDE_TOPICS = {
   steps:[
    'Buka Bangun → Struktur. Bangun petak lantai yang dibutuhkan, lalu tunggu sampai selesai.',
    'Di Bangun → Ruangan, letakkan lobi di L1. Sambungkan lantai lain dengan tangga atau lift agar penghuni dan petugas bisa lewat.',
-   'Bangun ruang kelistrikan, genset, dan pompa. Buka Kelola, lalu tempatkan operator pada genset dan pompa.',
-   'Di Bangun → Operasional → Layanan gedung → Pos petugas, pilih Kantor Operasional untuk operator tambahan atau Bengkel Teknisi untuk memperkuat tim perbaikan.',
+   'Bangun Kantor Operasional, genset, dan pompa. Buka Kelola, lalu tempatkan operator pada genset dan pompa.',
+   'Bangun Bengkel Teknisi dari Bangun → Operasional → Layanan gedung → Pos petugas untuk mengirim teknisi saat ada perbaikan.',
    'Bangun hunian untuk menarik penghuni. Tambahkan toko sesuai permintaan di Pasar, lalu cek hasil dan biaya setelah satu hari virtual.',
   ],
  },
@@ -30,10 +30,10 @@ export const GUIDE_TOPICS = {
   steps:[
    'Ketuk ruangan → Detail untuk membaca statusnya. Cek jalur dari lobi terlebih dulu. Lift dan eskalator membutuhkan listrik.',
    'Pilih fungsi jalur saat membangun atau lewat Detail. Jalur Umum menghubungkan toko dan hunian ke lobi. Jalur Servis khusus petugas operasional. Perubahan fungsi lift berlaku untuk satu rangkaian yang tersambung.',
-   'Bangun Ruang kelistrikan dari Bangun → Fasilitas → Utilitas dan hubungkan ke lobi. Setiap level aktif menyediakan 2 slot operator dan 1 slot teknisi. Tempatkan operator di Kelola → Operasional → Utilitas untuk genset dan pompa. Pompa juga membutuhkan listrik.',
+   'Kantor Operasional menyediakan 2 slot operator per level aktif. Tempatkan operator di genset dan pompa lewat Kantor Operasional. Pompa juga membutuhkan listrik.',
    'Kapasitas adalah pasokan yang tersedia. Permintaan adalah kebutuhan ruangan yang terjangkau. Jika listrik atau air kurang, lihat prioritas distribusi di Kelola dan kapasitas fasilitas aktif.',
    'Genset, pompa, lift, dan eskalator bisa aus. Buka Kelola → Perawatan untuk menugaskan teknisi atau mengaktifkan perbaikan otomatis saat kondisi 80% atau lebih rendah.',
-   'Ketuk Kantor Operasional untuk melihat penugasan operator. Ketuk Bengkel Teknisi untuk memantau pekerjaan timnya dan mendahulukan unit dalam antrean otomatis.',
+   'Bengkel Teknisi menyediakan 1 teknisi per level aktif. Buka bengkel untuk melihat pekerjaan tim dan mendahulukan unit dalam antrean otomatis.',
    'Di Kebersihan dan Keamanan, tentukan lantai awal dan akhir. Pilih lantai yang sama untuk fokus di satu lantai.',
   ],
  },
@@ -90,7 +90,7 @@ export type GuideTopic=keyof typeof GUIDE_TOPICS;
 const roomEffects:Readonly<Record<string,string>>={
  entry:'Menghubungkan ruang dan lorong gedung ke pintu masuk. Bangun lobi di L1.',
  power:'Memasok listrik ke gedung. Setelah selesai, tempatkan operator di Kelola → Operasional → Utilitas → Listrik.',
- [ELECTRICAL]:'Menyediakan operator untuk genset dan pompa. Teknisi dipakai saat Anda memulai perbaikan unit.',
+ [ELECTRICAL]:'Kantor Operasional dan Bengkel Teknisi menyediakan petugas gedung.',
  [OPERATIONS_OFFICE]:'Pantau listrik, air, lift, dan eskalator. Tambah operator dan dahulukan genset atau pompa saat slot terbatas.',
  [TECHNICIAN_WORKSHOP]:'Tambah teknisi dan dahulukan unit dalam antrean otomatis. Pekerjaan oleh tim bengkel selesai lebih cepat.',
  water:'Memasok air. Pompa memerlukan operator dan pasokan listrik dari genset.',

@@ -1,9 +1,10 @@
 import {addRoom,addStructure,roomAt} from '../src/building';
+import {OPERATIONS_OFFICE,TECHNICIAN_WORKSHOP} from '../src/catalog';
 import {newGame} from '../src/construction';
 import {DAY,newEconomy,prepareLiveDistrict,advance,advanceLiveSales,closeLiveDistrict,settleDay} from '../src/economy';
 import {decodeManagement,newManagement,roomKey,simulate,toggle} from '../src/management';
 import {
- advanceResources,autoRepairOn,BURNER,combinedInventory,conditionOf,DELIVERY_MS,DEPOT,ELECTRICAL,enableResources,finishRepairs,inventoryWarehouses,repairOf,repairQuote,techniciansBusy,
+ advanceResources,autoRepairOn,BURNER,combinedInventory,conditionOf,DELIVERY_MS,DEPOT,enableResources,finishRepairs,inventoryWarehouses,repairOf,repairQuote,techniciansBusy,
  RECYCLED_PRICE,RECYCLER,startAutomaticRepairs,startManagerRestock,reserveLeft,resourceCommand,resourceLayout,sellFromStock,settleResources,shipmentCargo,shipmentQuantity,shopStockDetail,starterLeft,stockOrderPlan,
 } from '../src/resources';
 import {advanceWorld,command,createWorld} from '../src/world';
@@ -18,9 +19,9 @@ enableResources(m,b);
 b.land=20;
 for(let f=0;f<2;f++)for(let x=0;x<b.land;x++)addStructure(b,x,f);
 for(const [id,x,f] of [
- ['entry',0,0],['power',2,0],['water',4,0],[ELECTRICAL,6,0],['clean',7,0],['security',8,0],
+ ['entry',0,0],['power',2,0],['water',4,0],[OPERATIONS_OFFICE,6,0],['clean',7,0],['security',8,0],
  ['toko1_gudang',9,0],['util_loading_dock',10,0],['toko2_toko_buah',12,0],[DEPOT,14,0],
- [BURNER,16,0],[RECYCLER,18,0],['stairs_kanan',0,0],['home1',0,1],
+ [BURNER,16,0],[RECYCLER,18,0],['stairs_kanan',0,0],['home1',0,1],[TECHNICIAN_WORKSHOP,1,1],
 ] as const){
  check(addRoom(b,id,x,f).ok,'place '+id);
 }
@@ -140,14 +141,14 @@ check(!state.orders.length&&economy.report?.supply?.manual,'live settlement appl
 {
  const testGame=structuredClone(game),testM=structuredClone(m),testB=testGame.building;
  const testState=testM.resources!, testPower=roomAt(testB,2,0)!,testWater=roomAt(testB,4,0)!;
- const electrical=roomAt(testB,6,0)!;
+ const workshop=roomAt(testB,1,1)!;
  const testE=newEconomy(liveStart+DAY);
  const auto=(r:typeof testPower,enabled:boolean)=>resourceCommand(testGame,testM,simulate(testB,testM),{action:'setAutoRepair',key:roomKey(r),enabled},testE.lastAt);
  testState.condition[roomKey(testPower)]=76;
  testState.condition[roomKey(testWater)]=0;
- toggle(testM,electrical);
- check(auto(testPower,true).ok&&auto(testWater,true).ok&&!techniciansBusy(testState),'automatic repair waits for an active electrical room');
- toggle(testM,electrical);
+ toggle(testM,workshop);
+ check(auto(testPower,true).ok&&auto(testWater,true).ok&&!techniciansBusy(testState),'automatic repair waits for an active workshop');
+ toggle(testM,workshop);
  const balance=testGame.local;
  const quote=repairQuote(testB,testM,simulate(testB,testM),testWater)!;
  advance(testGame,testM,testE,testE.lastAt+1);
