@@ -64,7 +64,7 @@ function mallFindings(report:Report,previous?:DayLedger){
  if(queues.length&&findings.length<2){
   const first=queues[0];
   findings.push({title:'Antrean meluber',details:[
-   `${fmt(queues.length)} gerai mencatat antrean di luar kapasitas. Puncaknya ${fmt(first.peak)} orang di luar area antre ${first.name}.`,
+   `${fmt(queues.length)} gerai mencatat antrean yang meluber ke koridor. Puncaknya ${fmt(first.peak)} orang di koridor ${first.name}.`,
   ],action:{kind:'queue',room:first.key}});
  }
  return findings;
