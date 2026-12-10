@@ -72,6 +72,7 @@ export const GUIDE_TOPICS = {
    'Gedung saya membuka gedungmu. Distrik saya membuka peta distrik tempatmu bermain. Di Dunia, pilih distrik lain untuk melihat ringkasan, pemain, atau persaingan.',
    'Pilih Kunjungi distrik untuk membuka petanya. Pilih Kunjungi pada gedung pemain untuk melihat ruangannya. Gunakan Kembali ke nama distrik untuk meneruskan jelajah dari tempat semula.',
    'Buka Toko → Pasar Riset untuk meningkatkan teknologi atau membuka ruangan. Buka Layanan Distrik → Proyek distrik untuk menyumbang ke proyek bersama.',
+   'Food Court 3 blok terbuka setelah dua jenis gerai kuliner bertransaksi dalam satu hari virtual atau melalui riset Mall. Minimarket 2 blok terbuka saat Menara Hunian mencapai 10 penghuni.',
    'Simpanan online tersimpan di server. Simpanan uji lokal berada di browser. Buka ikon notifikasi di bilah atas untuk melihat peringatan gedungmu.',
    'Gedung online menjadi dorman setelah tujuh hari tanpa aktivitas. Jika distrik masih memiliki slot, kamu dapat mengaktifkannya kembali dalam tiga hari setelah itu.',
   ],
