@@ -115,7 +115,7 @@
 <aside class="panel closed" aria-label="Pembangunan gedung">
   <header class="panel-head">
     <img src="/assets/paket_ui_apartemen_36/navigasi/bangun.png" alt="">
-    <div><strong id="buildHeading">Pembangunan</strong></div>
+    <div><strong id="buildHeading">Bangun</strong></div>
     <button id="buildResize" type="button" aria-label="Ubah tinggi panel Bangun" aria-controls="tools" title="Tarik ke atas atau bawah untuk mengubah tinggi"><span aria-hidden="true">↕</span><span class="build-resize-caption">Tarik</span></button>
     <button id="buildProjects" type="button" class="secondary" aria-label="Proyek konstruksi · 0 aktif" aria-haspopup="dialog" aria-controls="projectDialog"><img src="/assets/paket_ui_apartemen_jilid5/ikon/helm.png" alt=""><span>Proyek</span><strong id="buildProjectCount">0</strong></button>
     <button id="buildGuide" type="button" class="secondary">Panduan</button>
@@ -123,11 +123,9 @@
   </header>
   <div id="tools">
     <nav class="build-pages" aria-label="Bagian pembangunan">
+      <button type="button" data-build-page="room" data-game-icon="business" aria-controls="buildPane">Fasilitas</button>
       <button type="button" data-build-page="land" data-game-icon="land">Lahan</button>
-      <button type="button" data-build-page="structure" data-game-icon="structure">Struktur</button>
-      <button type="button" data-build-page="room" data-game-icon="business">Fasilitas</button>
       <button type="button" data-build-page="exterior" data-game-icon="facade">Eksterior</button>
-      <button type="button" data-build-page="remove" data-game-icon="demolish">Bongkar</button>
     </nav>
     <div id="buildStatusSlot"></div>
     <nav id="exteriorTabs" aria-label="Bagian luar bangunan" hidden>
@@ -177,9 +175,10 @@
      <p id="exteriorFeedback" role="status" hidden></p>
     </section>
     <div id="buildPane">
-      <div class="build-toolbar">
-        <p id="buildTip">Pilih Struktur atau Ruangan untuk mulai membangun.</p>
-        <button id="buildWing" type="button" hidden>Lihat fasilitas di sayap kiri</button><button id="toggleCatalog" type="button" class="secondary" aria-controls="catalogWrap" aria-expanded="false" hidden>Ganti ruangan</button>
+      <div id="buildToolbar" class="build-toolbar">
+        <button id="toggleCatalog" type="button" class="secondary" aria-controls="catalogWrap" aria-expanded="false">Buka kategori fasilitas</button>
+        <p id="buildTip" hidden></p>
+        <button id="buildWing" type="button" hidden>Lihat fasilitas di sayap kiri</button>
       </div>
       <label id="rangeWrap" hidden><input id="rangeBuild" type="checkbox"> Seret untuk membangun beberapa blok pada satu lantai</label>
       <div id="buildContextSlot"></div>
@@ -191,23 +190,25 @@
           </div>
         </section>
       <div id="catalogWrap" hidden>
-        <div class="build-filters">
-          <input id="search" type="search" placeholder="Cari ruangan…" aria-label="Cari ruangan">
-          <select id="category" aria-label="Kategori fasilitas"></select>
-          <div id="catalogNarrowing" hidden>
-            <select id="facilityGroup" aria-label="Kelompok fasilitas" hidden></select>
-            <select id="subcategory" aria-label="Subkategori fasilitas" hidden></select>
+        <header class="build-catalog-nav">
+          <button id="buildCategoryBack" class="secondary" type="button" hidden>‹ Kategori</button>
+          <h3 id="buildCategoryTitle" tabindex="-1">Kategori fasilitas</h3>
+          <button type="button" id="buildResearchLink" class="secondary build-primary-link" data-game-icon="brand" hidden>Pasar Riset</button>
+        </header>
+        <section id="buildFacilityMenu" aria-labelledby="buildCategoryTitle">
+          <div id="buildCategories" class="build-category-grid"></div>
+          <div class="build-demolish-entry">
+            <button id="buildDemolish" class="build-category-card" type="button" aria-controls="demolitionTools" data-game-icon="demolish"><span><strong>Bongkar</strong><small>Ruang, struktur, atau jalur</small></span><span class="build-category-chevron" aria-hidden="true">›</span></button>
           </div>
-          <details class="build-filter-more">
-            <summary>Filter tambahan</summary>
-            <div>
-              <select id="widthFilter" aria-label="Lebar ruangan"><option value="all">Semua ukuran</option><option value="1">1 blok</option><option value="2">2 blok</option><option value="3">3 blok</option><option value="4">4 blok</option></select>
-              <label class="catalog-unlocked"><input type="checkbox" id="onlyUnlocked" checked> Hanya ruangan yang sudah terbuka</label>
-            </div>
-          </details>
-          <div class="catalog-label catalog-bar"><span id="catalogCount" role="status"></span><button type="button" id="buildResearchLink" class="secondary build-primary-link" data-game-icon="brand" hidden>Pasar Riset</button></div>
-        </div>
-        <div id="catalog" class="catalog"></div>
+        </section>
+        <section id="buildFacilityItems" aria-labelledby="buildCategoryTitle" hidden>
+          <div class="build-filters" role="group" aria-label="Filter fasilitas">
+            <select id="widthFilter" aria-label="Lebar ruangan"><option value="all">Semua ukuran</option><option value="1">1 blok</option><option value="2">2 blok</option><option value="3">3 blok</option><option value="4">4 blok</option></select>
+            <label class="catalog-unlocked"><input type="checkbox" id="onlyUnlocked" checked> Sudah terbuka</label>
+          </div>
+          <p id="catalogCount" class="catalog-label" role="status"></p>
+          <div id="catalog" class="catalog"></div>
+        </section>
       </div>
     </div>
 
@@ -341,9 +342,7 @@
   <h2 id="buildCatalogTitle" tabindex="-1">Katalog Fasilitas</h2>
   <button id="buildCatalogClose" type="button" aria-label="Tutup katalog fasilitas">×</button>
  </header>
- <div id="buildCatalogBody">
-  <p class="build-utility-legend">Kebutuhan utilitas · 1 ikon ringan · 2 boros · 3 sangat boros</p>
- </div>
+ <div id="buildCatalogBody"></div>
 </dialog>
 <dialog id="inventoryDialog" class="manage-dialog" aria-labelledby="inventoryTitle">
  <header class="dialog-head"><h2 id="inventoryTitle" tabindex="-1">Inventaris</h2><button type="button" id="inventoryClose" aria-label="Tutup inventaris">×</button></header>

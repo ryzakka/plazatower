@@ -45,21 +45,32 @@
 @media(max-width:420px) {
  #buildProjects > span { position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%); }
 }
-#app .build-filter-more > div {
- position:static;width:auto;margin-top:.25rem;box-shadow:none;
+#app .build-catalog-nav {display:flex;align-items:center;flex-wrap:wrap;gap:.35rem;margin:.35rem 0 .55rem}
+#app .build-catalog-nav h3 {flex:1 1 6rem;min-width:0;margin:0;font-size:.93rem;overflow-wrap:anywhere;color:#543b36}
+#app .build-catalog-nav button {min-height:44px;padding:.32rem .48rem;font-size:.78rem}
+#app .build-catalog-nav .game-icon {width:17px;height:17px}
+#app .build-category-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem}
+#app .build-category-card {
+ display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.38rem;
+ width:100%;min-width:0;min-height:66px;padding:.48rem;text-align:start;white-space:normal;
+ color:#4e3838;background:#fcf0d7;border:1px solid #b69773;border-radius:.42rem;box-shadow:0 2px #91674732;
 }
-#app .build-filters { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
-#app #catalogNarrowing {
- grid-column:1/-1;display:flex;gap:.35rem;
-}
-#app #catalogNarrowing > select { flex:1 1 0; }
-#app #catalogNarrowing[hidden],#app #catalogNarrowing > select[hidden] { display:none; }
-#app .build-filter-more[open] { grid-column:1/-1; }
-#app .build-filters .catalog-label { align-self:center;margin:0 .2rem; }
-#app .build-filters:has(.build-filter-more[open]) .catalog-label { grid-column:1/-1; }
-#app .build-filter-more summary { width:fit-content;min-height:34px; }
-#app .build-filter-more > div { display:flex;align-items:center;gap:.5rem;flex-wrap:wrap; }
-#app .build-filter-more > div > * { flex:1 1 110px; }
+#app .build-category-card:hover {background:#f3dfb9}
+#app .build-category-card .game-icon {width:24px;height:24px}
+#app .build-category-card strong,#app .build-category-card small {display:block;line-height:1.22}
+#app .build-category-card strong {font-size:.84rem}
+#app .build-category-card small {margin-top:.15rem;color:#685041;font-size:.71rem;font-weight:500}
+#app .build-category-chevron {color:#7a5946;font-size:1.15rem}
+#app .build-demolish-entry {margin:.6rem 0 .3rem;padding-top:.5rem;border-top:1px solid #b69773}
+#app #buildDemolish {background:#f7e2d5;border-color:#bd977e;color:#693e38;min-height:54px}
+#app #buildDemolish:hover {background:#f2d4c5}
+#app .build-filters {grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}
+#app .build-filters .catalog-unlocked {min-height:44px;margin:0;padding:.25rem .35rem;font-size:.78rem}
+#app .build-filters .catalog-unlocked input {width:18px;height:18px;flex:none;margin:0}
+#app #catalogCount {margin:.28rem 0;text-align:end}
+#app #catalogCount:empty {margin:0}
+#app #catalog .build-result-group {grid-column:1/-1;margin:.3rem 0 0;padding:.22rem 0;color:#65473a;font-size:.82rem}
+#app #catalog .build-result-group:not(:first-child) {border-top:1px solid #d9bf9e}
 #app #catalog > button[data-room] .catalog-sprite { height:48px; }
 #app #catalog > button[data-room] .catalog-room-name { font-size:.83rem;line-height:1.2; }
 #app #catalog .catalog-room-category { color:#66504e;font-weight:500;line-height:1.25; }

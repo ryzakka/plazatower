@@ -27,8 +27,6 @@
 #app :is(#economyTabs,#serviceTabs,#statisticsTabs,#inventoryTabs,#inventoryStockTabs) button[aria-current=page] {background:#4e6b54;color:#fff5df;border-color:#3d5543}
 #app .manage-entry-links {display:flex;flex-wrap:wrap;gap:.45rem;padding-top:.45rem}
 #app .manage-entry-links button {min-height:44px;text-align:start}
-#app .build-primary-link {min-height:44px;max-width:100%;padding-inline:.65rem}
-#app .catalog-bar {display:flex;align-items:center;justify-content:space-between;gap:.45rem;min-width:0}
 #app #inventoryTabs {grid-template-columns:repeat(4,minmax(0,1fr))}
 #app #inventoryDialog[data-page=blueprints] .inventory-blueprints {display:grid;gap:.65rem;justify-items:start}
 #app #inventoryDialog[data-page=blueprints] .inventory-blueprints .store-grid {width:100%}
