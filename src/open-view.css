@@ -14,12 +14,12 @@
 #app .camera {
  inset:auto max(7px,env(safe-area-inset-right)) calc(var(--open-bottom) + 7px) auto;
  display:flex; flex-flow:row nowrap; align-items:center; gap:6px; padding:0; background:none; border:0; border-radius:0;
- box-shadow:none; z-index:7; --camera-button-size:40px;
+ box-shadow:none; z-index:7; --camera-button-size:min(44px,calc((100vw - 25px) / 7));
 }
 #app .camera-group { display:flex; gap:2px; }
 #app .camera :is(.camera-group > button,#viewToolsToggle,#viewToolsClose) {
  display:grid; place-items:center; padding:0;
- width:var(--camera-button-size)!important; min-width:var(--camera-button-size); min-height:42px; height:42px;
+ width:var(--camera-button-size)!important; min-width:var(--camera-button-size); min-height:44px; height:44px;
  background:#f9e9c9e8; border:1px solid #a5845d; color:#49362a; box-shadow:none; border-radius:4px; font-size:15px;
 }
 #app .camera #floorJump img { width:23px; height:23px; margin:0; }

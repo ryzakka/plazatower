@@ -1,7 +1,7 @@
 import {effectStock} from './building-effect-shop';
 import {renderSupplierCart,stockSearchKey,type SupplierDraft} from './supplier-cart-ui';
 import {ownCurrency,setMoneyText} from './currency-ui';
-import {buildingEffects,gameIcon,gameImage,type GameIcon} from './building-ui';
+import {buildingEffects,gameIcon,gameImage,iconControl,iconValue,type GameIcon} from './building-ui';
 import {openGuide} from './player-guide';
 import {inventoryItemIcon} from './inventory-item-icons';
 import {floorName,type Building,type Room} from './building';
@@ -93,11 +93,14 @@ function title(text:string,icon:GameIcon){
  header.append(gameIcon(icon),element('span',text));
  return header;
 }
-function metric(icon:GameIcon,label:string,value:string,detail:string,used?:number,max?:number){
+function metric(icon:GameIcon,label:string,value:string|HTMLElement,detail:string,used?:number,max?:number){
  const card=element('div',undefined,'resource-metric');
  const header=element('div',undefined,'resource-metric-head');
  header.append(gameIcon(icon),element('span',label));
- card.append(header,element('strong',value),element('small',detail));
+ const amount=element('strong',typeof value==='string'?value:undefined);
+ if(typeof value!=='string')amount.append(value);
+ card.append(header,amount);
+ if(detail)card.append(element('small',detail));
  if(used!==undefined&&max!==undefined&&max>0){
   const meter=element('progress');
   meter.max=max;meter.value=Math.min(used,max);
@@ -230,7 +233,7 @@ export function renderPatrolDuty(body:HTMLElement,post:Room,c:View&Pick<Controls
  const assigned=duty.settings.from===duty.settings.to?floorName(duty.settings.from):`${floorName(duty.settings.from)}–${floorName(duty.settings.to)}`;
  const panel=element('section',undefined,'patrol-duty');
  panel.append(title(post.type==='clean'?'Petugas kebersihan':'Satpam',post.type==='clean'?'clean':'security'),
-  line('Status tugas',duty.status),line('Penugasan',assigned),line('Jangkauan aktif',floorList(duty.floors)));
+  line('Status tugas',duty.status),line('Penugasan',assigned),iconValue('floorRange','Jangkauan aktif',floorList(duty.floors)));
  if(roomActive(c.snapshot,post)&&duty.unreachable.length)panel.append(line('Jalur terputus',floorList(duty.unreachable)));
  if(post.type==='clean'){
   panel.append(line('Sampah di lantai jangkauan',`${fmt(duty.backlog)} unit`));
@@ -268,8 +271,8 @@ function appendPatrol(body:HTMLElement,rooms:Room[],c:Controls,k:'clean'|'securi
  const active=rooms.filter(r=>roomActive(c.snapshot,r)).length;
  const coverage=[...c.snapshot.floorServices].sort(([a],[b])=>a-b);
  const served=coverage.filter(([,floor])=>floor[k].coverage>0).length;
- metrics.append(metric(k,'Layanan lantai',served?`${served} lantai ditingkatkan`:'Layanan dasar',`Hingga +${FLOOR_COMFORT_BONUS[k]} poin kenyamanan per unit`),
-  metric(k,'Pos layanan',rooms.length?`${active} / ${rooms.length} aktif`:'0 pos','Jangkauan diatur per pos'));
+ metrics.append(metric('floorRange','Layanan lantai',served?`${fmt(served)} lantai`:'Layanan dasar',`Bonus maks. +${FLOOR_COMFORT_BONUS[k]} per unit`),
+  metric(k,'Pos layanan',rooms.length?`${active} / ${rooms.length} aktif`:'0 pos',''));
  body.append(metrics);
  if(rooms.length){
   const cards=element('div',undefined,'resource-grid');
@@ -289,11 +292,11 @@ function appendPatrol(body:HTMLElement,rooms:Room[],c:Controls,k:'clean'|'securi
    const bonus=Math.round(FLOOR_COMFORT_BONUS[k]*floor[k].coverage);
    const issue=k==='clean'&&floor.waste>=WASTE_ALERT_LOAD?`${fmt(floor.waste)} unit sampah menumpuk`:
     k==='security'&&crowdPressure(floor)?'Lantai sedang ramai':undefined;
-   const card=metric(k,label,bonus?`+${bonus} poin kenyamanan`:'Layanan dasar',issue??(floor[k].capacity?'Dalam jangkauan pos':'Layanan rutin gedung'));
+   const card=metric('floorRange',label,bonus?iconValue('relax','Bonus kenyamanan',`+${bonus}`):'Layanan dasar',issue??'');
    if(issue)card.classList.add('resource-warning');
    floors.append(card);
   }
-  body.append(title('Kondisi per lantai',k),floors);
+  body.append(title('Kondisi per lantai','floorRange'),floors);
  }
 }
 export type StockPage='goods'|'warehouses'|'shops'|'orders';
@@ -669,7 +672,7 @@ export function renderInventoryStock(body:HTMLElement,c:StockControls,stockPage:
  if(stockPage==='goods'||stockPage==='warehouses'){
   const stored=storage.reduce((sum,w)=>sum+Object.values(state.inventory[w.key]??{}).reduce((n,v)=>n+v,0),0);
   const capacity=storage.reduce((sum,w)=>sum+w.capacity,0);
-  metrics.append(metric('stock','Gudang aktif',`${fmt(stored)} / ${fmt(capacity)} unit`,
+  metrics.append(metric('warehouse','Gudang aktif',`${fmt(stored)} / ${fmt(capacity)} unit`,
    `${fmt(orderSpace(state,storage))} unit ruang bebas untuk kiriman`,stored,capacity));
   body.append(metrics);
  }
@@ -717,8 +720,8 @@ export function renderInventoryStock(body:HTMLElement,c:StockControls,stockPage:
  const incoming=state.orders.reduce((sum,o)=>sum+shipmentQuantity(o),0);
  const truckSlots=docks.length*TRUCKS_PER_DOCK;
  metrics.append(metric('truck','Truk dalam kiriman',fmt(state.orders.length),`${fmt(incoming)} unit belum masuk gudang`),
-  metric('structure','Slot truk kosong',fmt(Math.max(0,truckSlots-state.orders.length)),
-   `${truckSlots} slot dari ${docks.length} dock aktif`));
+  metric('dock','Slot truk kosong',`${fmt(Math.max(0,truckSlots-state.orders.length))} / ${fmt(truckSlots)}`,
+   `${docks.length} dock aktif`));
  body.append(metrics);
  const links=element('div',undefined,'resource-actions');
  if(c.editable!==false)links.append(stockAction('Pesan stok manual','stock',()=>c.openSupplier()));
@@ -727,7 +730,7 @@ export function renderInventoryStock(body:HTMLElement,c:StockControls,stockPage:
  body.append(shipmentList(c));
  const loading=rooms.filter(r=>r.type==='util_loading_dock');
  const dockSection=element('section',undefined,'inventory-docks');
- dockSection.append(title('Loading dock','truck'),element('p',
+ dockSection.append(title('Loading dock','dock'),element('p',
   loading.length?`${docks.length} dari ${loading.length} dock aktif · ${TRUCKS_PER_DOCK} slot truk per dock aktif`:'Bangun loading dock untuk menerima kiriman.','manage-note'));
  if(loading.length){
   const grid=element('div',undefined,'resource-grid');
@@ -962,12 +965,11 @@ export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon)
  if(dialog)setInterfacePath(dialog,policies?['Kebijakan',current.label]:current.id==='technician'||current.id==='overview'?[]:['Operasional',...(group?[group.label]:[]),current.label]);
  const header=element('div',undefined,'resource-subpage');
  if(!policies&&current.id!=='overview'&&current.id!=='technician'){
-  const back=button('Operasional',()=>{
+  const back=button('',()=>{
    select('overview');
    root.querySelector<HTMLButtonElement>(`[data-focus-key="operational:${current.id}"]`)?.focus();
   });
-  back.prepend(element('span','‹','resource-back-arrow'));
-  header.append(back);
+  header.append(iconControl(back,'back','Kembali ke Operasional'));
  }
  const tabs=element('div',undefined,'resource-tabs');
  tabs.setAttribute('role','tablist');

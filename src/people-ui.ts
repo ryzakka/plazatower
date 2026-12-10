@@ -8,10 +8,10 @@ import {localMoney,setMoneyText} from './currency-ui';
 import {HOUSING_ISSUES,LEASE_DAYS,RESIDENT_CLASSES,RESIDENT_PROFILES,RESIDENT_PRIORITIES} from './tower-operations';
 import {PROFESSIONS,professionOf} from './resident-career';
 import type {JobMarketView} from './district-jobs';
-import {gameIcon,gameImage,type GameIcon} from './building-ui';
+import {gameIcon,gameImage,iconControl,type GameIcon} from './building-ui';
 import './people.css';
 
-const pages=[['residents','Penduduk gedung'],['applications','Kontrak masuk'],['district','Tenaga kerja distrik'],['shops','Pegawai per toko']] as const;
+const pages=[['residents','Penduduk','housing'],['applications','Kontrak masuk','lease'],['district','Tenaga kerja distrik','district'],['shops','Pegawai toko','operator']] as const;
 type Page=typeof pages[number][0];
 type Person=PeopleView['shops'][number]['staff'][number];
 type Shop=PeopleView['shops'][number];
@@ -138,7 +138,7 @@ function profile(c:Controls,p:Person,shop?:Shop){
    const type=roomType(homeUnit.type);
    if(type)home.append(gameImage(type.asset,'resident-home-sprite'));
   }
-  if(p.building===c.viewer)home.append(button('Lihat unit hunian',()=>{close();c.locate(p.building,p.home);}));
+  if(p.building===c.viewer)home.append(iconControl(button('',()=>{close();c.locate(p.building,p.home);}),'locate','Lihat unit hunian'));
   const job=node('section',undefined,'resident-sheet resident-work');
   const jobDetails=node('div',undefined,'resident-work-detail');
   job.append(title('operator','Pekerjaan'),jobDetails);
@@ -317,7 +317,7 @@ function renderApplications(root:HTMLElement,c:Controls){
   const price=node('p',undefined,'people-application-rent');
   setMoneyText(price,`${localMoney(lease.rent)} / hari`);
   const due=node('p',entry.accepted?(active?'Diterima · Masuk pada pergantian hari':'Diterima · Menunggu unit aktif'):`Berlaku sampai awal H${entry.expiresDay}`,'people-application-due');
-  due.prepend(gameIcon(entry.accepted?'housing':'clock'));
+  due.prepend(gameIcon(entry.accepted?'lease':'clock'));
   card.append(price,due);
   const details=node('details');
   details.dataset.disclosure=`contract:${entry.id}`;
@@ -488,10 +488,11 @@ export function renderPeople(root:HTMLElement,c:Controls){
   else if(page==='district')renderDistrict(content,c);
   else renderShops(content,c);
  };
- for(const [id,label] of pages){
+ for(const [id,label,icon] of pages){
   if(id==='applications'&&!c.applications)continue;
   const pending=id==='applications'?c.applications?.entries.filter(entry=>!entry.accepted).length:0;
   const control=button(pending?`${label} · ${fmt(pending)}`:label,()=>{page=id;show();});
+  control.prepend(gameIcon(icon));
   control.dataset.page=id;control.dataset.focusKey='people-tab:'+id;
   nav.append(control);
  }
