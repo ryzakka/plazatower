@@ -1,6 +1,7 @@
 import {BUILDING_PERMITS,type BuildingPermit} from './building-permits';
 import {gameIcon} from './building-ui';
 import {localMoney,setMoneyText} from './currency-ui';
+import {dailyRecapFindings,type RecapAction} from './daily-recap-findings';
 import type {Economy} from './economy';
 import {towerDaily,type TowerDailyAction} from './tower-daily';
 import './tower-daily.css';
@@ -14,6 +15,43 @@ function text<K extends keyof HTMLElementTagNameMap>(tag:K,value:string,cls=''){
  node.textContent=value;
  if(cls)node.className=cls;
  return node;
+}
+
+const recapActions={
+ visits:{label:'Lihat statistik kunjungan',icon:'overview'},
+ stock:{label:'Cek stok toko',icon:'stock'},
+ queue:{label:'Cek pelayanan gerai',icon:'business'},
+ residents:{label:'Lihat statistik penghuni',icon:'housing'},
+ rent:{label:'Tinjau tarif sewa',icon:'housingRents'},
+ maintenance:{label:'Buka perawatan',icon:'technician'},
+ arrears:{label:'Cek aturan tunggakan',icon:'ledger'},
+} as const;
+
+export function renderDailyRecapFindings(permit:BuildingPermit,economy:Economy,rooms:ReadonlySet<string>,openAction:(action:RecapAction)=>void){
+ const findings=dailyRecapFindings(permit,economy);
+ if(!findings.length)return;
+ const section=text('section','','recap-findings');
+ section.setAttribute('aria-labelledby','recapFindingsTitle');
+ const heading=text('h3',`Temuan H${economy.report!.day}`,'statistics-heading');
+ heading.id='recapFindingsTitle';
+ heading.prepend(gameIcon('overview'));
+ section.append(heading);
+ for(const finding of findings){
+  let target=finding.action;
+  if(target.kind==='queue'&&!rooms.has(target.room))target={kind:'visits'};
+  if(economy.bankrupt&&(target.kind==='maintenance'||target.kind==='arrears'||target.kind==='rent'))target={kind:'residents'};
+  const control=recapActions[target.kind];
+  const card=text('article','','recap-finding');
+  card.append(text('h4',finding.title));
+  for(const detail of finding.details)card.append(text('p',detail));
+  const open=text('button',control.label,'secondary');
+  open.type='button';
+  open.prepend(gameIcon(control.icon));
+  open.onclick=()=>openAction(target);
+  card.append(open);
+  section.append(card);
+ }
+ return section;
 }
 
 export function renderTowerDaily(permit:BuildingPermit,economy:Economy,openAction:(action:TowerDailyAction)=>void){
