@@ -36,3 +36,8 @@ check(q.served===1&&q.left===1&&moves.map(move=>move.event).join(',')==='senang,
 check(visitorBubbleIcon(moves[0],5,false)===undefined&&visitorBubbleIcon(moves[0],5,true)==='senang','brief expressions are available only at close zoom');
 trimVisitorMoves(moves,60);
 check(!moves.length,'visitor reactions expire and are removed from replay');
+
+const crowded:VisitorMovement[]=[walk];
+for(let i=0;i<120;i++)recordVisitorCue(crowded,60,'reaction/'+i,{x:4,f:0},8,'senang');
+trimVisitorMoves(crowded,9);
+check(crowded.includes(walk)&&crowded.length===25,'a busy checkout cannot evict visitors following a route from replay');

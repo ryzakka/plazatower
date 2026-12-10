@@ -35,6 +35,7 @@ const queuePatience:Record<Need,number>={toilet:5,rest:5,cash:8};
 export const VISITOR_REPLAY_SECONDS=10;
 const TRAIL_HISTORY=VISITOR_REPLAY_SECONDS+12;
 const MAX_TRAILS=96;
+const MAX_REACTIONS=24;
 const roomCell=(r:Room):Cell=>({x:r.x+Math.floor((roomType(r.type)!.width-1)/2),f:r.f});
 export const visitorId=(shop:string,arrival:number)=>`${shop}/${arrival}`;
 export function recordVisitorCue(trails:VisitorMovement[],daySeconds:number,id:string,cell:Cell,second:number,event:VisitorCue,resident?:string){
@@ -43,8 +44,12 @@ export function recordVisitorCue(trails:VisitorMovement[],daySeconds:number,id:s
  trails.push({id,goal:'shop',phase:'wait',from:second,until,path:[cell],kinds:[],event,resident});
 }
 export function trimVisitorMoves(trails:VisitorMovement[],second:number){
- const complete=trails.filter(move=>move.until>=second-TRAIL_HISTORY);
- trails.splice(0,trails.length,...complete.slice(-MAX_TRAILS));
+ const recent=trails.filter(move=>move.until>=second-TRAIL_HISTORY);
+ const journeys=recent.filter(move=>!move.event).slice(-MAX_TRAILS);
+ const reactionSpace=Math.min(MAX_REACTIONS,MAX_TRAILS-journeys.length);
+ const reactions=reactionSpace?recent.filter(move=>move.event).slice(-reactionSpace):[];
+ const keep=new Set([...journeys,...reactions]);
+ trails.splice(0,trails.length,...recent.filter(move=>keep.has(move)));
 }
 export function visitorFacility(type:string):Need|undefined{
  if(isWaitingRoom(type))return 'rest';
