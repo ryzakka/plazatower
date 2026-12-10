@@ -12,6 +12,10 @@ function node<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string,cls?:str
  return element;
 }
 
+function automationTrigger(effect:Extract<ManagerCandidate['effect'],{kind:'automation'}>){
+ return effect.action==='restock'?'Bawaannya memesan saat barang yang cocok di gudang aktif habis. Di Menara Mall, atur ambang dan anggaran di Kelola → Kebijakan → Stok & pasokan.':effect.trigger;
+}
+
 function managerCard(candidate:ManagerCandidate,showField:boolean,control:HTMLButtonElement,scope:'manage'|'market'){
  const card=node('article',undefined,'manager-card');
  card.dataset.manager=candidate.id;
@@ -28,7 +32,7 @@ function managerCard(candidate:ManagerCandidate,showField:boolean,control:HTMLBu
  const details=node('details',undefined,'manager-details');
  const summary=node('summary','Cara kerja');
  const text=node('div');
- if(candidate.effect.kind==='automation')text.append(node('p',candidate.effect.trigger));
+ if(candidate.effect.kind==='automation')text.append(node('p',automationTrigger(candidate.effect)));
  text.append(node('p',candidate.condition));
  details.append(summary,text);
  card.append(profile);
@@ -101,7 +105,7 @@ export function mountManagerCatalog(root:HTMLElement,options:CatalogOptions){
    const detail=openStoreDetail(tile.trigger,{name:candidate.name,art:artwork,tone:'manager'});
    detail.body.append(node('strong',candidate.specialty),node('p',MANAGER_RANKS[candidate.rank]),node('p',managerEffectLabel(candidate.effect)),
     node('p',managerTargetPath(candidate.target).join(' › ')));
-   if(candidate.effect.kind==='automation')detail.body.append(node('p',candidate.effect.trigger));
+   if(candidate.effect.kind==='automation')detail.body.append(node('p',automationTrigger(candidate.effect)));
    detail.body.append(node('p',candidate.condition));
    let failure='';
    let shownPrice=recruitmentPrice(candidate,current.prices);

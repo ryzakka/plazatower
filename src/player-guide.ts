@@ -38,9 +38,10 @@ export const GUIDE_TOPICS = {
  stock: {
   title:'Mengisi stok toko yang habis',
   steps:[
-   'Stok awal toko hanya tersedia sekali. Setelah habis, toko hanya dapat menjual jika masih ada barang yang cocok di rak atau gudang aktif.',
-   'Aktifkan loading dock di L1 dan minimal satu gudang. Pilih Pesan stok di rincian toko atau restoran untuk membuka Katalog Pemasok dengan barang yang cocok. Periksa jumlah, biaya, dan slot di keranjang. Satu truk reguler mengangkut hingga 20 unit.',
-   'Pantau perkiraan tiba dan isi truk di Inventaris → Stok → Kiriman atau langsung dari rincian loading dock. Jika loading dock atau gudang berhenti beroperasi, atau gudang penuh, truk menunggu bongkar. Setelah diterima, stok gudang bisa dipakai oleh semua toko yang cocok.',
+   'Buka Kelola → Kebijakan → Stok & pasokan. Respons saat stok habis menentukan kapan toko siaga. Aturan ini tetap berlaku tanpa manajer atau loading dock.',
+   'Pesan stok manual dari rincian toko atau Katalog Pemasok. Aktifkan loading dock di L1 dan cek slot truk serta ruang gudang. Satu truk reguler bisa mengangkut hingga 20 unit.',
+   'Pemesanan otomatis memerlukan manajer dengan kemampuan pemesanan stok aktif. Atur ambang dan anggaran di Kebijakan. Pesanan otomatis memakai jalur kiriman yang sama dengan pesanan manual.',
+   'Pantau truk di Inventaris → Stok → Kiriman atau rincian loading dock. Barang bisa dipakai toko yang cocok begitu dibongkar ke gudang aktif. Stok yang sudah tersimpan tetap bisa dipakai saat dock nonaktif.',
   ],
  },
  waste: {
