@@ -1,4 +1,5 @@
 import type {MarketPricing} from './market-pricing';
+import {BUILDING_EFFECT_ICONS} from './activity-icons';
 import {floorName} from './building';
 import {BUILDING_EFFECTS,VISITOR_PROMO_RATE,effectDuration,effectStock,isMallEvent,type BuildingEffectId,type BuildingEffectState,type CampaignEffect} from './building-effect-shop';
 import {ownCurrency,setMoneyText} from './currency-ui';
@@ -28,7 +29,7 @@ export function mountBuildingEffectShop(root:HTMLElement,state:()=>View,submit:(
 
  function showEffect(id:BuildingEffectId,trigger:HTMLElement,initialTarget?:string){
   const effect=BUILDING_EFFECTS[id],instant=id==='truck'||id==='repair',needsTarget=id!=='double'&&id!=='truck'&&id!=='sale';
-  const detail=openStoreDetail(trigger,{name:effect.name,art:effect.icon});
+  const detail=openStoreDetail(trigger,{name:effect.name,art:BUILDING_EFFECT_ICONS[id]});
   const count=shopNode('dd'),availability=shopNode('p'),estimate=shopNode('p');
   const target=shopNode('select');
   target.setAttribute('aria-label',`Sasaran ${effect.name}`);
@@ -100,7 +101,7 @@ export function mountBuildingEffectShop(root:HTMLElement,state:()=>View,submit:(
 
  const cards=(Object.keys(BUILDING_EFFECTS) as BuildingEffectId[]).map(id=>{
   const effect=BUILDING_EFFECTS[id];
-  const tile=shopTile({id:'effect-'+id,name:effect.name,art:effect.icon,price:openShop?undefined:price(effect.price)});
+  const tile=shopTile({id:'effect-'+id,name:effect.name,art:BUILDING_EFFECT_ICONS[id],price:openShop?undefined:price(effect.price)});
   tile.root.dataset.effect=id;
   tile.trigger.onclick=()=>showEffect(id,tile.trigger);
   grid.append(tile.root);

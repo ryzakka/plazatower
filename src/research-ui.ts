@@ -1,4 +1,6 @@
+import {RESEARCH_ACTIVITY_ICON} from './activity-icons';
 import {BUILDING_PERMITS} from './building-permits';
+import {gameImage} from './building-ui';
 import {RESEARCH_TIERS,type MarketPricing} from './market-pricing';
 import {setMoneyText} from './currency-ui';
 import {districtCurrency,formatCurrency} from './currency';
@@ -54,6 +56,9 @@ function researchTools(label:string,content:HTMLElement){
 
 type ResearchMember=Pick<Member,'research'|'researchJob'|'economy'|'game'|'district'|'blueprints'|'buildingPermit'>;
 export type ResearchFilters={search:string;group:string;method:string;done:boolean};
+export function researchName(id:string){
+ return (id.startsWith('room:')?roomType(id.slice(5))?.name:RESEARCH.find(research=>research.id===id)?.name)??id;
+}
 export function renderResearch(root:HTMLElement,p:ResearchMember,now:number,remote:(op:Record<string,unknown>)=>Promise<boolean>,district?:Pick<District,'projects'>,blueprintsEnabled=true,selection?:ResearchFilters,latestPrices?:()=>MarketPricing|undefined){
  const pricing=latestPrices?.();
  const currency=districtCurrency(p.district);
@@ -65,11 +70,12 @@ export function renderResearch(root:HTMLElement,p:ResearchMember,now:number,remo
  if(job&&researchFitsPermit(p.buildingPermit,job.id)){
   const seconds=Math.max(0,Math.ceil((job.ends-now)/1000)),cost=Math.max(1,Math.ceil((job.ends-now)/60000)*2);
   const card=el('div',undefined,'research-active');
-  const name=job.id.startsWith('room:')?roomType(job.id.slice(5))?.name:RESEARCH.find(r=>r.id===job.id)?.name;
+  const title=el('strong',undefined,'research-active-title');
+  title.append(gameImage(RESEARCH_ACTIVITY_ICON,'research-active-icon'),researchName(job.id));
   const finish=el('button',`Selesaikan · ${cost} G`);
   finish.type='button';finish.disabled=p.economy.global<cost;
   finish.onclick=async()=>{if(await confirmMoneyAction('Selesaikan riset',`Biaya ${cost} G`,'Selesaikan'))await remote({action:'researchFinish',expectedGlobal:cost});};
-  card.append(el('strong',name??job.id),el('p',`${seconds} detik tersisa saat sinkronisasi terakhir`),finish);
+  card.append(title,el('p',`${seconds} detik tersisa saat sinkronisasi terakhir`),finish);
   root.append(card);
  }else if(job)root.append(el('p','Riset dari izin sebelumnya masih berjalan. Tunggu hingga selesai untuk memulai riset baru.','manage-note'));
  const start=async(id:string,control:HTMLButtonElement)=>{

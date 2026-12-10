@@ -2,8 +2,9 @@ import type {ActivityGroup,BuildingActivity} from './building-activities';
 import {shopButton,shopNode} from './storefront-ui';
 import './building-activity.css';
 
-const groupNames={licenses:'Lisensi jenama',effects:'Efek gedung'};
-const actionNames={license:'Lihat kontrak',effect:'Lihat efek',repair:'Lihat perbaikan',shipment:'Pantau kiriman'};
+const groupNames={licenses:'Lisensi jenama',effects:'Efek gedung',research:'Riset gedung'};
+const emptyLabels={licenses:'Belum ada lisensi yang berjalan.',effects:'Belum ada efek yang berjalan.',research:'Belum ada riset yang berjalan.'};
+const actionNames={license:'Lihat kontrak',effect:'Lihat efek',repair:'Lihat perbaikan',shipment:'Pantau kiriman',research:'Lihat riset'};
 const dateFormat=new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'short'});
 
 function remaining(at:number,now:number){
@@ -30,7 +31,7 @@ export function mountBuildingActivity(root:HTMLElement,dialog:HTMLDialogElement,
  const rows=new Map<string,ReturnType<typeof card>>();
  let selected:ActivityGroup='licenses',current:readonly BuildingActivity[]=[],now=0,order='';
 
- const chips=(['licenses','effects'] as const).map(group=>{
+ const chips=(Object.keys(groupNames) as ActivityGroup[]).map(group=>{
   const button=shopButton('',()=>{
    selected=group;
    heading.textContent=groupNames[group];
@@ -69,7 +70,7 @@ export function mountBuildingActivity(root:HTMLElement,dialog:HTMLDialogElement,
   },'secondary activity-action');
   body.append(shopNode('strong',item.name,'activity-name'),status,detail,time,exact,meterRow,inspect);
   node.append(image,body);
-  return {node,status,detail,time,exact,meterRow,meter,meterCaption,inspect};
+  return {node,image,status,detail,time,exact,meterRow,meter,meterCaption,inspect};
  }
 
  function updateList(){
@@ -85,12 +86,13 @@ export function mountBuildingActivity(root:HTMLElement,dialog:HTMLDialogElement,
    rows.clear();
    for(const [id,row] of nextRows)rows.set(id,row);
    list.replaceChildren(...(entries.length?nextRows.map(([,row])=>row.node):
-    [shopNode('p',selected==='licenses'?'Belum ada lisensi yang berjalan.':'Belum ada efek yang berjalan.','activity-empty')]));
+    [shopNode('p',emptyLabels[selected],'activity-empty')]));
    if(focused)(rows.get(focused)?.inspect??close).focus({preventScroll:true});
   }
   for(const item of entries){
    const row=rows.get(item.id)!;
    const {at,label,reached,exact}=item.deadline;
+   icon(row.image,item.icon);
    row.node.classList.toggle('activity-card-urgent',!!item.urgent);
    copy(row.status,item.status);
    row.detail.hidden=!item.detail;copy(row.detail,item.detail??'');

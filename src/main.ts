@@ -26,7 +26,7 @@ import {renderFinance} from './finance-ui';
 import {renderTopUp} from './currency-top-up-ui';
 import {initShopHub,type ShopPage} from './shop-hub-ui';
 import {initInventory,mountInventoryBlueprints} from './inventory-ui';
-import {renderResearch,type ResearchFilters} from './research-ui';
+import {renderResearch,researchName,type ResearchFilters} from './research-ui';
 import {newSupplierDraft} from './supplier-cart-ui';
 import {incomingStock,updateShipmentEtas} from './shipment-ui';
 import {restaurantDish} from './restaurant-menu';
@@ -3109,6 +3109,7 @@ const activityHud=mountBuildingActivity($('buildingActivityShortcuts'),$<HTMLDia
  switch(destination.kind){
   case 'license':openLicensePage(destination.id);break;
   case 'shipment':openShipmentTracker();break;
+  case 'research':shopHub.open('research');break;
   case 'repair':openMaintenance(b.rooms.find(room=>roomKey(room)===destination.id));break;
   case 'effect':
    shopHub.open('effects');
@@ -3119,9 +3120,11 @@ const activityHud=mountBuildingActivity($('buildingActivityShortcuts'),$<HTMLDia
 let activityClock:{server:number;received:number}|undefined;
 function refreshActivity(){
  const isOnline=onlineMode();
+ const member=isOnline?onlineView()?.me:undefined;
  const now=isOnline&&activityClock?activityClock.server+performance.now()-activityClock.received:Date.now();
- const visible=!blocked&&!visitor&&!economy.bankrupt&&(!isOnline||onlineView()?.me?.status==='active');
- activityHud(visible?buildingActivities(game,management,economy,now):[],now);
+ const visible=!blocked&&!visitor&&!economy.bankrupt&&(!isOnline||member?.status==='active');
+ const job=member?.researchJob;
+ activityHud(visible?buildingActivities(game,management,economy,now,job?{...job,name:researchName(job.id)}:undefined):[],now);
 }
 
 type EconomyPage='market'|'competition'|'finance'|'wallet'|'exchange';
