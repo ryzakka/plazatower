@@ -12,13 +12,16 @@ import type {ResidentPurchase} from './resident-finances.ts';
 
 type Need='toilet'|'rest'|'cash';
 type Goal=Need|'shop';
+type VisitorCue='lelah'|'uang-tunai-habis'|'perlu-toilet'|'segar-kembali'|'jalur-buntu'|'senang'|'kecewa';
+const needCue:Record<Need,VisitorCue>={rest:'lelah',cash:'uang-tunai-habis',toilet:'perlu-toilet'};
+
 type Step={goal:Goal;site:string;cell:Cell;phase:'walk'|'wait'|'use';until:number};
 export type VisitorTrip={
  id:string;position:Cell;needs:Need[];cash:number;reserve:number;deadline:number;started?:number;resident?:string;
  step?:Step;missed?:string[];waitSeat?:WaitingSeat;
 };
 export type VisitorNeedsSnapshot={site:string;needs:Need[];cash:number;reserve:number;started:number;deadline:number;resident?:string};
-export type VisitorMovement={id:string;goal:Goal;phase:Step['phase'];from:number;until:number;path:Cell[];kinds:LegKind[];inspection?:VisitorNeedsSnapshot};
+export type VisitorMovement={id:string;goal:Goal;phase:Step['phase'];from:number;until:number;path:Cell[];kinds:LegKind[];inspection?:VisitorNeedsSnapshot;cue?:{icon:VisitorCue;until:number};event?:VisitorCue;resident?:string;waitingRoom?:true};
 export type VisitorQueue={
  begin:(arrival:number,second:number,price:number,purchase?:ResidentPurchase)=>VisitorTrip|'leave'|undefined;
  takeBreak?:(arrival:number,second:number,wait:number,price:number,purchase?:ResidentPurchase)=>VisitorTrip|undefined;
@@ -32,8 +35,22 @@ const queuePatience:Record<Need,number>={toilet:5,rest:5,cash:8};
 export const VISITOR_REPLAY_SECONDS=10;
 const TRAIL_HISTORY=VISITOR_REPLAY_SECONDS+12;
 const MAX_TRAILS=96;
+const MAX_REACTIONS=24;
 const roomCell=(r:Room):Cell=>({x:r.x+Math.floor((roomType(r.type)!.width-1)/2),f:r.f});
 export const visitorId=(shop:string,arrival:number)=>`${shop}/${arrival}`;
+export function recordVisitorCue(trails:VisitorMovement[],daySeconds:number,id:string,cell:Cell,second:number,event:VisitorCue,resident?:string){
+ if(second>=daySeconds)return;
+ const until=Math.min(daySeconds,second+(event==='jalur-buntu'?3:4));
+ trails.push({id,goal:'shop',phase:'wait',from:second,until,path:[cell],kinds:[],event,resident});
+}
+export function trimVisitorMoves(trails:VisitorMovement[],second:number){
+ const recent=trails.filter(move=>move.until>=second-TRAIL_HISTORY);
+ const journeys=recent.filter(move=>!move.event).slice(-MAX_TRAILS);
+ const reactionSpace=Math.min(MAX_REACTIONS,MAX_TRAILS-journeys.length);
+ const reactions=reactionSpace?recent.filter(move=>move.event).slice(-reactionSpace):[];
+ const keep=new Set([...journeys,...reactions]);
+ trails.splice(0,trails.length,...recent.filter(move=>keep.has(move)));
+}
 export function visitorFacility(type:string):Need|undefined{
  if(isWaitingRoom(type))return 'rest';
  const room=roomType(type);
@@ -110,20 +127,25 @@ export function visitorNeeds(building:Building,status:ReadonlyMap<string,Status>
 
  // Each movement describes just one leg or one facility stop. A short history lets a
  // browser replay activity between world snapshots without advancing economic state.
- const recent=new Map(trails.map(move=>[move.id,move]));
+ const recent=new Map(trails.filter(move=>!move.event).map(move=>[move.id,move]));
  function cancel(trip:VisitorTrip,second:number){
   const move=recent.get(trip.id);
   if(move&&move.until>second)move.until=second;
   if(trip.step?.phase==='use')occupants.get(trip.step.site)?.delete(trip.id);
   if(trip.waitSeat){releaseSeat(trip.waitSeat);delete trip.waitSeat;}
  }
- function move(trip:VisitorTrip,goal:Goal,site:string,path:Cell[],second:number,travel:number,phase:Step['phase'],kinds:LegKind[]=[]){
+ const showEvent=(id:string,cell:Cell,second:number,icon:VisitorCue,resident?:string)=>
+  recordVisitorCue(trails,daySeconds,id,cell,second,icon,resident);
+ function move(trip:VisitorTrip,goal:Goal,site:string,path:Cell[],second:number,travel:number,phase:Step['phase'],kinds:LegKind[]=[],cue?:VisitorCue,waitingRoom=false){
   cancel(trip,second);
   const until=second+travel;
   trip.step={goal,site,cell:path[path.length-1],phase,until};
   trip.started??=second;
   const inspection={site,needs:[...trip.needs],cash:trip.cash,reserve:trip.reserve,started:trip.started,deadline:trip.deadline,resident:trip.resident};
-  const movement={id:trip.id,goal,phase,from:second,until,path,kinds,inspection};
+  const movement:VisitorMovement={id:trip.id,goal,phase,from:second,until,path,kinds,inspection,
+   ...(cue?{cue:{icon:cue,until:Math.min(until,second+(cue==='segar-kembali'?2:1))}}:{}),
+   ...(waitingRoom?{waitingRoom:true}:{})};
+
   trails.push(movement);
   recent.set(trip.id,movement);
  }
@@ -142,7 +164,8 @@ export function visitorNeeds(building:Building,status:ReadonlyMap<string,Status>
   }
   const visitSeed=(id:string)=>personSeed(`${id}/${dayStart}`);
 
-  function next(trip:VisitorTrip,second:number):ReturnType<VisitorQueue['advance']>{
+  function next(trip:VisitorTrip,second:number,recovered=false):ReturnType<VisitorQueue['advance']>{
+   let cue:VisitorCue|undefined=recovered?'segar-kembali':undefined;
    while(trip.needs.length){
     const [goal]=trip.needs;
     const alternatives=facilities[goal].flatMap(venue=>{
@@ -155,15 +178,23 @@ export function visitorNeeds(building:Building,status:ReadonlyMap<string,Status>
     const nearest=alternatives[0];
     if(nearest){
      const {venue,route}=nearest;
-     move(trip,goal,venue.key,route.path,second,route.seconds,'walk',route.kinds);
+     move(trip,goal,venue.key,route.path,second,route.seconds,'walk',route.kinds,needCue[goal]);
      return 'walking';
     }
-    if(goal!=='rest')return 'leave';
+    const disconnected=facilities[goal].some(venue=>open(venue,second))&&!facilities[goal].some(venue=>open(venue,second)&&travelTo(trip.position,venue.cell));
+    if(goal!=='rest'){
+     showEvent(trip.id,trip.position,second,disconnected?'jalur-buntu':needCue[goal],trip.resident);
+     return 'leave';
+    }
+    cue??=disconnected?'jalur-buntu':'lelah';
     trip.needs.shift();
    }
    const route=travelTo(trip.position,destination);
-   if(!route)return 'leave';
-   move(trip,'shop',shop,route.path,second,route.seconds,'walk',route.kinds);
+   if(!route){
+    showEvent(trip.id,trip.position,second,'jalur-buntu',trip.resident);
+    return 'leave';
+   }
+   move(trip,'shop',shop,route.path,second,route.seconds,'walk',route.kinds,cue);
    return 'walking';
   }
   function advance(trip:VisitorTrip,second:number,price:number,purchase?:ResidentPurchase):ReturnType<VisitorQueue['advance']>{
@@ -172,7 +203,15 @@ export function visitorNeeds(building:Building,status:ReadonlyMap<string,Status>
    if(!step)return next(trip,second);
    if(step.goal==='shop'){
     if(second<step.until)return 'walking';
-    return trip.cash>=price&&find(trip.position,step.cell).length?'ready':'leave';
+    if(!find(trip.position,step.cell).length){
+     showEvent(trip.id,trip.position,second,'jalur-buntu',trip.resident);
+     return 'leave';
+    }
+    if(trip.cash<price){
+     showEvent(trip.id,step.cell,second,'uang-tunai-habis',trip.resident);
+     return 'leave';
+    }
+    return 'ready';
    }
 
    const goal=step.goal,venue=sites.get(step.site);
@@ -185,11 +224,14 @@ export function visitorNeeds(building:Building,status:ReadonlyMap<string,Status>
     if(step.phase==='use'){
      if(second<step.until)return 'walking';
      if(goal==='cash'){
-      if(purchase&&!withdraw?.(purchase))return 'leave';
+      if(purchase&&!withdraw?.(purchase)){
+       showEvent(trip.id,trip.position,second,'uang-tunai-habis',trip.resident);
+       return 'leave';
+      }
       trip.cash+=trip.reserve;trip.reserve=0;
      }
      trip.needs.shift();
-     return next(trip,second);
+     return next(trip,second,goal==='rest');
     }
     if(occupied(venue,second)<venue.capacity){
      move(trip,goal,venue.key,[trip.position],second,duration[goal],'use');
@@ -199,7 +241,7 @@ export function visitorNeeds(building:Building,status:ReadonlyMap<string,Status>
     if(step.phase==='walk'){
      const seat=goal==='toilet'?waitingArea(venue.room)?.reserve(second):undefined;
      const cell=seat?sites.get(seat.room)!.cell:trip.position;
-     move(trip,goal,venue.key,[cell],second,queuePatience[goal],'wait');
+     move(trip,goal,venue.key,[cell],second,queuePatience[goal],'wait',[],undefined,!!seat);
      trip.waitSeat=seat;
      return 'walking';
     }
@@ -243,11 +285,5 @@ export function visitorNeeds(building:Building,status:ReadonlyMap<string,Status>
    },
   };
  }
- return {
-  forShop,cancel,waitingArea,releaseSeat,
-  trim(second:number){
-   const complete=trails.filter(move=>move.until>=second-TRAIL_HISTORY);
-   trails.splice(0,trails.length,...complete.slice(-MAX_TRAILS));
-  },
- };
+ return {forShop,cancel,waitingArea,releaseSeat};
 }

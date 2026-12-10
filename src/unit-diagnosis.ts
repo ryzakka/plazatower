@@ -1,14 +1,28 @@
-import {gameIcon,type GameIcon} from './building-ui';
+import type {GameIcon} from './building-ui';
+import {bubbleIconImage,bubbleImage} from './status-bubbles';
+import {isBubbleEvent,type BubbleIcon} from './status-bubble-assets';
+import type {IssueKind} from './unit-bubble-status';
 import './unit-diagnosis.css';
 
 export const UNIT_ISSUES={
- repair:{label:'Unit rusak',icon:'technician'},
- access:{label:'Akses terputus',icon:'access'},
- stock:{label:'Stok habis',icon:'stock'},
- queue:{label:'Antrean penuh',icon:'operator'},
-} as const satisfies Record<string,{label:string;icon:GameIcon}>;
+ repair:{label:'Unit rusak',icon:'technician',sprite:'unit-rusak'},
+ access:{label:'Akses terputus',icon:'access',sprite:'akses-terputus'},
+ stock:{label:'Stok habis',icon:'stock',sprite:'stok-habis'},
+ queue:{label:'Antrean penuh',icon:'operator',sprite:'antrean-penuh'},
+ power:{label:'Listrik kurang',icon:'power',sprite:'listrik-kurang'},
+ water:{label:'Air kurang',icon:'water',sprite:'air-kurang'},
+ hours:{label:'Tutup sesuai jadwal',icon:'clock',sprite:'tutup-sesuai-jadwal'},
+ technician:{label:'Bantuan teknisi',icon:'technician',sprite:'bantuan-teknisi'},
+ operator:{label:'Operator dibutuhkan',icon:'operator',sprite:'operator-dibutuhkan'},
+ waste:{label:'Sampah penuh',icon:'clean',sprite:'sampah-penuh'},
+ shipment:{label:'Stok dalam perjalanan',icon:'truck',sprite:'stok-dalam-perjalanan'},
+ unload:{label:'Bongkar muatan',icon:'truck',sprite:'bongkar-muatan'},
+ renewed:{label:'Sewa diperpanjang',icon:'housing',sprite:'sewa-diperpanjang'},
+ departed:{label:'Penghuni pindah',icon:'housing',sprite:'penghuni-pindah'},
+ disabled:{label:'Dinonaktifkan',icon:'settings',sprite:'dinonaktifkan'},
+ inactive:{label:'Nonaktif',icon:'access',sprite:'nonaktif'},
+} as const satisfies Record<IssueKind,{label:string;icon:GameIcon;sprite:BubbleIcon}>;
 
-export type IssueKind=keyof typeof UNIT_ISSUES;
 export type UnitIssue={kind:IssueKind;detail:string;note?:string;actions:{label:string;run:()=>void}[]};
 type Marker={key:string;name:string;x:number;y:number;issues:IssueKind[]};
 
@@ -16,6 +30,7 @@ export function mountUnitMarkers(layer:HTMLElement,open:(key:string)=>void){
  const buttons=new Map<string,HTMLButtonElement>();
  let markers:Marker[]=[];
  let view:number[]=[];
+ let targets:{x:number;y:number;size:number}[]=[];
 
  function update(next:Marker[]){
   markers=next;
@@ -46,37 +61,36 @@ export function mountUnitMarkers(layer:HTMLElement,open:(key:string)=>void){
    const label=`${name} · ${issues.map(kind=>UNIT_ISSUES[kind].label).join(', ')}`;
    button.title=label;
    button.setAttribute('aria-label',label);
-   const icon=document.createElement('span');
-   icon.className='unit-marker-icon';
-   icon.append(gameIcon(UNIT_ISSUES[primary].icon));
-   button.replaceChildren(icon);
-   if(issues.length>1){
-    const count=document.createElement('span');
-    count.className='unit-marker-count';
-    count.setAttribute('aria-hidden','true');
-    count.textContent=String(issues.length);
-    icon.append(count);
-   }
+   const sprite=UNIT_ISSUES[primary].sprite;
+   button.replaceChildren(bubbleImage(sprite,isBubbleEvent(sprite)?'event':'unit'));
+
   }
   view=[];
  }
 
  function place(camera:{scrollX:number;scrollY:number;width:number;height:number;zoom:number},cell:number){
   const {scrollX,scrollY,width,height,zoom}=camera;
-  if(!markers.length||view[0]===scrollX&&view[1]===scrollY&&view[2]===width&&view[3]===height&&view[4]===zoom)return;
+  if(!markers.length){targets=[];return;}
+  if(view[0]===scrollX&&view[1]===scrollY&&view[2]===width&&view[3]===height&&view[4]===zoom)return;
   view=[scrollX,scrollY,width,height,zoom];
   const centerX=width/2,centerY=height/2;
-  const size=Math.min(44,Math.max(24,Math.floor(cell*zoom)));
+  const size=Math.min(46,Math.max(25,Math.floor(cell*zoom)));
   layer.style.setProperty('--unit-marker-size',size+'px');
-  layer.classList.toggle('unit-markers-compact',size<34);
+  const artSize=Math.max(22,Math.min(34,size-4));
+  layer.style.setProperty('--unit-bubble-width',artSize+'px');
+  targets=[];
+
   for(const marker of markers){
    const button=buttons.get(marker.key)!;
    const x=centerX+(marker.x-scrollX-centerX)*zoom,y=centerY+(marker.y-scrollY-centerY)*zoom;
-   button.hidden=x<0||x>width||y<0||y>height;
-   if(!button.hidden)button.style.transform=`translate3d(${Math.round(x-size/2)}px,${Math.round(y-size/2)}px,0)`;
+   button.hidden=x<0||x>width||y<0||y>height||targets.some(p=>Math.abs(p.x-x)<size&&Math.abs(p.y-y)<size);
+   if(!button.hidden){
+    button.style.transform=`translate3d(${Math.round(x-size/2)}px,${Math.round(y-size/2)}px,0)`;
+    targets.push({x,y,size:artSize});
+   }
   }
  }
- return {update,place};
+ return {update,place,occupied:()=>targets};
 }
 
 export function mountUnitDiagnosis(dialog:HTMLDialogElement){
@@ -97,12 +111,12 @@ export function mountUnitDiagnosis(dialog:HTMLDialogElement){
   const scroll=body.scrollTop;
   body.replaceChildren();
   for(const issue of issues){
-   const {label,icon}=UNIT_ISSUES[issue.kind];
+   const {label,sprite}=UNIT_ISSUES[issue.kind];
    const card=document.createElement('section');
    card.className='unit-diagnosis-card';
    card.dataset.kind=issue.kind;
    const heading=document.createElement('h3');
-   heading.append(gameIcon(icon),label);
+   heading.append(bubbleIconImage(sprite),label);
    const detail=document.createElement('p');
    detail.textContent=issue.detail;
    card.append(heading,detail);

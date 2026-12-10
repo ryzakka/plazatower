@@ -95,6 +95,7 @@ toggle(m,dock);
 check(edit({action:'orderStock',sku:'apel',quantity:9}).ok&&game.local===before-36,'order validates and pays once');
 check(!advanceResources(game,m,snapshot(),now+DELIVERY_MS-1),'truck does not unload early');
 check(advanceResources(game,m,snapshot(),now+DELIVERY_MS),'truck delivers on schedule');
+check(state.lastUnload?.dock===roomKey(dock)&&state.lastUnload.at===now+DELIVERY_MS&&state.lastUnload.quantity===9,'unloading marker records only the cargo accepted at an active dock');
 check(!state.orders.length&&state.refills[roomKey(store)]>0&&reserveLeft(m,storage,store)===9,'delivery fills an empty shelf and conserves inventory');
 check(!advanceResources(game,m,snapshot(),now+2*DELIVERY_MS),'delivery cannot execute again');
 check(sellFromStock(m,storage,store,12).sold===9&&reserveLeft(m,storage,store)===0,'shared inventory and shelf cannot oversell');

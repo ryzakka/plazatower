@@ -104,7 +104,8 @@ const withoutATM=disabledVenue.begin(ordinal,arrival,price);
 check(withoutATM&&withoutATM!=='leave','the toilet can still be visited with the ATM disabled');
 let outcome:ReturnType<typeof venue.advance>='walking';
 for(let t=arrival;t<arrival+85&&outcome==='walking';t++)outcome=disabledVenue.advance(withoutATM,t,price);
-check(outcome==='leave'&&withoutATM.cash===0&&!replacementWalks.some(t=>t.goal==='cash'||t.goal==='shop'),'disabled ATM cannot dispense cash or complete the assigned purchase');
+check(outcome==='leave'&&withoutATM.cash===0&&!replacementWalks.some(t=>!t.event&&(t.goal==='cash'||t.goal==='shop')),'disabled ATM cannot dispense cash or complete the assigned purchase');
+check(replacementWalks.some(t=>t.event==='uang-tunai-habis'),'an unfunded visit shows cash trouble without creating a shopping trip');
 
 const noPublic=structuredClone(building);
 const serviceStairs=noPublic.rooms.find(r=>r.type===stairs.type)!;

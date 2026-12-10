@@ -43,7 +43,7 @@ function add(q:CustomerQueue,c:Customer,eligible:boolean,visitors?:VisitorQueue,
  }
  join(q,c,eligible,area);
 }
-export function advanceQueue(q:CustomerQueue,through:number,daySeconds:number,dueAt:(second:number)=>number|{local:number;external:number;advertised?:number},isOpen:(second:number)=>boolean,eligible:boolean,hasStock:()=>boolean,complete:(cls:CustomerClass,external:true|undefined,customer:Customer,second:number)=>boolean,visitor?:{queue:VisitorQueue;price:(external?:true)=>number},claim?:(cls:CustomerClass)=>ResidentPurchase|undefined,seating?:{area?:QueueSeating;release:(seat:WaitingSeat)=>void}){
+export function advanceQueue(q:CustomerQueue,through:number,daySeconds:number,dueAt:(second:number)=>number|{local:number;external:number;advertised?:number},isOpen:(second:number)=>boolean,eligible:boolean,hasStock:()=>boolean,complete:(cls:CustomerClass,external:true|undefined,customer:Customer,second:number)=>boolean,visitor?:{queue:VisitorQueue;price:(external?:true)=>number},claim?:(cls:CustomerClass)=>ResidentPurchase|undefined,seating?:{area?:QueueSeating;release:(seat:WaitingSeat)=>void},outcome?:(customer:Customer,second:number,served:boolean)=>void){
  const end=Math.min(daySeconds,Math.max(-1,Math.floor(through)));let changed=false;
  const area=seating?.area;
  const stand=(c:Customer)=>{
@@ -52,7 +52,21 @@ export function advanceQueue(q:CustomerQueue,through:number,daySeconds:number,du
  };
  for(let s=q.cursor+1;s<=end;s++){
   const open=eligible&&s<daySeconds&&isOpen(s);
-  for(const c of q.service){if(!eligible||c.done>s&&!open){abandon(q,c);changed=true;}else if(c.done<=s){if(complete(c.cls,c.external,c,s)){q.served++;if(!c.external)q.classesSold[c.cls]++;}else abandon(q,c);changed=true;}}
+  const leave=(customer:Customer)=>{
+   abandon(q,customer);
+   outcome?.(customer,s,false);
+  };
+  for(const c of q.service){
+   if(!eligible||c.done>s&&!open){leave(c);changed=true;}
+   else if(c.done<=s){
+    if(complete(c.cls,c.external,c,s)){
+     q.served++;
+     if(!c.external)q.classesSold[c.cls]++;
+     outcome?.(c,s,true);
+    }else leave(c);
+    changed=true;
+   }
+  }
   q.service=q.service.filter(c=>eligible&&c.done>s&&open);
   const prior=q.wait.length;
   let readyToServe=Math.max(0,q.slots-q.service.length);
@@ -60,10 +74,10 @@ export function advanceQueue(q:CustomerQueue,through:number,daySeconds:number,du
   q.wait=q.wait.filter(c=>{
    if(c.seat&&!area?.valid(c.seat)){stand(c);changed=true;}
    if(!open||s-c.since>=q.patience+(c.seat?SEATED_PATIENCE:0)||!hasStock()){
-    stand(c);abandon(q,c);return false;
+    stand(c);leave(c);return false;
    }
    if(!c.seat&&standing+q.service.length>=q.inside+q.corridor+q.slots){
-    abandon(q,c);return false;
+    leave(c);return false;
    }
    if(readyToServe>0){readyToServe--;if(!c.seat)standing++;return true;}
    if(c.seat)return true;
@@ -80,7 +94,9 @@ export function advanceQueue(q:CustomerQueue,through:number,daySeconds:number,du
     const result=open?queue.advance(trip,s,price(customer.external),customer.purchase):'leave';
     if(result==='walking')return true;
     queue.cancel(trip,s);
+    const before=q.left;
     join(q,{...customer,since:s,visit:trip.id},result==='ready'&&hasStock(),area);
+    if(q.left>before&&(result==='ready'||!open))outcome?.({...customer,visit:trip.id},s,false);
     return false;
    });
   }

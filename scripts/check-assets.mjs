@@ -11,7 +11,7 @@ const references=new Set();const add=p=>references.add(p.replace(/^\/?assets\//,
 try{
  const tsc=join(root,'node_modules/typescript/bin/tsc');
  if(!existsSync(tsc))throw Error('TypeScript belum terpasang. Jalankan npm install terlebih dahulu.');
- execFileSync(process.execPath,[tsc,'--strict','--target','ES2022','--module','commonjs','--skipLibCheck','--outDir',dir,'src/catalog.ts','src/transport-style.ts','src/resources.ts','src/inventory-item-icons.ts','src/pack-catalog.ts','src/building-effect-shop.ts','src/exterior-catalog.ts','src/facade-catalog.ts'],{stdio:'inherit'});
+ execFileSync(process.execPath,[tsc,'--strict','--target','ES2022','--module','commonjs','--skipLibCheck','--outDir',dir,'src/catalog.ts','src/transport-style.ts','src/resources.ts','src/inventory-item-icons.ts','src/pack-catalog.ts','src/building-effect-shop.ts','src/exterior-catalog.ts','src/facade-catalog.ts','src/status-bubble-assets.ts'],{stdio:'inherit'});
  writeFileSync(join(dir,'package.json'),'{"type":"commonjs"}');const require=createRequire(import.meta.url);
  const {CATALOG,STRUCTURE_ASSET}=require(join(dir,'catalog.js'));const {TRANSPORT_TEXTURES}=require(join(dir,'transport-style.js'));
  for(const room of CATALOG)add(room.asset);add(STRUCTURE_ASSET);for(const p of Object.values(TRANSPORT_TEXTURES))add(p);
@@ -78,6 +78,9 @@ try{
  }
  for(const n of ['arunika','embun','nirmala','savana','cakrawala']){for(const k of ['icon','logo'])add(`immersion/${k}-${n}.webp`);for(const k of ['far','grove','grass','island'])add(`immersion/${k}-${n}.png`);}for(const k of ['soil','paving','road','clouds','lamp','car-0','car-1'])add(`immersion/${k}.png`);
  for(const p of ['arsitek','dokter','koki','polisi','profesor'])for(const suffix of ['lk','pr']){add(`player/portrait/avatar-${p}-${suffix}.webp`);add(`player/display/portrait/avatar-${p}-${suffix}.webp`);}for(let i=1;i<=10;i++){add(`player/background/avatarbg-${String(i).padStart(2,'0')}.webp`);add(`player/display/background/avatarbg-${String(i).padStart(2,'0')}.webp`);}
+ const {BUBBLE_ICONS,BUBBLE_FRAMES}=require(join(dir,'status-bubble-assets.js'));
+ for(const icon of BUBBLE_ICONS)add(`status-bubbles/icons/${icon}.png`);
+ for(const frame of Object.values(BUBBLE_FRAMES))add(`status-bubbles/frames/${frame}.png`);
  const missing=[...references].filter(p=>{const file=resolve(root,'public/assets',p);return !existsSync(file)||!statSync(file).isFile()||statSync(file).size===0;}).sort();
  console.log(`Katalog: ${CATALOG.length} · Referensi gambar/audio/font yang diperiksa: ${references.size} · Hilang/kosong: ${missing.length}`);
  if(missing.length){for(const p of missing)console.error('HILANG '+p);process.exitCode=1;}else console.log('OK Semua referensi yang diperiksa tersedia.');

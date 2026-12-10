@@ -11,7 +11,7 @@ import {initializePeople,personSeed,readPeople,settlePeople,shopJobs,type People
 import {openResidentPeriod,payResidentPurchase,releaseResidentPurchase,reserveResidentPurchase,residentAccounts,residentAvailable,residentWage,settleRenewalArrears,withdrawResidentPurchase,type ResidentAccounts,type ResidentPurchase} from './resident-finances';
 import {advanceResources,enableResources,finishRepairs,reserveLeft,inventoryCount,merchandise,resourceLayout,sellFromStock,settleResources,startAutomaticRepairs,starterLeft,takeHaulExpense} from './resources';
 import {newQueue,advanceQueue,queueStats,queueCorridor,regularQueueHasSpace,receiveRedirect,finishQueue,type CustomerQueue,type QueueStats,type CustomerClass} from './customer-queue';
-import {visitorFacility,visitorNeeds,type VisitorMovement} from './visitor-needs';
+import {recordVisitorCue,trimVisitorMoves,visitorFacility,visitorId,visitorNeeds,type VisitorMovement} from './visitor-needs';
 import {DAY,LEGACY_DAY,nextDay} from './day-clock';
 import {dailyStock,stockCommodity,planSupply,warehouseCapacity,normalizeInventory,type Inventory,type StoreSupply,type SupplyReport,stockTotal as stockTotalForRoom} from './supply-chain';
 import {mobilityRecorder,splitVisits,type MobilityHours} from './district-mobility';
@@ -734,7 +734,12 @@ function advanceLiveSalesThrough(p:DistrictMember,now:number,allow:boolean,deliv
    if(customer?.purchase&&(stockLeft()<1||!payResidentPurchase(accounts,customer.purchase,s.unit)))return false;
    return book(1,external,second,customer.purchase,customer.advertised)===1;
   },travel?{queue:travel,price:external=>external?s.externalUnit??s.unit:s.unit}:undefined,
-  s.purchases?cls=>s.purchases?.[cls]?.shift():undefined,visitors?{area,release:visitors.releaseSeat}:undefined);
+  s.purchases?cls=>s.purchases?.[cls]?.shift():undefined,visitors?{area,release:visitors.releaseSeat}:undefined,
+  day.visitorMoves&&room?(customer,second,served)=>{
+   const id=customer.visit??(customer.arrival===undefined?undefined:visitorId(k,customer.arrival));
+   if(id)recordVisitorCue(day.visitorMoves!,seconds,id,{x:room.x+Math.floor((roomType(room.type)!.width-1)/2),f:room.f},
+    second,served?'senang':'kecewa',customer.purchase?.resident);
+  }:undefined);
   if(queue.refunds){
    for(const purchase of queue.refunds)releaseResidentPurchase(accounts,purchase);
    delete queue.refunds;
@@ -775,10 +780,10 @@ function advanceLiveSalesThrough(p:DistrictMember,now:number,allow:boolean,deliv
    }
   }else if(previous){delete queue.waitingRoom;changed=true;}
  }
- if(visitors){
-  const before=day.visitorMoves!.length;
-  visitors.trim(through);
-  changed=changed||before!==day.visitorMoves!.length;
+ if(day.visitorMoves){
+  const before=day.visitorMoves.length;
+  trimVisitorMoves(day.visitorMoves,through);
+  changed=changed||before!==day.visitorMoves.length;
  }
  if(managed&&day.supply){
  for(const [k,store] of Object.entries(day.supply.stores)){

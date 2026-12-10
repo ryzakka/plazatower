@@ -52,6 +52,7 @@ export interface Resources {
  inventory:Record<string,Record<string,number>>;
  relocationStock?:Record<string,number>;
  orders:Truck[];
+ lastUnload?:{dock:string;at:number;quantity:number};
  nextOrder:number;
  refills:Record<string,number>;
  floorWaste:Record<string,number>;
@@ -213,6 +214,10 @@ export function availableGoods(state:Resources,storage:Storage,type:string){
  if(!goods)return 0;
  const skus=compatibleSkus(goods);
  return storage.reduce((sum,{key})=>sum+skus.reduce((n,sku)=>n+(state.inventory[key]?.[sku]??0),0),0);
+}
+export function incomingForRoom(type:string,inbound:ReadonlyMap<string,{quantity:number}>){
+ const goods=merchandise(type);
+ return goods?compatibleSkus(goods).reduce((sum,sku)=>sum+(inbound.get(sku)?.quantity??0),0):0;
 }
 export function shopStockDetail(b:Building,m:Management,s:ResourceSnapshot,r:Room){
  const goods=merchandise(r.type),state=m.resources;
@@ -619,12 +624,18 @@ export function advanceResources(g:Game,m:Management,s:ResourceSnapshot,now:numb
   if(!Object.keys(state.relocationStock).length)delete state.relocationStock;
  }
  if(docks.length){
+  let unloaded=0;
   for(const order of state.orders){
    if(order.arrives>now)continue;
    for(const line of shipmentCargo(order)){
     const stored=storeStock(state,storage,line.sku,line.quantity);
-    if(stored){line.quantity-=stored;changed=true;}
+    if(stored){line.quantity-=stored;unloaded+=stored;changed=true;}
    }
+  }
+  if(unloaded){
+   const dock=resourceKey(docks[0]);
+   const previous=state.lastUnload;
+   state.lastUnload={dock,at:now,quantity:unloaded+(previous?.at===now&&previous.dock===dock?previous.quantity:0)};
   }
   if(changed){
    state.orders=state.orders.filter(o=>shipmentQuantity(o)>0);
