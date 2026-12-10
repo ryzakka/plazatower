@@ -2,7 +2,7 @@
 <main id="app"><section id="world" aria-label="Area pembangunan gedung"><div id="unitMarkers" role="group" aria-label="Peringatan unit"></div></section><p id="brandAdInfo" class="brand-ad-reader" role="status"></p><section id="loadingScreen" aria-label="Pemuatan gim"><div class="loading-card"><img src="/assets/icon/icon-texthorizontal.png" alt="Plaza Tower"><h2 id="loadHeading">Menyiapkan Plaza Tower</h2><progress id="loadProgress" max="1" value="0" aria-label="Progres pemuatan aset"></progress><span id="loadPercent">0%</span><p id="loadErrors" hidden></p><button id="loadDismiss" hidden>Lanjutkan dengan aset yang tersedia</button><noscript>Aktifkan JavaScript untuk memainkan Plaza Tower.</noscript></div></section>
 <header class="hud game-chrome">
  <img class="logo" src="/assets/icon/icon-texthorizontal.png" alt="Plaza Tower">
- <nav class="world-nav" aria-label="Peta dan tampilan">
+ <nav class="world-nav" aria-label="Peta permainan">
   <button type="button" data-scale="tower" aria-pressed="true" aria-label="Gedung saya">Gedung</button><button type="button" data-scale="district" aria-pressed="false" aria-label="Distrik saya">Distrik</button><button type="button" data-scale="globe" aria-pressed="false">Dunia</button>
  </nav>
  <div class="stats" id="hudBalances" role="group" aria-label="Saldo dan waktu">
@@ -20,15 +20,57 @@
   </button>
  </div>
 </header>
- <div class="map-activities">
-  <nav id="districtProjectShortcuts" class="campaign-shortcuts" aria-label="Urun daya distrik aktif" hidden></nav>
-  <button id="permitNoticeOpen" type="button" aria-haspopup="dialog" aria-controls="permitNoticeDialog" hidden>Surat distrik</button>
-  <button id="projectOpen" type="button" aria-label="Proyek konstruksi" hidden><img src="/assets/paket_ui_apartemen_jilid5/ikon/helm.png" alt=""><span id="projectCount">0</span></button>
-  <button id="viewToolsToggle" data-game-icon="settings" type="button" aria-label="Pengaturan tampilan" title="Pengaturan tampilan" aria-controls="layerTools" aria-expanded="false"></button>
+<aside id="visitorBar" aria-label="Kunjungan gedung" hidden><div id="visitorBuilding"></div><div id="visitorLove"></div><nav class="visitor-actions" aria-label="Navigasi kunjungan"><button id="visitorReturn" type="button" data-game-icon="district" aria-label="Kembali ke distrik"><span id="visitorReturnLabel">Kembali ke distrik</span></button><button id="visitorFacadeToggle" type="button" data-game-icon="facade" aria-label="Fasad" aria-pressed="true" hidden><span id="visitorFacadeLabel">Fasad</span></button><button id="visitorHome" type="button" data-game-icon="housing" aria-label="Gedung saya"><span>Gedung saya</span></button></nav></aside><section id="worldOverlay" aria-label="Jelajah dunia" hidden><div id="worldContent"></div></section><nav class="camera" aria-label="Kontrol kamera">
+ <div class="camera-group" role="group" aria-label="Zoom">
+  <button id="zoomIn" type="button" aria-label="Perbesar" title="Perbesar">+</button>
+  <button id="zoomOut" type="button" aria-label="Perkecil" title="Perkecil">−</button>
  </div>
-<aside id="visitorBar" aria-label="Kunjungan gedung" hidden><div id="visitorBuilding"></div><div id="visitorLove"></div><nav class="visitor-actions" aria-label="Navigasi kunjungan"><button id="visitorReturn" type="button" data-game-icon="district" aria-label="Kembali ke distrik"><span id="visitorReturnLabel">Kembali ke distrik</span></button><button id="visitorFacadeToggle" type="button" data-game-icon="facade" aria-label="Fasad" aria-pressed="true" hidden><span id="visitorFacadeLabel">Fasad</span></button><button id="visitorHome" type="button" data-game-icon="housing" aria-label="Gedung saya"><span>Gedung saya</span></button></nav></aside><section id="worldOverlay" aria-label="Jelajah dunia" hidden><div id="worldContent"></div></section><nav class="camera" aria-label="Kontrol kamera"><button id="zoomIn" aria-label="Perbesar">+</button><button id="zoomOut" aria-label="Perkecil">−</button><button id="home" title="Kembali ke lantai 1">L1</button><button id="floorJump" type="button" aria-label="Pilih lantai" title="Pilih lantai" aria-haspopup="dialog" aria-controls="floorMap"><img src="/assets/paket_ui_apartemen_jilid5/ikon/dasar_lantai.png" alt=""></button><button id="up" aria-label="Naik lantai">↑</button><button id="down" aria-label="Turun lantai">↓</button></nav>
+ <div class="camera-group" role="group" aria-label="Navigasi lantai">
+  <button id="home" type="button" aria-label="Kembali ke lantai 1" title="Kembali ke lantai 1">L1</button>
+  <button id="floorJump" type="button" aria-label="Pilih lantai" title="Pilih lantai" aria-haspopup="dialog" aria-controls="floorMap"><img src="/assets/paket_ui_apartemen_jilid5/ikon/dasar_lantai.png" alt=""></button>
+  <button id="up" type="button" aria-label="Naik lantai" title="Naik lantai">↑</button>
+  <button id="down" type="button" aria-label="Turun lantai" title="Turun lantai">↓</button>
+ </div>
+ <div class="camera-view">
+  <button id="viewToolsToggle" data-game-icon="settings" type="button" aria-label="Pengaturan tampilan" title="Pengaturan tampilan" aria-controls="layerTools" aria-expanded="false"></button>
+  <section id="layerTools" aria-labelledby="viewToolsTitle" hidden>
+    <header class="view-tools-header"><h2 id="viewToolsTitle">Tampilan gedung</h2><button id="viewToolsClose" type="button" aria-label="Tutup pengaturan tampilan">×</button></header>
+    <section class="view-tool-section" aria-labelledby="viewLayersTitle">
+      <h3 id="viewLayersTitle">Lapisan &amp; pilihan objek</h3>
+      <button id="facadeGlass" type="button" aria-label="Ubah tampilan gedung" aria-describedby="facadeMode">
+        <span><strong>Fasad &amp; rubanah</strong><small id="facadeMode">Rubanah tersembunyi</small></span>
+        <span id="facadeSwitchState" aria-hidden="true">1/3</span>
+      </button>
+      <button id="ownFacadeToggle" type="button" aria-pressed="true" hidden>Fasad</button>
+      <button id="transportToggle" type="button" aria-pressed="true">Tangga: tampil</button>
+      <button id="layerSelect" type="button" aria-pressed="false">Pilih: Ruangan</button>
+    </section>
+    <section class="view-tool-section" aria-labelledby="viewInspectionTitle">
+      <h3 id="viewInspectionTitle">Pemeriksaan</h3>
+      <select id="inspectionMode" aria-label="Mode pemeriksaan gedung">
+        <option value="none">Pemeriksaan mati</option>
+        <option value="attention">Perlu perhatian</option>
+        <optgroup label="Utilitas &amp; akses">
+          <option value="power">Listrik</option><option value="water">Air</option><option value="clean">Kebersihan</option>
+          <option value="security">Keamanan</option><option value="access">Akses</option>
+        </optgroup>
+        <optgroup label="Kinerja &amp; kenyamanan">
+          <option value="productivity">Produktivitas</option><option value="profit">Laba ruangan</option>
+          <option value="occupancy">Keterisian / permintaan</option><option value="relax">Relaksasi</option><option value="synergy">Sinergi lantai</option>
+        </optgroup>
+      </select>
+      <button id="visitorInspectOpen" type="button" aria-haspopup="dialog">Arus pengunjung</button>
+    </section>
+  </section>
+ </div>
+</nav>
 <aside class="tower-view-controls" aria-label="Aktivitas dan panduan gedung">
-  <nav id="buildingActivityShortcuts" class="activity-shortcuts" aria-label="Aktivitas gedung berjalan" hidden></nav>
+  <div class="map-activities">
+    <button id="permitNoticeOpen" type="button" aria-haspopup="dialog" aria-controls="permitNoticeDialog" hidden>Surat distrik</button>
+    <nav id="districtProjectShortcuts" class="campaign-shortcuts" aria-label="Urun daya distrik aktif" hidden></nav>
+    <button id="projectOpen" type="button" aria-label="Proyek konstruksi" title="Proyek konstruksi" aria-haspopup="dialog" aria-controls="projectDialog" hidden><img src="/assets/paket_ui_apartemen_jilid5/ikon/helm.png" alt=""><span id="projectCount">0</span></button>
+    <nav id="buildingActivityShortcuts" class="activity-shortcuts" aria-label="Lisensi, efek, dan riset berjalan" hidden></nav>
+  </div>
   <div id="tutorialDock" hidden><details id="starterChecklist" class="starter-checklist" hidden>
     <summary><span id="tutorialTitle">Selamat datang</span><span id="tutorialStep"></span></summary>
     <div class="tutorial-body">
@@ -40,6 +82,11 @@
 </aside>
 <dialog id="buildingActivityDialog" class="manage-dialog building-activity-dialog" aria-labelledby="buildingActivityTitle">
  <header class="activity-header"><h2 id="buildingActivityTitle">Aktivitas gedung</h2><button type="button" data-activity-close aria-label="Tutup aktivitas" autofocus>×</button></header>
+ <nav class="activity-tabs" aria-label="Kategori aktivitas">
+  <button type="button" data-activity-group="licenses" aria-pressed="true">Lisensi</button>
+  <button type="button" data-activity-group="effects" aria-pressed="false">Efek gedung</button>
+  <button type="button" data-activity-group="research" aria-pressed="false">Riset</button>
+ </nav>
  <div class="activity-list" data-activity-list></div>
 </dialog>
 <dialog id="facadePicker" class="manage-dialog" aria-labelledby="facadePickerTitle">
@@ -198,11 +245,7 @@
     <div class="actions"><button id="landOrderCancel" type="button" class="secondary" autofocus>Batal</button><button id="landOrderConfirm" type="button">Konfirmasi</button></div>
   </div>
 </dialog><dialog id="floorMap" class="manage-dialog"><header class="dialog-head"><h2>Peta lantai</h2><button id="floorMapClose" aria-label="Tutup peta lantai">×</button></header><p class="floor-map-help">Pilih lantai untuk menggeser kamera. Kotak hijau = struktur selesai. Slot kosong tetap dapat dipilih.</p><div id="floorMapBody"></div></dialog><div id="worldStatusSlot"><p id="status" role="status" aria-live="polite">Memuat dunia…</p></div>
-<div id="layerTools" hidden>  <button id="facadeGlass" type="button" aria-label="Ubah tampilan gedung" aria-describedby="facadeMode">
-    <span><strong>Tampilan gedung</strong><small id="facadeMode">Rubanah tersembunyi</small></span>
-    <span id="facadeSwitchState" aria-hidden="true">1/3</span>
-  </button>
-<button id="ownFacadeToggle" type="button" aria-pressed="true" hidden>Fasad</button><button id="visitorInspectOpen" type="button" aria-haspopup="dialog">Pengunjung</button><button id="transportToggle" aria-pressed="true">Tangga: tampil</button><button id="layerSelect" aria-pressed="false">Pilih: Ruangan</button><select id="inspectionMode" aria-label="Mode pemeriksaan gedung"><option value="none">Pemeriksaan: mati</option><option value="attention">Perlu perhatian</option><option value="power">Listrik</option><option value="water">Air</option><option value="clean">Kebersihan</option><option value="security">Keamanan</option><option value="access">Akses</option><option value="productivity">Produktivitas</option><option value="profit">Laba ruangan</option><option value="occupancy">Keterisian / permintaan</option><option value="relax">Relaksasi</option><option value="synergy">Sinergi lantai</option></select></div><aside id="inspectionLegend" hidden aria-label="Legenda pemeriksaan"><header><strong>Pemeriksaan gedung</strong><button id="inspectionClose" aria-label="Tutup pemeriksaan">×</button></header><div class="inspect-key"><span class="good">Baik</span><span class="warn">Sebagian</span><span class="bad">Bermasalah</span><span class="provider">Sumber</span><span class="neutral">Tidak berlaku</span></div><small id="inspectionHint"></small></aside><p id="placementHint" hidden role="status"></p><div id="worldContextSlot"><section id="contextStrip" hidden aria-label="Objek terpilih"><img id="contextImage" alt=""><div class="context-copy"><strong id="contextName"></strong><small id="contextMeta"></small><select id="contextChoice" aria-label="Pilih ruangan atau jalur bertumpuk" hidden></select></div><div class="context-actions"><span id="contextOperation" class="unit-operations" hidden></span><button id="contextDetail">Detail</button><button id="contextRemove" hidden>Hancurkan</button></div><button id="contextClose" aria-label="Tutup pilihan">×</button></section></div><button id="dailyRecapShortcut" type="button" hidden></button>
+<aside id="inspectionLegend" hidden aria-label="Legenda pemeriksaan"><header><strong>Pemeriksaan gedung</strong><button id="inspectionClose" aria-label="Tutup pemeriksaan">×</button></header><div class="inspect-key"><span class="good">Baik</span><span class="warn">Sebagian</span><span class="bad">Bermasalah</span><span class="provider">Sumber</span><span class="neutral">Tidak berlaku</span></div><small id="inspectionHint"></small></aside><p id="placementHint" hidden role="status"></p><div id="worldContextSlot"><section id="contextStrip" hidden aria-label="Objek terpilih"><img id="contextImage" alt=""><div class="context-copy"><strong id="contextName"></strong><small id="contextMeta"></small><select id="contextChoice" aria-label="Pilih ruangan atau jalur bertumpuk" hidden></select></div><div class="context-actions"><span id="contextOperation" class="unit-operations" hidden></span><button id="contextDetail">Detail</button><button id="contextRemove" hidden>Hancurkan</button></div><button id="contextClose" aria-label="Tutup pilihan">×</button></section></div><button id="dailyRecapShortcut" type="button" hidden></button>
 <dialog id="dailyRecap" class="manage-dialog" aria-labelledby="dailyRecapTitle">
  <header class="dialog-head"><h2 id="dailyRecapTitle">Rekap harian</h2><button id="dailyRecapClose" aria-label="Tutup rekap">×</button></header>
  <div id="dailyRecapBody"></div><div class="actions"><button id="dailyRecapFinance">Lihat laba-rugi</button><button id="dailyRecapOk">Lanjut bermain</button></div>
@@ -376,19 +419,30 @@
 </dialog><dialog id="guideDialog" class="manage-dialog guide-dialog"><header class="dialog-head"><h2>Panduan Plaza Tower</h2><button id="guideClose" aria-label="Tutup">×</button></header><div id="guideBody"></div></dialog><dialog id="achievementDialog" class="manage-dialog"><header class="dialog-head"><h2>Pencapaian gedung</h2><button id="achievementClose" aria-label="Tutup">×</button></header><div id="achievementBody"></div></dialog><dialog id="playerMenu" class="manage-dialog interface-hub" aria-labelledby="playerMenuTitle">
  <header class="dialog-head"><h2 id="playerMenuTitle">Menu pemain</h2><button type="button" id="playerMenuClose" aria-label="Tutup menu pemain">×</button></header>
  <div id="playerMenuIdentity" class="hub-identity"></div>
- <nav class="hub-quick-links" aria-label="Pintasan menu pemain">
-  <button id="playerShop" class="hub-card" type="button" data-game-icon="market">Toko</button>
-  <button id="playerNotices" class="hub-card" type="button"><img src="/assets/paket_ui_apartemen_36/kontrol/notifikasi.png" alt="">Notifikasi<span id="playerNoticeTotal" hidden></span></button>
-  <button id="playerTime" class="hub-card" type="button" data-game-icon="clock">Waktu virtual</button>
- </nav>
- <nav class="hub-grid" aria-label="Profil dan pengaturan">
-  <button id="playerProfileAction" class="hub-card" type="button"><img src="/assets/paket_ui_apartemen_jilid4/ikon/teman.png" alt="">Profil saya</button>
-  <button id="playerAccount" class="hub-card" type="button"><img src="/assets/paket_ui_apartemen_jilid4/ikon/distrik.png" alt="">Akun online</button>
-  <button id="achievementOpen" class="hub-card" type="button"><img src="/assets/paket_ui_apartemen_jilid2_HUD/ikon/piala.png" alt="">Prestasi</button>
-  <button id="playerSettings" class="hub-card" type="button"><img src="/assets/paket_ui_apartemen_36/navigasi/pengaturan.png" alt="">Pengaturan</button>
-  <button id="playerGuide" class="hub-card" type="button"><img src="/assets/paket_ui_apartemen_jilid2_HUD/ikon/informasi.png" alt="">Panduan bermain</button>
-  <button id="playerHome" class="hub-card" type="button"><img src="/assets/paket_ui_apartemen_jilid4/ikon/beranda.png" alt="">Beranda</button>
- </nav>
+ <section class="hub-section" aria-labelledby="playerQuickTitle">
+  <h3 id="playerQuickTitle">Pintasan</h3>
+  <div class="hub-grid">
+   <button id="playerShop" class="hub-card" type="button" data-game-icon="market">Toko</button>
+   <button id="playerNotices" class="hub-card" type="button"><img src="/assets/paket_ui_apartemen_36/kontrol/notifikasi.png" alt="">Notifikasi<span id="playerNoticeTotal" hidden></span></button>
+   <button id="playerTime" class="hub-card" type="button" data-game-icon="clock">Waktu virtual</button>
+  </div>
+ </section>
+ <section class="hub-section" aria-labelledby="playerProfileTitle">
+  <h3 id="playerProfileTitle">Profil &amp; progres</h3>
+  <div class="hub-grid">
+   <button id="playerProfileAction" class="hub-card" type="button"><img src="/assets/paket_ui_apartemen_jilid4/ikon/teman.png" alt="">Profil saya</button>
+   <button id="playerAccount" class="hub-card" type="button"><img src="/assets/paket_ui_apartemen_jilid4/ikon/distrik.png" alt="">Akun online</button>
+   <button id="achievementOpen" class="hub-card" type="button"><img src="/assets/paket_ui_apartemen_jilid2_HUD/ikon/piala.png" alt="">Prestasi</button>
+  </div>
+ </section>
+ <section class="hub-section" aria-labelledby="playerHelpTitle">
+  <h3 id="playerHelpTitle">Bantuan &amp; pengaturan</h3>
+  <div class="hub-grid">
+   <button id="playerSettings" class="hub-card" type="button"><img src="/assets/paket_ui_apartemen_36/navigasi/pengaturan.png" alt="">Pengaturan</button>
+   <button id="playerGuide" class="hub-card" type="button"><img src="/assets/paket_ui_apartemen_jilid2_HUD/ikon/informasi.png" alt="">Panduan bermain</button>
+   <button id="playerHome" class="hub-card" type="button"><img src="/assets/paket_ui_apartemen_jilid4/ikon/beranda.png" alt="">Beranda</button>
+  </div>
+ </section>
 </dialog>
 <dialog id="serviceDialog" class="manage-dialog interface-service" aria-labelledby="serviceTitle">
  <header class="dialog-head">

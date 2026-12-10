@@ -2,7 +2,6 @@
 #app.building-open { --workbench-width: clamp(340px, 32vw, 510px); }
 #app.building-open .tower-view-controls,
 #app.building-open #districtProjectShortcuts,
-#app.building-open #viewToolsToggle,
 #app.building-open #dailyRecap,
 #app.building-open #salePulse { display:none !important; }
 #app.building-open #world {
@@ -11,7 +10,7 @@
 }
 #app.building-open:has(.panel:not(.closed)) .camera {
  z-index:7;inset:auto auto calc(var(--open-bottom) + 2px) 50%;
- transform:translateX(-50%);grid-template-columns:repeat(6,40px);
+ transform:translateX(-50%);
 }
 #app .panel .panel-head {
  min-height:43px;padding:.26rem .55rem;gap:.32rem;

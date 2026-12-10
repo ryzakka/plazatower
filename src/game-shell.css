@@ -85,21 +85,7 @@
 }
 #app .hud .world-nav > button:hover { color: var(--game-light); }
 #app .hud .hud-currency-compact,
-#app .hud #menuNoticeDot,
-#app #playerMenu .hub-quick-links { display: none; }
-#app > .map-activities {
- position: absolute;
- inset: calc(var(--hud-height, 50px) + 7px) max(7px, env(safe-area-inset-right)) auto auto;
- max-width: calc(100% - 14px);
- z-index: 8;
- flex-wrap: wrap;
- justify-content: end;
-}
-#app:is(.world-expanded,.visiting) > .map-activities { display: none; }
-#app .map-activities #viewToolsToggle .game-icon { width: 18px; height: 18px; }
-#app:not(.world-expanded):not(.visiting) .tower-view-controls {
- inset-block-start: calc(var(--hud-height, 50px) + 51px);
-}
+#app .hud #menuNoticeDot { display: none; }
 #app > #quickNav.game-chrome {
  background: linear-gradient(var(--game-rail), var(--game-deep));
  border-color: var(--game-edge);
@@ -230,14 +216,6 @@
 }
 @media (max-width:900px) {
  #app .hud #dayStat { display: none; }
- #app #playerMenu .hub-quick-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin-block: 7px;
- }
- #app #playerMenu .hub-quick-links > button { flex: 1 1 auto; }
- #app #playerMenu :is(#playerShop,#playerNotices) { display: none; }
 }
 @container hud-balances (max-width:240px) {
  #app .hud #hudBalances .hud-currency > small,
@@ -277,14 +255,6 @@
   background: #ecc47f;
   box-shadow: 0 0 0 1px var(--game-deep);
  }
- #app #playerMenu :is(#playerShop,#playerNotices) { display: flex; }
- #app #playerMenu #playerNoticeTotal:not([hidden]) {
-  padding-inline: 4px;
-  border-radius: 4px;
-  background: #99495d;
-  color: #fff3d9;
-  font-size: 11px;
- }
 }
 @media (max-width:320px) {
  #app .hud .world-nav > button[data-scale] { min-width: 34px; padding-inline: 0; font-size: 9px; }
@@ -294,9 +264,6 @@
  #app .hud .hud-actions #menuOpen { width: 40px; min-width: 40px; }
  #app .hud #hudBalances > .hud-currency { gap: 1px; font-size: 9px; padding-inline: 1px !important; }
  #app .hud #hudBalances .currency-icon { width: 11px; height: 11px; }
-}
-@media (min-width:760px) and (orientation:landscape) {
- #app.building-open > .map-activities { inset-inline-end: calc(var(--workbench-width) + 7px); }
 }
 @media (max-height:520px) and (orientation:landscape) {
  #app { --game-control: 42px; }

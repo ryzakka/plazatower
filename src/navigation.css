@@ -20,32 +20,67 @@
 #app .world-nav {
  display:flex;align-items:center;inset-inline:6px!important;max-width:none;gap:.26rem;
 }
-#app .tower-view-controls {
- inset-block-start:calc(var(--hud-height,46px) + var(--world-nav-height,44px) + 8px);
+#app .map-activities {
+ display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:.35rem;
+ max-width:calc(100vw - 16px);
 }
-#app:has(#layerTools:not([hidden])) .tower-view-controls { visibility:hidden; }
-.map-activities { margin-inline-start:auto;display:flex;align-items:center;gap:.3rem;min-width:0; }
-#app .map-activities #viewToolsToggle,#app .map-activities #projectOpen,
-#app .map-activities #districtProjectShortcuts button {
- display:flex;align-items:center;justify-content:center;gap:.25rem;
- min-height:38px;width:auto;padding:.3rem .55rem;background:#4c3948;color:#fff2d7;border:1px solid #b79366;
- border-radius:4px;font-size:.78rem;text-shadow:none;
+#app .map-activities:has(> :not([hidden])) { pointer-events:auto; }
+#app .map-activities :is(#projectOpen,#permitNoticeOpen,#districtProjectShortcuts button) {
+ display:flex; align-items:center; justify-content:center; gap:.25rem;
+ min-height:44px; width:auto; padding:.24rem .45rem; background:#4c3948; color:#fff2d7;
+ border:1px solid #b99769; border-radius:6px; font-size:.76rem; text-shadow:none;
 }
-#app .map-activities #projectOpen[hidden],#app.world-expanded #projectOpen,#app.world-expanded #viewToolsToggle,#app.visiting #projectOpen { display:none!important; }
-#app .map-activities #projectOpen img { width:22px;height:22px;object-fit:contain; }
+#app .map-activities > [hidden] { display:none; }
+#app .map-activities #projectOpen img { width:22px; height:22px; object-fit:contain; }
 #app .map-activities #districtProjectShortcuts {
- position:static;inset:auto;margin:0;padding:0;display:flex;align-items:center;
+ position:static; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:.25rem;
+ inset:auto; margin:0; padding:0; border:0; background:none; box-shadow:none;
 }
 #app .map-activities #districtProjectShortcuts[hidden] { display:none; }
-#app .map-activities #districtProjectShortcuts .campaign-shortcut-text {
- padding:0;color:inherit;background:none;font:inherit;
+#app .map-activities #districtProjectShortcuts .campaign-shortcut-text { padding:0; color:inherit; background:none; font:inherit; }
+
+#app .camera-view { position:relative; }
+#app .camera:has(#layerTools:not([hidden])) { z-index:10; }
+#app .camera-view .game-icon { width:23px; height:23px; }
+#app .camera #viewToolsToggle[aria-expanded=true] { color:#fff1d1; background:#4e6b54; border-color:#c3a670; }
+#app:has(#permitReadOnly:not([hidden])) .camera-view,
+#app.visiting .camera-view { display:none; }
+#app .camera #layerTools {
+ position:absolute; inset:auto 0 calc(100% + 6px) auto; z-index:1;
+ overflow:auto; overscroll-behavior:contain;
+ width:min(20rem, calc(100vw - 16px)); max-height:min(58dvh, 25rem);
+ margin:0; padding:.55rem; background:#fae9c7; color:#493440;
+ border:1px solid #9c7951; border-radius:6px; box-shadow:0 3px 8px #34213b55;
 }
-#app #layerTools:not([hidden]) {
- inset-inline:auto 8px!important;display:grid;gap:.4rem;width:min(270px,calc(100% - 16px));z-index:16;
+#app .camera #layerTools[hidden] { display:none; }
+#app .view-tools-header { display:flex; align-items:center; gap:.5rem; justify-content:space-between; padding-inline-start:.2rem; }
+#app .view-tools-header h2 { font-size:1rem; margin:0; }
+#app .view-tool-section { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:.35rem; margin-top:.45rem; padding-top:.45rem; border-top:1px solid #d0ab7d; }
+#app .view-tool-section h3 { margin:0; font-size:.8rem; color:#6e4f3c; grid-column:1/-1; }
+#app .view-tool-section :is(button,select) { min-width:0; min-height:44px; width:100%; max-width:none; padding:.25rem .4rem; font-size:.8rem; }
+#app .view-tool-section button[hidden] { display:none; }
+#app .view-tool-section :is(#facadeGlass,#inspectionMode,#visitorInspectOpen) { grid-column:1/-1; }
+#app .view-tool-section #facadeGlass { justify-content:space-between; box-shadow:none; }
+#app .view-tool-section #facadeGlass small { display:block; }
+#app.building-open #layerTools { max-height:min(48dvh, 25rem); }
+@media (max-width:759px),(orientation:portrait) {
+ #app.building-open .camera #layerTools {
+  max-height:max(75px,calc(100dvh - var(--build-height,0px) - var(--open-bottom) - var(--hud-height,46px) - 57px));
+ }
 }
-#app #layerTools #facadeGlass { width:100%;justify-content:space-between;box-shadow:none; }
-#app #layerTools #facadeGlass small { display:block; }
-#app #layerTools select { max-width:none;width:100%; }
+#app #playerMenu .hub-section { margin:.65rem 0 0; }
+#app #playerMenu .hub-section h3 { margin:0 0 .35rem; color:#664b39; font-size:.85rem; }
+#app #playerMenu .hub-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+#app #playerMenu #playerNoticeTotal:not([hidden]) { padding-inline:4px; border-radius:4px; background:#99495d; color:#fff3d9; font-size:11px; }
+@media(max-width:500px) {
+ #app #playerMenu .hub-card { flex-direction:column; justify-content:center; gap:.25rem; text-align:center; font-size:.77rem; }
+}
+@media(max-width:700px),(orientation:portrait) {
+ #app .camera #layerTools { width:min(17rem, calc(100vw - 20px)); }
+}
+@media(max-width:340px) {
+ #app .camera #layerTools { width:min(16rem, calc(100vw - 24px)); }
+}
 #app .build-pages { display:flex!important; }
 #app.catalog-open #buildPane { padding-top:0; }
 #app #dailyRecapShortcut {
@@ -72,9 +107,6 @@
  #app .hud #dayStat { padding:.2rem .25rem;font-size:.7rem; }
  #app .hud .hud-actions #menuOpen { width:37px;min-width:37px;justify-content:center;padding:0; }
  #app .hud .hud-actions #noticeOpen { width:34px;min-width:34px; }
- #app .map-activities #districtProjectShortcuts button { width:36px;min-height:36px;padding:0; }
- #app .map-activities #districtProjectShortcuts .campaign-shortcut-text { display:none; }
- #app .map-activities #viewToolsToggle,#app .map-activities #projectOpen { min-height:36px;font-size:.73rem; }
  #app #projectDialog[open] { inset:auto 0 0;margin:0 auto;max-height:63dvh; }
 }
 @media(max-width:480px) {
@@ -90,30 +122,16 @@
 @media(max-width:380px) {
  #app .hud .hud-currency { padding-inline:.25rem!important; }
  #app .world-nav { gap:1px; }
- #app .map-activities { gap:2px; }
- #app .map-activities #viewToolsToggle,#app .map-activities #projectOpen { padding-inline:.28rem; }
 }
-#app:not(.world-expanded):not(.visiting) #layerTools:not([hidden]) { top:calc(var(--hud-height,46px) + 52px)!important; }
-#app .map-activities #districtProjectShortcuts:not([hidden]) { gap:.15rem;border:0;background:none;box-shadow:none; }
-#app #districtProjectShortcuts button { min-width:30px; }
-#app #viewToolsToggle[aria-expanded=true] { background:#665145; }
-#app .map-activities #viewToolsToggle { min-width:44px; min-height:44px; }
-#app .map-activities #viewToolsToggle .game-icon { width:23px; height:23px; }
-#app :is(#viewToolsToggle,#floorJump):focus-visible { outline:2px solid #ffd68d; outline-offset:2px; }
 .manage-shortcuts,.achievement-filters { display:flex;gap:.35rem;margin:.4rem 0; }
 .manage-shortcuts { justify-content:flex-end; }
 .achievement-filters [aria-pressed=true] { background:#506c56;color:#fff5d4; }
 @media(max-width:420px) {
- #app #districtProjectShortcuts button { min-width:29px;min-height:34px;padding-inline:.2rem; }
  #app #districtProjectShortcuts .game-icon { width:17px;height:17px; }
- #app .map-activities #projectOpen { padding-inline:.22rem; }
- #app .map-activities #projectOpen img { width:16px;height:16px; }
  .manage-shortcuts button { flex:1; }
 }
-#app.building-open .map-activities #viewToolsToggle { display:flex!important; }
 @media(min-width:760px) and (orientation:landscape) {
  #app.building-open .world-nav { inset-inline-end:calc(var(--workbench-width) + 6px)!important; }
- #app.building-open #layerTools:not([hidden]) { inset-inline-end:calc(var(--workbench-width) + 8px)!important; }
 }
 #app #manageBody .resource-tabs[hidden] { display:none; }
 #app .hud #menuOpen .player-avatar { width:32px;height:32px; }
@@ -125,7 +143,5 @@
 
 @media(max-width:380px) {
  #app .world-nav button[data-scale] { min-width:40px;width:40px; }
- #app .map-activities #districtProjectShortcuts:not([hidden]) { gap:2px; }
- #app .map-activities #districtProjectShortcuts button { width:30px; }
  #app #projectCount { padding-inline:2px; }
 }

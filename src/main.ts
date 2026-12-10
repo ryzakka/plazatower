@@ -247,7 +247,7 @@ const tutorialCopy={
  utilities:{title:'Bangun utilitas dasar',hint:'Ketuk langkah yang belum dicentang. Ruang kelistrikan menyediakan operator untuk genset dan pompa.'},
  business:{title:'Buka usaha pertama',hint:'Hunian mendatangkan pelanggan. Gunakan Pasar untuk melihat kebutuhan mereka, lalu pilih toko dari daftar Ruangan.'},
  stock:{title:'Kelola stok',hint:'Stok awal bisa habis. Pesan barang dari Katalog Pemasok dan pantau truk di Inventaris → Stok → Kiriman.'},
- district:{title:'Jelajahi distrik',hint:'Lihat gedung tetangga dan Stasiun Induk di Distrik. Panduan lengkap tetap bisa dibuka kapan saja dari Pusat.'},
+ district:{title:'Jelajahi distrik',hint:'Lihat gedung tetangga dan Stasiun Induk di Distrik. Panduan bermain tersedia di Menu Pemain.'},
 } as const;
 let tutorialSignature='',tutorialPending=false;
 function showTutorialBuild(type?:string){
@@ -375,7 +375,7 @@ $('visitorHome').onclick=()=>{
 let inspection:Inspection='none';
 const inspectionColors:Record<Tone,number>={good:0x55b888,warn:0xe6b33e,bad:0xd95b57,neutral:0x8795a0,provider:0x56a8cf};
 function setInspection(value:Inspection){inspection=value;$<HTMLSelectElement>('inspectionMode').value=value;$('inspectionLegend').hidden=value==='none';$('inspectionHint').textContent=value==='profit'?'Laba langsung ruangan hari terakhir, sebelum biaya bersama/pajak.':value==='occupancy'?'Hunian atau transaksi dibanding kapasitas pada laporan terakhir.':value==='productivity'?'Laporan hari terakhir · ? = belum ada laporan':value==='relax'?'Pilih fasilitas relaksasi untuk melihat zona radius.':value==='synergy'?'Bonus aktual · tema lantai pada label kiri.':value==='attention'?'! = membutuhkan perhatian; ruangan normal tanpa penanda.':value==='access'?'Akses dari lobi. Toko, hunian, dan fasilitas relaksasi memakai jalur umum.':'Angka = pemakaian / kebutuhan; — = tidak relevan atau belum dihitung.';renderContext();world?.drawInspection();}
-$('inspectionMode').onchange=()=>{const v=$<HTMLSelectElement>('inspectionMode').value;if(INSPECTIONS.includes(v as Inspection)){if(v!=='none'){if(mode!=='view')setMode('view');setPanel(false);}setInspection(v as Inspection);closeViewTools();}};
+$('inspectionMode').onchange=()=>{const v=$<HTMLSelectElement>('inspectionMode').value;if(INSPECTIONS.includes(v as Inspection)){if(v!=='none'){if(mode!=='view')setMode('view');setPanel(false);}setInspection(v as Inspection);closeViewTools(true);}};
 $('inspectionClose').onclick=()=>setInspection('none');
 const currentPolicy=()=>onlineMode()?(onlineView()?.economicPolicy??DEFAULT_POLICY):DEFAULT_POLICY;
 const quote=(t:Target,at=Date.now())=>{
@@ -1853,7 +1853,7 @@ function visitedUnitIssues(r:Room,now:number):IssueKind[]{
 const diagnosisDialog=$<HTMLDialogElement>('unitDiagnosis');
 const unitDiagnosis=mountUnitDiagnosis(diagnosisDialog);
 const visitorInspection=mountVisitorInspection($<HTMLDialogElement>('visitorInspection'),()=>world?.inspectableVisitors()??{scope:undefined,cards:[]});
-$('visitorInspectOpen').onclick=()=>visitorInspection.open();
+$('visitorInspectOpen').onclick=()=>{closeViewTools(true);visitorInspection.open();};
 let diagnosedUnit:string|undefined;
 const diagnosisUnitDetail=$<HTMLButtonElement>('diagnosisUnitDetail');
 diagnosisUnitDetail.prepend(gameIcon('brand'));
@@ -3406,7 +3406,7 @@ $('buildOpen').onclick=()=>{
 document.addEventListener('keydown',event=>{
  if(onlinePermitPending()||event.ctrlKey||event.altKey||event.metaKey||document.querySelector('dialog[open]'))return;
  if(event.key==='Escape'){
-  if(!viewTools.hidden){closeViewTools();viewToolsToggle.focus();}
+  if(!viewTools.hidden){closeViewTools(true);}
   else if(!$('tools').hidden){setPanel(false);setMode('view');$('buildOpen').focus();}
   return;
  }
@@ -3428,10 +3428,21 @@ $('timePolicyOpen').onclick=()=>{
  $('timeClose').click();focusBuildingHours();openManagement('housingPolicy');
 };
 
-function closeViewTools(){viewTools.hidden=true;viewToolsToggle.setAttribute('aria-expanded','false');}
-viewToolsToggle.onclick=()=>{viewTools.hidden=!viewTools.hidden;viewToolsToggle.setAttribute('aria-expanded',String(!viewTools.hidden));};
-for(const nav of document.querySelectorAll<HTMLButtonElement>('.world-nav button[data-scale]'))nav.addEventListener('click',closeViewTools);
-$('world').addEventListener('pointerdown',closeViewTools);
+function closeViewTools(restoreFocus=false){
+ viewTools.hidden=true;
+ viewToolsToggle.setAttribute('aria-expanded','false');
+ if(restoreFocus)viewToolsToggle.focus({preventScroll:true});
+}
+viewToolsToggle.onclick=()=>{
+ if(!viewTools.hidden){closeViewTools();return;}
+ viewTools.hidden=false;
+ viewToolsToggle.setAttribute('aria-expanded','true');
+};
+$('viewToolsClose').onclick=()=>closeViewTools(true);
+document.addEventListener('pointerdown',event=>{
+ if(!viewTools.hidden&&event.target instanceof Node&&!viewTools.contains(event.target)&&!viewToolsToggle.contains(event.target))closeViewTools();
+});
+for(const nav of document.querySelectorAll<HTMLButtonElement>('.world-nav button[data-scale]'))nav.addEventListener('click',()=>closeViewTools());
 const hud=document.querySelector<HTMLElement>('.hud')!;
 new ResizeObserver(()=>document.documentElement.style.setProperty('--hud-height',Math.ceil(hud.getBoundingClientRect().height)+'px')).observe(hud);
 window.setInterval(tick,1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick();});
