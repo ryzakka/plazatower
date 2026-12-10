@@ -22,7 +22,7 @@ function wallet(currency:Currency,kind:'local'|'global'){
  const label=node('small');
  label.textContent=currency.name;
  const balance=node('strong');
- const use=kind==='local'?'Konstruksi, operasional, dan urun daya distrik sendiri.':'Pekerja internasional dan percepatan riset online.';
+ const use=kind==='local'?'Konstruksi, operasional, dan urun daya distrik sendiri.':'Bursa Manajer, Pasar Paket, lisensi jenama, dan percepatan riset online.';
  card.append(label,balance,node('p',use,'currency-wallet-use'));
  return {card,balance};
 }

@@ -21,8 +21,8 @@ const status=(p:Member,id:string,at=now)=>projection(world,p.id,at).brandLicense
 const claim=(p:Member,id:string,at=now)=>command(world,p.id,{action:'claimBrandLicense',id,expectedTerms:status(p,id,at)?.terms},at);
 function build(p:Member,type:string,x:number,at=now){
  const target:Target={kind:'room',type,x,f:0};
- const quote=constructionQuote(world,p,target,1,at);
- return command(world,p.id,{action:'start',target,workers:1,expectedLocal:quote.cost,expectedGlobal:quote.global},at);
+ const quote=constructionQuote(world,p,target,at);
+ return command(world,p.id,{action:'start',target,expectedLocal:quote.cost},at);
 }
 function reach(at:number){
  // Skip unrelated daily economic updates when testing a specific contract deadline.
@@ -62,7 +62,7 @@ check(!claim(a,lenovo).ok,'repeating claim cannot extend an active contract');
 const buildBy=now+BRAND_VIRTUAL_DEFAULTS.build*DAY;
 const ownOffer=status(a,lenovo)!;
 check(ownOffer.status==='yours'&&ownOffer.endsAt===buildBy&&ownOffer.partnership?.terms.target===terms.target&&!('owner' in ownOffer),'projection exposes deadline and terms only to the right player');
-check(constructionQuote(world,a,{kind:'room',type:lenovo,x:12,f:0},1,now).support===terms.support&&terms.support>0,'construction quote deducts the brand material support');
+check(constructionQuote(world,a,{kind:'room',type:lenovo,x:12,f:0},now).support===terms.support&&terms.support>0,'construction quote deducts the brand material support');
 check(!build(a,lenovo,12,buildBy-1000).ok,'work that would complete after the deadline cannot start');
 check(build(a,lenovo,12).ok&&!build(a,lenovo,16).ok,'second outlet rejected while first is queued');
 const finish=a.game.jobs[0].ends;

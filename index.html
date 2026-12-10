@@ -66,6 +66,7 @@
     <img src="/assets/paket_ui_apartemen_36/navigasi/bangun.png" alt="">
     <div><strong id="buildHeading">Pembangunan</strong></div>
     <button id="buildResize" type="button" aria-label="Ubah tinggi panel Bangun" aria-controls="tools" title="Tarik ke atas atau bawah untuk mengubah tinggi"><span aria-hidden="true">↕</span><span class="build-resize-caption">Tarik</span></button>
+    <button id="buildProjects" type="button" class="secondary" aria-label="Proyek konstruksi · 0 aktif" aria-haspopup="dialog" aria-controls="projectDialog"><img src="/assets/paket_ui_apartemen_jilid5/ikon/helm.png" alt=""><span>Proyek</span><strong id="buildProjectCount">0</strong></button>
     <button id="buildGuide" type="button" class="secondary">Panduan</button>
     <button id="collapse" type="button" aria-label="Tutup panel Bangun" aria-controls="tools" aria-expanded="false">×</button>
   </header>
@@ -128,10 +129,6 @@
       <div class="build-toolbar">
         <p id="buildTip">Pilih Struktur atau Ruangan untuk mulai membangun.</p>
         <button id="buildWing" type="button" hidden>Lihat fasilitas di sayap kiri</button><button id="toggleCatalog" type="button" class="secondary" aria-controls="catalogWrap" aria-expanded="false" hidden>Ganti ruangan</button>
-        <div id="workerWrap" class="worker-wrap">
-          <small id="buildWorkerAvailability"></small><label for="workerCount" title="Pekerja per proyek">Pekerja</label>
-          <input id="workerCount" type="number" min="1" max="16" value="2" step="1">
-        </div>
       </div>
       <label id="rangeWrap" hidden><input id="rangeBuild" type="checkbox"> Seret untuk membangun beberapa blok pada satu lantai</label>
       <div id="buildContextSlot"></div>
@@ -213,7 +210,7 @@
  <button id="inventoryOpen" type="button" aria-haspopup="dialog" aria-controls="inventoryDialog"><img src="/assets/paket_ui_apartemen_jilid4/ikon/keranjang.png" alt="">Inventaris</button>
  <button id="economyOpen" type="button" aria-haspopup="dialog"><img src="/assets/currency/finance/ledger.png" alt="">Ekonomi</button>
  <button id="servicesOpen" type="button" aria-haspopup="dialog"><img src="/assets/paket_ui_apartemen_jilid4/ikon/distrik.png" alt="">Layanan Distrik<span id="chatUnread" aria-hidden="true" hidden></span></button>
-</nav><div class="hint">Geser kamera dengan seret · gulir untuk zoom · klik blok untuk membangun</div><dialog id="rangeOrder" class="manage-dialog"><header class="dialog-head"><h2>Bangun struktur sekaligus</h2><button id="rangeCancel" aria-label="Tutup">×</button></header><p id="rangeSummary"></p><p id="rangeCost"></p><p class="decision-note">Petak yang sedang dikerjakan baru dapat dipakai setelah proyek masing-masing selesai.</p><p class="manage-note">Semua blok dimulai bersama. Tidak ada antrean; seluruh struktur penyangga harus sudah selesai.</p><button id="rangeConfirm">Mulai semua konstruksi</button></dialog><dialog id="order" aria-labelledby="orderTitle">
+</nav><div class="hint">Geser kamera dengan seret · gulir untuk zoom · klik blok untuk membangun</div><dialog id="rangeOrder" class="manage-dialog"><header class="dialog-head"><h2>Bangun struktur sekaligus</h2><button id="rangeCancel" aria-label="Tutup">×</button></header><p id="rangeSummary"></p><div id="rangeCost" class="order-metrics"></div><p class="manage-note">Semua blok dimulai bersamaan. Petak dapat dipakai setelah selesai.</p><button id="rangeConfirm">Mulai semua konstruksi</button></dialog><dialog id="order" aria-labelledby="orderTitle">
   <header class="order-heading"><h2 id="orderTitle"></h2></header>
   <div class="order-content">
     <div class="order-building"><img id="orderPreview" alt=""><div><p id="orderFootprint"></p><div id="orderBenefits"></div></div></div>
@@ -224,7 +221,6 @@
       <p id="orderTransportHint" aria-live="polite"></p>
     </div>
     <div id="orderDetail" class="order-metrics"></div>
-    <p class="manage-note">Biaya dibayar saat memulai. Pantau pekerjaan di Bangun → Proyek.</p>
   </div>
   <footer class="actions"><button id="orderCancel" class="secondary">Batal</button><button id="orderConfirm">Mulai konstruksi</button></footer>
 </dialog><dialog id="manage" class="manage-dialog management-dashboard" aria-labelledby="manageTitle">
@@ -242,7 +238,6 @@
   </section>
   <div class="summary-stats">
    <div data-game-icon="housing"><span>Penghuni<strong id="populationStat"></strong></span></div>
-   <div data-game-icon="operator"><span>Pekerja konstruksi<strong id="workersStat"></strong></span></div>
    <div data-game-icon="land"><span>Lahan<strong id="landStat"></strong></span></div>
    <div data-game-icon="structure"><span>Lantai<strong id="floorStat"></strong></span></div>
    <div data-game-icon="business"><span>Ruangan<strong id="roomStat"></strong></span></div>

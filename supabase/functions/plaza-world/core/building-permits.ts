@@ -1,6 +1,6 @@
 import {roomType} from './catalog.ts';
 import {INITIAL_LAND} from './building.ts';
-import {landPrice,quote,type Game} from './construction.ts';
+import {landPrice,legacyCrewQuote,type Game} from './construction.ts';
 import {LARGE_TERMINAL,BUS_TERMINAL,transitPlot} from './facilities.ts';
 import {BALANCE,setting,type Management} from './management.ts';
 
@@ -36,11 +36,11 @@ export function permitCompensation(game:Game,management:Management):PermitCompen
  const b=game.building;
  let land=0,structure=0,rooms=0,upgrades=0,bonus=0,deposit=0;
  for(let block=INITIAL_LAND+1;block<=b.land;block++)land+=landPrice(block);
- for(const cell of b.cells)structure+=quote({kind:'structure',...cell},1).cost;
+ for(const cell of b.cells)structure+=legacyCrewQuote({kind:'structure',...cell},1).cost;
  for(const room of b.rooms){
   const type=roomType(room.type);
   if(!type)continue;
-  rooms+=transitPlot(room.type===LARGE_TERMINAL?BUS_TERMINAL:room.type)?.cost??quote({kind:'room',...room},1).cost;
+  rooms+=transitPlot(room.type===LARGE_TERMINAL?BUS_TERMINAL:room.type)?.cost??legacyCrewQuote({kind:'room',...room},1).cost;
   for(let level=1;level<setting(management,room).level;level++)upgrades+=level*type.width*BALANCE.upgradePerBlock;
  }
  const projects=game.jobs.reduce((cost,job)=>cost+job.cost,0);

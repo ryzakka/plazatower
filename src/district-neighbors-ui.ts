@@ -44,7 +44,7 @@ export function renderDistrictNeighbors(root:HTMLElement,view:Projection,actions
  const me=view.me!,district=view.districts[me.district];
  const overview=shopNode('header',undefined,'neighbor-district');
  const summary=shopNode('div');
- summary.append(shopNode('h3',district.name),shopNode('small',`Pekerja tersedia ${fmt(view.workers.available)} / ${fmt(view.workers.capacity)} · 1 G = ${localMoney(view.rate)}`));
+ summary.append(shopNode('h3',district.name),shopNode('small',`1 G = ${localMoney(view.rate)}`));
  overview.append(districtImage('logo',me.district),summary);
  const list=shopNode('ul',undefined,'neighbor-grid');
  const towers=new Map((view.competition?.towers??[]).map(tower=>[tower.id,tower]));

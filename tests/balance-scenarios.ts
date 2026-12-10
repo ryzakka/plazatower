@@ -10,7 +10,7 @@ import {enableResources,merchandise,stockPrize} from '../src/resources';
 const assert=(x:unknown,n:string)=>{if(!x)throw Error(n);};
 const origin=DAY*1000;
 function layout(kind:'mixed'|'housing'|'retail'|'overbuilt'){
- const game=newGame(),management=newManagement();let now=origin;const paid=(t:Target)=>{const result=start(game,t,1,now);if(!result.ok)throw Error(result.reason);now=game.jobs[0].ends;settle(game,now);};assert(buyLand(game,6).ok,'land purchase');for(let x=0;x<12;x++)paid({kind:'structure',x,f:0});
+ const game=newGame(),management=newManagement();let now=origin;const paid=(t:Target)=>{const result=start(game,t,now);if(!result.ok)throw Error(result.reason);now=game.jobs[0].ends;settle(game,now);};assert(buyLand(game,6).ok,'land purchase');for(let x=0;x<12;x++)paid({kind:'structure',x,f:0});
  for(const [id,x] of [['entry',0],['power',2],['water',4],['clean',6],['security',7]] as const)paid({kind:'room',type:id,x,f:0});
  const types=kind==='mixed'?['home1','home1','drink','grocery']:kind==='housing'?['home1','home1','home1','home1']:kind==='retail'?['drink','grocery','pharmacy','drink']:['home1','drink','drink','drink'];
  for(let i=0;i<types.length;i++)paid({kind:'room',type:types[i],x:8+i,f:0});return {game,management,economy:newEconomy(origin)};
