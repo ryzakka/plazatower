@@ -11,7 +11,7 @@ const references=new Set();const add=p=>references.add(p.replace(/^\/?assets\//,
 try{
  const tsc=join(root,'node_modules/typescript/bin/tsc');
  if(!existsSync(tsc))throw Error('TypeScript belum terpasang. Jalankan npm install terlebih dahulu.');
- execFileSync(process.execPath,[tsc,'--strict','--target','ES2022','--module','commonjs','--skipLibCheck','--outDir',dir,'src/catalog.ts','src/transport-style.ts','src/resources.ts','src/inventory-item-icons.ts','src/pack-catalog.ts','src/activity-icons.ts','src/exterior-layout.ts','src/facade-catalog.ts','src/status-bubble-assets.ts'],{stdio:'inherit'});
+ execFileSync(process.execPath,[tsc,'--strict','--target','ES2022','--module','commonjs','--skipLibCheck','--outDir',dir,'src/catalog.ts','src/transport-style.ts','src/resources.ts','src/inventory-item-icons.ts','src/pack-catalog.ts','src/activity-icons.ts','src/exterior-layout.ts','src/facade-catalog.ts','src/status-bubble-assets.ts','src/ui-icon-catalog.ts'],{stdio:'inherit'});
  writeFileSync(join(dir,'package.json'),'{"type":"commonjs"}');const require=createRequire(import.meta.url);
  const {CATALOG,STRUCTURE_ASSET}=require(join(dir,'catalog.js'));const {TRANSPORT_TEXTURES}=require(join(dir,'transport-style.js'));
  for(const room of CATALOG)add(room.asset);add(STRUCTURE_ASSET);for(const p of Object.values(TRANSPORT_TEXTURES))add(p);
@@ -20,6 +20,11 @@ try{
  add(GOLD_PACK_ART);
  const {BUILDING_EFFECT_ICONS,LICENSE_STAGE_ICONS,RESEARCH_ACTIVITY_ICON,SHIPMENT_ICON}=require(join(dir,'activity-icons.js'));
  for(const path of [...Object.values(BUILDING_EFFECT_ICONS),...Object.values(LICENSE_STAGE_ICONS),RESEARCH_ACTIVITY_ICON,SHIPMENT_ICON])add(path);
+ const {GAME_ICONS}=require(join(dir,'ui-icon-catalog.js'));
+ for(const path of Object.values(GAME_ICONS))add(path);
+ for(const [,key] of readFileSync('index.html','utf8').matchAll(/\bdata-game-icon="([\w-]+)"/g)){
+  if(!Object.hasOwn(GAME_ICONS,key))throw Error('Ikon antarmuka tidak terdaftar: '+key);
+ }
  const {BUILDING_EFFECTS}=require(join(dir,'building-effect-shop.js'));
  for(const effect of Object.values(BUILDING_EFFECTS))add(effect.icon);
  const {BILLBOARD_MODELS,brandBanner}=require(join(dir,'exterior-catalog.js'));

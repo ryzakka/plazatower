@@ -1,5 +1,5 @@
 import {floorName,type Building,type Room} from './building';
-import {gameIcon,type GameIcon} from './building-ui';
+import {gameIcon,iconValue,type GameIcon} from './building-ui';
 import {CATALOG,roomType,type RoomType} from './catalog';
 import {setMoneyText,ownCurrency} from './currency-ui';
 import {price,priceBounds,type Economy} from './economy';
@@ -38,12 +38,14 @@ export function select(label:string,values:readonly Option[],selected:string|num
  field.append(control);
  return {field,control};
 }
-export function disclosure(id:string,icon:GameIcon,title:string,status:string){
+export function disclosure(id:string,icon:GameIcon,title:string,status:string|HTMLElement){
  const card=el('details',undefined,'housing-disclosure');
  card.dataset.disclosure=id;
  const summary=el('summary',undefined,'housing-card-summary');
  const lines=el('span',undefined,'housing-summary-label');
- lines.append(el('strong',title),el('small',status));
+ const summaryStatus=el('small',typeof status==='string'?status:undefined);
+ if(typeof status!=='string')summaryStatus.append(status);
+ lines.append(el('strong',title),summaryStatus);
  summary.append(gameIcon(icon),lines);
  const body=el('div',undefined,'housing-card-body');
  card.append(summary,body);
@@ -57,7 +59,7 @@ export function save(label:string,apply:()=>Promise<boolean>,disabled=false){
  },disabled,true);
  return control;
 }
-function section<K extends keyof HousingPolicy>(root:HTMLElement,c:Controls,key:K,icon:GameIcon,title:string,status:string){
+function section<K extends keyof HousingPolicy>(root:HTMLElement,c:Controls,key:K,icon:GameIcon,title:string,status:string|HTMLElement){
  const {card,body}=disclosure('housing-policy:'+key,icon,title,status);
  const pending=c.management.housingPolicy?.pending;
  const day=c.economy.day+1;
@@ -82,14 +84,17 @@ export function renderHousingPolicy(root:HTMLElement,c:Controls,scope:'housing'|
 
  if(scope==='housing'){
  const share=[...SHARES.map(n=>[n,n?`Penyewa ${n}%`:'Ditanggung gedung'] as const)];
- const utility=section(grid,c,'utilities','power','Listrik & air',`Listrik ${terms.utilities.power}% · Air ${terms.utilities.water}% penyewa`);
+ const shares=el('span');
+ shares.append(iconValue('power','Porsi listrik penyewa',`${terms.utilities.power}%`),' · ',
+  iconValue('water','Porsi air penyewa',`${terms.utilities.water}%`),' penyewa');
+ const utility=section(grid,c,'utilities','power','Listrik & air',shares);
  const power=select('Porsi listrik',share,utility.current.power,disabled),water=select('Porsi air',share,utility.current.water,disabled);
  const usage=c.economy.liveDay?.report??c.economy.report;
  const total=Object.values(usage?.rooms??{}).reduce((n,r)=>n+(r.housing?.billing?.power??0)+(r.housing?.billing?.water??0),0);
  utility.body.append(power.field,water.field,el('small',`Pemakaian unit tercatat · ${money(total)}. Utilitas bersama ditanggung gedung.`),
   save('Simpan pembagian',()=>utility.commit({power:Number(power.control.value),water:Number(water.control.value)}),disabled));
 
- const wifi=section(grid,c,'wifi','settings','Wi-Fi',`${wifiNames[wifiLevel(terms,c.research.housingWifi??0)]} · ${terms.wifi.bill?'Iuran terpisah':'Termasuk sewa'}`);
+ const wifi=section(grid,c,'wifi','wifi','Wi-Fi',`${wifiNames[wifiLevel(terms,c.research.housingWifi??0)]} · ${terms.wifi.bill?'Iuran terpisah':'Termasuk sewa'}`);
  const speeds:Option[]=[['research','Ikuti tingkat riset']];
  wifiNames.forEach((label,index)=>{if(index<=(c.research.housingWifi??0))speeds.push([index,label]);});
  const plan=select('Paket Wi-Fi',speeds,wifi.current.level??'research',disabled);
@@ -129,7 +134,7 @@ export function renderHousingPolicy(root:HTMLElement,c:Controls,scope:'housing'|
 
  }
  if(scope==='housing'){
- const arrears=section(grid,c,'arrears','ledger','Tunggakan',`${terms.arrears.grace} hari tenggang · ${terms.arrears.installments?'Cicilan':'Pelunasan'}`);
+ const arrears=section(grid,c,'arrears','invoice','Tunggakan',`${terms.arrears.grace} hari tenggang · ${terms.arrears.installments?'Cicilan':'Pelunasan'}`);
  const grace=select('Masa tenggang',[0,1,2,3,4].map(n=>[n,`${n} hari virtual`]),arrears.current.grace,disabled);
  const repayment=select('Pelunasan',[['installments','Cicilan'],['full','Bayar sekaligus']],arrears.current.installments?'installments':'full',disabled);
  const debt=(c.economy.people?.residents??[]).reduce((n,p)=>n+(p.finance?.arrears??0),0);

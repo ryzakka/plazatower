@@ -1,4 +1,4 @@
-import {gameIcon,type GameIcon} from './building-ui';
+import {gameIcon,iconControl,type GameIcon} from './building-ui';
 import {setMoneyText} from './currency-ui';
 import {leaseSummaryCard,personAvatar,type LeaseSummary} from './people-ui';
 
@@ -39,7 +39,7 @@ function metrics(values:UnitMetric[]){
   const item=node('div','unit-metric');
   const title=node('dt','',label);
   const amount=node('dd','');
-  if(money)setMoneyText(amount,value);
+  if(money){setMoneyText(amount,value);amount.prepend(gameIcon(icon));}
   else amount.append(gameIcon(icon),node('span','',value));
   item.append(title,amount);
   grid.append(item);
@@ -93,6 +93,7 @@ export function mountUnitInspector(dialog:HTMLDialogElement,body:HTMLElement,tit
   title.textContent=summary.name;
   back.hidden=pane==='summary';
   back.setAttribute('aria-label',pane==='person'&&selection.fromRoster?'Kembali ke daftar orang':'Kembali ke ringkasan unit');
+  back.title=back.getAttribute('aria-label')!;
   body.dataset.pane=pane;
   if(pane==='details'){
    const section=summary.details.find(entry=>entry.label===selection.detail)?.label??summary.details[0].label;
@@ -201,10 +202,9 @@ export function mountUnitInspector(dialog:HTMLDialogElement,body:HTMLElement,tit
    if(!roster.people.length)body.append(node('p','unit-empty',roster.empty));
    if(pages>1){
     const navigation=node('div','unit-pages');
-    const previous=node('button','','‹'),next=node('button','','›');
+    const previous=iconControl(node('button',''),'back','Halaman sebelumnya');
+    const next=iconControl(node('button',''),'forward','Halaman berikutnya');
     previous.type=next.type='button';
-    previous.setAttribute('aria-label','Halaman sebelumnya');
-    next.setAttribute('aria-label','Halaman berikutnya');
     previous.disabled=page===0;
     next.disabled=page===pages-1;
     previous.onclick=()=>navigate({pane:'roster',page:page-1});

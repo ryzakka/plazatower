@@ -1,5 +1,5 @@
 import {buildingOpenAt,clockHour,hoursLabel,openingWindows,publicHourAt,type PublicBuildingHours} from './building-hours';
-import {gameIcon} from './building-ui';
+import {gameIcon,setGameIcon} from './building-ui';
 import './public-hours-ui.css';
 
 export function describePublicHours(clock:PublicBuildingHours|undefined,now:number){
@@ -36,8 +36,12 @@ export function publicHoursBadge(){
 export function updatePublicHoursBadge(badge:HTMLElement,clock:PublicBuildingHours|undefined,now:number){
  const status=describePublicHours(clock,now);
  const label=badge.querySelector('.public-hours-label')!,next=badge.querySelector('small')!;
- if(badge.dataset.state!==status.state)badge.dataset.state=status.state;
- if(label.textContent!==status.label)label.textContent=status.label;
+ if(badge.dataset.state!==status.state){
+  badge.dataset.state=status.state;
+  setGameIcon(label.parentElement!,status.state==='open'?'openDoor':status.state==='closed'?'closedDoor':'clock');
+ }
+ const short=status.label==='Buka 24 jam'?'24 jam':status.state==='unknown'?'Jadwal belum tersedia':status.state==='open'?'Buka':'Tutup';
+ if(label.textContent!==short)label.textContent=short;
  if(next.textContent!==(status.next??''))next.textContent=status.next??'';
  next.hidden=!status.next;
  badge.title=status.schedule??status.label;

@@ -151,7 +151,7 @@ function renderPosting(root:HTMLElement,c:Board){
 function renderEmployer(root:HTMLElement,c:Board){
  renderPosting(root,c);
  if(!c.market.openings.length){
-  root.append(empty('ledger','Papan lowongan masih kosong',c.market.units.some(unit=>unit.slots>0)?
+  root.append(empty('openings','Papan lowongan masih kosong',c.market.units.some(unit=>unit.slots>0)?
    'Terbitkan lowongan dari posisi yang tersedia.':'Lowongan tersedia saat unit usaha aktif memiliki posisi kosong.'));
   return;
  }
@@ -210,7 +210,7 @@ function renderResidentOpenings(root:HTMLElement,c:Board,person:Resident){
  }
  if(scheduled)root.append(hireCard(scheduled));
  if(!c.market.openings.length){
-  root.append(empty('ledger','Belum ada lowongan di distrik.'));
+  root.append(empty('openings','Belum ada lowongan di distrik.'));
   return;
  }
  const listing=markList();
@@ -299,10 +299,10 @@ export function renderJobMarket(root:HTMLElement,view:Projection,selection:JobSe
  }
  const mall=member.buildingPermit==='mall';
  const pages:{id:BoardPage;title:string;icon:GameIcon;count?:number}[]=[
-  {id:'openings',title:'Lowongan',icon:'ledger',count:mall?market.openings.reduce((n,entry)=>n+entry.applications.length,0):undefined},
+  {id:'openings',title:'Lowongan',icon:'openings',count:mall?market.openings.reduce((n,entry)=>n+entry.applications.length,0):undefined},
   mall?{id:'staff',title:'Pegawai',icon:'operator',count:market.hires.length}:{id:'career',title:'Karier',icon:'build'},
  ];
- if(!mall&&market.relocations.length)pages.push({id:'relocation',title:'Relokasi',icon:'housing',count:market.relocations.length});
+ if(!mall&&market.relocations.length)pages.push({id:'relocation',title:'Relokasi',icon:'relocation',count:market.relocations.length});
  const nav=node('nav',undefined,'job-tabs');
  nav.setAttribute('aria-label','Bagian Bursa Kerja');
  const body=node('div',undefined,'job-board-content');
