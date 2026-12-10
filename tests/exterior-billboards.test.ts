@@ -1,4 +1,5 @@
 import {addStructure,emptyBuilding} from '../src/building';
+import {effectDuration,streetPromotion} from '../src/building-effect-shop';
 import {BILLBOARD_DEFAULT,BILLBOARD_MODELS,brandBanner,readExterior,type ExteriorSettings} from '../src/exterior-catalog';
 import {billboardFrame,exteriorLayout} from '../src/exterior-layout';
 import {decodeManagement,newManagement} from '../src/management';
@@ -20,6 +21,19 @@ check(multi.main.x<0&&multi.art.id===BILLBOARD_DEFAULT&&multi.banners.length===3
 check(new Set(multi.signs.map(s=>s.role)).size===4&&multi.signs.filter(s=>s.role==='brand').length===1,'street companions cover left, right and front without adding another brand display');
 check(billboardFrame(3,5000,false).index===1&&billboardFrame(3,15000,false).index===0&&billboardFrame(3,8000,true).index===0,'five-second cycle wraps and reduced motion presents a static banner');
 check(multi.banners.every((s,i)=>s===brandBanner(brands[i])),'all eligible banners enter the rotation');
+check(multi.signs.find(s=>s.role==='access')?.face==='access'&&multi.signs.find(s=>s.role==='directory')?.face==='directory',
+ 'access and directory have distinct faces');
+check(multi.signs.find(s=>s.role==='promotion')?.face==='info','the idle promotion board shows information');
+for(const campaign of ['sale','concert','expo','discount'] as const){
+ const effects={items:{},campaigns:{[campaign]:{fromDay:3}}};
+ const promotion=streetPromotion(effects,3);
+ const visitorView=exteriorLayout(b,128,false,[],undefined,promotion);
+ const sign=visitorView?.signs.find(s=>s.role==='promotion');
+ check(sign?.face===campaign&&sign.label===promotion,`${campaign} has its own promotion visual for visitors`);
+ const ended=streetPromotion(effects,3+effectDuration(campaign));
+ check(exteriorLayout(b,128,true,brands,undefined,ended)?.signs.find(s=>s.role==='promotion')?.face==='info',
+  `${campaign} returns to the information face after expiry`);
+}
 const standing:ExteriorSettings={model:'33_pedestal_marquee',slot:'right'};
 check(exteriorLayout(b,128,true,[],standing)!.left>b.land*128,'a saved blank board can stand to the right of the property');
 const mounted:ExteriorSettings={model:'02_braket_samping',slot:'facadeLeft'};
