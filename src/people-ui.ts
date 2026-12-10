@@ -8,7 +8,7 @@ import {localMoney,setMoneyText} from './currency-ui';
 import {HOUSING_ISSUES,LEASE_DAYS,RESIDENT_CLASSES,RESIDENT_PROFILES,RESIDENT_PRIORITIES} from './tower-operations';
 import {PROFESSIONS,professionOf} from './resident-career';
 import type {JobMarketView} from './district-jobs';
-import {gameIcon,gameImage,iconControl,type GameIcon} from './building-ui';
+import {gameIcon,gameImage,iconControl,iconValue,type GameIcon} from './building-ui';
 import './people.css';
 
 const pages=[['residents','Penduduk','housing'],['applications','Kontrak masuk','lease'],['district','Tenaga kerja distrik','district'],['shops','Pegawai toko','operator']] as const;
@@ -295,11 +295,8 @@ function renderApplications(root:HTMLElement,c:Controls){
  const homes=new Map(c.view.homes.map(room=>[roomKey(room),room]));
  const offers=entries.filter(entry=>homes.has(entry.lease.home))
   .sort((a,b)=>Number(!!a.accepted)-Number(!!b.accepted)||a.expiresDay-b.expiresDay);
- const open=offers.filter(entry=>!entry.accepted).length;
- root.append(node('h3',open?`${fmt(open)} penawaran menunggu`:'Kontrak masuk'));
  if(!offers.length){
-  root.append(node('p',homes.size?'Penawaran baru bisa datang setiap hari virtual untuk unit aktif yang masih punya tempat.'
-   :'Bangun hunian yang bisa beroperasi untuk menerima penawaran kontrak.','resource-empty'));
+  root.append(node('p',homes.size?'Belum ada penawaran kontrak.':'Bangun hunian aktif untuk menerima kontrak.','resource-empty'));
   return;
  }
  const list=node('div',undefined,'people-applications');
@@ -312,18 +309,20 @@ function renderApplications(root:HTMLElement,c:Controls){
   profile.append(name,node('p',`${RESIDENT_PROFILES[entry.profile].label} · ${RESIDENT_CLASSES[entry.class]}`));
   intro.append(personAvatar(entry.id),profile);
   card.append(intro,node('p',`${roomTitle(room)} · ${roomLocation(room)}`));
-  const preferences=RESIDENT_PRIORITIES[entry.profile];
-  card.append(node('p',preferences.values.join(' · '),'manage-note'),node('p',`Sensitif terhadap ${preferences.sensitive.toLocaleLowerCase('id-ID')}`,'manage-note'));
   const price=node('p',undefined,'people-application-rent');
   setMoneyText(price,`${localMoney(lease.rent)} / hari`);
-  const due=node('p',entry.accepted?(active?'Diterima · Masuk pada pergantian hari':'Diterima · Menunggu unit aktif'):`Berlaku sampai awal H${entry.expiresDay}`,'people-application-due');
-  due.prepend(gameIcon(entry.accepted?'lease':'clock'));
+  const due=node('p',undefined,'people-application-due');
+  if(entry.accepted)due.append(gameIcon('accept'),active?'Masuk hari berikutnya':'Menunggu unit aktif');
+  else due.append(iconValue('clock','Berlaku sampai awal hari virtual',`H${entry.expiresDay}`));
   card.append(price,due);
   const details=node('details');
   details.dataset.disclosure=`contract:${entry.id}`;
   details.append(node('summary','Rincian kontrak'));
   const facts=node('dl');
   function fact(label:string,value:string){facts.append(node('dt',label),node('dd',value));}
+  const preferences=RESIDENT_PRIORITIES[entry.profile];
+  fact('Preferensi',preferences.values.join(' · '));
+  fact('Sensitif terhadap',preferences.sensitive);
   fact('Durasi',`${LEASE_DAYS} hari virtual`);
   fact('Iuran listrik',`${lease.power}% dari tagihan unit`);
   fact('Iuran air',`${lease.water}% dari tagihan unit`);
@@ -333,7 +332,8 @@ function renderApplications(root:HTMLElement,c:Controls){
   details.append(facts);
   if(!entry.accepted&&c.editable){
    const controls=node('div',undefined,'people-application-actions');
-   const accept=button('Terima',()=>void decide('accept')),skip=button('Lewati',()=>void decide('skip'));
+   const accept=iconControl(button('',()=>void decide('accept')),'accept','Terima');
+   const skip=iconControl(button('',()=>void decide('skip')),'skip','Lewati');
    accept.classList.remove('secondary');
    accept.disabled=!active;
    if(!active)accept.title='Unit harus aktif untuk menerima kontrak';

@@ -1,6 +1,7 @@
 import type {BrandStoryEvent,PartnershipTerms} from './brand-licenses';
 import {licensedStore} from './specialty-stores';
 import {permitButton,renderPermitLine} from './permit-story';
+import {iconControl,setGameIcon} from './building-ui';
 import './brand-license-ui.css';
 
 export function showBrandStory(event:BrandStoryEvent,action?:{label:string;run:()=>void},terms?:PartnershipTerms){
@@ -10,7 +11,7 @@ export function showBrandStory(event:BrandStoryEvent,action?:{label:string;run:(
  modal.setAttribute('aria-label',`Percakapan kontrak ${brand}`);
  const head=document.createElement('header');head.className='dialog-head';
  const title=document.createElement('h2');title.textContent=`Kemitraan ${brand}`;
- const dismiss=permitButton('×',()=>modal.close());dismiss.setAttribute('aria-label','Tutup percakapan');
+ const dismiss=iconControl(permitButton('',()=>modal.close()),'close','Tutup percakapan');
  head.append(title,dismiss);
  const body=document.createElement('div');
  const official=(text:string)=>({speaker:'official' as const,text});
@@ -29,6 +30,7 @@ export function showBrandStory(event:BrandStoryEvent,action?:{label:string;run:(
   if(!action){modal.close();return;}
   const text=document.createElement('p');text.textContent=lines.at(-1)!.text;
   const confirm=permitButton(action.label,()=>{modal.close();action.run();},'permit-primary');
+  if(terms)setGameIcon(confirm,'sign');
   body.replaceChildren(text,confirm);confirm.focus();
  };
  function paint(){

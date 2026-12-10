@@ -5,7 +5,7 @@ import {localMoney,setMoneyText} from './currency-ui';
 import {roomKey} from './management';
 import {residentName} from './people';
 import {personAvatar} from './people-ui';
-import {gameIcon,gameImage,type GameIcon} from './building-ui';
+import {gameIcon,gameImage,iconControl,setGameIcon,type GameIcon} from './building-ui';
 import {markNavigation} from './interface-navigation';
 import {RESIDENT_CLASSES,RESIDENT_PROFILES} from './tower-operations';
 import {jobProfession,PROFESSIONS,professionOf,trainingCost,type Profession} from './resident-career';
@@ -170,9 +170,10 @@ function renderEmployer(root:HTMLElement,c:Board){
    row.append(residentLine(app.resident,`${app.origin} · ${PROFESSIONS[app.profession]}`));
    if(app.profession===profession)row.append(label('items','Bidang sesuai','positive'));
    const actions=node('div',undefined,'job-actions');
-   const accept=button('Terima pelamar',()=>c.submit({action:'decideJob',listing:offer.id,resident:app.resident,accept:true}),'primary','operator',`accept:${offer.id}:${app.resident}`);
+   const accept=iconControl(button('',()=>c.submit({action:'decideJob',listing:offer.id,resident:app.resident,accept:true}),'primary',undefined,`accept:${offer.id}:${app.resident}`),'accept','Terima pelamar');
    accept.disabled=!offer.active||offer.slots<1;
-   actions.append(accept,button('Tolak',()=>c.submit({action:'decideJob',listing:offer.id,resident:app.resident,accept:false}),'secondary',undefined,`decline:${offer.id}:${app.resident}`));
+   const decline=iconControl(button('',()=>c.submit({action:'decideJob',listing:offer.id,resident:app.resident,accept:false}),'secondary',undefined,`decline:${offer.id}:${app.resident}`),'reject','Tolak');
+   actions.append(accept,decline);
    row.append(actions);applicants.append(row);
   }
   const footer=node('footer',undefined,'job-card-footer');
@@ -276,7 +277,9 @@ function renderRelocations(root:HTMLElement,c:Board){
    const form=node('form',undefined,'job-form'),select=node('select');
    select.dataset.jobFocus=`home:${applicant.resident}`;
    for(const {room,rent} of c.market.relocationUnits)select.add(new Option(`${roomName(room)} · ${location(room)} · ${localMoney(rent)}`,roomKey(room)));
-   form.append(field('Unit pengganti',select),submitButton('Terima relokasi'));
+   const confirm=submitButton('Terima relokasi');
+   setGameIcon(confirm,'accept');
+   form.append(field('Unit pengganti',select),confirm);
    form.onsubmit=event=>{
     event.preventDefault();
     const unit=c.market.relocationUnits.find(item=>roomKey(item.room)===select.value);

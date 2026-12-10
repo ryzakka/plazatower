@@ -1,6 +1,7 @@
 import {gameIcon,iconControl,type GameIcon} from './building-ui';
 import {setMoneyText} from './currency-ui';
 import {leaseSummaryCard,personAvatar,type LeaseSummary} from './people-ui';
+import {renderUnitUpgrade,type UnitUpgrade} from './unit-upgrade-ui';
 
 export type UnitMetric={icon:GameIcon;label:string;value:string;money?:boolean};
 export type UnitCue={icon:GameIcon;label:string;detail?:string;tone?:'bad'|'warn'};
@@ -9,7 +10,7 @@ export type UnitAction=UnitSection&{run:()=>void};
 export type UnitPerson={id:string;name:string;role:string;agency?:boolean;facts:UnitMetric[];lease?:LeaseSummary};
 export type UnitRoster={title:string;count:string;people:UnitPerson[];empty:string};
 export type UnitSummary={image:string;name:string;location:string;status:UnitCue;issues:UnitCue[];metrics:UnitMetric[];
- roster?:UnitRoster;primary?:UnitAction;details:UnitSection[];visitor?:string};
+ roster?:UnitRoster;primary?:UnitAction;details:UnitSection[];visitor?:string;upgrade?:UnitUpgrade&{run:(level:number)=>Promise<void>}};
 
 type Pane='summary'|'issues'|'roster'|'person'|'details';
 type Selection={pane:Pane;page:number;person?:string;fromRoster?:boolean;detail?:string};
@@ -141,6 +142,7 @@ export function mountUnitInspector(dialog:HTMLDialogElement,body:HTMLElement,tit
    if(summary.visitor)caption.append(node('small','unit-visit-name',summary.visitor+' · Tamu'));
    lead.append(image,caption);
    body.append(lead);
+   if(summary.upgrade)body.append(renderUnitUpgrade(summary.upgrade,summary.upgrade.run));
    if(summary.metrics.length)body.append(metrics(summary.metrics));
    if(roster){
     const heading=node('div','unit-roster-heading');

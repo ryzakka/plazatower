@@ -3,6 +3,7 @@ import {RESEARCH_ACTIVITY_ICON,SHIPMENT_ICON} from './activity-icons';
 const hud='paket_ui_apartemen_jilid2_HUD/ikon/';
 const ui='paket_ui_apartemen_36/';
 const interfaceArt='interface-icons/';
+const actionArt='action-icons/';
 const mapControls='paket_ui_apartemen_jilid4/kontrol_peta/';
 const constructionArt='paket_ui_apartemen_jilid5/ikon/';
 export const GAME_ICONS={
@@ -27,7 +28,17 @@ export const GAME_ICONS={
  soundOff:interfaceArt+'efek-suara-bisu.png',
  musicOn:interfaceArt+'musik-aktif.png',
  musicOff:interfaceArt+'musik-bisu.png',
- back:ui+'kontrol/panah_kiri.png',
+ back:actionArt+'kembali.png',
+ upgrade:actionArt+'upgrade.png',
+ accept:actionArt+'terima.png',
+ skip:actionArt+'lewati.png',
+ reject:actionArt+'tolak.png',
+ close:actionArt+'tutup.png',
+ cancel:actionArt+'batal.png',
+ guide:actionArt+'panduan.png',
+ buy:actionArt+'beli.png',
+ sign:actionArt+'tanda-tangan.png',
+ levelMax:actionArt+'level-maksimum.png',
  forward:ui+'kontrol/panah_kanan.png',
  refresh:ui+'aksi/putar_ulang.png',
  read:constructionArt+'valid.png',
@@ -57,7 +68,7 @@ export const GAME_ICONS={
  ruler:constructionArt+'meteran.png',
  land:hud+'ekspansi_lantai.png',
  structure:'paket_ui_apartemen_jilid5/ikon/dasar_lantai.png',
- demolish:'paket_ui_apartemen_jilid5/ikon/bongkar.png',
+ demolish:actionArt+'bongkar.png',
  facade:'paket_ui_apartemen_jilid5/ikon/cat.png',
  brand:hud+'informasi.png',
  market:ui+'navigasi/toko.png',

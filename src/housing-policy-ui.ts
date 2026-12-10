@@ -1,5 +1,5 @@
 import {floorName,type Building,type Room} from './building';
-import {gameIcon,iconValue,type GameIcon} from './building-ui';
+import {gameIcon,iconValue,setGameIcon,type GameIcon} from './building-ui';
 import {CATALOG,roomType,type RoomType} from './catalog';
 import {setMoneyText,ownCurrency} from './currency-ui';
 import {price,priceBounds,type Economy} from './economy';
@@ -57,6 +57,7 @@ export function save(label:string,apply:()=>Promise<boolean>,disabled=false){
   try{await apply();}
   finally{if(control.isConnected)control.disabled=disabled;}
  },disabled,true);
+ setGameIcon(control,'accept');
  return control;
 }
 function section<K extends keyof HousingPolicy>(root:HTMLElement,c:Controls,key:K,icon:GameIcon,title:string,status:string|HTMLElement){

@@ -2,7 +2,6 @@ import {effectStock} from './building-effect-shop';
 import {renderSupplierCart,stockSearchKey,type SupplierDraft} from './supplier-cart-ui';
 import {ownCurrency,setMoneyText} from './currency-ui';
 import {buildingEffects,gameIcon,gameImage,iconControl,iconValue,type GameIcon} from './building-ui';
-import {openGuide} from './player-guide';
 import {inventoryItemIcon} from './inventory-item-icons';
 import {floorName,type Building,type Room} from './building';
 import {roomType} from './catalog';
@@ -10,7 +9,8 @@ import {patrolStatus} from './patrol-status';
 import {crowdPressure,FLOOR_COMFORT_BONUS,WASTE_ALERT_LOAD} from './floor-services';
 import {facility,facilityUnits} from './facilities';
 import {setInterfacePath} from './interface-navigation';
-import {providerOutput,setting,upgradeCost,type Management,type simulate} from './management';
+import {providerOutput,setting,type Management,type simulate} from './management';
+import {renderUnitUpgrade,unitUpgrade} from './unit-upgrade-ui';
 import {
  autoRepairOn,BURNER,canRepair,combinedInventory,conditionOf,crewCapacity,DEPOT,ELECTRICAL,merchandise,quoteStockCart,RECYCLED_PRICE,RECYCLER,REPAIR_WARNING,repairOf,repairQuote,techniciansBusy,
  inventoryWarehouses,orderSpace,resourceKey,resourceLayout,roomActive,shipmentCargo,shipmentQuantity,shopStockDetail,stockedProductName,stockedProducts,stockOrderPlan,
@@ -39,7 +39,7 @@ type RoomControls=View&{
  balance:number;
  maintenanceMode?:HousingPolicy['maintenance']['mode'];
  dispatch:(op:Record<string,unknown>)=>Promise<boolean>;
- upgradeRoom:(r:Room)=>void;
+ upgradeRoom:(r:Room,level:number)=>Promise<void>;
  toggleRoom:(r:Room)=>void;
  openRepair:(r:Room)=>void;
 };
@@ -116,7 +116,6 @@ function roomCard(r:Room,c:RoomControls){
  const status=c.snapshot.rooms.get(resourceKey(r));
  const condition=conditionOf(c.management.resources!,r);
  const config=setting(c.management,r);
- const cost=upgradeCost(c.management,r);
  const head=element('header',undefined,'resource-room-head');
  const text=element('div');
  text.append(element('h4',type.name),element('small',`${location(r)} · Level ${config.level}`),
@@ -126,6 +125,8 @@ function roomCard(r:Room,c:RoomControls){
  if(maintenance&&status?.repairing)text.lastElementChild?.replaceWith(maintenance);
  head.append(gameImage(type.asset,'resource-room-sprite'),text);
  card.append(head);
+ const upgrade=unitUpgrade(r,c.management,c.balance,c.editable!==false);
+ if(upgrade)card.append(renderUnitUpgrade(upgrade,level=>c.upgradeRoom(r,level)));
  if(canRepair(r)){
   const conditionBar=element('progress');
   conditionBar.max=100;conditionBar.value=condition;
@@ -141,10 +142,7 @@ function roomCard(r:Room,c:RoomControls){
  settings.dataset.disclosure='facility';
  settings.append(element('summary','Pengaturan fasilitas'));
  const operations=element('div',undefined,'resource-actions');
- operations.append(
-  button(config.off?'Aktifkan':'Nonaktifkan',()=>c.toggleRoom(r),c.editable===false),
-  button(config.level===3?'Level maksimum':`Tingkatkan · ${ownCurrency().code} ${fmt(cost)}`,()=>c.upgradeRoom(r),c.editable===false||config.level===3||c.balance<cost),
- );
+ operations.append(button(config.off?'Aktifkan':'Nonaktifkan',()=>c.toggleRoom(r),c.editable===false));
  settings.append(operations);
  card.append(settings);
  return card;
@@ -328,7 +326,7 @@ function openDiscard(warehouse:Room,sku:string,label:string,count:number,dispatc
  const quantity=element('input');quantity.type='number';quantity.min='1';quantity.max=String(count);
  quantity.step='1';quantity.required=true;quantity.value='1';field.append(quantity);
  const actions=element('div',undefined,'resource-actions');
- const cancel=button('Batal',()=>dialog.close());
+ const cancel=iconControl(button('',()=>dialog.close()),'cancel','Batal');
  const submit=element('button','Konfirmasi buang');submit.type='submit';
  const status=element('p',undefined,'manage-note');status.setAttribute('role','status');
  actions.append(cancel,submit);form.append(field,actions,status);
@@ -368,7 +366,7 @@ function openMove(sku:string,sourceKey:string,c:View){
  const preview=element('div',undefined,'inventory-move-preview');
  const status=element('p',undefined,'manage-note');status.setAttribute('role','status');
  const actions=element('div',undefined,'resource-actions');
- const cancel=button('Batal',()=>dialog.close());
+ const cancel=iconControl(button('',()=>dialog.close()),'cancel','Batal');
  const submit=element('button','Konfirmasi pindah');submit.type='submit';
  let source:InventoryWarehouse|undefined;
  let destinations:InventoryWarehouse[]=[];
@@ -629,15 +627,15 @@ function unloadingStatus(c:View,warehouses=inventoryWarehouses(c.building,c.mana
  return 'Menunggu bongkar';
 }
 
-function shipmentList(c:View){
+function shipmentList(c:View,emptyReason?:string){
  const panel=element('section',undefined,'resource-room shipment-panel');
  const orders=c.management.resources!.orders;
- panel.append(title('Kiriman aktif','truck'),
-  element('p','Truk menunggu dock aktif dan ruang gudang untuk membongkar barang.','manage-note'));
  if(!orders.length){
-  panel.append(element('p','Belum ada kiriman aktif.','manage-note'));
+  panel.append(title('Belum ada kiriman','truck'));
+  if(emptyReason)panel.append(element('p',emptyReason,'manage-note'));
   return panel;
  }
+ panel.append(title('Kiriman aktif','truck'));
  const waiting=unloadingStatus(c);
  for(const order of [...orders].sort((a,b)=>a.arrives-b.arrives||a.id-b.id)){
   const card=element('details',undefined,'resource-shipment');
@@ -719,25 +717,23 @@ export function renderInventoryStock(body:HTMLElement,c:StockControls,stockPage:
  }
  const incoming=state.orders.reduce((sum,o)=>sum+shipmentQuantity(o),0);
  const truckSlots=docks.length*TRUCKS_PER_DOCK;
- metrics.append(metric('truck','Truk dalam kiriman',fmt(state.orders.length),`${fmt(incoming)} unit belum masuk gudang`),
-  metric('dock','Slot truk kosong',`${fmt(Math.max(0,truckSlots-state.orders.length))} / ${fmt(truckSlots)}`,
-   `${docks.length} dock aktif`));
- body.append(metrics);
+ if(state.orders.length)metrics.append(metric('truck','Dalam kiriman',fmt(state.orders.length),`${fmt(incoming)} unit belum dibongkar`));
+ if(truckSlots)metrics.append(metric('dock','Slot truk kosong',`${fmt(Math.max(0,truckSlots-state.orders.length))} / ${fmt(truckSlots)}`,''));
+ if(metrics.childElementCount)body.append(metrics);
  const links=element('div',undefined,'resource-actions');
  if(c.editable!==false)links.append(stockAction('Pesan stok manual','stock',()=>c.openSupplier()));
  if(c.openStockPolicies)links.append(stockAction('Kebijakan stok','settings',c.openStockPolicies));
  body.append(links);
- body.append(shipmentList(c));
  const loading=rooms.filter(r=>r.type==='util_loading_dock');
- const dockSection=element('section',undefined,'inventory-docks');
- dockSection.append(title('Loading dock','dock'),element('p',
-  loading.length?`${docks.length} dari ${loading.length} dock aktif · ${TRUCKS_PER_DOCK} slot truk per dock aktif`:'Bangun loading dock untuk menerima kiriman.','manage-note'));
+ body.append(shipmentList(c,docks.length?undefined:loading.length?'Aktifkan loading dock untuk menerima barang.':'Bangun loading dock untuk menerima barang.'));
  if(loading.length){
+  const dockSection=element('section',undefined,'inventory-docks');
+  dockSection.append(title('Loading dock','dock'));
   const grid=element('div',undefined,'resource-grid');
   for(const r of loading)grid.append(roomCard(r,c));
   dockSection.append(grid);
+  body.append(dockSection);
  }
- body.append(dockSection,button('Panduan stok & kiriman',()=>openGuide('stock')));
 }
 function appendWaste(body:HTMLElement,rooms:Room[],c:Controls){
  const state=c.management.resources!,{wasteCapacity}=resourceLayout(c.building,c.management,c.snapshot);
@@ -755,9 +751,8 @@ function appendWaste(body:HTMLElement,rooms:Room[],c:Controls){
   card.append(line(r.type===DEPOT?'Kapasitas tampung':'Daya olah per hari',`${limit*level} unit`));
   cards.append(card);
  }
- const guide=button('Panduan sampah',()=>openGuide('waste'));
  if(!rooms.some(r=>r.type===DEPOT)){
-  body.append(button('Bangun depo sampah',()=>c.buildFacility(DEPOT),c.editable===false),cards,guide);
+  body.append(button('Bangun depo sampah',()=>c.buildFacility(DEPOT),c.editable===false),cards);
   return;
  }
  const actions=element('div',undefined,'resource-actions');
@@ -769,7 +764,7 @@ function appendWaste(body:HTMLElement,rooms:Room[],c:Controls){
   actions.append(button(`Jual hasil · ${ownCurrency().code} ${fmt(state.recycled*RECYCLED_PRICE)}`,()=>c.dispatch({action:'sellRecycled'}),!wasteCapacity||!state.recycled));
   if(state.recycled)body.append(element('p','Hasil daur ulang dari depo aktif otomatis membantu mengurangi biaya saat kamu memperbaiki unit.','manage-note'));
  }
- body.append(actions,cards,guide);
+ body.append(actions,cards);
 }
 export function renderManagedStock(root:HTMLElement,r:Room,c:View){
  const facilityType=facility(roomType(r.type)!);
@@ -962,7 +957,7 @@ export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon)
  const related=policies?policyIds:siblingGroup??[current.id];
  const visiblePanels=panels.filter(p=>related.some(id=>id===p.id));
  const dialog=root.closest<HTMLDialogElement>('dialog');
- if(dialog)setInterfacePath(dialog,policies?['Kebijakan',current.label]:current.id==='technician'||current.id==='overview'?[]:['Operasional',...(group?[group.label]:[]),current.label]);
+ if(dialog)setInterfacePath(dialog,policies?(current.id==='housingPolicy'?[]:['Kebijakan',current.label]):current.id==='technician'||current.id==='overview'?[]:['Operasional',...(group?[group.label]:[]),current.label]);
  const header=element('div',undefined,'resource-subpage');
  if(!policies&&current.id!=='overview'&&current.id!=='technician'){
   const back=button('',()=>{

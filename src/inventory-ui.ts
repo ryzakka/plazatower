@@ -2,6 +2,7 @@ import type {StockPage} from './resources-ui';
 import {BLUEPRINT_FIELDS,LEGENDARY_BLUEPRINT,type BlueprintInventory} from './blueprints';
 import {shopNode,shopTile} from './storefront-ui';
 import {markNavigation,setInterfacePath} from './interface-navigation';
+import {openGuide} from './player-guide';
 import './inventory-ui.css';
 
 type Page='items'|'blueprints'|StockPage;
@@ -15,6 +16,8 @@ type Options={
 
 export function initInventory(dialog:HTMLDialogElement,options:Options){
  const title=dialog.querySelector<HTMLElement>('#inventoryTitle')!;
+ const guide=dialog.querySelector<HTMLButtonElement>('#inventoryGuide')!;
+ guide.onclick=()=>openGuide('stock');
  const feedback=dialog.querySelector<HTMLElement>('#inventoryFeedback')!;
  const root=dialog.querySelector<HTMLElement>('#inventoryBody')!;
  const tabs=[...dialog.querySelectorAll<HTMLButtonElement>('[data-inventory]')];
@@ -27,6 +30,7 @@ export function initInventory(dialog:HTMLDialogElement,options:Options){
  function refresh(force=false){
   if(!dialog.open)return;
   stockNav.hidden=page==='items'||page==='blueprints'||page==='orders'||!options.hasStockPages();
+  guide.hidden=page==='items'||page==='blueprints'||!options.hasStockPages();
   if(page==='items'||page==='blueprints'){
    if(updateCollection)updateCollection();
    else{

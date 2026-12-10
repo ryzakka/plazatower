@@ -24,6 +24,52 @@
  outline: 2px solid currentColor;
  outline-offset: -4px;
 }
+#app .upgrade-panel {
+ display: grid;
+ gap: .3rem;
+ min-width: 0;
+ margin-block: .55rem;
+}
+#app .upgrade-command {
+ display: grid;
+ grid-template-columns: auto minmax(0, 1fr) auto;
+ align-items: center;
+ gap: .5rem;
+ min-height: 44px;
+ width: 100%;
+ padding: .45rem .55rem;
+ text-align: start;
+ font-size: .9rem;
+}
+#app .upgrade-command > .game-icon {
+ width: 24px;
+ height: 24px;
+}
+#app .upgrade-command > strong {
+ overflow-wrap: anywhere;
+}
+#app .upgrade-command > span {
+ white-space: nowrap;
+ font-variant-numeric: tabular-nums;
+}
+#app .upgrade-preview summary {
+ cursor: pointer;
+ font-size: .8rem;
+}
+#app .upgrade-preview[open] > :not(summary) {
+ margin-block-start: .35rem;
+}
+#app .people-application-actions {
+ display: flex;
+ gap: .4rem;
+ justify-content: flex-end;
+}
+#app :is(.store-detail-actions,.housing-save,.permit-controls,.permit-primary,.actions) button > .game-icon,
+#app :is(.housing-save,.permit-primary) > .game-icon {
+ width: 20px;
+ height: 20px;
+ vertical-align: middle;
+}
 #app .icon-value {
  display: inline-flex;
  align-items: center;
