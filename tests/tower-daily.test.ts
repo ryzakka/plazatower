@@ -12,11 +12,11 @@ function check(condition:unknown,label:string){
 const economy=newEconomy(0);
 check(towerDaily('housing',economy).current.action==='housing'
  &&towerDaily('mall',economy).current.action==='stock'
- &&!towerDaily('mall',economy).previous,'Each permit offers its first challenge before any daily report');
+ &&!towerDaily('mall',economy).metrics,'Each permit offers a next step before any daily report');
 
 const report=settleDay(newGame(),newManagement(),economy,economy.nextAt);
-check(towerDaily('housing',economy).previous?.result.state==='unavailable'
- &&towerDaily('mall',economy).previous?.result.state==='unavailable','A day without eligible units never counts as success');
+check(towerDaily('housing',economy).current.title==='Siapkan hunian aktif'
+ &&towerDaily('mall',economy).current.action==='market','Empty buildings get an appropriate starting step');
 
 const room:RoomDay={occupants:0,classes:[0,0,0],staff:0,jobs:0,capacity:10,sold:0,revenue:0,expense:0,activity:0,productivity:0};
 const restaurant='0:2:restaurant';
@@ -27,16 +27,20 @@ report.supply=planSupply(undefined,[],[
  {key:convenienceStore,commodity:'daily',direct:10,capacity:10},
 ],0,0).finish({[restaurant]:7,[convenienceStore]:10}).report;
 const housing=towerDaily('housing',economy),mall=towerDaily('mall',economy);
-check(housing.day===2&&housing.current.title==='Buat penghuni betah'&&housing.previous?.result.state==='met'
- &&housing.previous.metrics.rent===98,'Occupancy at the threshold passes and the next housing target rotates');
-check(mall.day===2&&mall.current.action==='market'&&mall.previous?.result.state==='met'
- &&mall.previous.metrics.stores===1&&!mall.previous.metrics.queue,'Mall stock excludes residential shops and absent queues remain unavailable');
-report.supply.stores[restaurant].sold=0;
-check(towerDaily('mall',economy).previous?.result.state==='missed','Unsold stock cannot complete the stock challenge');
+check(housing.day===1&&housing.current.action==='rent'&&housing.metrics?.rent===98,
+ 'Housing with low satisfaction guides the owner to review rent and complaints');
+check(mall.current.action==='market'&&mall.metrics?.stores===1&&!mall.metrics.queue,
+ 'Mall metrics exclude residential shops and missing queues');
 
-economy.day=report.day=2;
-report.satisfaction=75;
-check(towerDaily('housing',economy).previous?.result.state==='met'
- &&towerDaily('mall',economy).previous?.result.state==='met','The alternate challenges accept the exact threshold');
+report.supply.stores[restaurant].outOfStock=true;
+check(towerDaily('mall',economy).current.action==='stock','A stockout comes before expanding or advertising');
+report.supply.stores[restaurant].outOfStock=false;
 report.rooms[restaurant].sold=6;
-check(towerDaily('mall',economy).previous?.result.state==='missed','A residential shop cannot make up a missed Mall sales target');
+check(towerDaily('mall',economy).current.action==='campaign','Spare sales capacity suggests a promotion');
+economy.day=report.day=2;
+check(towerDaily('mall',economy).current.action==='campaign','A calendar change does not rotate an unchanged opportunity');
+report.satisfaction=75;
+check(towerDaily('housing',economy).current.title==='Sesuaikan hunian dengan penghuninya',
+ 'An occupied and satisfied building gets a different opportunity');
+report.rooms['0:1:home1'].occupants=2;
+check(towerDaily('housing',economy).current.title==='Isi unit yang masih kosong','Vacancies get an occupancy opportunity');

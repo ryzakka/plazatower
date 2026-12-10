@@ -15,6 +15,8 @@ const pages=[['residents','Penduduk','housing'],['applications','Kontrak masuk',
 type Page=typeof pages[number][0];
 type Person=PeopleView['shops'][number]['staff'][number];
 type Shop=PeopleView['shops'][number];
+export type HousingApplicationControls={entries:HousingApplication[];deadline:(entry:HousingApplication)=>number;active:(room:Room)=>boolean;
+ respond:(room:Room,id:string,decision:'accept'|'skip')=>Promise<void>};
 type Controls={
  view:PeopleView;viewer:string;day:number;online:boolean;editable:boolean;
  locate:(building:string,room:Room|string)=>void;
@@ -22,8 +24,7 @@ type Controls={
  openFlows?:()=>void;
  openAgencyPolicy?:()=>void;
  career?:{market:JobMarketView;monitoring:boolean;openResident:(id:string,source:HTMLDialogElement)=>void;openShop:(room:Room)=>void};
- applications?:{entries:HousingApplication[];active:(room:Room)=>boolean;
-  respond:(room:Room,id:string,decision:'accept'|'skip')=>Promise<void>};
+ applications?:HousingApplicationControls;
  operations:{label:string;status:string;room:Room}[];
 };
 let page:Page='residents',shopKey='',focusUnit='',scope='';
@@ -289,12 +290,18 @@ function renderResidents(root:HTMLElement,c:Controls){
   focusUnit='';
  }
 }
-function renderApplications(root:HTMLElement,c:Controls){
- if(!c.applications)return;
- const {entries,active:unitActive,respond}=c.applications;
- const homes=new Map(c.view.homes.map(room=>[roomKey(room),room]));
+export function updateHousingApplicationClocks(now:number,root:ParentNode=document){
+ for(const label of root.querySelectorAll<HTMLTimeElement>('[data-application-deadline]')){
+  const minutes=Math.max(0,Math.ceil((Number(label.dataset.applicationDeadline)-now)/60_000));
+  const text=minutes>=60?`Tersisa ${Math.floor(minutes/60)} j ${minutes%60} mnt`:minutes?`Tersisa ${minutes} mnt`:'Tawaran berakhir';
+  if(label.textContent!==text)label.textContent=text;
+ }
+}
+export function renderHousingApplications(root:HTMLElement,rooms:Room[],applications:HousingApplicationControls,editable:boolean){
+ const {entries,deadline,active:unitActive,respond}=applications;
+ const homes=new Map(rooms.map(room=>[roomKey(room),room]));
  const offers=entries.filter(entry=>homes.has(entry.lease.home))
-  .sort((a,b)=>Number(!!a.accepted)-Number(!!b.accepted)||a.expiresDay-b.expiresDay);
+  .sort((a,b)=>Number(!!a.accepted)-Number(!!b.accepted)||Number(!!b.expiresAt)-Number(!!a.expiresAt)||deadline(a)-deadline(b));
  if(!offers.length){
   root.append(node('p',homes.size?'Belum ada penawaran kontrak.':'Bangun hunian aktif untuk menerima kontrak.','resource-empty'));
   return;
@@ -303,6 +310,7 @@ function renderApplications(root:HTMLElement,c:Controls){
  for(const entry of offers){
   const lease=entry.lease,room=homes.get(lease.home)!,active=unitActive(room);
   const card=node('article',undefined,'people-card people-contract-card');
+  card.dataset.application=entry.id;
   card.dataset.state=entry.accepted?'accepted':'pending';
   const intro=node('header',undefined,'people-application-profile');
   const profile=node('div'),name=node('h4',residentName(entry.id));
@@ -313,7 +321,17 @@ function renderApplications(root:HTMLElement,c:Controls){
   setMoneyText(price,`${localMoney(lease.rent)} / hari`);
   const due=node('p',undefined,'people-application-due');
   if(entry.accepted)due.append(gameIcon('accept'),active?'Masuk hari berikutnya':'Menunggu unit aktif');
-  else due.append(iconValue('clock','Berlaku sampai awal hari virtual',`H${entry.expiresDay}`));
+  else{
+   const clock=node('time');
+   const expiresAt=deadline(entry);
+   const date=new Date(expiresAt);
+   if(Number.isFinite(date.getTime())){
+    clock.dateTime=date.toISOString();
+    clock.title=date.toLocaleString('id-ID');
+   }
+   clock.dataset.applicationDeadline=String(expiresAt);
+   due.append(gameIcon('clock'),clock);
+  }
   card.append(price,due);
   const details=node('details');
   details.dataset.disclosure=`contract:${entry.id}`;
@@ -330,14 +348,17 @@ function renderApplications(root:HTMLElement,c:Controls){
   fact('Tenggang tunggakan',`${lease.grace} hari virtual`);
   fact('Cicilan tunggakan',lease.installments?'Tersedia':'Bayar penuh');
   details.append(facts);
-  if(!entry.accepted&&c.editable){
+  if(!entry.accepted&&editable){
    const controls=node('div',undefined,'people-application-actions');
    const accept=iconControl(button('',()=>void decide('accept')),'accept','Terima');
    const skip=iconControl(button('',()=>void decide('skip')),'skip','Lewati');
+   accept.dataset.focusKey='application:accept';
+   skip.dataset.focusKey='application:skip';
    accept.classList.remove('secondary');
    accept.disabled=!active;
    if(!active)accept.title='Unit harus aktif untuk menerima kontrak';
    async function decide(decision:'accept'|'skip'){
+    if(Date.now()>=deadline(entry))return;
     accept.disabled=skip.disabled=true;
     try{await respond(room,entry.id,decision);}
     finally{accept.disabled=!active;skip.disabled=false;}
@@ -348,6 +369,7 @@ function renderApplications(root:HTMLElement,c:Controls){
   list.append(card);
  }
  root.append(list);
+ updateHousingApplicationClocks(Date.now(),list);
 }
 function renderDistrict(root:HTMLElement,c:Controls){
  const totals=c.view.district.reduce((total,site)=>({population:total.population+site.population,available:total.available+site.available}),{population:0,available:0});
@@ -484,7 +506,7 @@ export function renderPeople(root:HTMLElement,c:Controls){
   for(const control of nav.querySelectorAll('button'))control.setAttribute('aria-pressed',String(control.dataset.page===page));
   content.replaceChildren();
   if(page==='residents')renderResidents(content,c);
-  else if(page==='applications')renderApplications(content,c);
+  else if(page==='applications'&&c.applications)renderHousingApplications(content,c.view.homes,c.applications,c.editable);
   else if(page==='district')renderDistrict(content,c);
   else renderShops(content,c);
  };

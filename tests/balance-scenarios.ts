@@ -1,10 +1,11 @@
 import {newGame,buyLand,start,settle,type Target} from '../src/construction';
 import {advanceLiveSales,closeLiveDistrict,newEconomy,prepareLiveDistrict,settleDistrict,DAY,GROUPS,type DistrictMember} from '../src/economy';
-import {newManagement,simulate} from '../src/management';
+import {newManagement,roomKey,simulate} from '../src/management';
 import {createWorld,command,advanceWorld,projection} from '../src/world';
 import {addRoom,addStructure,emptyBuilding} from '../src/building';
 import {permitAllows,type BuildingPermit} from '../src/building-permits';
 import {aggregateTrade} from '../src/district-market';
+import {respondHousingApplication,visibleHousingApplications} from '../src/housing-applications';
 import {residentAccounts} from '../src/resident-finances';
 import {enableResources,merchandise,stockPrize} from '../src/resources';
 const assert=(x:unknown,n:string)=>{if(!x)throw Error(n);};
@@ -38,7 +39,13 @@ function permittedDistrict(){
  }
  const [home,mall]=world.members,sku=merchandise('drink')!.products[0],store='0:12:drink';
  for(let day=1;day<=12;day++){
-  settleDistrict([home],origin+day*DAY,undefined,false,true,false,origin+day*DAY-1,true);
+  const now=origin+day*DAY;
+  settleDistrict([home],now,undefined,false,true,false,now-1,true);
+  for(const offer of visibleHousingApplications(home.economy,now)){
+   if(offer.accepted)continue;
+   const room=home.game.building.rooms.find(room=>roomKey(room)===offer.lease.home);
+   assert(respondHousingApplication(home,room,{id:offer.id,decision:'accept'},now).ok,'Accept an available housing contract');
+  }
   settleDistrict([mall],origin+day*DAY,undefined,false,true,false,origin+day*DAY-1,true);
  }
  const start=origin+12*DAY,end=start+DAY;

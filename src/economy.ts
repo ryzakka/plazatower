@@ -47,7 +47,7 @@ export const emptyParticipation=():MarketParticipationMap=>Object.fromEntries(GR
 export type HourlySales=Partial<Record<Group,number[]>>;
 export interface Report {mallAttendance?:MallAttendance;housingTurnover?:HousingTurnover;salesByHour?:HourlySales;residentProfiles?:Partial<Record<ResidentProfile,number>>;supply?:SupplyReport;taxRate?:number;participation?:MarketParticipationMap;day:number;at:number;population:number;classes:Classes;jobs:number;employed:number;housingCapacity:number;satisfaction:number;income:number;expenses:number;utility:number;utilityCosts?:Record<Utility,number>;relaxation:number;haulExpense?:number;tax:number;net:number;market:Record<Group,MarketLine>;rooms:Record<string,RoomDay>;rate:number;districtConsumption?:{classes:Classes;spent:Classes;remaining:Classes;primaryFulfillment:Classes;primaryRequested?:Classes}}
 export type RoomLedger={day:number;revenue:number;expense:number;sold:number;occupants:number};
-export interface Economy {removedResidents?:number;housingRents?:Record<string,number>;housingApplications?:HousingApplications;people?:People;liveDay?:LiveDay;dayLengthMs?:number;inventory?:Inventory;roomHistory?:Record<string,RoomLedger[]>;version:1;global:number;day:number;nextAt:number;lastAt:number;negativeSince:number|null;bankrupt:boolean;residents:Record<string,Classes>;prices:Record<string,number>;activity:Record<string,number>;report:Report|null;history:DayLedger[];totalTax:number;taxGlobal?:number;rate:number;skippedMs:number}
+export interface Economy {removedResidents?:number;housingRents?:Record<string,number>;housingApplications?:HousingApplications;housingWelcomeOfferIssued?:true;people?:People;liveDay?:LiveDay;dayLengthMs?:number;inventory?:Inventory;roomHistory?:Record<string,RoomLedger[]>;version:1;global:number;day:number;nextAt:number;lastAt:number;negativeSince:number|null;bankrupt:boolean;residents:Record<string,Classes>;prices:Record<string,number>;activity:Record<string,number>;report:Report|null;history:DayLedger[];totalTax:number;taxGlobal?:number;rate:number;skippedMs:number}
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n));
 const sum=(a:number[])=>a.reduce((s,n)=>s+n,0);
 const emptyClasses=():Classes=>[0,0,0];
@@ -255,7 +255,7 @@ export function settleDistrict(members:DistrictMember[],at:number,policy:Settlem
    if(move===1){if(c[0]){c[0]--;c[1]++;}else if(c[1]){c[1]--;c[2]++;}}
    else if(move===-1){if(c[2]){c[2]--;c[1]++;}else if(c[1]){c[1]--;c[0]++;}}
   }
-  if(offer)arrivals=settleHousingApplications(members[index],t,c,{lease:offer,capacity:cap,active:s.active,interested,comfort});
+  if(offer)arrivals=settleHousingApplications(members[index],t,c,{lease:offer,capacity:cap,active:s.active,interested,comfort,now:capture?operatingAt:at});
   e.residents[k]=c;d.occupants=sum(c);d.classes=[...c];for(let i=0;i<3;i++)classes[i]+=c[i];
   if(turnover){
    turnover.arrivals+=arrivals;
@@ -727,6 +727,7 @@ export function prepareLiveDistrict(members:DistrictMember[],start:number,at:num
   }
  const supply=report.supply?structuredClone(report.supply):undefined;if(supply&&!supply.manual){e.inventory=structuredClone(result.opening?.[i]??{});for(const [k,w] of Object.entries(supply.warehouses)){w.stock=structuredClone(e.inventory[k]??{});w.issued=0;}for(const s of Object.values(supply.stores)){s.sold=0;s.used=0;s.remaining=s.direct;s.outOfStock=false;s.serviceLimitReached=false;s.availableReserve=s.reserved;}supply.issued=0;supply.stock=Object.values(e.inventory).reduce((n,v)=>n+stockTotalForRoom(v),0);}
  e.residents=c.residents;e.people=c.people;e.housingApplications=c.housingApplications;
+ if(c.housingWelcomeOfferIssued)e.housingWelcomeOfferIssued=true;
  delete e.removedResidents;
  e.liveDay={start,at,report,sales,supply,credited:0,...(customerExperience?{visitorMoves:[]}:undefined),
   ...(outside?{mallVisits:{outside:{},walkIns:outside.unassigned,through:-1}}:undefined)};

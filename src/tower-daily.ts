@@ -3,7 +3,7 @@ import {roomType} from './catalog';
 import type {Economy,Report} from './economy';
 import {roomProfile} from './room-profile';
 
-export type TowerDailyAction='housing'|'market'|'stock';
+export type TowerDailyAction='housing'|'rent'|'maintenance'|'market'|'stock'|'staff'|'campaign';
 
 function dailyMetrics(report:Report){
  const homes=Object.entries(report.rooms).filter(([key])=>roomType(key.split(':')[2])?.kind==='housing').map(([,room])=>room);
@@ -18,11 +18,15 @@ function dailyMetrics(report:Report){
   housingCapacity:homes.reduce((total,home)=>total+home.capacity,0),
   rent:homes.reduce((total,home)=>total+home.revenue,0),
   satisfaction:report.satisfaction,
+  departures:report.housingTurnover?.departures??0,
+  conditionDepartures:homes.reduce((n,home)=>n+(home.housing?.departuresByReason?.conditions??0),0),
+  rentDepartures:homes.reduce((n,home)=>n+(home.housing?.departuresByReason?.rentIncrease??0),0),
   sales:shops.reduce((total,shop)=>total+shop.sold,0),
   salesCapacity:shops.reduce((total,shop)=>total+shop.capacity,0),
   stores:stores.length,
   stockedSales:stores.reduce((total,store)=>total+store.sold,0),
   stockouts:stores.filter(store=>store.outOfStock).length,
+  overflow:queues.some(queue=>queue.peakOverflow>0),
   queue:queues.length?{
    arrived:queues.reduce((total,queue)=>total+queue.arrived,0),
    served:queues.reduce((total,queue)=>total+queue.served,0),
@@ -32,65 +36,38 @@ function dailyMetrics(report:Report){
 }
 
 type DailyMetrics=ReturnType<typeof dailyMetrics>;
-type Result={state:'met'|'missed'|'unavailable';detail:string};
-type Task={title:string;goal:string;tip:string;action:TowerDailyAction;evaluate:(data:DailyMetrics)=>Result};
-const percent=(value:number,total:number)=>Math.floor(100*value/total);
-const result=(met:boolean,detail:string):Result=>({state:met?'met':'missed',detail});
-const unavailable=(detail:string):Result=>({state:'unavailable',detail});
+type Opportunity={title:string;detail:string;action:TowerDailyAction};
 
-const tasks:Record<BuildingPermit,readonly [Task,Task]>={
- housing:[
-  {
-   title:'Isi hunian kosong',
-   goal:'Capai tingkat hunian minimal 70%.',
-   tip:'Tinjau tarif sewa dan pastikan akses serta utilitas apartemen berjalan agar lebih banyak penghuni tertarik.',
-   action:'housing',
-   evaluate:d=>d.housingCapacity>0
-    ?result(d.residents*100>=d.housingCapacity*70,`${percent(d.residents,d.housingCapacity)}% terisi dari kapasitas ${d.housingCapacity} orang.`)
-    :unavailable('Belum ada kapasitas hunian yang tercatat hari itu.'),
-  },
-  {
-   title:'Buat penghuni betah',
-   goal:'Capai kepuasan penghuni minimal 75%.',
-   tip:'Perbaiki kenyamanan dan fasilitas relaksasi. Pekerjaan serta kebutuhan harian yang terpenuhi di distrik juga ikut memengaruhi kepuasan.',
-   action:'housing',
-   evaluate:d=>d.residents>0?result(d.satisfaction>=75,`Kepuasan penghuni ${d.satisfaction}%.`)
-    :unavailable('Belum ada penghuni yang tercatat hari itu.'),
-  },
- ],
- mall:[
-  {
-   title:'Jaga stok sampai tutup',
-   goal:'Catat penjualan di gerai barang dan pastikan semua gerai yang dinilai masih punya stok saat tutup.',
-   tip:'Periksa gerai yang sering habis dan siapkan stok melalui gudang sebelum jam ramai.',
-   action:'stock',
-   evaluate:d=>d.stores>0
-    ?result(d.stockouts===0&&d.stockedSales>0,`${d.stockouts} dari ${d.stores} gerai kehabisan saat tutup. ${d.stockedSales} penjualan tercatat.`)
-    :unavailable('Belum ada gerai barang berkapasitas layanan dengan catatan stok hari itu.'),
-  },
-  {
-   title:'Manfaatkan kapasitas gerai',
-   goal:'Jual minimal 70% dari kapasitas penjualan gerai Mall.',
-   tip:'Cek permintaan distrik sebelum menambah gerai. Sesuaikan harga, stok, dan tenaga kerja agar kapasitas yang tersedia terpakai.',
-   action:'market',
-   evaluate:d=>d.salesCapacity>0
-    ?result(d.sales*100>=d.salesCapacity*70,`${percent(d.sales,d.salesCapacity)}% kapasitas terpakai (${d.sales} dari ${d.salesCapacity}).`)
-    :unavailable('Belum ada kapasitas penjualan gerai Mall hari itu.'),
-  },
- ],
-};
+function housingOpportunity(d:DailyMetrics):Opportunity{
+ if(!d.housingCapacity)return {title:'Siapkan hunian aktif',detail:'Mulai dengan satu unit yang siap menerima kontrak.',action:'housing'};
+ if(d.conditionDepartures>d.rentDepartures){
+  return {title:'Benahi layanan hunian',detail:'Kondisi hunian tercatat sebagai alasan penghuni pindah. Periksa perawatan, lalu lihat keluhan di profil penghuni.',action:'maintenance'};
+ }
+ if(d.departures||d.residents&&d.satisfaction<75){
+  return {title:'Pertahankan penghuni',detail:'Tinjau total sewa dan keluhan sebelum menaikkan tarif. Riwayat penghuni membantu menentukan fasilitas yang perlu dibenahi.',action:'rent'};
+ }
+ if(d.residents*100<d.housingCapacity*70){
+  return {title:'Isi unit yang masih kosong',detail:`${d.residents} dari ${d.housingCapacity} tempat terisi. Periksa calon penghuni sebelum menambah unit.`,action:'housing'};
+ }
+ return {title:'Sesuaikan hunian dengan penghuninya',detail:'Lihat siapa yang tinggal dan apa yang mereka hargai sebelum memilih fasilitas kenyamanan berikutnya.',action:'housing'};
+}
 
-export function towerDaily(permit:BuildingPermit,economy:Pick<Economy,'day'|'report'>){
- const forDay=(day:number)=>tasks[permit][day%2===0?1:0];
- const day=economy.day+1;
- const current=forDay(day);
+function mallOpportunity(d:DailyMetrics):Opportunity{
+ if(d.stockouts)return {title:'Siapkan stok sebelum ramai',detail:`${d.stockouts} gerai kehabisan barang pada hari terakhir. Periksa cadangan dan kiriman sebelum mengundang pembeli lagi.`,action:'stock'};
+ if(d.overflow)return {title:'Urai antrean gerai',detail:'Koridor sempat penuh. Tambah petugas atau perbaiki ruang tunggu sebelum membuat acara.',action:'staff'};
+ if(!d.salesCapacity)return {title:'Periksa pasar distrik',detail:'Lihat kebutuhan pembeli sebelum membuka gerai berikutnya.',action:'market'};
+ if(d.sales*100<d.salesCapacity*70){
+  return {title:'Tarik pembeli saat gerai siap',detail:'Masih ada kapasitas penjualan. Cek stok dan pilih promosi yang sesuai sebelum menambah gerai.',action:'campaign'};
+ }
+ return {title:'Tentukan gerai berikutnya',detail:'Bandingkan kebutuhan distrik dengan penjualan gerai yang sudah berjalan.',action:'market'};
+}
+
+export function towerDaily(permit:BuildingPermit,economy:Pick<Economy,'report'>){
  const report=economy.report;
  const metrics=report?dailyMetrics(report):undefined;
- const previous=report&&metrics?{
-  day:report.day,
-  title:forDay(report.day).title,
-  result:forDay(report.day).evaluate(metrics),
-  metrics,
- }:undefined;
- return {day,current,previous};
+ const current:Opportunity=metrics?(permit==='housing'?housingOpportunity(metrics):mallOpportunity(metrics))
+  :permit==='housing'
+   ?{title:'Sambut penghuni pertama',detail:'Periksa kesiapan unit dan lihat tawaran kontrak yang masuk.',action:'housing'}
+   :{title:'Siapkan gerai pertama',detail:'Cek barang siap jual sebelum menambah gerai atau membuka promosi.',action:'stock'};
+ return {current,metrics,day:report?.day};
 }

@@ -16,17 +16,6 @@
 }
 .tower-daily-task > strong { color:var(--daily-accent); }
 .tower-daily-task > button { justify-self:start;margin-top:.2rem;min-height:40px; }
-.tower-daily-result {
- display:flex;
- flex-wrap:wrap;
- align-items:baseline;
- justify-content:space-between;
- gap:.3rem .65rem;
- font-weight:700;
-}
-.tower-daily-state { color:#6d482b; }
-.tower-daily-state[data-state=met] { color:#35604a; }
-.tower-daily-state[data-state=unavailable] { color:#675b50; }
 .tower-daily-metrics {
  display:grid;
  grid-template-columns:minmax(0,1fr) auto;
@@ -51,3 +40,15 @@
  min-height:44px;padding:.28rem .55rem;text-align:start;white-space:normal;font-size:.8rem;
 }
 .recap-finding button .game-icon { width:18px;height:18px; }
+
+.recap-additional summary,.tower-daily-report summary { cursor:pointer;font-weight:700; }
+.recap-additional[open] summary,.tower-daily-report[open] summary { margin-bottom:.45rem; }
+.recap-return {
+ display:grid;
+ gap:.35rem;
+ padding:.65rem;
+ border:1px solid #b2b994;
+ border-radius:6px;
+ background:#e7ecd8;
+}
+.recap-return h3 { margin:0;font-size:.95rem; }
