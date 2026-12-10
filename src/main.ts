@@ -39,7 +39,7 @@ import {renderBuildingStatisticsCharts,type BuildingStatisticsSection} from './b
 import {renderDailyRecapFindings,renderTowerDaily} from './tower-daily-ui';
 import {closedCashMovement,housingBreakEven} from './recap-finances';
 import type {RecapAction} from './daily-recap-findings';
-import type {TowerDailyAction} from './tower-daily';
+import {housingStarterGoal,mallStockReview,type TowerDailyAction} from './tower-daily';
 import {peopleCommand,peopleView,residentName} from './people';
 import {residentLeaseSummary,openPeoplePage,renderHousingApplications,renderPeople,updateHousingApplicationClocks,type HousingApplicationControls} from './people-ui';
 import {housingApplicationDeadline,visibleHousingApplications} from './housing-applications';
@@ -355,6 +355,7 @@ function renderStarterChecklist(){
   openedTutorialScope=scope;
  }
  const housing=permit==='housing',mall=permit==='mall';
+ const goalStage=stage==='district'&&!!permit;
  const type=housing?'home1':'drink';
  const early=stage==='welcome'||stage==='utilities'||stage==='business';
  const units=stage==='business'||stage==='stock'?b.rooms.filter(room=>roomType(room.type)?.kind===(housing?'housing':'business')&&
@@ -369,9 +370,18 @@ function renderStarterChecklist(){
  const unit=successfulUnit??units.find(room=>snapshot.rooms.get(roomKey(room))?.active)??units[0];
  const active=!!unit&&snapshot.rooms.get(roomKey(unit))?.active===true;
  const earned=!!successfulUnit;
- const offers=housing&&stage==='stock'?visibleHousingApplications(economy):[];
+ const offers=housing&&(stage==='stock'||goalStage)?visibleHousingApplications(economy)
+  .filter(offer=>!goalStage||snapshot.rooms.get(offer.lease.home)?.active):[];
  const unsigned=offers.some(offer=>!offer.accepted);
  const accepted=offers.some(offer=>offer.accepted);
+ const contractCount=offers.filter(offer=>!offer.accepted).length;
+ const housingGoal=goalStage&&housing?housingStarterGoal(housingImpas(),economy.people?.residents.length
+  ??economy.liveDay?.report.population??economy.report?.population??0,contractCount,accepted):undefined;
+ const mallReview=goalStage&&mall?mallStockReview(economy.report):undefined;
+ const firstLiveSales=mallReview&&!mallReview.sales&&live&&Object.values(live.sales).some(sale=>sale.sold>0);
+ const mallGoal=goalStage&&mall?{title:'Tinjau biaya dan permintaan',hint:mallReview&&!firstLiveSales
+  ?`H${mallReview.day} · ${mallReview.sales} penjualan${mallReview.visits===undefined?'':` dari ${mallReview.visits} kunjungan`}. ${mallReview.response.title}.`
+  :'Bandingkan penjualan dan biaya setelah penutupan hari sebelum belanja stok.'}:undefined;
  const access=mall&&stage==='stock'?mallBuyerAccess():undefined;
  const planned=mall&&!!unit&&(live?.sales[roomKey(unit)]?.planned??0)>0;
  const needsBuyers=mall&&stage==='stock'&&active&&!earned&&!planned;
@@ -385,7 +395,7 @@ function renderStarterChecklist(){
  const waitingForDay=stage==='stock'&&active&&!earned&&(housing&&(accepted||!unsigned)||mall&&
   (planned||!!access&&snapshot.rooms.get(roomKey(access))?.active===true));
  const signature=JSON.stringify([state,scope,permit,unit&&roomKey(unit),active,unsigned,accepted,earned,building,
-  access&&roomKey(access),planned,waitingForDay?economy.nextAt:0,minimum,b.land,foundation,game.jobs.length]);
+  access&&roomKey(access),planned,waitingForDay?economy.nextAt:0,minimum,b.land,foundation,game.jobs.length,housingGoal,mallGoal]);
  if(signature===tutorialSignature)return;
  tutorialSignature=signature;
  const copy=stage==='business'&&permit
@@ -399,15 +409,14 @@ function renderStarterChecklist(){
      :'Tawaran diperiksa pada awal hari berikutnya · '}
   :stage==='stock'&&mall
    ?{title:earned?'Penjualan pertama tercatat':needsBuyers?'Datangkan pembeli pertama':'Sambut pelanggan pertama',
-    hint:earned?'Cek sisa barang. Siapkan gudang dan loading dock saat perlu menambah stok.'
+    hint:earned?'Tinjau biaya dan permintaan sebelum memutuskan isi ulang.'
      :!active?'Periksa kesiapan gerai pertama.'
      :planned?'Pembeli dijadwalkan pada jam buka hari ini. Hari berganti dalam '
      :!access?`Buka Halte Kota seharga ${localMoney(transitPlot(CITY_STOP)!.cost)} untuk mendatangkan pembeli dari luar gedung.`
      :waitingForDay?'Akses pengunjung aktif. Arus pembeli dihitung ulang dalam '
      :'Periksa akses pengunjung agar pembeli bisa datang.'}
-   :stage==='district'&&permit
-    ?{title:'Kenali tetangga',hint:housing?'Lihat layanan distrik untuk warga. Saat ada tawaran baru, tinjau dari Kontrak masuk.'
-     :'Lihat asal pembeli dan pekerja. Pantau sisa stok sebelum menambah gerai.'}
+   :housingGoal?{title:housingGoal.title,hint:housingGoal.detail}
+   :mallGoal?mallGoal
     :tutorialCopy[stage];
  $('tutorialTitle').textContent=copy.title;
  const hint=$('tutorialHint');
@@ -425,7 +434,7 @@ function renderStarterChecklist(){
   land.replaceChildren(gameIcon('land'),el('span',missingLand?`Rencana L1 perlu ${minimum} blok · lahan ${b.land}/${minimum}.`
    :`Rencana L1 · ${foundation}/${minimum} petak siap.`));
  }
- $('tutorialStep').textContent=`${tutorialStages.indexOf(stage)+1}/${tutorialStages.length}`;
+ $('tutorialStep').textContent=goalStage?'Sasaran':`${tutorialStages.indexOf(stage)+1}/${tutorialStages.length}`;
  const checklist=$('starterSteps'),actions=$('tutorialActions');
  checklist.replaceChildren();
  actions.replaceChildren();
@@ -462,10 +471,16 @@ function renderStarterChecklist(){
    if(!unit)option('Bangun kedai minuman',()=>showTutorialBuild(type));
    else if(needsBuyers&&!access)option('Buka Halte Kota',()=>openMallBuyerAccess());
    else if(needsBuyers&&access&&!waitingForDay)option('Periksa akses pengunjung',()=>openMallBuyerAccess());
-   else option(earned?'Cek stok gerai':'Periksa gerai',()=>showRoom(unit,earned?'Stok':'Pelayanan'));
+   else if(!earned)option('Periksa gerai',()=>showRoom(unit,'Pelayanan'));
   }else option('Cek pasokan',()=>inventory.open('shops'));
  }
- if(stage==='district')option('Lihat Distrik',()=>{setPanel(false);changeScale('district');});
+ if(housingGoal){
+  if(housingGoal.action==='residents')option('Lihat keterisian',()=>openStatistics('building',undefined,false,false,'residents'));
+  else if(housingGoal.action==='finance')option('Lihat hasil harian',()=>openStatistics('building',undefined,false,false,'finance'));
+  else if(housingGoal.action==='rent')option('Tinjau tarif sewa',()=>{focusHousingRent();openManagement('housingRents');});
+  else option(contractCount?`Kontrak masuk · ${contractCount}`:'Kontrak masuk',openHousingApplications);
+ }else if(mallGoal)option('Tinjau biaya & permintaan',()=>openStatistics('building',undefined,false,false,'finance'));
+ else if(stage==='district')option('Lihat Distrik',()=>{setPanel(false);changeScale('district');});
  const move=async(skip=false,dismiss=false)=>{
   if(tutorialPending||visitor||blocked||economy.bankrupt)return;
   tutorialPending=true;
@@ -495,8 +510,11 @@ function renderStarterChecklist(){
  const incomplete=stage==='utilities'&&!basicUtilitiesDone(state.completed);
  const waiting=!!permit&&(stage==='business'&&!active||stage==='stock'&&!earned);
  if(incomplete||waiting)option('Lewati tahap',()=>void move(incomplete));
- else actions.append(action(stage==='welcome'?'Mulai':stage==='district'?'Selesai':'Lanjut',()=>void move()));
- $('tutorialDismiss').onclick=()=>void move(false,true);
+ else if(!goalStage)actions.append(action(stage==='welcome'?'Mulai':stage==='district'?'Selesai':stage==='stock'&&permit?'Lihat sasaran':'Lanjut',()=>void move()));
+ const dismiss=$<HTMLButtonElement>('tutorialDismiss'),dismissLabel=goalStage?'Tutup sasaran':'Tutup panduan';
+ dismiss.setAttribute('aria-label',dismissLabel);
+ dismiss.title=dismissLabel;
+ dismiss.onclick=()=>void move(false,true);
 }
 let showOwnFacade=true,showVisitorFacade=true;
 let visitor:PublicTower|undefined,visitorData:ReturnType<typeof visitorModel>|undefined,visitorFocus:Room|undefined,visitorSignature='';
@@ -3350,10 +3368,13 @@ function markRecapSeen(day:number){
  try{localStorage.setItem(scope,String(day));}catch{}
  updateDailyShortcut();
 }
-function recapOpportunity(permit:BuildingPermit,dialog:HTMLDialogElement,label:string,hideStockAction=false){
+function housingImpas(){
  const member=onlineView()?.me,report=economy.report;
- const breakEven=permit==='housing'&&report?housingBreakEven(report,economy,management,b.rooms,snapshot,
+ return report?housingBreakEven(report,economy,management,b.rooms,snapshot,
   onlineView()?.economicPolicy?.operatingCost,!!member?.research.housingMonitoring):undefined;
+}
+function recapOpportunity(permit:BuildingPermit,dialog:HTMLDialogElement,label:string,hideStockAction=false){
+ const breakEven=permit==='housing'?housingImpas():undefined;
  const contracts=permit==='housing'?visibleHousingApplications(economy)
   .filter(offer=>!offer.accepted&&snapshot.rooms.get(offer.lease.home)?.active).length:0;
  return renderTowerDaily(permit,economy,action=>openTowerDailyAction(action,dialog,label),{breakEven,contracts,hideStockAction});
@@ -3982,6 +4003,8 @@ function statsAction(run:()=>void){
 }
 function buildingStatisticsSignature(v:Projection|null){
  switch(buildingStatisticsSection){
+  case 'finance':
+   return [v?.me?.buildingPermit,blocked,b.rooms,economy.report,economy.history.slice(-7),economy.liveDay?.sales];
   case 'visits':
    return [onlineMode(),v?.me?.id,v?.me?.status,v?.me?.buildingPermit,v?.mobilityPolicy?.enabled,v?.mobility,
     v?.people?.district.map(({id,name})=>[id,name]),economy.report?.day,economy.report?.at,economy.dayLengthMs,
@@ -4022,13 +4045,25 @@ function renderStatistics(force=false){
  const disclosures=new Set([...root.querySelectorAll('details[open] > summary')].map(s=>s.textContent));
  if(statisticsPage==='building'){
   const viewer=peopleViewer();
-  const people=buildingStatisticsSection==='visits'?undefined:ownPeople();
+  const permit=v?.me?.buildingPermit;
+  const people=buildingStatisticsSection==='visits'||buildingStatisticsSection==='finance'?undefined:ownPeople();
   const link=(target:string,open:()=>void)=>openLinkedPanel(statisticsDialog,$<HTMLDialogElement>(target),open,'Statistik gedung');
   const openRoster=(page:'shops'|'residents')=>link('manage',()=>{openPeoplePage(viewer,page);openManagement('housing');});
+  for(const tab of buildingStatisticsTabs.querySelectorAll<HTMLButtonElement>('button')){
+   const page=tab.dataset.buildingStatistics;
+   tab.hidden=page!==buildingStatisticsSection&&(page==='residents'&&permit==='mall'
+    ||page==='visits'&&permit==='housing'&&!b.rooms.some(room=>roomType(room.type)?.kind==='business'));
+  }
   if(buildingStatisticsSection!=='overview'){
    renderBuildingStatisticsCharts(root,buildingStatisticsSection,{building:b,economy,snapshot,viewer,people,
     online:onlineMode()?v:null,
     openPeople:openRoster,
+    openAction:action=>openTowerDailyAction(action,statisticsDialog,'Statistik gedung'),
+    openVisits:()=>showBuildingStatisticsSection('visits'),
+    openUnit:key=>{
+     const room=b.rooms.find(room=>roomKey(room)===key);
+     return room?()=>link('roomInfo',()=>{locatePeopleRoom(viewer,room);showRoom(room);}):undefined;
+    },
    });
   }else{
    renderBuildingStatistics(root,{building:b,economy,management,snapshot,viewer,balance:game.local,people,
@@ -4037,9 +4072,8 @@ function renderStatistics(force=false){
     openPeople:()=>openRoster('shops'),
     openStock:()=>link('inventoryDialog',()=>inventory.open('warehouses')),
     openUtilities:k=>link('manage',()=>openManagement(k)),
-    openFinance:()=>link('economyDialog',()=>openEconomy('finance')),
+    openFinance:()=>showBuildingStatisticsSection('finance'),
    });
-   const permit=v?.me?.buildingPermit;
    if(permit&&!blocked){
     root.prepend(recapOpportunity(permit,statisticsDialog,'Statistik gedung'));
    }
@@ -4090,11 +4124,13 @@ function openStatistics(page:StatisticsPage='building',district=onlineView()?.me
   requestAnimationFrame(()=>$('statisticsFlows').scrollIntoView({block:'nearest'}));
  }
 }
-for(const tab of buildingStatisticsTabs.querySelectorAll('button'))tab.onclick=()=>{
- buildingStatisticsSection=tab.dataset.buildingStatistics as BuildingStatisticsSection;
+function showBuildingStatisticsSection(section:BuildingStatisticsSection){
+ buildingStatisticsSection=section;
  renderStatistics(true);
  $('statisticsScroll').scrollTop=0;
-};
+}
+for(const tab of buildingStatisticsTabs.querySelectorAll('button'))tab.onclick=()=>
+ showBuildingStatisticsSection(tab.dataset.buildingStatistics as BuildingStatisticsSection);
 for(const [page,label,icon] of statisticsPages){
  const tab=document.createElement('button');tab.type='button';tab.textContent=label;
  tab.onclick=()=>openStatistics(page,page==='building'?onlineView()?.me?.district:statisticsDistrict);

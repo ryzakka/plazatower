@@ -2,7 +2,7 @@ import {permitForUnit,type BuildingPermit} from './building-permits';
 import {roomType} from './catalog';
 import type {Economy,Report} from './economy';
 import {roomProfile} from './room-profile';
-import {mallLoss} from './recap-finances';
+import {mallLoss,type housingBreakEven} from './recap-finances';
 
 export type TowerDailyAction='housing'|'rent'|'maintenance'|'market'|'stock'|'staff'|'campaign'|'buyers'|'agency'|'finance'|'applications';
 
@@ -40,6 +40,36 @@ function dailyMetrics(report:Report){
 type DailyMetrics=ReturnType<typeof dailyMetrics>;
 type Opportunity={title:string;detail:string;action:TowerDailyAction};
 
+export function mallStockReview(report:Report|null|undefined){
+ if(!report||report.day<1)return;
+ const {sales,arrivals:visits,stockouts}=dailyMetrics(report);
+ const loss=mallLoss(report);
+ const response:Opportunity&{action:'buyers'|'agency'|'finance'|'market'|'stock'}=!sales&&visits===0
+  ?{title:'Datangkan pembeli dulu',detail:'Belum ada kunjungan yang tercatat. Periksa akses sebelum menambah stok.',action:'buyers'}
+  :loss
+   ?{title:'Kurangi biaya sebelum belanja stok',detail:'Pendapatan belum menutup biaya. Tinjau pengeluaran terbesar.',action:loss.kind==='agency'?'agency':'finance'}
+   :!sales
+    ?{title:'Periksa permintaan dulu',detail:'Belum ada penjualan yang tercatat. Lihat kunjungan dan konversi pembeli.',action:'market'}
+    :stockouts
+     ?{title:'Periksa kebutuhan isi ulang',detail:'Ada penjualan dan biaya tertutup pada hari ini. Cek sisa stok dan kiriman yang sudah dipesan.',action:'stock'}
+     :{title:'Pantau permintaan',detail:'Gunakan hasil penjualan dan sisa persediaan untuk merencanakan pesanan berikutnya.',action:'market'};
+ return {day:report.day,income:report.income,costs:report.expenses+report.tax,sales,visits,stockouts,loss,response};
+}
+
+export function housingStarterGoal(estimate:ReturnType<typeof housingBreakEven>,occupants:number,offers:number,accepted:boolean){
+ const target=estimate?.target;
+ if(target!=null&&occupants>=target)return estimate?.met
+  ?{title:'Hunian sudah impas',detail:`${occupants} penghuni · Pertahankan keterisian dan pantau sewa yang jatuh tempo.`,action:'residents'} as const
+  :{title:'Target keterisian tercapai',detail:`${occupants} penghuni · Cek laporan setelah penutupan untuk memastikan hasilnya impas.`,action:'finance'} as const;
+ const progress=target!=null?`${occupants}/${target} penghuni menuju perkiraan impas.`
+  :estimate?`Sewa saat ini belum cukup untuk impas pada kapasitas yang tercatat.`
+  :`${occupants} penghuni · Target impas dihitung setelah hari ditutup.`;
+ const action=offers||accepted||estimate?.target!==null?'applications':'rent';
+ const next=offers?`${offers} tawaran bisa ditinjau.`:accepted?'Kontrak diterima. Penghuni masuk pada pergantian hari.'
+  :action==='rent'?'Periksa tarif dan biaya per unit.':'Pantau tawaran kontrak berikutnya.';
+ return {title:'Capai impas hunian',detail:`${progress} ${next}`,action};
+}
+
 function housingOpportunity(d:DailyMetrics,showContracts:boolean):Opportunity{
  if(!d.housingCapacity)return {title:'Siapkan hunian aktif',detail:'Mulai dengan satu unit yang siap menerima kontrak.',action:'housing'};
  if(d.conditionDepartures>d.rentDepartures){
@@ -56,18 +86,18 @@ function housingOpportunity(d:DailyMetrics,showContracts:boolean):Opportunity{
 }
 
 function mallOpportunity(d:DailyMetrics,loss:ReturnType<typeof mallLoss>):Opportunity{
- if(d.stockouts)return {title:'Siapkan stok sebelum ramai',detail:`${d.stockouts} gerai kehabisan barang pada hari terakhir. Periksa cadangan dan kiriman sebelum mengundang pembeli lagi.`,action:'stock'};
- if(d.overflow)return {title:'Urai antrean gerai',detail:'Koridor sempat penuh. Tambah petugas atau perbaiki ruang tunggu sebelum membuat acara.',action:'staff'};
- if(!d.salesCapacity)return {title:'Periksa pasar distrik',detail:'Lihat kebutuhan pembeli sebelum membuka gerai berikutnya.',action:'market'};
- if(!d.sales&&(d.arrivals??d.queue?.arrived)===0){
+ if((d.salesCapacity||d.stockouts)&&!d.sales&&(d.arrivals??d.queue?.arrived)===0){
   return {title:'Datangkan pembeli',detail:'Belum ada pembeli yang tercatat. Periksa Halte Kota atau akses pengunjung sebelum menjadwalkan promosi.',action:'buyers'};
  }
  if(loss?.kind==='agency'){
   return {title:'Tinjau biaya agensi',detail:'Bandingkan penjualan dan biaya pegawai. Cek tenaga kerja yang tersedia di distrik.',action:'agency'};
  }
- if(loss?.amount&&d.sales>0){
+ if(loss?.amount&&(d.sales>0||d.stockouts)){
   return {title:'Periksa biaya operasional',detail:'Buka rincian laba-rugi untuk melihat biaya dan hasil penjualan tiap unit.',action:'finance'};
  }
+ if(d.stockouts)return {title:'Periksa kebutuhan isi ulang',detail:`${d.stockouts} gerai kehabisan barang pada hari terakhir. Periksa cadangan dan kiriman sebelum membuat pesanan.`,action:'stock'};
+ if(d.overflow)return {title:'Urai antrean gerai',detail:'Koridor sempat penuh. Tambah petugas atau perbaiki ruang tunggu sebelum membuat acara.',action:'staff'};
+ if(!d.salesCapacity)return {title:'Periksa pasar distrik',detail:'Lihat kebutuhan pembeli sebelum membuka gerai berikutnya.',action:'market'};
  if(d.sales*100<d.salesCapacity*70){
   return {title:'Tarik pembeli saat gerai siap',detail:'Masih ada kapasitas penjualan. Cek stok dan pilih promosi yang sesuai sebelum menambah gerai.',action:'campaign'};
  }

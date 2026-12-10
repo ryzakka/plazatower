@@ -1,7 +1,8 @@
 import {emptyBuilding,type Room} from '../src/building';
-import {buildingResidents,buildingTransactions,buildingWorkforce} from '../src/building-statistics-data';
+import {buildingFinanceDays,buildingResidents,buildingTransactions,buildingWorkforce,financeSources,residentWorkDestinations,unitFinanceGroups} from '../src/building-statistics-data';
 import type {MobilityDay,MobilityRoute} from '../src/district-mobility';
-import {newEconomy,type Economy} from '../src/economy';
+import {newEconomy,settleDay,type Economy} from '../src/economy';
+import {newGame} from '../src/construction';
 import {newManagement,roomKey,simulate} from '../src/management';
 import type {PeopleView} from '../src/people';
 
@@ -48,3 +49,24 @@ economy.residents={[roomKey(normal)]:[2,1,0],[roomKey(inactive)]:[0,0,1]};
 const residents=buildingResidents(building,economy,snapshot);
 check(residents.units.length===1&&residents.count===3&&residents.capacity===5&&residents.inactive===1,'occupancy includes the first upgrade slot and separates inactive residents');
 check(residents.classes.map(group=>group.count).join(',')==='2,1,1','resident classes include occupants of inactive units');
+
+const jobDestinations=residentWorkDestinations({...people,residents:[
+ {id:'resident-1',home:'home',building:'home',eligible:true,pending:false,job:{building:'neighbor',room:shop},career:{outside:20}},
+ {id:'resident-2',home:'home',building:'home',eligible:true,pending:false,job:undefined,career:{outside:20}},
+ {id:'resident-3',home:'home',building:'home',eligible:false,pending:false,job:undefined},
+]},'home');
+check(jobDestinations.neighbors===1&&jobDestinations.outside===1&&jobDestinations.unrecorded===1,
+ 'Resident work chart counts known employment once and preserves residents without job records');
+
+const accounting=newEconomy(0);
+const closed=settleDay(newGame(),newManagement(),accounting,accounting.nextAt);
+closed.day=8;closed.income=27;closed.net=-4;closed.expenses=31;
+accounting.history=Array.from({length:7},(_,i)=>({day:i+1,net:i,tax:0,balance:1000}));
+const days=buildingFinanceDays(accounting);
+const latest=days.at(-1)!;
+check(days[0].day===2&&days[0].finance===undefined&&latest.day===8&&latest.finance?.income===27,
+ 'Finance charts retain gaps in older records and fill the latest day from a closed report');
+check(financeSources(latest.finance!)[0].amount===27,'Unallocated income still appears as a revenue source');
+const units=unitFinanceGroups({'0:0:home1':[14,1,4],'0:1:home1':[28,2,null],'0:2:power':[0,8]});
+check(units[0].units.length===2&&units[0].income===42&&units[0].cost===7&&units[1].cost===8,
+ 'Unit totals group matching facilities and include allocated utility costs');

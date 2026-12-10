@@ -1,7 +1,8 @@
 import type {Building} from './building';
 import {roomType} from './catalog';
 import type {MobilityDay} from './district-mobility';
-import {LABELS,type Economy,type Group} from './economy';
+import {GROUPS,LABELS,type Economy,type Group} from './economy';
+import {reportFinance,reportUnits,UNIT_HISTORY_DAYS,type DayLedger,type FinanceBreakdown,type UnitLedger} from './finance';
 import {roomKey,type simulate} from './management';
 import type {PeopleView} from './people';
 import {housingCapacity} from './room-profile';
@@ -46,6 +47,56 @@ export function buildingWorkforce(people:PeopleView,viewer:string,economy:Econom
   return {room:shop.room,filled:shop.staff.length+hired,positions:shop.need,agency:hired};
  });
  return {own,neighbors,agency,vacant,units,origins:[...origins].sort((a,b)=>b[1]-a[1])};
+}
+
+export function residentWorkDestinations(people:PeopleView,viewer:string){
+ const destinations=new Map<string,number>();
+ let own=0,neighbors=0,outside=0,unrecorded=0;
+ for(const person of people.residents){
+  if(person.job){
+   const {building}=person.job;
+   destinations.set(building,(destinations.get(building)??0)+1);
+   if(building===viewer)own++;
+   else neighbors++;
+  }else if(person.career?.outside)outside++;
+  else unrecorded++;
+ }
+ return {own,neighbors,outside,unrecorded,destinations:[...destinations].sort((a,b)=>b[1]-a[1])};
+}
+
+export function buildingFinanceDays(economy:Pick<Economy,'history'|'report'>){
+ const report=economy.report;
+ const days=new Map<number,Pick<DayLedger,'day'|'net'|'tax'|'finance'|'units'>>(economy.history.map(day=>[day.day,day]));
+ if(report&&report.day>0){
+  const current=days.get(report.day);
+  days.set(report.day,{day:report.day,net:report.net,tax:report.tax,finance:current?.finance??reportFinance(report),
+   units:current?.units??reportUnits(report)});
+ }
+ return [...days.values()].sort((a,b)=>a.day-b.day).slice(-UNIT_HISTORY_DAYS);
+}
+
+export function financeSources(finance:FinanceBreakdown){
+ const sources=[['rent','Tagihan hunian'],['office','Pendapatan kantor'],...GROUPS.map(key=>[key,LABELS[key]] as const),
+  ['other','Pendapatan lain']] as const;
+ return sources.flatMap(([key,label])=>{
+  const amount=finance.revenue[key];
+  return amount?[{label,amount}]:[];
+ }).sort((a,b)=>b.amount-a.amount);
+}
+
+export function unitFinanceGroups(units:UnitLedger){
+ type Unit={key:string;f:number;x:number;type:string;income:number;cost:number};
+ const groups=new Map<string,{label:string;income:number;cost:number;units:Unit[]}>();
+ for(const [key,[income,direct,utility]] of Object.entries(units)){
+  const [f,x,type]=key.split(':');
+  const cost=direct+(utility??0);
+  const row=groups.get(type)??{label:roomType(type)?.name??type,income:0,cost:0,units:[]};
+  row.income+=income;
+  row.cost+=cost;
+  row.units.push({key,f:Number(f),x:Number(x),type,income,cost});
+  groups.set(type,row);
+ }
+ return [...groups.values()].sort((a,b)=>Math.max(b.income,b.cost)-Math.max(a.income,a.cost));
 }
 
 export function buildingResidents(building:Building,economy:Economy,snapshot:ReturnType<typeof simulate>,people?:PeopleView){
