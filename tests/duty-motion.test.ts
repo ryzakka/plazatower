@@ -45,4 +45,11 @@ const [,finishedPickup]=planDutyRounds(building,resources,active,true);
 check(samples(finishedPickup).some(p=>p.action==='pickup'),'show the latest collection even when no waste is left on the floor');
 check(sampleDuty(finishedPickup,finishedPickup.duration+2000).action==='stand','show a settled collection once');
 check(planDutyRounds(building,resources,r=>r.type!=='security',true).length===1,'skip inactive posts');
+
+delete resources.patrols[resourceKey(guard)];
+delete resources.patrols[resourceKey(cleaner)];
+const [automaticGuard,automaticCleaner]=planDutyRounds(building,resources,active,false,[2]);
+check(samples(automaticGuard).find(p=>p.action==='check')?.f===2,'automatic guards visibly check the busiest floor first');
+const sweeps=samples(automaticCleaner).filter(p=>p.action==='sweep');
+check([...new Set(sweeps.map(p=>p.f))].sort().join(',')==='0,1,2','automatic cleaners sweep all connected floors even without access to a depot');
 console.log('OK duty rounds follow assignments and connected transport, use available depots, and leave the simulation intact');

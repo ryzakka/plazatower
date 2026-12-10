@@ -76,7 +76,7 @@ check(finishRepairs(b,m,now+quote.seconds*1000)&&conditionOf(state,power)===100&
 check(!finishRepairs(b,m,now+quote.seconds*1000),'completion is idempotent');
 state.condition[roomKey(water)]=100;
 
-check(snapshot().rooms.get(roomKey(home))?.used.clean===0,'cleaners start on their own floor');
+check((snapshot().rooms.get(roomKey(home))?.used.clean??0)>0,'an unassigned cleaner covers connected floors automatically');
 check(edit({action:'assignPatrol',key:roomKey(clean),from:1,to:1}).ok,'post cleaners to one floor');
 check(edit({action:'assignPatrol',key:roomKey(security),from:0,to:1}).ok,'post guards over a range');
 check(snapshot().rooms.get(roomKey(home))!.used.clean>0&&snapshot().rooms.get(roomKey(home))!.used.security>0,'postings change simulated floor coverage');

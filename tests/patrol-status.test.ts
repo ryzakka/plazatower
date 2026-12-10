@@ -1,9 +1,9 @@
 import {addRoom,addStructure,exactRoom,type Room} from '../src/building';
 import {OPERATIONS_OFFICE} from '../src/catalog';
 import {newGame} from '../src/construction';
-import {newManagement,roomKey,simulate,toggle,upgrade} from '../src/management';
+import {decodeManagement,newManagement,roomKey,simulate,toggle,upgrade} from '../src/management';
 import {patrolAlerts,patrolStatus} from '../src/patrol-status';
-import {DEPOT,enableResources,resourceCommand,resourceLayout,settleResources} from '../src/resources';
+import {DEPOT,enableResources,patrolOf,resourceCommand,resourceLayout,settleResources} from '../src/resources';
 import {housingServices} from '../src/tower-operations';
 import {newEconomy,settleDistrict} from '../src/economy';
 import {roomMark} from '../src/inspection';
@@ -35,6 +35,8 @@ const alerts=()=>{
  const s=snapshot();
  return patrolAlerts(b,m,s,resourceLayout(b,m,s).wasteCapacity);
 };
+check([cleaner,guard].every(post=>!duty(post).settings&&duty(post).floors.join()==='0'&&!duty(post).unreachable.length),'automatic patrols visit only floors with a route');
+check(!alerts().has(roomKey(cleaner))&&!alerts().has(roomKey(guard)),'automatic patrols do not flag floors outside their reach');
 for(const post of [cleaner,guard]){
  check(resourceCommand(game,m,snapshot(),{action:'assignPatrol',key:roomKey(post),from:1,to:2},1000).ok,'assign floor range');
  const info=duty(post);
@@ -90,3 +92,27 @@ function mallCrowd(){
 const guardedCrowd=mallCrowd();
 toggle(m,guard);
 check(mallCrowd()>guardedCrowd,'the guard improves the reported mall crowd experience');
+
+const restored=decodeManagement(JSON.parse(JSON.stringify(m)));
+check(patrolOf(restored.resources!,guard)?.from===1&&patrolOf(restored.resources!,guard)?.to===2,'saved from/to ranges remain manual after decoding');
+toggle(m,guard);toggle(m,cleaner);toggle(m,depot);
+const edit=(post:Room,options:Record<string,unknown>)=>resourceCommand(game,m,snapshot(),{action:'assignPatrol',key:roomKey(post),...options},1000);
+check(!edit(guard,{mode:'unknown',from:0,to:0}).ok&&patrolOf(resources,guard)?.from===1,'invalid modes preserve the stored manual range');
+check(!edit(depot,{mode:'auto'}).ok,'switching to automatic requires a patrol post');
+check(edit(cleaner,{mode:'auto'}).ok&&!patrolOf(resources,cleaner)&&duty(cleaner).floors.join()==='0,1','switching one post to automatic clears only its saved range');
+check(duty(guard).floors.join()==='1','a manual guard and automatic cleaner can operate together');
+build('stairs_kanan',2,1);
+check(duty(cleaner).floors.join()==='0,1,2'&&duty(guard).floors.join()==='1,2','automatic patrols include newly connected floors while manual bounds stay put');
+resources.waste=0;
+resources.floorWaste={0:5,1:4,2:35};
+settleResources(b,m,snapshot(),{});
+check(resources.floorWaste[2]===15&&resources.lastCollected?.[2]===20&&resources.floorWaste[0]===5,'automatic cleaners spend limited collection capacity on the largest reachable backlog');
+check(edit(guard,{mode:'auto'}).ok&&duty(guard).floors.join()==='0,1,2','guards switch back to all connected floors');
+
+const moreShops=Array.from({length:10},(_,i)=>build('drink',i+3,2));
+m.settings[roomKey(guard)]={level:1,off:false};
+const traffic=Object.fromEntries(moreShops.map(shop=>[roomKey(shop),1]));
+const secured=simulate(b,m,traffic);
+check(secured.floorServices.get(2)!.security.capacity>secured.floorServices.get(1)!.security.capacity&&secured.floorServices.get(1)!.security.capacity>0,
+ 'automatic guards prioritise the busiest floor and reserve capacity for other occupied floors');
+check([...secured.floorServices.values()].reduce((sum,f)=>sum+f.security.capacity,0)===secured.capacity.security,'patrols preserve the total capacity of the guard post');

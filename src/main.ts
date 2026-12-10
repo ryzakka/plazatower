@@ -1629,7 +1629,7 @@ if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;focusStructure=undefine
   const resources=visitor?undefined:management.resources;
   const active=(room:Room)=>!economy.bankrupt&&snapshot.rooms.get(roomKey(room))?.active===true;
   const canCollect=!!resources&&!economy.bankrupt&&resources.waste<resourceLayout(b,management,snapshot).wasteCapacity;
-  this.duty.sync(b,resources,active,canCollect,onlineMode()?onlineView()?.me?.id??'pending':'local',economy.day);
+  this.duty.sync(b,resources,active,canCollect,onlineMode()?onlineView()?.me?.id??'pending':'local',economy.day,snapshot.floorServices);
  }
  private drawQueues(){if(!this.queueLayer)return;this.queueLayer.removeAll(true);this.queueVisitors.clear();this.queueBubbles=[];
  const day=!visitor&&!economy.bankrupt&&!this.failed.has(NPC_TEXTURE)?economy.liveDay:undefined;

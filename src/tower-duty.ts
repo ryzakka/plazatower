@@ -5,6 +5,7 @@ import {isDutyPost,planDutyRounds,sampleDuty,type DutyRound} from './duty-motion
 import {dutyNpc,NPC_TEXTURE,npcFrame,npcSeed} from './npc';
 import {DEPOT,patrolOf,resourceKey,type Resources} from './resources';
 import {doorMotion} from './tower-motion';
+import type {FloorService} from './floor-services';
 
 type DutyWorker={
  round:DutyRound; started:number; signature:string; character:number;
@@ -20,7 +21,7 @@ export class TowerDuty {
   this.layer=scene.add.container().setDepth(4.65);
  }
 
- sync(building:Building,resources:Resources|undefined,active:(room:Room)=>boolean,canCollect:boolean,scope:string,day:number){
+ sync(building:Building,resources:Resources|undefined,active:(room:Room)=>boolean,canCollect:boolean,scope:string,day:number,floorServices:ReadonlyMap<number,FloorService>){
   const relevant=building.rooms.filter(room=>isDutyPost(room)||room.type===DEPOT||room.type==='lift'||roomType(room.type)?.height===2);
   const posts=relevant.filter(room=>isDutyPost(room)&&active(room));
   if(!resources||!posts.length||!this.scene.textures.exists(NPC_TEXTURE)){
@@ -29,12 +30,13 @@ export class TowerDuty {
    this.workers.clear();
    return;
   }
-  const dirty=Object.keys(resources.floorWaste).filter(f=>resources.floorWaste[f]>0);
-  const waste=canCollect?[dirty,resources.lastCollected,day]:undefined;
-  const signature=JSON.stringify([scope,building.cells,relevant.map(room=>[room,active(room)]),posts.map(room=>patrolOf(resources,room)),waste]);
+  const dirty=Object.keys(resources.floorWaste).filter(f=>resources.floorWaste[f]>0).sort((a,b)=>resources.floorWaste[b]-resources.floorWaste[a]||Number(a)-Number(b));
+  const busy=[...floorServices].filter(([,service])=>service.crowd>0).sort(([a,x],[b,y])=>y.crowd-x.crowd||a-b).map(([floor])=>floor);
+  const waste=[dirty,canCollect,canCollect?resources.lastCollected:undefined,day];
+  const signature=JSON.stringify([scope,building.cells,relevant.map(room=>[room,active(room)]),posts.map(room=>patrolOf(resources,room)),waste,busy]);
   if(signature===this.signature)return;
   this.signature=signature;
-  const rounds=planDutyRounds(building,resources,active,canCollect);
+  const rounds=planDutyRounds(building,resources,active,canCollect,busy);
   const next=new Set<string>(), now=Date.now();
   for(const round of rounds){
    const {post}=round,id=scope+':'+resourceKey(post);
@@ -78,7 +80,7 @@ export class TowerDuty {
     }
    }
    const picking=p.action==='pickup',dropping=p.action==='drop';
-   const works=picking||dropping;
+   const works=picking||dropping||p.action==='sweep';
    const lean=works?Math.sin(p.progress*Math.PI):0;
    const x=(p.x+.5)*this.cell,y=-p.f*this.cell-5;
    const pose=direction<0?'left':direction>0?'right':lift||p.action==='check'&&p.progress<.7?'back':works?'right':'front';
@@ -88,7 +90,7 @@ export class TowerDuty {
     bag.setAlpha(floorAlpha(p.litterAt?.f??p.f));
     const height=picking?p.progress*15:dropping?(1-p.progress)*15:p.carrying?15:0;
     if(p.litterAt)bag.setPosition((p.litterAt.x+.5)*this.cell+12,-p.litterAt.f*this.cell-5).setVisible(floorVisible(p.litterAt.f));
-    else bag.setPosition(x+(direction<0?-12:12),y-height).setVisible(visible&&(works||p.carrying));
+    else bag.setPosition(x+(direction<0?-12:12),y-height).setVisible(visible&&(picking||dropping||p.carrying));
    }
   }
  }

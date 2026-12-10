@@ -227,41 +227,77 @@ function appendPlants(body:HTMLElement,rooms:Room[],c:Controls,k:'power'|'water'
 export function renderPatrolDuty(body:HTMLElement,post:Room,c:View&Pick<Controls,'openWaste'|'dispatch'>){
  const {wasteCapacity}=resourceLayout(c.building,c.management,c.snapshot);
  const duty=patrolStatus(c.building,c.management,c.snapshot,post,wasteCapacity);
+ const settings=duty.settings;
+ const manual=!!settings;
  const floorList=(floors:number[])=>floors.length?floors.map(floorName).join(', '):'—';
- const assigned=duty.settings.from===duty.settings.to?floorName(duty.settings.from):`${floorName(duty.settings.from)}–${floorName(duty.settings.to)}`;
  const panel=element('section',undefined,'patrol-duty');
+ const facts=element('div',undefined,'patrol-facts');
+ facts.append(iconValue('floorRange',`Jangkauan aktif · ${floorList(duty.floors)}`,`${fmt(duty.floors.length)} lantai`));
  panel.append(title(post.type==='clean'?'Petugas kebersihan':'Satpam',post.type==='clean'?'clean':'security'),
-  line('Status tugas',duty.status),line('Penugasan',assigned),iconValue('floorRange','Jangkauan aktif',floorList(duty.floors)));
- if(roomActive(c.snapshot,post)&&duty.unreachable.length)panel.append(line('Jalur terputus',floorList(duty.unreachable)));
+  element('small',duty.status,'patrol-state'),facts);
+ if(roomActive(c.snapshot,post)&&duty.unreachable.length)facts.append(iconValue('access','Jalur terputus',floorList(duty.unreachable)));
  if(post.type==='clean'){
-  panel.append(line('Sampah di lantai jangkauan',`${fmt(duty.backlog)} unit`));
-  const depot=button(duty.destination?'Lihat depo':'Bangun depo',()=>c.openWaste(duty.destination));
-  depot.prepend(gameIcon('waste'));
-  panel.append(depot);
+  facts.append(iconValue('waste','Sampah di jangkauan',`${fmt(duty.backlog)} unit`));
+  facts.append(iconControl(button('',()=>c.openWaste(duty.destination)),'waste',duty.destination?'Lihat depo':'Pengelolaan depo'));
  }
+ body.append(panel);
+ if(c.editable===false){
+  facts.append(iconValue(manual?'floorRange':'refresh','Mode patroli',manual?'Lantai khusus':'Otomatis'));
+  return;
+ }
+ const key=resourceKey(post);
  const floors=[...new Set(c.building.cells.map(cell=>cell.f))].sort((a,b)=>a-b);
- const form=element('form',undefined,'resource-form');
+ const form=element('form',undefined,'patrol-form');
+ const modes=element('div',undefined,'patrol-modes');
+ modes.setAttribute('role','group');
+ modes.setAttribute('aria-label','Mode patroli');
+ const radios=(['auto','manual'] as const).map(mode=>{
+  const label=element('label');
+  const radio=element('input',undefined,'icon-label');
+  radio.type='radio';radio.name=`patrol:${key}`;radio.value=mode;
+  radio.dataset.focusKey=`patrol:${key}:${mode}`;
+  radio.checked=mode===(manual?'manual':'auto');
+  label.append(radio,gameIcon(mode==='auto'?'refresh':'floorRange'),mode==='auto'?'Otomatis':'Lantai khusus');
+  modes.append(label);
+  return radio;
+ });
+ const range=element('div',undefined,'patrol-range');
+ const builtRange=floors.filter(f=>settings&&f>=settings.from&&f<=settings.to);
  const fields=(['from','to'] as const).map(field=>{
-  const label=element('label',field==='from'?'Dari lantai':'Sampai lantai');
+  const label=element('label',field==='from'?'Dari':'Sampai');
   const select=element('select');
+  select.setAttribute('aria-label',field==='from'?'Dari lantai':'Sampai lantai');
+  select.dataset.focusKey=`patrol:${key}:${field}`;
   for(const f of floors)select.add(new Option(floorName(f),String(f)));
-  select.value=String(floors.includes(duty.settings[field])?duty.settings[field]:post.f);
-  select.disabled=c.editable===false;
-  label.append(select);form.append(label);
+  select.value=String((field==='from'?builtRange.at(0):builtRange.at(-1))??post.f);
+  label.append(select);range.append(label);
   return select;
  });
- const save=element('button','Simpan jangkauan');
- save.disabled=c.editable===false;
- form.append(save);
+ const save=iconControl(element('button'),'accept','Simpan patroli');
+ save.type='submit';save.dataset.focusKey=`patrol:${key}:save`;
+ form.append(modes,range,save);
+ let saving=false;
+ const update=()=>{
+  const custom=radios[1].checked;
+  range.hidden=!custom;
+  for(const field of fields)field.disabled=!custom||saving;
+  for(const choice of radios)choice.disabled=saving;
+  const [from,to]=fields.map(field=>Number(field.value));
+  const unchanged=custom?settings?.from===from&&settings.to===to:!settings;
+  fields[1].setCustomValidity(custom&&from>to?'Lantai akhir harus sama atau lebih tinggi.':'');
+  save.disabled=saving||unchanged;
+ };
+ form.onchange=update;
  form.onsubmit=async e=>{
   e.preventDefault();
   if(save.disabled)return;
-  save.disabled=true;
-  try{await c.dispatch({action:'assignPatrol',key:resourceKey(post),from:Number(fields[0].value),to:Number(fields[1].value)});}
-  finally{save.disabled=c.editable===false;}
+  const [from,to]=fields.map(field=>Number(field.value));
+  const assignment=radios[1].checked?{mode:'manual',from,to}:{mode:'auto'};
+  saving=true;update();
+  try{await c.dispatch({action:'assignPatrol',key,...assignment});}
+  finally{saving=false;update();}
  };
- panel.append(form);
- body.append(panel);
+ update();panel.append(form);
 }
 
 function appendPatrol(body:HTMLElement,rooms:Room[],c:Controls,k:'clean'|'security'){
@@ -269,7 +305,8 @@ function appendPatrol(body:HTMLElement,rooms:Room[],c:Controls,k:'clean'|'securi
  const active=rooms.filter(r=>roomActive(c.snapshot,r)).length;
  const coverage=[...c.snapshot.floorServices].sort(([a],[b])=>a-b);
  const served=coverage.filter(([,floor])=>floor[k].coverage>0).length;
- metrics.append(metric('floorRange','Layanan lantai',served?`${fmt(served)} lantai`:'Layanan dasar',`Bonus maks. +${FLOOR_COMFORT_BONUS[k]} per unit`),
+ const reached=new Set(rooms.flatMap(r=>c.snapshot.rooms.get(resourceKey(r))?.patrolFloors??[]));
+ metrics.append(metric('floorRange','Bonus lantai',served?`${fmt(served)} lantai`:'Layanan dasar',`Maks. +${FLOOR_COMFORT_BONUS[k]} per unit`),
   metric(k,'Pos layanan',rooms.length?`${active} / ${rooms.length} aktif`:'0 pos',''));
  body.append(metrics);
  if(rooms.length){
@@ -290,7 +327,8 @@ function appendPatrol(body:HTMLElement,rooms:Room[],c:Controls,k:'clean'|'securi
    const bonus=Math.round(FLOOR_COMFORT_BONUS[k]*floor[k].coverage);
    const issue=k==='clean'&&floor.waste>=WASTE_ALERT_LOAD?`${fmt(floor.waste)} unit sampah menumpuk`:
     k==='security'&&crowdPressure(floor)?'Lantai sedang ramai':undefined;
-   const card=metric('floorRange',label,bonus?iconValue('relax','Bonus kenyamanan',`+${bonus}`):'Layanan dasar',issue??'');
+   const value=bonus?iconValue('relax','Bonus kenyamanan',`+${bonus}`):reached.has(f)?'Dalam jangkauan':'Layanan dasar';
+   const card=metric('floorRange',label,value,issue??'');
    if(issue)card.classList.add('resource-warning');
    floors.append(card);
   }

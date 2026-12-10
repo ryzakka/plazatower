@@ -114,7 +114,7 @@ export function renderHousingPolicy(root:HTMLElement,c:Controls,scope:'housing'|
  const waste=section(grid,c,'waste','waste','Sampah & kebersihan',terms.waste.haul?`Angkut otomatis · ${terms.waste.haul}%`:'Pengangkutan manual');
  const floors:Option[]=[['all','Semua lantai merata'],...[...new Set(c.building.cells.map(p=>p.f))].sort((a,b)=>a-b).map(f=>[f,
   `${floorName(f)} · ${c.management.resources?.floorWaste[f]??0} sampah`] as const)];
- const floor=select('Prioritas patroli',floors,waste.current.floor??'all',disabled);
+ const floor=select('Lantai prioritas angkut',floors,waste.current.floor??'all',disabled);
  const haul=select('Ambang angkut',HAUL_THRESHOLDS.map(n=>[n,n?`Depo ${n}% penuh`:'Manual']),waste.current.haul,disabled);
  waste.body.append(floor.field,haul.field,el('small',`Depo ${c.management.resources?.waste??0} unit · ${money(AUTO_HAUL_COST)} per angkut otomatis`),
   save('Simpan pengelolaan',()=>waste.commit({floor:floor.control.value==='all'?null:Number(floor.control.value),haul:Number(haul.control.value)}),disabled),
