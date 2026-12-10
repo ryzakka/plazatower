@@ -111,16 +111,8 @@
 .resource-overview-card small { font-weight: 500; }
 .resource-overview-count { color: #376a57; font-size: .8rem; }
 .resource-chevron { font-size: 1.5rem; color: #84664b; }
-.resource-overview-group h3, .manage-quick h3 { margin: 0 0 .38rem; font-size: .91rem; color: #634a3d; }
+.resource-overview-group h3 { margin: 0 0 .38rem; font-size: .91rem; color: #634a3d; }
 .resource-overview-group .resource-overview { align-items: stretch; }
-.manage-quick { margin: .65rem 0; }
-.manage-quick-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,10rem),1fr)); gap: .42rem; }
-#manage .manage-quick-grid > button {
-  display: flex; align-items: center; gap: .5rem; min-width: 0; min-height: 53px; padding: .4rem .5rem;
-  text-align: start; color: #4c3347; background: #fff4da; border: 1px solid #b39167; border-radius: .45rem; box-shadow: none;
-}
-.manage-quick-grid > button > span { display: grid; gap: .16rem; min-width: 0; overflow-wrap: anywhere; }
-.manage-quick-grid > button small { color: #6b5242; font-size: .73rem; font-weight: 500; }
 .resource-room-head {
   display: grid;
   grid-template-columns: minmax(54px, 80px) 1fr;
@@ -221,7 +213,6 @@
   .resource-tabs { padding-inline: .5rem; }
   #manage .resource-tabs button { min-height: 42px; }
   .resource-metrics, .resource-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .manage-quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #manage .resource-overview-card { min-height: 70px; padding: .45rem; gap: .35rem; font-size: .8rem; overflow-wrap: anywhere; }
   .resource-metric { padding: .5rem; }
   .resource-overview-card > .game-icon { width: 28px; height: 28px; }
