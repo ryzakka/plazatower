@@ -28,8 +28,11 @@ const crew=saved.resources!.crew;
 for(const room of building.rooms.filter(r=>r.type==='power'||r.type==='water'))crew[resourceKey(room)]={operator:true};
 observeTutorial(building,saved);
 check(!basicUtilitiesDone(saved.tutorial!.completed)&&!saved.tutorial!.completed.includes('operationsOffice')
- &&!saved.tutorial!.completed.includes('technicianWorkshop'),'the utilities checklist still needs the two staff posts');
+ &&!saved.tutorial!.completed.includes('technicianWorkshop'),'the initial checklist still needs the operations office');
 addRoom(building,OPERATIONS_OFFICE,7,0);
+observeTutorial(building,saved);
+check(basicUtilitiesDone(saved.tutorial!.completed)&&!saved.tutorial!.completed.includes('technicianWorkshop'),
+ 'the first unit can be opened before building a repair workshop');
 addRoom(building,TECHNICIAN_WORKSHOP,8,0);
 observeTutorial(building,saved);
 check(saved.tutorial?.completed.includes('operationsOffice')&&saved.tutorial?.completed.includes('technicianWorkshop'),

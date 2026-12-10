@@ -1,4 +1,4 @@
-import {BUILDING_PERMITS,type BuildingPermit} from './building-permits';
+import type {BuildingPermit} from './building-permits';
 import {gameIcon} from './building-ui';
 import {localMoney,setMoneyText} from './currency-ui';
 import {dailyRecapFindings,type RecapAction} from './daily-recap-findings';
@@ -7,8 +7,10 @@ import {towerDaily,type TowerDailyAction} from './tower-daily';
 import './tower-daily.css';
 
 const fmt=(value:number)=>value.toLocaleString('id-ID');
-const actionLabels={housing:'Kelola penghuni',market:'Lihat persaingan distrik',stock:'Kelola stok'} satisfies Record<TowerDailyAction,string>;
-const stateLabels={met:'Tercapai',missed:'Belum tercapai',unavailable:'Belum dapat dinilai'};
+const actionLabels={
+ housing:'Kelola hunian',rent:'Tinjau tarif sewa',maintenance:'Buka perawatan',market:'Lihat pasar distrik',
+ stock:'Cek stok gerai',staff:'Cek pelayanan',campaign:'Lihat promosi mal',
+} satisfies Record<TowerDailyAction,string>;
 
 function text<K extends keyof HTMLElementTagNameMap>(tag:K,value:string,cls=''){
  const node=document.createElement(tag);
@@ -36,7 +38,9 @@ export function renderDailyRecapFindings(permit:BuildingPermit,economy:Economy,r
  heading.id='recapFindingsTitle';
  heading.prepend(gameIcon('overview'));
  section.append(heading);
- for(const finding of findings){
+ const additional=text('details','','recap-additional');
+ if(findings.length>1)additional.append(text('summary','Temuan lain'));
+ for(const [index,finding] of findings.entries()){
   let target=finding.action;
   if(target.kind==='queue'&&!rooms.has(target.room))target={kind:'visits'};
   if(economy.bankrupt&&(target.kind==='maintenance'||target.kind==='arrears'||target.kind==='rent'))target={kind:'residents'};
@@ -49,40 +53,32 @@ export function renderDailyRecapFindings(permit:BuildingPermit,economy:Economy,r
   open.prepend(gameIcon(control.icon));
   open.onclick=()=>openAction(target);
   card.append(open);
-  section.append(card);
+  (index?additional:section).append(card);
  }
+ if(findings.length>1)section.append(additional);
  return section;
 }
 
 export function renderTowerDaily(permit:BuildingPermit,economy:Economy,openAction:(action:TowerDailyAction)=>void){
- const {day,current,previous}=towerDaily(permit,economy);
+ const {day,current,metrics:data}=towerDaily(permit,economy);
  const card=document.createElement('section');
  card.className='statistics-card tower-daily';
  card.dataset.permit=permit;
- const heading=text('h3',`Harian ${BUILDING_PERMITS[permit]}`,'statistics-heading');
+ const heading=text('h3','Peluang saat ini','statistics-heading');
  heading.prepend(gameIcon(permit==='housing'?'housing':'business'));
  card.append(heading);
 
- const task=document.createElement('div');
- task.className='tower-daily-task';
- task.append(text('small',`Tantangan H${day}`,'statistics-period'),text('strong',current.title),text('p',current.goal),
-  text('p',current.tip,'manage-note'));
+ const task=text('div','','tower-daily-task');
+ task.append(text('strong',current.title),text('p',current.detail,'manage-note'));
  const action=text('button',actionLabels[current.action],'secondary');
  action.type='button';
  action.onclick=()=>openAction(current.action);
  task.append(action);
  card.append(task);
 
- if(!previous){
-  card.append(text('p','Hasil dan angka operasional tersedia setelah hari virtual pertama selesai.','manage-note'));
-  return card;
- }
-
- const previousDay=text('div',`Hasil H${previous.day} · ${previous.title}`,'tower-daily-result');
- const state=text('strong',stateLabels[previous.result.state],'tower-daily-state');
- state.dataset.state=previous.result.state;
- previousDay.append(state);
- card.append(previousDay,text('p',previous.result.detail,'manage-note'));
+ if(!data)return card;
+ const report=text('details','','tower-daily-report');
+ report.append(text('summary',`Angka H${day}`));
  const metrics=document.createElement('dl');
  metrics.className='tower-daily-metrics';
  const add=(label:string,value:string)=>{
@@ -90,7 +86,6 @@ export function renderTowerDaily(permit:BuildingPermit,economy:Economy,openActio
   setMoneyText(amount,value);
   metrics.append(text('dt',label),amount);
  };
- const data=previous.metrics;
  if(permit==='housing'){
   add('Penghuni / kapasitas hunian',`${fmt(data.residents)} / ${fmt(data.housingCapacity)} orang`);
   add('Kepuasan penghuni',data.residents?`${data.satisfaction}%`:'—');
@@ -101,6 +96,7 @@ export function renderTowerDaily(permit:BuildingPermit,economy:Economy,openActio
   if(data.stores)add('Gerai kehabisan stok saat tutup',`${fmt(data.stockouts)} / ${fmt(data.stores)}`);
  }
  if(data.districtSpending!==undefined)add('Belanja seluruh distrik',localMoney(data.districtSpending));
- card.append(metrics);
+ report.append(metrics);
+ card.append(report);
  return card;
 }

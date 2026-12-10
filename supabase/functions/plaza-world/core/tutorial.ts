@@ -16,7 +16,8 @@ export const utilityTasks=[
 ] as const;
 type UtilityTask=typeof utilityTasks[number]['id'];
 export type TutorialProgress={stage:TutorialStage|'done';completed:UtilityTask[]};
-export const basicUtilitiesDone=(completed:readonly UtilityTask[])=>utilityTasks.every(task=>completed.includes(task.id));
+export const startupUtilityTasks=utilityTasks.filter(task=>task.id!=='technicianWorkshop');
+export const basicUtilitiesDone=(completed:readonly UtilityTask[])=>startupUtilityTasks.every(task=>completed.includes(task.id));
 
 export function readTutorial(value:unknown):TutorialProgress{
  const saved=value as Partial<TutorialProgress>|undefined;

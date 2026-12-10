@@ -5,7 +5,7 @@ import {roomType} from './catalog';
 import {ownCurrency,setMoneyText} from './currency-ui';
 import {inventoryItemIcon} from './inventory-item-icons';
 import {CUISINE_LABELS,DISH_CATEGORIES,restaurantDish} from './restaurant-menu';
-import {merchandise,quoteStockCart,TRUCK_CAPACITY,type Product,type StockCartItem} from './resources';
+import {DELIVERY_MS,merchandise,quoteStockCart,TRUCK_CAPACITY,type Product,type StockCartItem} from './resources';
 import {shipmentEta,type IncomingStock} from './shipment-ui';
 import './supplier-cart-ui.css';
 
@@ -119,6 +119,7 @@ export function renderSupplierCart(root:HTMLElement,{products,shops,stock,incomi
  const list=el('ul',undefined,'supplier-cart-items');
  const limits=el('p',undefined,'supplier-cart-limits');
  const total=el('strong',undefined,'supplier-total');
+ const eta=el('p',undefined,'supplier-cart-limits');
  const feedback=el('p',undefined,'supplier-feedback');feedback.setAttribute('role','status');
  const checkoutButton=control('Konfirmasi pesanan',()=>void submit());
  checkoutButton.dataset.focusKey='supplier-checkout';
@@ -133,7 +134,7 @@ export function renderSupplierCart(root:HTMLElement,{products,shops,stock,incomi
  extra.hidden=extraAvailable===0&&!draft.useExtra;
  const cartActions=el('div',undefined,'supplier-cart-actions');
  cartActions.append(checkoutButton,trackButton);
- cart.append(summary,list,extra,limits,total,feedback,cartActions);
+ cart.append(summary,list,extra,limits,total,eta,feedback,cartActions);
  layout.append(catalog,cart);root.append(layout);
 
  const byId=new Map(products.map(product=>[product.id,product]));
@@ -266,6 +267,8 @@ export function renderSupplierCart(root:HTMLElement,{products,shops,stock,incomi
   const cargoSlots=current?.slots?current.slots*TRUCK_CAPACITY+current.extra:0;
   limits.textContent=current?`${fmt(current.units)} / ${fmt(cargoSlots)} unit muatan · Butuh ${current.trucks} truk, ${current.slots} slot kosong · ${fmt(current.free)} unit ruang gudang bebas`:'';
   setMoneyText(total,current?`Total ${money(current.cost)}`:'');
+  eta.hidden=!current?.units||!!current.problem;
+  eta.textContent=eta.hidden?'':`Truk tiba sekitar ${DELIVERY_MS/1000} dtk setelah dipesan.`;
   feedback.textContent=draft.message||(items.length?(current?.problem??(current?'':'Hapus barang yang sudah tidak tersedia.')):'');
   toggle.disabled=draft.pending;toggle.checked=draft.useExtra;
   checkoutButton.disabled=draft.pending||!current?.units||!!current.problem;

@@ -9,7 +9,7 @@ import type {PublicTower} from './competition';
 import type {Projection} from './world';
 import './district-neighbors-ui.css';
 
-type Actions={visit:(tower:PublicTower)=>void;transfer:(id:string)=>void;block:(id:string,blocked:boolean)=>void;flows:()=>void};
+type Actions={visit:(tower:PublicTower)=>void;transfer:(id:string)=>void;block:(id:string,blocked:boolean)=>void;flows:()=>void;jobs:()=>void};
 const fmt=(value:number)=>value.toLocaleString('id-ID');
 const clock=(hour:number)=>String(hour).padStart(2,'0')+'.00';
 
@@ -22,8 +22,8 @@ function routeActivity(label:string,activity:NeighborActivity){
   name.prepend(gameIcon(icon));
   item.append(name,shopNode('dd',fmt(value)));list.append(item);
  };
- metric('operator','Bekerja',activity.workers);
- metric('market','Transaksi',activity.transactions);
+ metric('operator','Pekerja tercatat',activity.workers);
+ metric('market','Pembelian tercatat',activity.transactions);
  section.append(list);
  if(activity.peak){
   const [from,to]=activity.peak;
@@ -55,7 +55,21 @@ export function renderDistrictNeighbors(root:HTMLElement,view:Projection,actions
  const header=shopNode('header',undefined,'neighbor-route-header');
  const title=shopNode('div');
  title.append(shopNode('h3','Rute Tetangga'));
- if(routes)title.append(shopNode('small','Penempatan kerja dan transaksi warga · Laporan terakhir'));
+ if(routes){
+  const outgoing=me.buildingPermit==='housing';
+  const totals=neighbors.filter(neighbor=>!blocked.has(neighbor.id)).reduce((total,neighbor)=>{
+   const pair=routes.neighbors[neighbor.id],direction=outgoing?pair?.outgoing:pair?.incoming;
+   total.workers+=direction?.workers??0;
+   total.transactions+=direction?.transactions??0;
+   return total;
+  },{workers:0,transactions:0});
+  if(totals.workers||totals.transactions){
+   title.append(shopNode('small',outgoing
+    ?`${fmt(totals.workers)} warga bekerja di tetangga · ${fmt(totals.transactions)} pembelian di tetangga`
+    :`${fmt(totals.workers)} pekerja dari tetangga · ${fmt(totals.transactions)} pembelian warga tetangga`));
+  }
+  title.append(shopNode('small','Laporan terakhir'));
+ }
  header.append(title);
  if(view.mobilityPolicy?.enabled&&routes){
   const flows=shopButton('Peta arus',actions.flows,'neighbor-flows');
@@ -66,6 +80,12 @@ export function renderDistrictNeighbors(root:HTMLElement,view:Projection,actions
  if(!view.mobilityPolicy?.enabled)root.append(shopNode('p','Pencatatan rute distrik sedang nonaktif.','neighbor-route-note'));
  else if(!routes)root.append(shopNode('p','Rute tercatat akan tampil setelah penutupan hari virtual.','neighbor-route-note'));
  else if(!neighbors.some(n=>routes.neighbors[n.id]))root.append(shopNode('p','Belum ada warga yang tercatat bekerja atau berbelanja antargedung pada laporan terakhir.','neighbor-route-note'));
+ if(view.jobMarket&&neighbors.length){
+  const jobs=shopButton(me.buildingPermit==='housing'?'Cari lowongan untuk penghuni':'Kelola lowongan gerai',actions.jobs,'neighbor-jobs secondary');
+  jobs.id='neighbor-jobs';
+  jobs.prepend(gameIcon('openings'));
+  root.append(jobs);
+ }
  if(!neighbors.length){root.append(shopNode('p','Belum ada tetangga aktif di distrik ini.','manage-note'));return;}
  for(const n of neighbors){
   const card=shopNode('li',undefined,'neighbor-card');

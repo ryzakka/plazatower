@@ -141,7 +141,7 @@
  box-shadow:0 2px #9d744e5c;
 }
 .resident-profile-dialog .resident-nameplate .people-avatar,
-#manage .people-contract-card .people-avatar {
+:is(#manage,#housingApplicationsDialog) .people-contract-card .people-avatar {
  box-sizing:content-box;
  flex:none;
  border:2px solid #f4d795;
@@ -229,20 +229,20 @@
 .resident-history li span {padding-block:.15rem}
 .resident-finance {grid-template-columns:minmax(0,1fr) auto;font-size:.81rem}
 .resident-finance dd {margin:0;text-align:end;font-weight:700}
-#manage .people-contract-card {
+:is(#manage,#housingApplicationsDialog) .people-contract-card {
  border-color:#ba9061;
  box-shadow:0 2px #aa7f542f;
 }
-#manage .people-contract-card .people-application-profile {
+:is(#manage,#housingApplicationsDialog) .people-contract-card .people-application-profile {
  align-items:center;
  background:#49374e;
  color:#fff2d4;
  padding:.37rem .42rem;
  border-radius:.3rem;
 }
-#manage .people-contract-card .people-application-profile p {color:#eed0a4}
-#manage .people-contract-card[data-state=accepted] .people-application-profile {background:#4f6750}
-#manage .people-contract-card .people-application-actions > button:first-child {
+:is(#manage,#housingApplicationsDialog) .people-contract-card .people-application-profile p {color:#eed0a4}
+:is(#manage,#housingApplicationsDialog) .people-contract-card[data-state=accepted] .people-application-profile {background:#4f6750}
+:is(#manage,#housingApplicationsDialog) .people-contract-card .people-application-actions > button:first-child {
  background:#547354;
  color:#fff3d8;
  border-color:#4b6248;
@@ -252,3 +252,14 @@
  .resident-overview {grid-template-columns:minmax(0,1fr)}
  .resident-profile-dialog .people-popup-body {padding:.57rem}
 }
+
+#housingApplicationsDialog { width:min(650px,96vw); }
+#housingApplicationsDialog .people-contract-card :is(h4,p) { margin:0; }
+#housingApplicationsBody {
+ overflow:auto;
+ max-height:min(70dvh,650px);
+ min-height:0;
+ padding:.65rem;
+}
+#housingApplicationsFeedback { margin:.4rem .65rem; }
+#housingApplicationsFeedback:empty { display:none; }

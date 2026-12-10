@@ -1,6 +1,7 @@
 import type {Room,Result} from './building';
 import {roomType,type RoomType} from './catalog';
 import type {Classes,DistrictMember,Economy} from './economy';
+import {dayLength} from './day-clock';
 import {readHousingLease,type HousingLease} from './housing-policy';
 import {roomKey,simulate} from './management';
 import {personSeed} from './people';
@@ -8,9 +9,10 @@ import {housingCapacity,housingMix} from './room-profile';
 import {LEASE_DAYS,RESIDENT_PROFILES,residentProfile,type ResidentLife,type ResidentProfile} from './tower-operations';
 
 const APPLICATION_DAYS=2;
+const FIRST_APPLICATION_MS=12*60*60*1000;
 type ResidentClass=ResidentLife['class'];
 export type HousingApplication={
- id:string;class:ResidentClass;profile:ResidentProfile;lease:HousingLease;expiresDay:number;accepted?:true;
+ id:string;class:ResidentClass;profile:ResidentProfile;lease:HousingLease;expiresDay:number;expiresAt?:number;accepted?:true;
 };
 export type HousingApplications=Record<string,HousingApplication[]>;
 
@@ -23,13 +25,19 @@ export function housingClass(type:RoomType,seed:string,comfort=0):ResidentClass{
 }
 
 const countResidents=(counts:Classes|undefined)=>counts?.reduce((n,count)=>n+count,0)??0;
-const isOpen=(entry:HousingApplication,day:number)=>!entry.accepted&&entry.expiresDay>day;
-export function visibleHousingApplications(e:Economy){
- return Object.values(e.housingApplications??{}).flat().filter(entry=>entry.accepted||isOpen(entry,e.day+1));
+const isOpen=(entry:HousingApplication,day:number,now:number)=>!entry.accepted&&
+ (entry.expiresAt!==undefined?entry.expiresAt>now:entry.expiresDay>day);
+
+export function housingApplicationDeadline(entry:HousingApplication,e:Pick<Economy,'day'|'nextAt'|'dayLengthMs'>){
+ return entry.expiresAt??e.nextAt+(entry.expiresDay-e.day-2)*dayLength(e.dayLengthMs);
+}
+
+export function visibleHousingApplications(e:Economy,now=Date.now()){
+ return Object.values(e.housingApplications??{}).flat().filter(entry=>entry.accepted||isOpen(entry,e.day+1,now));
 }
 
 export function settleHousingApplications(owner:DistrictMember,type:RoomType,counts:Classes,terms:{
- lease:HousingLease;capacity:number;active:boolean;interested:number;comfort:number;
+ lease:HousingLease;capacity:number;active:boolean;interested:number;comfort:number;now:number;
 }):number{
  const e=owner.economy,day=e.day+1,home=terms.lease.home;
  const pending:HousingApplication[]=[];
@@ -42,7 +50,7 @@ export function settleHousingApplications(owner:DistrictMember,type:RoomType,cou
     class:entry.class,profile:entry.profile,renewal:day+LEASE_DAYS,satisfaction:75,complaints:0,
    }});
    counts[entry.class]++;vacancies--;arrivals++;
-  }else if(entry.accepted||isOpen(entry,day))pending.push(entry);
+  }else if(entry.accepted||isOpen(entry,day,terms.now))pending.push(entry);
  }
  const offers=pending.filter(entry=>entry.accepted);
  if(vacancies>offers.length)offers.push(...pending.filter(entry=>!entry.accepted).slice(0,vacancies-offers.length));
@@ -50,8 +58,10 @@ export function settleHousingApplications(owner:DistrictMember,type:RoomType,cou
  for(let i=0;i<available;i++){
   const people=e.people??={next:1,residents:[],staff:{},manual:{}};
   const id=`${owner.id??'local'}/${owner.joinedAt??0}/${people.next++}`;
+  const welcome=!e.housingWelcomeOfferIssued&&!people.residents.length&&!Object.keys(e.housingApplications??{}).length;
+  e.housingWelcomeOfferIssued=true;
   offers.push({id,class:housingClass(type,`${id}/class`,terms.comfort),profile:residentProfile(type.id,personSeed(id)),
-   lease:terms.lease,expiresDay:day+APPLICATION_DAYS});
+   lease:terms.lease,expiresDay:day+APPLICATION_DAYS,...(welcome?{expiresAt:terms.now+FIRST_APPLICATION_MS}:undefined)});
  }
  if(offers.length)(e.housingApplications??={})[home]=offers;
  else if(e.housingApplications)delete e.housingApplications[home];
@@ -67,7 +77,7 @@ export function respondHousingApplication(owner:DistrictMember,room:Room|undefin
  const home=roomKey(room),offers=e.housingApplications?.[home];
  const entry=offers?.find(application=>application.id===id);
  if(entry?.accepted&&decision==='accept')return {ok:true};
- if(!offers||!entry||!isOpen(entry,e.day+1))return {ok:false,reason:'Penawaran ini sudah tidak tersedia.'};
+ if(!offers||!entry||!isOpen(entry,e.day+1,now))return {ok:false,reason:'Penawaran ini sudah tidak tersedia.'};
  if(decision==='skip'){
   const remaining=offers.filter(application=>application!==entry);
   if(remaining.length)e.housingApplications![home]=remaining;
@@ -94,7 +104,8 @@ export function readHousingApplications(value:unknown):HousingApplications{
    if(lease?.home!==home||typeof entry.id!=='string'||!entry.id||seen.has(entry.id)||![0,1,2].includes(entry.class)||
     !Object.hasOwn(RESIDENT_PROFILES,entry.profile)||!Number.isSafeInteger(entry.expiresDay)||entry.expiresDay<1)return [];
    seen.add(entry.id);
-   return [{id:entry.id,class:entry.class,profile:entry.profile,lease,expiresDay:entry.expiresDay,...(entry.accepted===true?{accepted:true}:undefined)}];
+   return [{id:entry.id,class:entry.class,profile:entry.profile,lease,expiresDay:entry.expiresDay,
+    ...(Number.isSafeInteger(entry.expiresAt)&&entry.expiresAt>0?{expiresAt:entry.expiresAt}:undefined),...(entry.accepted===true?{accepted:true}:undefined)}];
   });
   if(offers.length)result[home]=offers;
  }

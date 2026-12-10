@@ -1,6 +1,6 @@
 import {addRoom,addStructure} from '../src/building';
 import {DAY,closeLiveDistrict,decodeEconomy,prepareLiveDistrict,pruneEconomy,settleDistrict} from '../src/economy';
-import {visibleHousingApplications} from '../src/housing-applications';
+import {housingApplicationDeadline,respondHousingApplication,visibleHousingApplications} from '../src/housing-applications';
 import {housingCapacity} from '../src/room-profile';
 import {roomType} from '../src/catalog';
 import {roomKey,setting,simulate,toggle} from '../src/management';
@@ -26,6 +26,23 @@ const [home,other]=b.rooms.filter(room=>room.type==='home2');
 const key=roomKey(home),otherKey=roomKey(other);
 const cap=housingCapacity(roomType(home.type)!,setting(management,home).level);
 check(simulate(b,management).rooms.get(key)?.active,'applications fixture has an operating apartment');
+const newOwner=structuredClone(owner);
+const welcomeAt=start+DAY;
+settleDistrict([newOwner],welcomeAt);
+const welcome=newOwner.economy.housingApplications![key][0];
+const expires=welcomeAt+12*60*60*1000;
+check(welcome.expiresAt===expires,'a new tower has twelve real hours to read its first offer');
+for(let day=2;day<=8;day++)settleDistrict([newOwner],start+day*DAY);
+const savedWelcome=decodeEconomy(structuredClone(newOwner.economy));
+check(savedWelcome.housingWelcomeOfferIssued&&housingApplicationDeadline(welcome,savedWelcome)===expires
+ &&visibleHousingApplications(savedWelcome,expires-1).some(offer=>offer.id===welcome.id)
+ &&!visibleHousingApplications(savedWelcome,expires).some(offer=>offer.id===welcome.id),
+ 'first offer persists across virtual days and reload with the same real deadline');
+check(!respondHousingApplication(newOwner,home,{id:welcome.id,decision:'accept'},expires).ok
+ &&respondHousingApplication(newOwner,home,{id:welcome.id,decision:'accept'},expires-1).ok,
+ 'server enforces the real deadline while keeping the last valid response');
+check(visibleHousingApplications(newOwner.economy,expires+1).some(offer=>offer.id===welcome.id&&offer.accepted),
+ 'a confirmed reservation remains valid after the offer deadline');
 economy.residents[otherKey]=[1,0,0];
 initializePeople(owner);
 const existing=economy.people!.residents[0].id;
