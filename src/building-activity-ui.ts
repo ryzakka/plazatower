@@ -1,0 +1,138 @@
+import type {ActivityGroup,BuildingActivity} from './building-activities';
+import {shopButton,shopNode} from './storefront-ui';
+import './building-activity.css';
+
+const groupNames={licenses:'Lisensi jenama',effects:'Efek gedung'};
+const actionNames={license:'Lihat kontrak',effect:'Lihat efek',repair:'Lihat perbaikan',shipment:'Pantau kiriman'};
+const dateFormat=new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'short'});
+
+function remaining(at:number,now:number){
+ const seconds=Math.max(0,Math.ceil((at-now)/1000));
+ if(seconds>=86_400)return `${Math.floor(seconds/86_400)} hr ${Math.floor(seconds/3600)%24} j`;
+ if(seconds>=3600)return `${Math.floor(seconds/3600)} j ${Math.floor(seconds/60)%60} m`;
+ if(seconds>=60)return `${Math.floor(seconds/60)} m ${seconds%60} dtk`;
+ return `${seconds} dtk`;
+}
+
+function copy(node:HTMLElement,value:string){
+ if(node.textContent!==value)node.textContent=value;
+}
+
+function icon(image:HTMLImageElement,path:string){
+ const url=import.meta.env.BASE_URL+'assets/'+path;
+ if(image.getAttribute('src')!==url)image.src=url;
+}
+
+export function mountBuildingActivity(root:HTMLElement,dialog:HTMLDialogElement,open:(item:BuildingActivity)=>void){
+ const heading=dialog.querySelector<HTMLElement>('h2')!;
+ const close=dialog.querySelector<HTMLButtonElement>('[data-activity-close]')!;
+ const list=dialog.querySelector<HTMLElement>('[data-activity-list]')!;
+ const rows=new Map<string,ReturnType<typeof card>>();
+ let selected:ActivityGroup='licenses',current:readonly BuildingActivity[]=[],now=0,order='';
+
+ const chips=(['licenses','effects'] as const).map(group=>{
+  const button=shopButton('',()=>{
+   selected=group;
+   heading.textContent=groupNames[group];
+   dialog.showModal();
+   updateList();
+  },'activity-chip');
+  button.setAttribute('aria-haspopup','dialog');
+  button.setAttribute('aria-controls',dialog.id);
+  const image=shopNode('img'),clock=shopNode('span',undefined,'activity-clock'),count=shopNode('span',undefined,'activity-count');
+  const meter=shopNode('progress',undefined,'activity-chip-meter');
+  meter.setAttribute('aria-hidden','true');
+  image.alt='';
+  clock.id='activity-clock-'+group;
+  button.setAttribute('aria-describedby',clock.id);
+  button.append(image,clock,count,meter);
+  root.append(button);
+  return {group,button,image,clock,count,meter};
+ });
+
+ close.onclick=()=>dialog.close();
+
+ function card(item:BuildingActivity){
+  const node=shopNode('article',undefined,'activity-card');
+  const image=shopNode('img',undefined,'activity-art');image.alt='';icon(image,item.icon);
+  const body=shopNode('div',undefined,'activity-card-body');
+  const status=shopNode('span',undefined,'activity-state');
+  const detail=shopNode('small',undefined,'activity-secondary');
+  const time=shopNode('strong',undefined,'activity-countdown');
+  const exact=shopNode('time',undefined,'activity-secondary');
+  const meterRow=shopNode('div',undefined,'activity-meter');
+  const meter=shopNode('progress'),meterCaption=shopNode('small');
+  meterRow.append(meterCaption,meter);
+  const inspect=shopButton(actionNames[item.destination.kind],()=>{
+   dialog.close();
+   open(item);
+  },'secondary activity-action');
+  body.append(shopNode('strong',item.name,'activity-name'),status,detail,time,exact,meterRow,inspect);
+  node.append(image,body);
+  return {node,status,detail,time,exact,meterRow,meter,meterCaption,inspect};
+ }
+
+ function updateList(){
+  const entries=current.filter(item=>item.group===selected);
+  const signature=JSON.stringify([selected,...entries.map(item=>item.id)]);
+  if(signature!==order){
+   order=signature;
+   const focused=[...rows].find(([,row])=>row.inspect===document.activeElement)?.[0];
+   const nextRows=entries.map(item=>{
+    const existing=rows.get(item.id);
+    return [item.id,existing??card(item)] as const;
+   });
+   rows.clear();
+   for(const [id,row] of nextRows)rows.set(id,row);
+   list.replaceChildren(...(entries.length?nextRows.map(([,row])=>row.node):
+    [shopNode('p',selected==='licenses'?'Belum ada lisensi yang berjalan.':'Belum ada efek yang berjalan.','activity-empty')]));
+   if(focused)(rows.get(focused)?.inspect??close).focus({preventScroll:true});
+  }
+  for(const item of entries){
+   const row=rows.get(item.id)!;
+   const {at,label,reached,exact}=item.deadline;
+   row.node.classList.toggle('activity-card-urgent',!!item.urgent);
+   copy(row.status,item.status);
+   row.detail.hidden=!item.detail;copy(row.detail,item.detail??'');
+   copy(row.time,at>now?`${label} · ${remaining(at,now)}`:reached);
+   row.exact.hidden=!exact;
+   if(exact){
+    row.exact.dateTime=new Date(at).toISOString();
+    copy(row.exact,dateFormat.format(at));
+   }
+   row.meterRow.hidden=!item.progress;
+   if(item.progress){
+    const {value,max,label}=item.progress;
+    row.meter.max=max;
+    row.meter.value=Math.min(max,value);
+    row.meter.setAttribute('aria-label',label);
+    copy(row.meterCaption,label);
+   }
+  }
+ }
+
+ return (items:readonly BuildingActivity[],at:number)=>{
+  current=items;now=at;
+  root.hidden=!items.length;
+  for(const chip of chips){
+   const entries=items.filter(item=>item.group===chip.group),first=entries[0];
+   chip.button.hidden=!first;
+   if(!first)continue;
+   const due=first.deadline.at<=now;
+   icon(chip.image,first.icon);
+   copy(chip.clock,due?'Cek':remaining(first.deadline.at,now));
+   copy(chip.count,String(entries.length));
+   chip.count.hidden=entries.length<2;
+   chip.meter.hidden=!first.progress;
+   if(first.progress){
+    chip.meter.max=first.progress.max;
+    chip.meter.value=Math.min(first.progress.max,first.progress.value);
+   }
+   const label=`${groupNames[chip.group]} · ${entries.length}`;
+   if(chip.button.getAttribute('aria-label')!==label)chip.button.setAttribute('aria-label',label);
+   chip.button.title=`${first.name} · ${due?first.deadline.reached:first.status}`;
+   chip.button.classList.toggle('activity-chip-urgent',!!first.urgent);
+  }
+  if(dialog.open)updateList();
+ };
+}

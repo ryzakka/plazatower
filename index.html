@@ -27,7 +27,8 @@
   <button id="viewToolsToggle" data-game-icon="settings" type="button" aria-controls="layerTools" aria-expanded="false">Tampilan</button>
  </div>
 <aside id="visitorBar" aria-label="Kunjungan gedung" hidden><div id="visitorBuilding"></div><div id="visitorLove"></div><nav class="visitor-actions" aria-label="Navigasi kunjungan"><button id="visitorReturn" type="button" data-game-icon="district" aria-label="Kembali ke distrik"><span id="visitorReturnLabel">Kembali ke distrik</span></button><button id="visitorFacadeToggle" type="button" data-game-icon="facade" aria-label="Fasad" aria-pressed="true" hidden><span id="visitorFacadeLabel">Fasad</span></button><button id="visitorHome" type="button" data-game-icon="housing" aria-label="Gedung saya"><span>Gedung saya</span></button></nav></aside><section id="worldOverlay" aria-label="Jelajah dunia" hidden><div id="worldContent"></div></section><nav class="camera" aria-label="Kontrol kamera"><button id="zoomIn" aria-label="Perbesar">+</button><button id="zoomOut" aria-label="Perkecil">−</button><button id="home" title="Kembali ke lantai 1">L1</button><button id="floorJump" aria-label="Pilih lantai" title="Pilih lantai"><img src="/assets/paket_ui_apartemen_jilid5/ikon/tambah_lantai.png" alt="">Lantai</button><button id="up" aria-label="Naik lantai">↑</button><button id="down" aria-label="Turun lantai">↓</button></nav>
-<aside class="tower-view-controls" aria-label="Panduan gedung sendiri">
+<aside class="tower-view-controls" aria-label="Aktivitas dan panduan gedung">
+  <nav id="buildingActivityShortcuts" class="activity-shortcuts" aria-label="Aktivitas gedung berjalan" hidden></nav>
   <div id="tutorialDock" hidden><details id="starterChecklist" class="starter-checklist" hidden>
     <summary><span id="tutorialTitle">Selamat datang</span><span id="tutorialStep"></span></summary>
     <div class="tutorial-body">
@@ -37,6 +38,10 @@
     </div>
   </details><button id="tutorialDismiss" type="button" aria-label="Tutup panduan" aria-controls="starterChecklist">×</button></div>
 </aside>
+<dialog id="buildingActivityDialog" class="manage-dialog building-activity-dialog" aria-labelledby="buildingActivityTitle">
+ <header class="activity-header"><h2 id="buildingActivityTitle">Aktivitas gedung</h2><button type="button" data-activity-close aria-label="Tutup aktivitas" autofocus>×</button></header>
+ <div class="activity-list" data-activity-list></div>
+</dialog>
 <dialog id="facadePicker" class="manage-dialog" aria-labelledby="facadePickerTitle">
  <header class="dialog-head"><h2 id="facadePickerTitle">Koleksi fasad</h2><button id="facadePickerClose" type="button" aria-label="Tutup koleksi fasad">×</button></header>
  <label class="facade-picker-filter">Kategori <select id="facadePickerCategory" aria-label="Kategori koleksi fasad"></select></label>
