@@ -477,6 +477,12 @@
 <dialog id="statisticsDialog" class="manage-dialog statistics-dialog" aria-labelledby="statisticsTitle">
  <header class="dialog-head"><button id="statisticsBack" type="button" class="interface-back" hidden>Kembali</button><h2 id="statisticsTitle"><span id="statisticsLabel">Statistik</span></h2><button type="button" id="statisticsClose" aria-label="Tutup statistik">×</button></header>
  <nav id="statisticsTabs" class="page-tabs" aria-label="Halaman statistik"></nav>
+ <nav id="buildingStatisticsTabs" class="page-tabs" aria-label="Statistik gedung" hidden>
+  <button type="button" data-building-statistics="overview" data-game-icon="overview" aria-controls="statisticsBody">Ringkasan</button>
+  <button type="button" data-building-statistics="visits" data-game-icon="business" aria-controls="statisticsBody">Kunjungan</button>
+  <button type="button" data-building-statistics="workers" data-game-icon="operator" aria-controls="statisticsBody">Pekerja</button>
+  <button type="button" data-building-statistics="residents" data-game-icon="housing" aria-controls="statisticsBody">Penghuni</button>
+ </nav>
  <div id="statisticsScroll"><div id="statisticsBody"></div><div id="statisticsFlows" hidden></div></div>
 </dialog>
 <dialog id="noticeDialog" class="manage-dialog interface-notices"><header class="dialog-head"><h2>Notifikasi</h2><button id="noticeClose" aria-label="Tutup">×</button></header><button id="noticeDaily" hidden>Rekap harian terakhir</button><button id="noticeMaintenance" hidden>Perbaikan</button><div id="noticeBody"></div><button id="noticeRead" class="secondary">Tandai semua dibaca</button></dialog>

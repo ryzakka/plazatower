@@ -34,6 +34,7 @@ import {districtCurrency,formatCurrency,GLOBAL_CURRENCY,LOCAL_CURRENCY} from './
 import {renderCurrencyExchange,renderWallet,type ComparisonDraft} from './currency-exchange-ui';
 import {currencyArt,currencyLabel,localMoney,ownCurrency,saleIndicator,setCurrencyDistrict,setHudMoney,setMoneyText} from './currency-ui';
 import {renderBuildingStatistics,renderComparisonStatistics,renderDistrictStatistics,renderUnitUtilities} from './statistics-ui';
+import {renderBuildingStatisticsCharts,type BuildingStatisticsSection} from './building-statistics-charts';
 import {renderTowerDaily} from './tower-daily-ui';
 import type {TowerDailyAction} from './tower-daily';
 import {peopleCommand,peopleView,residentName} from './people';
@@ -3306,12 +3307,34 @@ economyDialog.addEventListener('cancel',event=>{if(backEconomy())event.preventDe
 type StatisticsPage='building'|'district'|'compare';
 const statisticsPages=[['building','Gedung Saya','housing'],['district','Distrik','district'],['compare','Antardistrik','globe']] as const;
 let statisticsPage:StatisticsPage='building',statisticsDistrict=0,statisticsSignature='',statisticsMapScroll=0;
+let buildingStatisticsSection:BuildingStatisticsSection='overview';
 const statisticsDialog=$<HTMLDialogElement>('statisticsDialog');
+const buildingStatisticsTabs=$('buildingStatisticsTabs');
 function statsAction(run:()=>void){
  statisticsDialog.close();
  const manage=$<HTMLDialogElement>('manage');
  if(manage.open)manage.close();
  run();
+}
+function buildingStatisticsSignature(v:Projection|null){
+ switch(buildingStatisticsSection){
+  case 'visits':
+   return [onlineMode(),v?.me?.id,v?.me?.status,v?.mobilityPolicy?.enabled,v?.mobility,
+    v?.people?.district.map(({id,name})=>[id,name]),economy.report?.day,economy.report?.at,economy.dayLengthMs];
+  case 'workers':{
+   const roster=onlineMode()?v?.people:[b.rooms,economy.residents,economy.people,economy.bankrupt,
+    [...snapshot.rooms].map(([key,room])=>[key,room.active,room.capacityFactor])];
+   return [roster,economy.liveDay&&Object.entries(economy.liveDay.report.rooms).flatMap(([key,room])=>
+    room.mall?.staffAgency?[[key,room.mall.staffAgency]]:[])];
+  }
+  case 'residents':
+   return [v?.people?.residents,b.rooms,economy.residents,economy.people,economy.bankrupt,
+    [...snapshot.rooms].map(([key,room])=>[key,room.active,room.level])];
+  case 'overview':
+   return [v?.me?.buildingPermit,blocked,b.rooms,snapshot.used,snapshot.capacity,[...snapshot.rooms],management.resources?.inventory,
+    management.resources?.waste,management.resources?.recycled,management.resources?.starter,management.resources?.shelf,
+    economy.liveDay?.report.day,economy.liveDay?.supply?.stores,economy.report?.day,economy.bankrupt,game.local,v?.people];
+ }
 }
 function renderStatistics(force=false){
  if(!statisticsDialog.open&&!force)return;
@@ -3321,10 +3344,9 @@ function renderStatistics(force=false){
   :v?.visitDistrict?.id===statisticsDistrict?v.visitDistrict.marketAnalysis:undefined;
  const canShowFlows=statisticsPage==='district'&&statisticsDistrict===own&&v?.me?.status==='active'&&v.mobilityPolicy.enabled;
  flow.hidden=!canShowFlows;
+ buildingStatisticsTabs.hidden=statisticsPage!=='building';
  const signature=JSON.stringify(statisticsPage==='building'
-  ?[statisticsPage,v?.me?.buildingPermit,blocked,b.rooms,snapshot.used,snapshot.capacity,[...snapshot.rooms],management.resources?.inventory,
-   management.resources?.waste,management.resources?.recycled,management.resources?.starter,management.resources?.shelf,
-   economy.liveDay?.report.day,economy.liveDay?.supply?.stores,economy.report?.day,economy.bankrupt,game.local,v?.people]
+  ?[statisticsPage,buildingStatisticsSection,buildingStatisticsSignature(v)]
   :[statisticsPage,statisticsDistrict,v?.districts[statisticsDistrict],v?.people?.district,v?.visitDistrict?.id,v?.visitDistrict?.towers,market,
     statisticsPage==='compare'?v?.competition?.history:undefined,v?.competition?.districts]);
  if(!force&&statisticsSignature===signature)return;
@@ -3335,17 +3357,24 @@ function renderStatistics(force=false){
  const disclosures=new Set([...root.querySelectorAll('details[open] > summary')].map(s=>s.textContent));
  if(statisticsPage==='building'){
   const viewer=peopleViewer();
-  renderBuildingStatistics(root,{building:b,economy,management,snapshot,viewer,balance:game.local,
-   people:onlineMode()?v?.people:peopleView([{game,management,economy}],viewer),
-   outOfStock:r=>ownStockout(r),
-   inspect:r=>statsAction(()=>{locatePeopleRoom(viewer,r);showRoom(r);}),
-   openPeople:()=>statsAction(()=>{openPeoplePage(viewer,'shops');openManagement('housing');}),
-   openStock:()=>statsAction(()=>inventory.open('warehouses')),
-   openUtilities:k=>statsAction(()=>openManagement(k)),
-   openFinance:()=>statsAction(()=>openEconomy('finance')),
-  });
-  const permit=v?.me?.buildingPermit;
-  if(permit&&!blocked)root.prepend(renderTowerDaily(permit,economy,action=>statsAction(()=>openTowerDailyAction(action))));
+  const people=buildingStatisticsSection==='visits'?undefined:ownPeople();
+  if(buildingStatisticsSection!=='overview'){
+   renderBuildingStatisticsCharts(root,buildingStatisticsSection,{building:b,economy,snapshot,viewer,people,
+    online:onlineMode()?v:null,
+    openPeople:page=>statsAction(()=>{openPeoplePage(viewer,page);openManagement('housing');}),
+   });
+  }else{
+   renderBuildingStatistics(root,{building:b,economy,management,snapshot,viewer,balance:game.local,people,
+    outOfStock:r=>ownStockout(r),
+    inspect:r=>statsAction(()=>{locatePeopleRoom(viewer,r);showRoom(r);}),
+    openPeople:()=>statsAction(()=>{openPeoplePage(viewer,'shops');openManagement('housing');}),
+    openStock:()=>statsAction(()=>inventory.open('warehouses')),
+    openUtilities:k=>statsAction(()=>openManagement(k)),
+    openFinance:()=>statsAction(()=>openEconomy('finance')),
+   });
+   const permit=v?.me?.buildingPermit;
+   if(permit&&!blocked)root.prepend(renderTowerDaily(permit,economy,action=>statsAction(()=>openTowerDailyAction(action))));
+  }
  }else if(statisticsPage==='district'){
   renderDistrictStatistics(root,v,statisticsDistrict,!!canShowFlows,market,group=>statsAction(()=>openDistrictAnalysis(statisticsDistrict,group)));
   if(canShowFlows)prepareDistrictFlows(statisticsDistrict);
@@ -3362,8 +3391,13 @@ function renderStatistics(force=false){
  }
  if(selection&&!force)root.querySelector<HTMLElement>(`[data-globe-control="${selection}"]`)?.focus({preventScroll:true});
  for(const tab of $('statisticsTabs').querySelectorAll('button'))tab.setAttribute('aria-pressed',String(tab.dataset.page===statisticsPage));
+ for(const tab of buildingStatisticsTabs.querySelectorAll('button'))tab.setAttribute('aria-pressed',String(tab.dataset.buildingStatistics===buildingStatisticsSection));
 }
 function openStatistics(page:StatisticsPage='building',district=onlineView()?.me?.district??0,focusFlows=false,resume=false){
+ if(!statisticsDialog.open){
+  const permit=onlineMode()?onlineView()?.me?.buildingPermit:undefined;
+  buildingStatisticsSection=permit==='mall'?'visits':permit==='housing'?'residents':'overview';
+ }
  statisticsPage=page;statisticsDistrict=district;
  delete statisticsDialog.dataset.resumeDistrict;
  const mapButton=$('districtStatisticsOpen');
@@ -3384,6 +3418,11 @@ function openStatistics(page:StatisticsPage='building',district=onlineView()?.me
   requestAnimationFrame(()=>$('statisticsFlows').scrollIntoView({block:'nearest'}));
  }
 }
+for(const tab of buildingStatisticsTabs.querySelectorAll('button'))tab.onclick=()=>{
+ buildingStatisticsSection=tab.dataset.buildingStatistics as BuildingStatisticsSection;
+ renderStatistics(true);
+ $('statisticsScroll').scrollTop=0;
+};
 for(const [page,label,icon] of statisticsPages){
  const tab=document.createElement('button');tab.type='button';tab.textContent=label;
  tab.onclick=()=>openStatistics(page,page==='building'?onlineView()?.me?.district:statisticsDistrict);
