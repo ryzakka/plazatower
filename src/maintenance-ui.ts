@@ -1,5 +1,5 @@
 import {floorName,type Building,type Room} from './building';
-import {gameIcon,type GameIcon} from './building-ui';
+import {gameIcon,iconControl,type GameIcon} from './building-ui';
 import {roomType} from './catalog';
 import {ownCurrency,setMoneyText} from './currency-ui';
 import {roomKey,setting,type Management,type simulate} from './management';
@@ -155,7 +155,8 @@ function card(issue:MaintenanceIssue,c:Controls,queue:readonly Room[],free:numbe
   controls.append(staffButton('operator','Kantor Operasional',c.openOffice));
  }else if(room||affected.length){
   const location=room??affected[0];
-  const action=button('access',issue.kind==='access'?'Tinjau akses':'Lokasi',()=>c.locate(location));
+  const action=issue.kind==='access'?button('access','Tinjau akses',()=>c.locate(location)):
+   iconControl(button('locate','',()=>c.locate(location)),'locate',`Sorot ${roomType(location.type)?.name??'unit'} di gedung`);
   action.dataset.focusKey='maintenance:locate:'+issue.id;
   controls.append(action);
  }

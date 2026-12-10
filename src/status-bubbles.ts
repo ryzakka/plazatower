@@ -1,15 +1,25 @@
 import type Phaser from 'phaser';
 
 import {BUBBLE_ICONS,BUBBLE_FRAMES,bubbleWidth,isBubbleEvent,type BubbleFrame,type BubbleIcon} from './status-bubble-assets';
+import {GAME_ICONS} from './ui-icon-catalog';
 
 const ART='status-bubbles/';
 const art=(path:string)=>import.meta.env.BASE_URL+'assets/'+ART+path+'.png';
+const matchingIcons:Partial<Record<BubbleIcon,string>>={
+ 'tutup-sesuai-jadwal':GAME_ICONS.closedDoor,
+ 'jangkauan-kebersihan':GAME_ICONS.clean,
+ 'jangkauan-satpam':GAME_ICONS.security,
+ 'sewa-diperpanjang':GAME_ICONS.lease,
+ 'penghuni-pindah':GAME_ICONS.relocation,
+ 'bongkar-muatan':GAME_ICONS.dock,
+};
+const bubbleIconPath=(icon:BubbleIcon)=>matchingIcons[icon]??ART+'icons/'+icon+'.png';
 const iconKey=(icon:BubbleIcon)=>'bubble-icon-'+icon;
 const frameKey=(frame:BubbleFrame)=>'bubble-frame-'+frame;
 
 export function bubbleIconImage(icon:BubbleIcon){
  const image=document.createElement('img');
- image.alt='';image.className='bubble-icon';image.src=art('icons/'+icon);
+ image.alt='';image.className='bubble-icon';image.src=import.meta.env.BASE_URL+'assets/'+bubbleIconPath(icon);
  return image;
 }
 
@@ -24,7 +34,7 @@ export function bubbleImage(icon:BubbleIcon,frame:BubbleFrame){
 }
 
 export function preloadStatusBubbles(scene:Phaser.Scene,asset:(path:string)=>string){
- for(const icon of BUBBLE_ICONS)scene.load.image(iconKey(icon),asset(ART+'icons/'+icon+'.png'));
+ for(const icon of BUBBLE_ICONS)scene.load.image(iconKey(icon),asset(bubbleIconPath(icon)));
  for(const frame of Object.keys(BUBBLE_FRAMES) as BubbleFrame[])
   scene.load.image(frameKey(frame),asset(ART+'frames/'+BUBBLE_FRAMES[frame]+'.png'));
 }

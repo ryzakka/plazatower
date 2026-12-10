@@ -1,5 +1,6 @@
 import {facilityCategoryName} from './facility-category';
-import {SHIPMENT_ICON} from './activity-icons';
+import {GAME_ICONS,type GameIcon} from './ui-icon-catalog';
+export type {GameIcon} from './ui-icon-catalog';
 import {OPERATIONS_OFFICE,TECHNICIAN_WORKSHOP,type RoomType} from './catalog';
 import {externalCapacity,externalRate,TICKET_OFFICE,facility,facilityUnits} from './facilities';
 import {BALANCE,electricalGeneratorBoost,providerCapacity,roomUtilityDemand,source,type Utility} from './management';
@@ -8,47 +9,6 @@ import {housingCapacity,housingComfortBonus,housingPowerFactor,roomProfile} from
 import {FLOOR_COMFORT_BONUS} from './floor-services';
 import {warehouseCapacity} from './supply-chain';
 
-const hud='paket_ui_apartemen_jilid2_HUD/ikon/';
-const ui='paket_ui_apartemen_36/';
-const icons={
- overview:ui+'kontrol/statistik.png',
- power:hud+'listrik.png',
- water:hud+'air.png',
- clean:hud+'kepuasan.png',
- security:hud+'terkunci.png',
- stock:'paket_ui_apartemen_jilid4/ikon/keranjang.png',
- waste:hud+'sampah.png',
- operator:hud+'populasi.png',
- technician:hud+'pemeliharaan.png',
- transport:'paket_ui_apartemen_jilid5/ikon/lift.png',
- housing:hud+'kapasitas_hunian.png',
- housingPolicy:ui+'navigasi/pengaturan.png',
- housingRents:'currency/finance/wallet.png',
- business:hud+'pengunjung_toko.png',
- relax:hud+'hati.png',
- access:hud+'lalu_lalang.png',
- build:hud+'konstruksi.png',
- settings:ui+'navigasi/pengaturan.png',
- truck:SHIPMENT_ICON,
- clock:hud+'jam.png',
- land:hud+'ekspansi_lantai.png',
- structure:'paket_ui_apartemen_jilid5/ikon/dasar_lantai.png',
- demolish:'paket_ui_apartemen_jilid5/ikon/bongkar.png',
- facade:'paket_ui_apartemen_jilid5/ikon/cat.png',
- brand:hud+'informasi.png',
- market:ui+'navigasi/toko.png',
- items:hud+'bintang_isi.png',
- neighbors:'paket_ui_apartemen_jilid4/ikon/teman.png',
- chat:'paket_ui_apartemen_jilid4/ikon/pesan.png',
- recycle:hud+'daur_ulang.png',
- money:'currency/finance/wallet.png',
- ledger:'currency/finance/ledger.png',
- tax:'currency/finance/tax.png',
- district:'paket_ui_apartemen_jilid4/ikon/distrik.png',
- globe:'paket_ui_apartemen_jilid4/ikon/globe.png',
- trophy:'paket_ui_apartemen_jilid4/ikon/piala.png',
-};
-export type GameIcon=keyof typeof icons;
 export function gameImage(path:string,className:string){
  const img=document.createElement('img');
  img.src=import.meta.env.BASE_URL+'assets/'+path;
@@ -57,7 +17,33 @@ export function gameImage(path:string,className:string){
  return img;
 }
 export function gameIcon(name:GameIcon){
- return gameImage(icons[name],'game-icon');
+ return gameImage(GAME_ICONS[name],'game-icon');
+}
+
+export function setGameIcon(control:HTMLElement,name:GameIcon){
+ let image=control.querySelector<HTMLImageElement>(':scope > img.game-icon');
+ if(!image){image=gameIcon(name);control.prepend(image);}
+ const source=import.meta.env.BASE_URL+'assets/'+GAME_ICONS[name];
+ if(image.getAttribute('src')!==source)image.src=source;
+}
+
+export function iconControl(button:HTMLButtonElement,icon:GameIcon,label:string){
+ button.classList.add('icon-control');
+ button.setAttribute('aria-label',label);
+ button.title=label;
+ setGameIcon(button,icon);
+ return button;
+}
+
+export function iconValue(icon:GameIcon,label:string,value:string){
+ const item=document.createElement('span');
+ item.className='icon-value';
+ item.title=`${label} · ${value}`;
+ const caption=document.createElement('span');
+ caption.className='icon-label';
+ caption.textContent=label+' ';
+ item.append(gameIcon(icon),caption,value);
+ return item;
 }
 
 type Benefit={icon:GameIcon;value:string;label:string};

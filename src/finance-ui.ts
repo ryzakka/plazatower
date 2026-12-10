@@ -156,8 +156,10 @@ export function renderFinance(root:HTMLElement,economy:Economy){
  if(report&&!history.some(day=>day.day===report.day))history.push({day:report.day,net:report.net,tax:report.tax,balance:0});
  const latest=history.at(-1)!;
  const toolbar=node('header',undefined,'finance-toolbar');
- const date=node('label','Hari virtual','finance-day');
+ const date=node('label',undefined,'finance-day');
+ date.title='Hari virtual';
  const select=node('select');
+ select.setAttribute('aria-label','Hari virtual');
  for(const day of [...history].reverse()){
   const option=node('option',`H${day.day}${day===latest?' · Terakhir':''}`);
   option.value=String(day.day);select.append(option);
@@ -190,7 +192,7 @@ export function renderFinance(root:HTMLElement,economy:Economy){
  };
  select.value=String(history.some(d=>d.day===selectedDay)?selectedDay:latest.day);
  select.onchange=renderDay;renderDay();
- date.append(select);
+ date.append(gameIcon('calendar'),select);
  toolbar.append(heading('Laporan laba-rugi',icon('report')),date);
  page.append(toolbar,body,trend(history));
  root.replaceChildren(page);
