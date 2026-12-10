@@ -7,6 +7,7 @@ import {inventoryItemIcon} from './inventory-item-icons';
 import {floorName,type Building,type Room} from './building';
 import {roomType} from './catalog';
 import {patrolStatus} from './patrol-status';
+import {crowdPressure,FLOOR_COMFORT_BONUS,WASTE_ALERT_LOAD} from './floor-services';
 import {facility,facilityUnits} from './facilities';
 import {setInterfacePath} from './interface-navigation';
 import {providerOutput,setting,upgradeCost,type Management,type simulate} from './management';
@@ -187,7 +188,7 @@ export function repairAction(r:Room,c:View&Pick<Controls,'openRepair'>,compact=f
  control.prepend(gameIcon('technician'));
  return control;
 }
-function supplyMetric(c:View,k:'power'|'water'|'clean'|'security',label:string){
+function supplyMetric(c:View,k:'power'|'water',label:string){
  const {used,capacity,requested}=c.snapshot;
  const card=metric(k,label,`${fmt(used[k])} / ${fmt(capacity[k])}`,`Terpakai dari kapasitas · ${fmt(requested[k])} dibutuhkan`,used[k],capacity[k]);
  if(requested[k]>capacity[k])card.classList.add('resource-warning');
@@ -265,21 +266,35 @@ export function renderPatrolDuty(body:HTMLElement,post:Room,c:View&Pick<Controls
 function appendPatrol(body:HTMLElement,rooms:Room[],c:Controls,k:'clean'|'security'){
  const metrics=element('div',undefined,'resource-metrics');
  const active=rooms.filter(r=>roomActive(c.snapshot,r)).length;
- metrics.append(supplyMetric(c,k,k==='clean'?'Layanan kebersihan':'Layanan keamanan'),
-  metric(k,'Pos layanan',`${active} / ${rooms.length}`,'Aktif dari jumlah terpasang',active,rooms.length));
+ const coverage=[...c.snapshot.floorServices].sort(([a],[b])=>a-b);
+ const served=coverage.filter(([,floor])=>floor[k].coverage>0).length;
+ metrics.append(metric(k,'Layanan lantai',served?`${served} lantai ditingkatkan`:'Layanan dasar',`Hingga +${FLOOR_COMFORT_BONUS[k]} poin kenyamanan per unit`),
+  metric(k,'Pos layanan',rooms.length?`${active} / ${rooms.length} aktif`:'0 pos','Jangkauan diatur per pos'));
  body.append(metrics);
- if(!rooms.length){
-  body.append(button(k==='clean'?'Bangun ruang kebersihan':'Bangun ruang keamanan',()=>c.buildFacility(k),c.editable===false));
-  return;
+ if(rooms.length){
+  const cards=element('div',undefined,'resource-grid');
+  for(const r of rooms){
+   const card=roomCard(r,c),duty=element('div');
+   renderPatrolDuty(duty,r,c);
+   addCardControls(card,duty);
+   cards.append(card);
+  }
+  body.append(cards);
+ }else body.append(button(k==='clean'?'Tambah ruang kebersihan':'Tambah ruang keamanan',()=>c.buildFacility(k),c.editable===false));
+ if(coverage.length){
+  const floors=element('section',undefined,'resource-grid');
+  for(const [f,floor] of coverage){
+   const name=c.management.floorNames[f];
+   const label=name?`${floorName(f)} · ${name}`:floorName(f);
+   const bonus=Math.round(FLOOR_COMFORT_BONUS[k]*floor[k].coverage);
+   const issue=k==='clean'&&floor.waste>=WASTE_ALERT_LOAD?`${fmt(floor.waste)} unit sampah menumpuk`:
+    k==='security'&&crowdPressure(floor)?'Lantai sedang ramai':undefined;
+   const card=metric(k,label,bonus?`+${bonus} poin kenyamanan`:'Layanan dasar',issue??(floor[k].capacity?'Dalam jangkauan pos':'Layanan rutin gedung'));
+   if(issue)card.classList.add('resource-warning');
+   floors.append(card);
+  }
+  body.append(title('Kondisi per lantai',k),floors);
  }
- const cards=element('div',undefined,'resource-grid');
- for(const r of rooms){
-  const card=roomCard(r,c),duty=element('div');
-  renderPatrolDuty(duty,r,c);
-  addCardControls(card,duty);
-  cards.append(card);
- }
- body.append(cards);
 }
 export type StockPage='goods'|'warehouses'|'shops'|'orders';
 
@@ -876,7 +891,7 @@ export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon)
  );
  const add=(id:GameIcon,label:string,group:Room[],note:string,draw:Panel['draw'])=>{
   const active=group.filter(r=>roomActive(c.snapshot,r)).length;
-  panels.push({id,label,summary:group.length?`${active} / ${group.length} aktif`:'Belum dibangun',note,draw});
+  panels.push({id,label,summary:group.length?`${active} / ${group.length} aktif`:id==='clean'||id==='security'?'Layanan dasar':'Belum dibangun',note,draw});
  };
  if(state){
   add('power','Listrik',[...electric,...generators],'Operator, genset, dan perawatan',body=>{
@@ -888,7 +903,7 @@ export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon)
   add('water','Air',pumps,'Pompa dan pasokan air',body=>appendPlants(body,pumps,c,'water'));
   for(const [kind,label] of [['clean','Kebersihan'],['security','Keamanan']] as const){
    const group=rooms.filter(r=>r.type===kind);
-   add(kind,label,group,'Pos dan jangkauan lantai',body=>appendPatrol(body,group,c,kind));
+   add(kind,label,group,'Peningkatan kualitas per lantai',body=>appendPatrol(body,group,c,kind));
   }
   add('waste','Sampah',waste,'Depo, angkut, dan daur ulang',body=>appendWaste(body,waste,c));
  }

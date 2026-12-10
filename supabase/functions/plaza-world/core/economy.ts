@@ -30,6 +30,7 @@ import {jobProfession,professionOf} from './resident-career.ts';
 import {allocateHousingFees,housingPolicyAt,housingShare,leaseOffer,queueHousingPolicy,readPolicySection,wifiLevel,WIFI_COST,type HousingLease,type HousingMeter} from './housing-policy.ts';
 import {housingClass,readHousingApplications,settleHousingApplications,type HousingApplications} from './housing-applications.ts';
 import type {JobStaffPlan} from './district-jobs.ts';
+import {WASTE_ALERT_LOAD} from './floor-services.ts';
 export {DAY};
 export const INSOLVENCY=86_400_000, MAX_OFFLINE=7*INSOLVENCY;
 export const GROUPS=['food','daily','health','services','leisure','shopping','luxury'] as const;
@@ -267,9 +268,18 @@ export function settleDistrict(members:DistrictMember[],at:number,policy:Settlem
  }
  if(departing.size&&e.people)e.people.residents=e.people.residents.filter(person=>!departing.has(person.id));
  const population=sum(classes);for(let i=0;i<3;i++)totalClasses[i]+=classes[i];
+ const layout=buildingPermit==='mall'||!buildingPermit&&MALL_EVENTS.some(id=>!!m.effects?.campaigns[id])?mallLayout(b,m,st,operatingAt):undefined;
+ const promo=campaignOn(m.effects,'discount',e.day);
+ const sale=layout&&campaignOn(m.effects,'sale',e.day);
+ const venue=layout&&MALL_EVENTS.flatMap(id=>{
+  const target=campaignOn(m.effects,id,e.day)?.target;
+  const status=target?st.rooms.get(target):undefined;
+  const room=status?.active?ordered.find(room=>roomKey(room)===target):undefined;
+  return room&&status?[{floor:room.f,factor:id==='concert'?1.5:1,level:status.level}]:[];
+ })[0];
  return {id,index,g,m,e,b,ordered,st,rooms,classes,population,housingCapacity:activeHousingCapacity,economyLevel,projectBonus,satisfactionBonus,participation:emptyParticipation(),
   profileDemand:!!assessHome,monitoring,terms,wifi,mallPolicy,publicHours,renewalPayments,departurePayments,turnover,outside,
-  layout:buildingPermit==='mall'||!buildingPermit&&MALL_EVENTS.some(id=>!!m.effects?.campaigns[id])?mallLayout(b,m,st,operatingAt):undefined};});
+  layout,promo,sale,venue};});
  for(const c of contexts)for(const s of c.st.rooms.values())s.qualityFactor*=1+c.projectBonus/100;
  const businesses=contexts.flatMap(c=>c.ordered.filter(r=>roomType(r.type)!.kind==='business'&&c.st.rooms.get(roomKey(r))!.active).map(r=>{
   const key=roomKey(r),t=roomType(r.type)!,p=profile(t);
@@ -375,9 +385,14 @@ export function settleDistrict(members:DistrictMember[],at:number,policy:Settlem
   if(c.layout&&!p.office){
    const unfilled=d.jobs-d.staff;
    const staffAgency=!(rules?.agency??!c.m.agencyOptOut)?0:Math.min(unfilled,Math.ceil(d.jobs*.25));
-   const crowd=Math.max(0,t.width*(c.e.day%7>=5?4:2)-c.layout.toilets*2-c.layout.seats)+Math.min(6,c.layout.deliveryQueue*2);
+   const service=c.st.floorServices.get(r.f);
+   const campaignPressure=c.sale||c.venue?.floor===r.f?5:c.promo?.target===roomKey(r)?3:0;
+   const peak=Math.round(campaignPressure*clamp(c.e.activity[roomKey(r)]??0,0,1));
+   const crowd=Math.max(0,t.width*(c.e.day%7>=5?4:2)+peak-c.layout.toilets*2-c.layout.seats)+Math.min(6,c.layout.deliveryQueue*2);
+   const relief=Math.round(Math.min(8,crowd)*(service?.security.coverage??0));
+   const waste=(service?.waste??0)>=WASTE_ALERT_LOAD?4:0;
    d.mall={zoning:c.layout.foodCourt(r,t)?8:0,passing:c.layout.passBy(r,t)?10:0,staffAgency,
-    agencyCost:Math.round(staffAgency*Math.ceil(residentWage(t)*1.35)*hours/opening.hours),crowd,eventVisits:0,deliveryQueue:c.layout.deliveryQueue};
+    agencyCost:Math.round(staffAgency*Math.ceil(residentWage(t)*1.35)*hours/opening.hours),crowd:crowd-relief+waste,eventVisits:0,deliveryQueue:c.layout.deliveryQueue};
   }
   const staff=d.staff+(d.mall?.staffAgency??0);
   const labor=d.jobs===0?1:.35+.65*staff/d.jobs;
@@ -491,13 +506,8 @@ export function settleDistrict(members:DistrictMember[],at:number,policy:Settlem
  // Outside visits use a fixed individual budget and share stock and capacity with residents.
  for(const c of contexts){
   const ordinary=externalVisits(c.b,c.st,serviceByTower.get(c)??0);
-  const promo=campaignOn(c.m.effects,'discount',c.e.day);
+  const {promo,sale,venue}=c;
   const shopOnPromo=promo&&businesses.find(a=>a.c===c&&!a.p.office&&roomKey(a.r)===promo.target);
-  const venue=c.layout&&MALL_EVENTS.flatMap(id=>{
-   const event=campaignOn(c.m.effects,id,c.e.day),status=event?.target&&c.st.rooms.get(event.target);
-   return status&&status.active?[{factor:id==='concert'?1.5:1,level:status.level}]:[];
-  })[0];
-  const sale=c.layout&&campaignOn(c.m.effects,'sale',c.e.day);
   const usual=ordinary+(shopOnPromo?Math.round(ordinary*VISITOR_PROMO_RATE):0);
   const invitation=sale?Math.ceil(6+ordinary*.3):venue?Math.ceil((8*venue.level+ordinary*.3)*venue.factor):0;
   const eventArrivals=c.layout?Math.min(invitation,

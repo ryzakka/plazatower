@@ -11,6 +11,7 @@ import {dailyStock,stockCommodity,warehouseCapacity,type Commodity,type Inventor
 import type {Game} from './construction';
 import type {Management,RoomStatus} from './management';
 import {AUTO_HAUL_COST,type HousingPolicy} from './housing-policy';
+import {BASIC_WASTE_LOAD} from './floor-services';
 
 export const ELECTRICAL='toko1_ruang_kelistrikan';
 export const DEPOT='util_depo_sampah';
@@ -593,9 +594,13 @@ export function settleResources(b:Building,m:Management,s:ResourceSnapshot,repor
  const active=(r:Room)=>roomActive(s,r);
  const {wasteCapacity}=resourceLayout(b,m,s);
  const collection=new Map<number,number>();
+ const servicedFloors=new Set<number>();
  for(const r of b.rooms){
   const key=resourceKey(r), d=reports[key];
-  if(d&&(d.occupants||d.sold))state.floorWaste[r.f]=(state.floorWaste[r.f]??0)+Math.ceil((d.occupants+d.sold)/3);
+  if(d&&(d.occupants||d.sold)){
+   state.floorWaste[r.f]=(state.floorWaste[r.f]??0)+Math.ceil((d.occupants+d.sold)/3);
+   if(active(r))servicedFloors.add(r.f);
+  }
   if(canRepair(r)){
    const before=conditionOf(state,r);
    const wear=isMotorizedTransport(r.type)?2:4;
@@ -621,6 +626,11 @@ export function settleResources(b:Building,m:Management,s:ResourceSnapshot,repor
  for(const [floor,capacity] of ordered){
   const n=Math.min(state.floorWaste[floor]??0,Math.max(0,wasteCapacity-state.waste),capacity);
   if(n){state.waste+=n;state.floorWaste[floor]-=n;lastCollected[floor]=n;}
+ }
+ // The building handles small daily loads. Only patrols deliver reusable waste to the depot.
+ for(const floor of servicedFloors){
+  const basic=Math.max(0,BASIC_WASTE_LOAD-(lastCollected[floor]??0));
+  state.floorWaste[floor]=Math.max(0,(state.floorWaste[floor]??0)-basic);
  }
  state.lastCollected=lastCollected;
  // Recycling gets first use of the shared depot contents.

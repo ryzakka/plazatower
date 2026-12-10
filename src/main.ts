@@ -141,7 +141,7 @@ import './district-view.css';
 import './game-shell.css';
 import './interface-navigation.css';
 import {markNavigation,openLinkedPanel,setInterfacePath} from './interface-navigation';
-import {newManagement,decodeManagement,simulate,setting,setTransportRole,setWaitingRoom,transportRolePlan,canUpgrade,hasUpgrade,terminalExpansion,canToggle,upgrade,upgradeCost,toggle,prune,roomKey,source,theme,BALANCE,UTILITIES,PRIORITIES,type Priority,type Management} from './management';
+import {newManagement,decodeManagement,simulate,setting,setTransportRole,setWaitingRoom,transportRolePlan,canUpgrade,hasUpgrade,terminalExpansion,canToggle,upgrade,upgradeCost,toggle,prune,roomKey,source,theme,BALANCE,PRIORITIES,type Priority,type Management} from './management';
 import type {Room} from './building';
 import {CATALOG,OPERATIONS_OFFICE,STRUCTURE_ASSET,TECHNICIAN_WORKSHOP,roomType} from './catalog';
 import {type Building,type Result,MIN_FLOOR,MAX_FLOOR,MAX_LAND,emptyBuilding,decodeBuilding,checkStructure,checkRoom,addStructure,addRoom,removeRoom,expand,key,floorName,roomAt,inLand,isFrontTransport,isTransportLayer,transportAt,exactRoom} from './building';
@@ -844,7 +844,7 @@ function renderCatalog(){
     facts.append(el('dt','Ukuran'),el('dd',size),el('dt',plot?'Biaya awal':'Perkiraan biaya awal'),el('dd',price));
     if(facility(t)?.groundOnly)facts.append(el('dt','Lokasi'),el('dd',transitWingSlot(t.id)!==undefined?'Sayap kiri · L1':'Khusus lantai 1'));
     detail.body.append(facts,el('p',roomEffect(t)),buildingEffects(t,1,!!management.resources,false));
-    const utility=utilityPreview(t,1,!!management.resources,true,true);
+    const utility=utilityPreview(t,1,!!management.resources,true);
     if(utility.children.length){
      const expand=el('details',undefined,'store-detail-section');
      expand.append(el('summary','Rincian utilitas'),el('p','Kebutuhan pada level 1 saat beban penuh.'),utility);
@@ -1859,7 +1859,7 @@ function showOrder(t:Target,q:ReturnType<typeof quote>){
  const type=t.kind==='room'?roomType(t.type):undefined;
  $<HTMLImageElement>('orderPreview').src=asset(type?.asset??STRUCTURE_ASSET);
  $('orderFootprint').textContent=`${type?.width??1} blok × ${type?.height??1} lantai${type&&isFrontTransport(type.id)?' · Lapis transportasi':''}`;
- $('orderBenefits').replaceChildren(...(type?[buildingEffects(type,1,!!management.resources,false),utilityPreview(type,1,!!management.resources,true)]:[]));
+ $('orderBenefits').replaceChildren(...(type?[buildingEffects(type,1,!!management.resources,false),utilityPreview(type,1,!!management.resources)]:[]));
  $('orderEffect').textContent=type?roomEffect(type):'Petak lantai untuk jalur akses atau ruangan.';
  $('orderTitle').textContent=`${nameFor(t)} · ${t.kind==='room'?roomLocation(t):`${floorName(t.f)} · Blok ${t.x+1}`}`;
  $('orderDetail').replaceChildren(
@@ -2173,7 +2173,7 @@ function renderUnitDiagnosis(){
  for(const kind of kinds){
   const patrol=current.patrol?.get(roomKey(r))?.find(alert=>alert.kind===kind);
   if(patrol){
-   issues.push({kind,detail:patrol.detail,actions:[next(patrol.kind==='waste'?'Lihat depo':'Lihat pos',kind,()=>openPatrolAlert(patrol))]});
+   issues.push({kind,detail:patrol.detail,actions:[next(patrol.kind==='waste'?'Lihat depo':patrol.target?'Lihat pos':'Lihat layanan lantai',kind,()=>openPatrolAlert(patrol))]});
    continue;
   }
   if(kind==='waste'){
@@ -2334,7 +2334,7 @@ function openWasteControl(room?:Room){
 function openPatrolAlert(alert:PatrolAlert){
  if(alert.kind==='waste'){openWasteControl(alert.target);return;}
  if(alert.target)openStaffRoom(alert.target);
- else prepareStaffConstruction(alert.kind);
+ else openManagement(alert.kind);
 }
 function currentMaintenancePolicy(){
  return onlineView()?.me?.buildingPermit?housingPolicyAt(management.housingPolicy,economy.day+1).maintenance:undefined;
@@ -2904,7 +2904,7 @@ function renderRoom(r:Room,section:string){
    const nextType=terminalExpansion(management,r)?roomType(LARGE_TERMINAL)!:t;
    preview.append(el('summary',terminalExpansion(management,r)?'Pratinjau Terminal Besar':`Pratinjau level ${level}`),
     buildingEffects(nextType,level,!!management.resources,false));
-   const needs=utilityPreview(nextType,level,!!management.resources,true);
+   const needs=utilityPreview(nextType,level,!!management.resources);
    if(needs.childElementCount)preview.append(el('small','Kebutuhan beban penuh · + kapasitas pasokan'),needs);
    preview.append(action(`Tingkatkan · ${ownCurrency().code} ${fmt(upgradeCost(management,r))}`,()=>changeResourceRoom(r,'upgrade'),game.local<upgradeCost(management,r)));
    controls.append(preview);
@@ -3865,9 +3865,11 @@ initInterface({
   const list:{message:string;open?:()=>void}[]=[];
   if(economy.bankrupt)list.push({message:'Gedung bangkrut. Operasi dihentikan.'});
   else if(economy.negativeSince!==null)list.push({message:'Saldo negatif. Pulihkan saldo sebelum batas 24 jam.',open:()=>openEconomy('wallet')});
-  for(const key of UTILITIES)if(snapshot.requested[key]>snapshot.capacity[key]){
+  for(const key of ['power','water'] as const)if(snapshot.requested[key]>snapshot.capacity[key]){
    list.push({message:'Kapasitas '+utilityLabels[key]+' belum memenuhi permintaan.',open:()=>openManagement(key)});
   }
+  const patrol=unitIssueContext().patrol;
+  if(patrol)for(const alert of [...patrol.values()].flat())list.push({message:alert.detail,open:()=>openPatrolAlert(alert)});
   if(game.jobs.length)list.push({message:game.jobs.length+' proyek konstruksi sedang berjalan.',open:()=>$('projectOpen').click()});
   for(const type of staffReminders()){
    const room=staffPost(type);

@@ -1,9 +1,12 @@
 import {addRoom,addStructure,exactRoom,type Room} from '../src/building';
 import {OPERATIONS_OFFICE} from '../src/catalog';
 import {newGame} from '../src/construction';
-import {newManagement,roomKey,simulate,toggle} from '../src/management';
+import {newManagement,roomKey,simulate,toggle,upgrade} from '../src/management';
 import {patrolAlerts,patrolStatus} from '../src/patrol-status';
 import {DEPOT,enableResources,resourceCommand,resourceLayout,settleResources} from '../src/resources';
+import {housingServices} from '../src/tower-operations';
+import {newEconomy,settleDistrict} from '../src/economy';
+import {roomMark} from '../src/inspection';
 
 function check(value:unknown,label:string){
  if(!value)throw Error(label);
@@ -44,10 +47,46 @@ check(resources.floorWaste[1]===12,'disconnected floors cannot be collected remo
 build('stairs_kanan',0);
 check(duty(cleaner).floors.join()==='1'&&duty(cleaner).unreachable.join()==='2','only floors with a route are displayed as served');
 check(duty(cleaner).status==='Pengumpulan terjadwal'&&duty(guard).status==='Patroli terjadwal','post statuses distinguish the two jobs');
-check(snapshot().rooms.get(roomKey(home))!.used.security>0,'reachable patrol provides security on the floor');
+const staffed=snapshot().rooms.get(roomKey(home))!;
+check(staffed.serviceBonus?.clean===6&&staffed.serviceBonus.security===4,'both reachable posts improve comfort');
+const unserved=build('home1',12);
+check(snapshot().rooms.get(roomKey(unserved))?.serviceBonus?.security===0,'security remains local to the assigned floor');
 toggle(m,guard);
-check(alerts().get(roomKey(home))?.some(alert=>alert.kind==='security'&&alert.target===guard),'an uncovered floor links to its assigned guard post');
+check(!alerts().get(roomKey(home))?.some(alert=>alert.kind==='security'),'ordinary activity on an unserved floor has no security alert');
 resources.waste=80;
 check(alerts().get(roomKey(home))?.some(alert=>alert.kind==='waste'&&alert.target===depot&&alert.detail.includes('depo penuh')),'waste blockage routes to the full depot');
 toggle(m,depot);
-check(duty(cleaner).status==='Menunggu depo aktif'&&alerts().get(roomKey(home))?.some(alert=>alert.kind==='waste'&&alert.target===depot),'inactive depot is identified as the blockage');
+check(duty(cleaner).status.includes('menunggu depo aktif')&&alerts().get(roomKey(home))?.some(alert=>alert.kind==='waste'&&alert.target===depot),'inactive depot is identified as the blockage');
+
+toggle(m,cleaner);
+resources.floorWaste={};
+const basic=snapshot(),basicHome=basic.rooms.get(roomKey(home))!;
+const issues=housingServices(b,m,basic,{housingWifi:2})(home,basicHome,1);
+check(basicHome.active&&basicHome.comfort===staffed.comfort-10&&!issues.clean&&!issues.security,'basic service keeps housing open without a blanket complaint');
+check(roomMark('clean',home,basic,newEconomy(0))?.tone==='neutral','inspection shows basic cleaning without a shortage');
+for(let day=0;day<8;day++)settleResources(b,m,snapshot(),{[roomKey(home)]:{occupants:4,sold:0}});
+check(!resources.floorWaste[1]&&!resources.lastCollected?.[1],'basic service absorbs quiet daily waste without producing recyclable stock');
+settleResources(b,m,snapshot(),{[roomKey(home)]:{occupants:4,sold:48}});
+check(resources.floorWaste[1]>=8&&alerts().get(roomKey(home))?.some(alert=>alert.kind==='clean'),'real waste above basic cleanup triggers a floor alert');
+
+const shops=Array.from({length:6},(_,i)=>build('drink',6+i,1));
+const firstShop=roomKey(shops[0]);
+const activity=Object.fromEntries(shops.map(shop=>[roomKey(shop),1]));
+const busy=()=>simulate(b,m,activity);
+const busyAlerts=()=>patrolAlerts(b,m,busy(),resourceLayout(b,m,busy()).wasteCapacity);
+check(busyAlerts().get(firstShop)?.some(alert=>alert.kind==='security'&&alert.target===guard),'real crowds link to the assigned guard post');
+toggle(m,guard);
+check(!busyAlerts().get(firstShop)?.some(alert=>alert.kind==='security'),'coverage on that floor eases crowd concerns');
+const capacity=busy().floorServices.get(1)!.security.capacity;
+check(upgrade(game,m,guard).ok&&busy().floorServices.get(1)!.security.capacity>capacity,'upgrading the guard post increases capacity on its assigned floor');
+
+function mallCrowd(){
+ const economy=newEconomy(0);
+ economy.activity=activity;
+ const member={game:structuredClone(game),management:structuredClone(m),economy,buildingPermit:'mall' as const};
+ settleDistrict([member],economy.nextAt);
+ return economy.report!.rooms[firstShop].mall!.crowd;
+}
+const guardedCrowd=mallCrowd();
+toggle(m,guard);
+check(mallCrowd()>guardedCrowd,'the guard improves the reported mall crowd experience');

@@ -6,7 +6,7 @@ export function diagnoseRoom(status:RoomStatus|undefined,day:RoomDay|undefined,k
  if(!day)return [{tone:'neutral',text:'Belum ada laporan ekonomi. Evaluasi setelah penutupan hari virtual.'}];
  const result:Diagnostic[]=[];
  if(day.jobs>0&&day.staff<day.jobs)result.push({tone:'warn',text:`Tenaga kerja belum penuh (${day.staff}/${day.jobs}).`});
- if(status.comfort<80)result.push({tone:'warn',text:'Kenyamanan rendah; periksa kebersihan, keamanan dan fasilitas relaksasi.'});
+ if(status.comfort<80)result.push({tone:'warn',text:'Kenyamanan rendah. Periksa rincian kenyamanan unit.'});
  if(kind==='housing'){if(day.occupants<day.capacity)result.push({tone:'neutral',text:'Hunian belum penuh. Pertumbuhan berlangsung bertahap.'});}
  else if(kind==='business'){
   if(day.capacity>0&&day.sold>=day.capacity)result.push({tone:'good',text:'Kapasitas efektif terpakai penuh pada laporan terakhir.'});

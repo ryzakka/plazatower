@@ -19,6 +19,7 @@ import {housingComfortBonus,utilityLoad,roomProfile} from './room-profile.ts';
 import {accessCells,accessNetwork,key,landings,isFrontTransport,type Building,type Room,type Result} from './building.ts';
 import {OPERATIONS_OFFICE,TECHNICIAN_WORKSHOP,roomType,type RoomType} from './catalog.ts';
 import {liftShaft,type Game} from './construction.ts';
+import {FLOOR_SERVICES,FLOOR_COMFORT_BONUS,floorCoverage,type FloorService,type FloorServiceKind} from './floor-services.ts';
 export const UTILITIES=['power','water','clean','security'] as const;
 export type Utility=typeof UTILITIES[number];
 export const PRIORITIES=['housing','business','relaxation','utility'] as const;
@@ -69,7 +70,6 @@ export function setWaitingRoom(b:Building,m:Management,service:Room,value:unknow
 }
 export function prune(m:Management,b:Building){const valid=new Set(b.rooms.map(roomKey));for(const [id,setting] of Object.entries(m.settings)){if(!valid.has(id))delete m.settings[id];else if(setting.waitingRoom&&!valid.has(setting.waitingRoom))delete setting.waitingRoom;}if(m.resources)pruneResources(m.resources,b);if(m.mallPolicy)for(const policy of [m.mallPolicy.current,m.mallPolicy.pending?.policy])if(policy)for(const key of Object.keys(policy.units))if(!valid.has(key))delete policy.units[key];if(m.facade)pruneFacade(b,m.facade);}
 const vec=():Vector=>({power:0,water:0,clean:0,security:0});
-const add=(a:Vector,b:Vector)=>{for(const k of UTILITIES)a[k]+=b[k];};
 const reachable=(r:Room,a:Set<string>)=>transitWingRoom(r)?a.size>0:isFrontTransport(r.type)?landings(r).some(c=>a.has(key(c.x,c.f))):a.has(key(r.x,r.f));
 export function externalVisits(b:Building,s:{rooms:Map<string,{active:boolean;level:number}>},serviceCapacity:number){
  const byStop=new Map<number,number>();
@@ -84,7 +84,7 @@ export function externalVisits(b:Building,s:{rooms:Map<string,{active:boolean;le
  }
  return [...byStop.values()].reduce((total,n)=>total+n,0);
 }
-export interface RoomStatus {shortages?:Utility[];condition?:number;repairing?:boolean;operatorPost?:string;patrolFloors?:number[];patrolDepot?:string;provider?:Utility;generatorBoost?:number;transportPenalty?:number;active:boolean;reason:string;need:Vector;used:Vector;comfort:number;relax:number;synergy:number;level:number;capacityFactor:number;qualityFactor:number;priceFactor:number;operatingFactor:number}
+export interface RoomStatus {shortages?:Utility[];condition?:number;repairing?:boolean;operatorPost?:string;patrolFloors?:number[];patrolDepot?:string;provider?:Utility;generatorBoost?:number;transportPenalty?:number;serviceBonus?:Record<FloorServiceKind,number>;active:boolean;reason:string;need:Vector;used:Vector;comfort:number;relax:number;synergy:number;level:number;capacityFactor:number;qualityFactor:number;priceFactor:number;operatingFactor:number}
 export function providerCapacity(t:RoomType,k:Utility,level:number){return Math.round(t.width*BALANCE.capacityPerBlock[k]*BALANCE.capacityMultiplier[level-1]*utilityScale(t.id));}
 export const electricalGeneratorBoost=(level:number)=>15+2*(level-1);
 export function providerOutput(t:RoomType,k:Utility,level:number,condition:number,generatorBoost=0){
@@ -111,7 +111,6 @@ export function simulate(b:Building,m:Management,activity?:Record<string,number>
  const operators=resources?operatorPosts(b,m,physicallyOpen):new Map<string,Room>();
  const providerStatus=new Map<string,{active:boolean;reason:string;draw?:number}>();
  const serviceByFloor={clean:new Map<number,number>(),security:new Map<number,number>()};
- const serviceUsed={clean:new Map<number,number>(),security:new Map<number,number>()};
  let generatorBoost=0;
  for(const r of ordered)if(r.type===OPERATIONS_OFFICE||r.type===TECHNICIAN_WORKSHOP||r.type===ELECTRICAL){
   const active=physicallyOpen(r);
@@ -143,7 +142,7 @@ export function simulate(b:Building,m:Management,activity?:Record<string,number>
  }
  for(const r of ordered){
   const t=roomType(r.type)!,s=setting(m,r),k=source(t,!!resources);
-  if(!resources&&k&&physicallyOpen(r))capacity[k]+=providerOutput(t,k,s.level,100,generatorBoost);
+  if(!resources&&(k==='power'||k==='water')&&physicallyOpen(r))capacity[k]+=providerOutput(t,k,s.level,100,generatorBoost);
   const upgradeSteps=t.kind==='housing'?0:s.level-1;
   rooms.set(roomKey(r),{
    condition:resources&&canRepair(r)?conditionOf(resources,r):undefined,repairing:resources&&!!repairOf(resources,r),
@@ -214,27 +213,63 @@ export function simulate(b:Building,m:Management,activity?:Record<string,number>
     });
    }
   }
+ }else for(const r of ordered){
+  const status=rooms.get(roomKey(r))!;
+  const service=status.provider;
+  if(!status.active||service!=='clean'&&service!=='security')continue;
+  const type=roomType(r.type)!;
+  const output=Math.ceil(providerCapacity(type,service,status.level)*managerMultiplier(m.managers,service,type));
+  capacity[service]+=output;
+  serviceByFloor[service].set(r.f,(serviceByFloor[service].get(r.f)??0)+output);
  }
  const normal=ordered.filter(r=>PRIORITIES.includes(roomType(r.type)!.kind as Priority)&&!rooms.get(roomKey(r))!.provider&&!providerStatus.has(roomKey(r)));
  const publicAccess=b.rooms.some(r=>!publicTransport(r))
   ?accessCells(b,r=>publicTransport(r)&&rooms.get(roomKey(r))?.active===true)
   :access;
  normal.sort((a,c)=>m.priority.indexOf(roomType(a.type)!.kind as Priority)-m.priority.indexOf(roomType(c.type)!.kind as Priority)||a.f-c.f||a.x-c.x);
- for(const r of normal){const t=roomType(r.type)!;const st=rooms.get(roomKey(r))!;if(licensedStore(r.type)&&!brandCanOperate(m.brandLicenses,r,at)){st.reason='Kontrak jenama tidak aktif';continue;}if(st.repairing){st.reason='Sedang diperbaiki';continue;}if(setting(m,r).off||!reachable(r,access))continue;if(st.condition===0){st.reason='Peralatan rusak';continue;}if(usesPublicAccess(r)&&!reachable(r,publicAccess)){st.reason='Tidak ada akses umum';continue;}if(facility(t)?.groundOnly&&r.f!==0){st.reason='Fasilitas ini hanya beroperasi di lantai 1';continue;}const a=activity?Math.max(0,Math.min(1,activity[roomKey(r)]??0)):m.activity/100;st.need=roomUtilityDemand(t,!!resources,a,st.level);add(requested,st.need);if(st.need.power>capacity.power-used.power||st.need.water>capacity.water-used.water){st.shortages=(['power','water'] as const).filter(k=>st.need[k]>capacity[k]-used[k]);st.reason='Listrik atau air tidak cukup';continue;}st.active=true;st.reason='Beroperasi';for(const k of UTILITIES){if(resources&&(k==='clean'||k==='security')){
-  const budget=serviceByFloor[k].get(r.f)??0, spent=serviceUsed[k].get(r.f)??0;
-  st.used[k]=Math.min(st.need[k],Math.max(0,budget-spent));
-  serviceUsed[k].set(r.f,spent+st.used[k]);
- }else st.used[k]=Math.min(st.need[k],Math.max(0,capacity[k]-used[k]));
- used[k]+=st.used[k];}st.comfort=Math.round(100-25*(st.need.clean?1-st.used.clean/st.need.clean:0)-25*(st.need.security?1-st.used.security/st.need.security:0));if(st.comfort<100)st.reason='Beroperasi · kenyamanan berkurang';}
+ const occupied=new Map<number,{rooms:RoomStatus[];crowd:number}>();
+ for(const r of normal){const t=roomType(r.type)!;const st=rooms.get(roomKey(r))!;if(licensedStore(r.type)&&!brandCanOperate(m.brandLicenses,r,at)){st.reason='Kontrak jenama tidak aktif';continue;}if(st.repairing){st.reason='Sedang diperbaiki';continue;}if(setting(m,r).off||!reachable(r,access))continue;if(st.condition===0){st.reason='Peralatan rusak';continue;}if(usesPublicAccess(r)&&!reachable(r,publicAccess)){st.reason='Tidak ada akses umum';continue;}if(facility(t)?.groundOnly&&r.f!==0){st.reason='Fasilitas ini hanya beroperasi di lantai 1';continue;}const a=activity?Math.max(0,Math.min(1,activity[roomKey(r)]??0)):m.activity/100;st.need=roomUtilityDemand(t,!!resources,a,st.level);requested.power+=st.need.power;requested.water+=st.need.water;if(st.need.power>capacity.power-used.power||st.need.water>capacity.water-used.water){st.shortages=(['power','water'] as const).filter(k=>st.need[k]>capacity[k]-used[k]);st.reason='Listrik atau air tidak cukup';continue;}st.active=true;st.reason='Beroperasi';
+  st.used.power=st.need.power;st.used.water=st.need.water;
+  used.power+=st.used.power;used.water+=st.used.water;
+  const floor=occupied.get(r.f)??{rooms:[],crowd:0};
+  floor.rooms.push(st);
+  if(activity&&t.kind==='business')floor.crowd+=t.width*a*st.capacityFactor*2;
+  else if(activity&&t.kind==='housing')floor.crowd+=t.width*a*.5;
+  occupied.set(r.f,floor);
+ }
+ const floorServices=new Map<number,FloorService>();
+ for(const f of new Set([...occupied.keys(),...serviceByFloor.clean.keys(),...serviceByFloor.security.keys()])){
+  const rooms=occupied.get(f)?.rooms??[];
+  const clean=floorCoverage(serviceByFloor.clean.get(f)??0,rooms.reduce((sum,room)=>sum+room.need.clean,0));
+  const security=floorCoverage(serviceByFloor.security.get(f)??0,rooms.reduce((sum,room)=>sum+room.need.security,0));
+  const service={clean,security,waste:resources?.floorWaste[f]??0,crowd:occupied.get(f)?.crowd??0};
+  floorServices.set(f,service);
+  for(const k of FLOOR_SERVICES){
+   const {coverage,demand,capacity}=service[k];
+   requested[k]+=demand;
+   const shares=rooms.map(room=>{const share=room.need[k]*coverage;return {room,share,whole:Math.floor(share)};});
+   let remaining=Math.min(demand,capacity)-shares.reduce((sum,share)=>sum+share.whole,0);
+   shares.sort((a,b)=>(b.share-b.whole)-(a.share-a.whole));
+   for(const {room,whole} of shares){
+    const extra=remaining>0?1:0;
+    room.used[k]=whole+extra;remaining-=extra;
+    used[k]+=room.used[k];
+   }
+  }
+ }
  const penalties=transportPenalties(b,r=>publicTransport(r)&&!!rooms.get(roomKey(r))?.active);
  for(const r of normal){const st=rooms.get(roomKey(r))!;const t=roomType(r.type)!;if(!st.active||!['business','housing'].includes(t.kind))continue;st.transportPenalty=penalties.get(key(r.x,r.f))??0;st.comfort=Math.max(0,st.comfort-st.transportPenalty);}
  const relax=ordered.filter(r=>roomType(r.type)!.kind==='relaxation'&&rooms.get(roomKey(r))!.active);
  for(const r of ordered){const t=roomType(r.type)!;const st=rooms.get(roomKey(r))!;if(!st.active||!['business','housing'].includes(t.kind))continue;for(const facility of relax){const ft=roomType(facility.type)!;const center=facility.x+(ft.width-1)/2;const nearest=Math.max(r.x,Math.min(r.x+t.width-1,Math.round(center)));const distance=Math.hypot(nearest-center,r.f-facility.f);const radius=BALANCE.radius[setting(m,facility).level-1];if(distance<=radius){const strength=distance<=radius/3?1:distance<=radius*2/3?.75:.5;st.relax+=ft.width*BALANCE.relaxPerBlock*strength*managerMultiplier(m.managers,'relaxation',ft);}}st.relax=Math.min(BALANCE.relaxCap,st.relax);const f=floors.get(r.f);if(f?.theme===theme(t))st.synergy=f.bonus;}
  let storage=0,loading=0,transit=0,goodsBlocks=0;for(const r of ordered){const t=roomType(r.type)!,st=rooms.get(roomKey(r))!;if(!st.active)continue;const p=facility(t);if(p){const units=facilityUnits(p,st.level);if(p.kind==='storage')storage+=units;else if(p.kind==='loading')loading+=units;else transit+=units;}if(t.kind==='business'&&goodsFamily(roomProfile(t).key))goodsBlocks+=t.width;}
  const facilities=facilityEffects(storage,loading,transit,goodsBlocks);
- for(const r of ordered){const st=rooms.get(roomKey(r))!,t=roomType(r.type)!;if(st.active&&['business','housing'].includes(t.kind))st.comfort=Math.min(100,st.comfort+facilities.accessBonus)+(t.kind==='housing'?housingComfortBonus(st.level):0);}
+ for(const r of ordered){const st=rooms.get(roomKey(r))!,t=roomType(r.type)!;if(st.active&&['business','housing'].includes(t.kind)){
+  const service=floorServices.get(r.f);
+  st.serviceBonus={clean:Math.round(FLOOR_COMFORT_BONUS.clean*(service?.clean.coverage??0)),security:Math.round(FLOOR_COMFORT_BONUS.security*(service?.security.coverage??0))};
+  st.comfort=Math.min(100,st.comfort+facilities.accessBonus)+st.serviceBonus.clean+st.serviceBonus.security+(t.kind==='housing'?housingComfortBonus(st.level):0);
+ }}
  const dailyFacility=ordered.reduce((sum,r)=>sum+(rooms.get(roomKey(r))!.active?(facility(roomType(r.type)!)?.daily??0):0),0);
- const dailyUtility=UTILITIES.reduce((s,k)=>s+used[k]*BALANCE.tariff[k],0);const dailyRelax=relax.reduce((s,r)=>s+roomType(r.type)!.width*BALANCE.relaxCostPerBlock,0);return {rooms,capacity,requested,used,access,publicAccess,floors,dailyUtility,dailyRelax,facilities,dailyFacility};}
+ const dailyUtility=UTILITIES.reduce((s,k)=>s+used[k]*BALANCE.tariff[k],0);const dailyRelax=relax.reduce((s,r)=>s+roomType(r.type)!.width*BALANCE.relaxCostPerBlock,0);return {rooms,capacity,requested,used,access,publicAccess,floors,floorServices,dailyUtility,dailyRelax,facilities,dailyFacility};}
 export function decodeManagement(v:unknown):Management{const m=newManagement();if(!v||typeof v!=='object')throw Error('Data manajemen tidak valid');const p=v as Partial<Management>;if(p.version!==1||!p.settings||!p.floorNames||!Array.isArray(p.priority)||p.priority.length!==4||new Set(p.priority).size!==4||p.priority.some(x=>!PRIORITIES.includes(x))||typeof p.activity!=='number'||!Number.isInteger(p.activity)||p.activity<0||p.activity>100)throw Error('Data manajemen tidak valid');m.resources=p.resources;m.buildingHours=readBuildingHours(p.buildingHours);m.mallPolicy=readMallPolicySchedule(p.mallPolicy);m.housingPolicy=readHousingPolicy(p.housingPolicy);if(p.agencyOptOut===true)m.agencyOptOut=true;m.exterior=readExterior(p.exterior);m.facade=readFacade(p.facade);m.effects=readBuildingEffects(p.effects);if(p.tutorial)m.tutorial=readTutorial(p.tutorial);m.priority=p.priority;m.activity=p.activity;for(const [id,s] of Object.entries(p.settings)){if(!s||![1,2,3].includes(s.level)||typeof s.off!=='boolean')throw Error('Level tidak valid');m.settings[id]={...s,waitingRoom:typeof s.waitingRoom==='string'&&/^-?\d+:-?\d+:[\w-]+$/.test(s.waitingRoom)?s.waitingRoom:undefined};}for(const [f,n] of Object.entries(p.floorNames)){if(typeof n==='string'&&n.length<=40&&/^-?\d+$/.test(f))m.floorNames[f]=n;}return m;}
 
 
