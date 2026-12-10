@@ -22,28 +22,21 @@
 #app #shopTitle {grid-column:2}
 #app #shopBody {overflow:auto;min-width:0;overscroll-behavior:contain;padding:.62rem;scrollbar-width:thin}
 #app #shopBody > section > button:first-child {margin:0 0 .55rem}
-#app .shop-directory {display:grid;gap:.68rem}
-#app .shop-department h3 {font-size:.91rem;margin:0 0 .35rem;color:#675039}
-#app .shop-directory-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.48rem}
+#app .shop-directory {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.68rem}
+#app .shop-department {min-width:0;padding:.55rem;border:1px solid #d5b58c;border-radius:.45rem;background:#fdf1d7}
+#app .shop-department h3 {font-size:.91rem;margin:0 0 .43rem;color:#675039}
+#app .shop-directory-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.48rem}
 #app .shop-directory .store-art {aspect-ratio:auto;height:clamp(72px,11dvh,108px);min-height:0;grid-template-rows:minmax(0,1fr)}
 #app .shop-directory .store-slot-caption {padding-top:.33rem}
 #app .shop-directory [data-tone=effect] {--case-top:#564253;--case-floor:#36283b}
-#app .shop-directory-grid > .store-slot:only-child {grid-column:1/-1}
-#app .shop-directory-grid > .store-slot:only-child .store-trigger {
- grid-template-columns:minmax(4.5rem,8rem) 1fr;grid-template-rows:auto;align-items:center;column-gap:.55rem;
-}
-#app .shop-directory-grid > .store-slot:only-child .store-art {height:56px}
 #app .shop-market-research > details {margin:.35rem 0}
 @media(max-width:700px),(orientation:portrait){
  #app .hud #shopOpen span {display:none}
 }
 @media(max-width:530px){
+ #app .shop-directory {grid-template-columns:minmax(0,1fr)}
  #app .shop-directory-grid {gap:.32rem}
  #app .shop-directory .store-art {height:66px}
  #app .shop-directory .store-name {font-size:.8rem}
  #app #shopBody {padding:.45rem}
-}
-@media(max-height:500px) and (orientation:landscape){
- #app .shop-directory {grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
- #app .shop-directory-grid {grid-template-columns:repeat(3,minmax(0,1fr));gap:.32rem}
 }

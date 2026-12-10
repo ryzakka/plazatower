@@ -4,18 +4,20 @@ import {shopNode,shopTile} from './storefront-ui';
 import './shop-hub-ui.css';
 
 const departments=[
- {name:'Gedung',shops:[
+ {name:'Operasional',shops:[
   {id:'supplier',name:'Katalog Pemasok',art:SHIPMENT_ICON,tone:'stock'},
-  {id:'effects',name:'Toko Efek Gedung',art:BUILDING_EFFECT_ICONS.discount,tone:'effect'},
-  {id:'customization',name:'Toko Kustomisasi',art:'exterior/facades/balkon-tanaman-lebar-2x1.png',wide:true,tone:'facade'},
-  {id:'research',name:'Pasar Riset',art:RESEARCH_ACTIVITY_ICON,tone:'research'},
- ]},
- {name:'Pasar Global',shops:[
   {id:'managers',name:'Bursa Manajer',art:()=>avatar({avatarId:'arsitek-lk',avatarBackgroundId:'01'},'large'),tone:'manager'},
-  {id:'packs',name:'Pasar Paket',art:'pack-market/biru.webp',tone:'packs'},
+ ]},
+ {name:'Pengembangan',shops:[
+  {id:'research',name:'Pasar Riset',art:RESEARCH_ACTIVITY_ICON,tone:'research'},
   {id:'licenses',name:'Lisensi Jenama',art:'specialty-stores/brand/lenovo.webp',tone:'license',wide:true},
  ]},
- {name:'Saldo Premium',shops:[
+ {name:'Efek & dekorasi',shops:[
+  {id:'effects',name:'Toko Efek Gedung',art:BUILDING_EFFECT_ICONS.discount,tone:'effect'},
+  {id:'customization',name:'Toko Kustomisasi',art:'exterior/facades/balkon-tanaman-lebar-2x1.png',wide:true,tone:'facade'},
+ ]},
+ {name:'Paket & saldo',shops:[
+  {id:'packs',name:'Pasar Paket',art:'pack-market/biru.webp',tone:'packs'},
   {id:'premium',name:'Top Up Premium',art:'currency/premium/tier-4.webp',tone:'premium'},
  ]},
 ] as const;

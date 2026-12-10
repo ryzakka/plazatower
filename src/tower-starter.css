@@ -1,7 +1,7 @@
 #app .tower-view-controls {
  position: absolute;
  z-index: 9;
- inset: calc(var(--hud-height,46px) + 4px) max(12px,env(safe-area-inset-right)) auto auto;
+ inset: calc(var(--hud-height,46px) + 7px) max(12px,env(safe-area-inset-right)) auto auto;
  display: grid;
  justify-items: end;
  gap: 6px;
@@ -112,11 +112,8 @@
 .transit-unlock-body dd { margin: 0; font-weight: 700; }
 @media(max-width: 600px) {
  #app .tower-view-controls {
-  inset-block-start: calc(var(--hud-height,46px) + 49px);
   inset-inline-end: max(6px,env(safe-area-inset-right));
  }
- #app:not(.world-expanded):not(.visiting) #layerTools { top: calc(var(--hud-height,46px) + 99px) !important; }
- #app:has(#layerTools:not([hidden])) .starter-checklist { visibility: hidden; }
  #app .starter-checklist { width: min(225px, calc(100vw - 12px)); }
  .starter-checklist summary { min-height: 39px; }
  .starter-checklist li button { min-height: 38px; }

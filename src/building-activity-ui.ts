@@ -30,18 +30,24 @@ function icon(image:HTMLImageElement,path:string){
 }
 
 export function mountBuildingActivity(root:HTMLElement,dialog:HTMLDialogElement,open:(item:BuildingActivity)=>void){
- const heading=dialog.querySelector<HTMLElement>('h2')!;
  const close=dialog.querySelector<HTMLButtonElement>('[data-activity-close]')!;
  const list=dialog.querySelector<HTMLElement>('[data-activity-list]')!;
+ const tabs=dialog.querySelectorAll<HTMLButtonElement>('[data-activity-group]');
  const rows=new Map<string,ReturnType<typeof card>>();
  let selected:ActivityGroup='licenses',current:readonly BuildingActivity[]=[],now=0,order='';
 
+ function selectGroup(group:ActivityGroup){
+  selected=group;
+  for(const tab of tabs)tab.setAttribute('aria-pressed',String(tab.dataset.activityGroup===group));
+  updateList();
+  list.scrollTop=0;
+ }
+ for(const tab of tabs)tab.onclick=()=>selectGroup(tab.dataset.activityGroup as ActivityGroup);
+
  const chips=(Object.keys(groupNames) as ActivityGroup[]).map(group=>{
   const button=shopButton('',()=>{
-   selected=group;
-   heading.textContent=groupNames[group];
    dialog.showModal();
-   updateList();
+   selectGroup(group);
   },'activity-chip');
   button.setAttribute('aria-haspopup','dialog');
   button.setAttribute('aria-controls',dialog.id);
