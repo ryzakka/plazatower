@@ -1,4 +1,4 @@
-#app .activity-shortcuts { display:flex; gap:.35rem; flex-wrap:wrap; justify-content:end; max-width:calc(100vw - 16px); pointer-events:auto; }
+#app .activity-shortcuts { display:contents; }
 #app .activity-shortcuts[hidden], #app .activity-chip[hidden], #buildingActivityDialog [hidden] { display:none; }
 #app .activity-chip {
  position:relative; display:inline-flex; align-items:center; gap:.28rem; min-height:44px; padding:.24rem .45rem;

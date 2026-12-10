@@ -13,7 +13,7 @@
 #app #quickNav{inset:auto 0 0;transform:none;width:auto;display:flex;flex-direction:row;justify-content:center;align-items:stretch;gap:0;padding:3px 5px calc(3px + env(safe-area-inset-bottom,0px));height:var(--open-bottom);background:linear-gradient(#493642f5,#3b2e39);border:0;border-top:1px solid #c3a16a;border-radius:0;box-shadow:none;z-index:10}#app #quickNav button{flex:0 1 108px;min-width:0;width:auto;min-height:46px;height:auto;padding:2px 6px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1px;background:none;border:0;border-right:1px solid #d4b78430;border-radius:0;box-shadow:none;color:#fff0cc;font-size:11px;text-shadow:none}#app #quickNav button:last-child{border-right:0}#app #quickNav button img{width:28px;height:28px;image-rendering:pixelated}#app #quickNav button[aria-pressed=true]{color:#f7df93;background:#78946b55;border-top:2px solid #bcd297}#app #quickNav button:hover{background:#a6856b44}
 #app .camera {
  inset:auto max(7px,env(safe-area-inset-right)) calc(var(--open-bottom) + 7px) auto;
- display:flex; align-items:center; gap:6px; padding:0; background:none; border:0; border-radius:0;
+ display:flex; flex-flow:row nowrap; align-items:center; gap:6px; padding:0; background:none; border:0; border-radius:0;
  box-shadow:none; z-index:7; --camera-button-size:40px;
 }
 #app .camera-group { display:flex; gap:2px; }
