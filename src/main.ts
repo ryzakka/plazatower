@@ -12,6 +12,8 @@ import {focusMallPolicy,focusMallStock,renderMallPolicies} from './mall-policy-u
 import {mallOpening,mallPolicyAt,mallUnitPolicy} from './mall-policy';
 import {BUILDING_PERMITS,permitAllows,permitForUnit} from './building-permits';
 import {mountBuildingEffectShop} from './building-effect-ui';
+import {buildingActivities} from './building-activities';
+import {mountBuildingActivity} from './building-activity-ui';
 import {serviceGroup,streetPromotion} from './building-effect-shop';
 import {diagnoseUnitAccess,hasAccessIssue} from './unit-access';
 import {mountUnitDiagnosis,mountUnitMarkers,UNIT_ISSUES,type UnitIssue} from './unit-diagnosis';
@@ -193,6 +195,7 @@ function constructionDuration(seconds:number){
 }
 function tick(){
  updateShipmentEtas(Date.now());
+ refreshActivity();
  refreshUnitClock();
  for(const status of document.querySelectorAll<HTMLElement>('[data-repair-ends]')){
   const seconds=Math.max(0,Math.ceil((Number(status.dataset.repairEnds)-Date.now())/1000));
@@ -216,7 +219,7 @@ function updateMaintenanceAlert(){
  notice.textContent=count?`Perbaikan · ${count} unit rusak`:'Perbaikan';
  $('manageOpen').title=count?`${count} unit perlu perbaikan`:'Kelola';
 }
-function stats(){updateMaintenanceAlert();renderStarterChecklist();updateEconomyHud();updateLandShortcut();setHudMoney($('cashStat'),game.local,ownCurrency());refreshJobs();setMoneyText($('landCost'),landQuote(game,Number($<HTMLInputElement>('landCount').value))===null?'—':`${ownCurrency().code} ${fmt(landQuote(game,Number($<HTMLInputElement>('landCount').value))!)}`);$('landStat').textContent=`${b.land} / ${MAX_LAND} blok`;updateBuildCounts();$('floorStat').textContent=`${new Set(b.cells.filter(c=>c.f>=0).map(c=>c.f)).size} lantai`;$('roomStat').textContent=`${b.rooms.filter(r=>!isFrontTransport(r.type)).length} ruang`;$<HTMLButtonElement>('expand').disabled=blocked||economy.bankrupt||game.local<0||b.land>=MAX_LAND;}
+function stats(){updateMaintenanceAlert();refreshActivity();renderStarterChecklist();updateEconomyHud();updateLandShortcut();setHudMoney($('cashStat'),game.local,ownCurrency());refreshJobs();setMoneyText($('landCost'),landQuote(game,Number($<HTMLInputElement>('landCount').value))===null?'—':`${ownCurrency().code} ${fmt(landQuote(game,Number($<HTMLInputElement>('landCount').value))!)}`);$('landStat').textContent=`${b.land} / ${MAX_LAND} blok`;updateBuildCounts();$('floorStat').textContent=`${new Set(b.cells.filter(c=>c.f>=0).map(c=>c.f)).size} lantai`;$('roomStat').textContent=`${b.rooms.filter(r=>!isFrontTransport(r.type)).length} ruang`;$<HTMLButtonElement>('expand').disabled=blocked||economy.bankrupt||game.local<0||b.land>=MAX_LAND;}
 type Mode='view'|'structure'|'room'|'remove'|'exterior';let mode:Mode='view';let removalTool:DemolitionTarget['kind']|undefined;let selected='entry';let transportVisible=true,transportSelect=false;let focusRoom:Room|undefined;let focusStructure:Cell|undefined;let choices:Room[]=[];let quickRemovalPending=false;
 let world:Tower|undefined;
 let facadeMode:FacadeMode='street';
@@ -3102,6 +3105,24 @@ function mountShopPage(root:HTMLElement,page:ShopPage){
  }
 }
 const shopHub=initShopHub($<HTMLDialogElement>('shopDialog'),$<HTMLButtonElement>('shopOpen'),mountShopPage);
+const activityHud=mountBuildingActivity($('buildingActivityShortcuts'),$<HTMLDialogElement>('buildingActivityDialog'),({destination})=>{
+ switch(destination.kind){
+  case 'license':openLicensePage(destination.id);break;
+  case 'shipment':openShipmentTracker();break;
+  case 'repair':openMaintenance(b.rooms.find(room=>roomKey(room)===destination.id));break;
+  case 'effect':
+   shopHub.open('effects');
+   $('shopBody').querySelector<HTMLButtonElement>(`[data-effect="${CSS.escape(destination.id)}"] button`)?.click();
+   break;
+ }
+});
+let activityClock:{server:number;received:number}|undefined;
+function refreshActivity(){
+ const isOnline=onlineMode();
+ const now=isOnline&&activityClock?activityClock.server+performance.now()-activityClock.received:Date.now();
+ const visible=!blocked&&!visitor&&!economy.bankrupt&&(!isOnline||onlineView()?.me?.status==='active');
+ activityHud(visible?buildingActivities(game,management,economy,now):[],now);
+}
 
 type EconomyPage='market'|'competition'|'finance'|'wallet'|'exchange';
 const economyTitles:Record<EconomyPage,string>={
@@ -3414,6 +3435,7 @@ window.setInterval(tick,1000);document.addEventListener('visibilitychange',()=>{
 
 let serverFingerprint='',serverScope='';
 function applyOnline(v:Projection){
+ activityClock={server:v.now,received:performance.now()};
  const p=v.me,permitPending=onlinePermitPending();
  if(permitPending){leaveVisitor();changeScale('tower');}
  if(visitor){const next=findVisitableTower(v,visitor);if(p?.status!=='active'){leaveVisitor();openDistrict(0);}else if(!next){returnToDistrict(visitor);}else if(refreshVisitor(next)){world?.draw();}}if(!p||p.status!=='active'){
