@@ -49,8 +49,7 @@
 }
 #app .starter-checklist[hidden],
 #app.world-expanded .starter-checklist,
-#app.visiting .starter-checklist,
-#app:has(.panel:not(.closed)) .starter-checklist { display: none; }
+#app.visiting .starter-checklist { display: none; }
 .starter-checklist summary {
  cursor: pointer;
  padding: .55rem .6rem;

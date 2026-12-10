@@ -2,6 +2,7 @@ import {newGame} from '../src/construction';
 import {newEconomy,settleDay,type RoomDay} from '../src/economy';
 import {newManagement} from '../src/management';
 import {planSupply} from '../src/supply-chain';
+import {newMallAttendance} from '../src/tower-attendance';
 import {towerDaily} from '../src/tower-daily';
 
 function check(condition:unknown,label:string){
@@ -37,6 +38,12 @@ check(towerDaily('mall',economy).current.action==='stock','A stockout comes befo
 report.supply.stores[restaurant].outOfStock=false;
 report.rooms[restaurant].sold=6;
 check(towerDaily('mall',economy).current.action==='campaign','Spare sales capacity suggests a promotion');
+report.rooms[restaurant].sold=0;
+report.mallAttendance=newMallAttendance();
+check(towerDaily('mall',economy).current.action==='buyers','An active shop without recorded visitors gets access guidance before promotion');
+report.mallAttendance.entries[12]=3;
+check(towerDaily('mall',economy).current.action==='campaign','An active shop with recorded visitors can get a promotion suggestion');
+report.rooms[restaurant].sold=6;
 economy.day=report.day=2;
 check(towerDaily('mall',economy).current.action==='campaign','A calendar change does not rotate an unchanged opportunity');
 report.satisfaction=75;

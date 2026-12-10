@@ -9,7 +9,7 @@ import './tower-daily.css';
 const fmt=(value:number)=>value.toLocaleString('id-ID');
 const actionLabels={
  housing:'Kelola hunian',rent:'Tinjau tarif sewa',maintenance:'Buka perawatan',market:'Lihat pasar distrik',
- stock:'Cek stok gerai',staff:'Cek pelayanan',campaign:'Lihat promosi mal',
+ stock:'Cek stok gerai',staff:'Cek pelayanan',campaign:'Lihat promosi mal',buyers:'Lihat akses pengunjung',
 } satisfies Record<TowerDailyAction,string>;
 
 function text<K extends keyof HTMLElementTagNameMap>(tag:K,value:string,cls=''){

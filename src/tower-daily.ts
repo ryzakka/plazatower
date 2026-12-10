@@ -3,7 +3,7 @@ import {roomType} from './catalog';
 import type {Economy,Report} from './economy';
 import {roomProfile} from './room-profile';
 
-export type TowerDailyAction='housing'|'rent'|'maintenance'|'market'|'stock'|'staff'|'campaign';
+export type TowerDailyAction='housing'|'rent'|'maintenance'|'market'|'stock'|'staff'|'campaign'|'buyers';
 
 function dailyMetrics(report:Report){
  const homes=Object.entries(report.rooms).filter(([key])=>roomType(key.split(':')[2])?.kind==='housing').map(([,room])=>room);
@@ -27,6 +27,7 @@ function dailyMetrics(report:Report){
   stockedSales:stores.reduce((total,store)=>total+store.sold,0),
   stockouts:stores.filter(store=>store.outOfStock).length,
   overflow:queues.some(queue=>queue.peakOverflow>0),
+  arrivals:report.mallAttendance?.entries.reduce((sum,n)=>sum+n,0),
   queue:queues.length?{
    arrived:queues.reduce((total,queue)=>total+queue.arrived,0),
    served:queues.reduce((total,queue)=>total+queue.served,0),
@@ -56,6 +57,9 @@ function mallOpportunity(d:DailyMetrics):Opportunity{
  if(d.stockouts)return {title:'Siapkan stok sebelum ramai',detail:`${d.stockouts} gerai kehabisan barang pada hari terakhir. Periksa cadangan dan kiriman sebelum mengundang pembeli lagi.`,action:'stock'};
  if(d.overflow)return {title:'Urai antrean gerai',detail:'Koridor sempat penuh. Tambah petugas atau perbaiki ruang tunggu sebelum membuat acara.',action:'staff'};
  if(!d.salesCapacity)return {title:'Periksa pasar distrik',detail:'Lihat kebutuhan pembeli sebelum membuka gerai berikutnya.',action:'market'};
+ if(!d.sales&&(d.arrivals??d.queue?.arrived)===0){
+  return {title:'Datangkan pembeli',detail:'Belum ada pembeli yang tercatat. Periksa Halte Kota atau akses pengunjung sebelum menjadwalkan promosi.',action:'buyers'};
+ }
  if(d.sales*100<d.salesCapacity*70){
   return {title:'Tarik pembeli saat gerai siap',detail:'Masih ada kapasitas penjualan. Cek stok dan pilih promosi yang sesuai sebelum menambah gerai.',action:'campaign'};
  }

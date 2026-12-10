@@ -72,14 +72,20 @@
     <button id="projectOpen" type="button" aria-label="Proyek konstruksi" title="Proyek konstruksi" aria-haspopup="dialog" aria-controls="projectDialog" hidden><img src="/assets/paket_ui_apartemen_jilid5/ikon/helm.png" alt=""><span id="projectCount">0</span></button>
     <nav id="buildingActivityShortcuts" class="activity-shortcuts" aria-label="Lisensi, efek, dan riset berjalan" hidden></nav>
   </div>
-  <div id="tutorialDock" hidden><details id="starterChecklist" class="starter-checklist" hidden>
-    <summary><span id="tutorialTitle">Selamat datang</span><span id="tutorialStep"></span></summary>
-    <div class="tutorial-body">
-      <p id="tutorialHint"></p>
-      <ul id="starterSteps"></ul>
-      <div id="tutorialActions" class="tutorial-actions"></div>
+  <div id="towerTutorialSlot">
+    <div id="tutorialDock" hidden>
+      <details id="starterChecklist" class="starter-checklist" hidden>
+        <summary><span id="tutorialTitle" aria-live="polite">Selamat datang</span><span id="tutorialStep"></span></summary>
+        <div class="tutorial-body">
+          <p id="tutorialHint"></p>
+          <p id="tutorialLand" hidden></p>
+          <ul id="starterSteps"></ul>
+          <div id="tutorialActions" class="tutorial-actions"></div>
+        </div>
+      </details>
+      <button id="tutorialDismiss" type="button" aria-label="Tutup panduan" aria-controls="starterChecklist" data-game-icon="close" class="icon-control" title="Tutup panduan"></button>
     </div>
-  </details><button id="tutorialDismiss" type="button" aria-label="Tutup panduan" aria-controls="starterChecklist" data-game-icon="close" class="icon-control" title="Tutup panduan"></button></div>
+  </div>
 </aside>
 <dialog id="buildingActivityDialog" class="manage-dialog building-activity-dialog" aria-labelledby="buildingActivityTitle">
  <header class="activity-header"><h2 id="buildingActivityTitle">Aktivitas gedung</h2><button type="button" data-activity-close aria-label="Tutup aktivitas" autofocus data-game-icon="close" class="icon-control" title="Tutup aktivitas"></button></header>
@@ -123,6 +129,7 @@
     <button id="buildGuide" type="button" class="secondary icon-control" aria-label="Panduan pembangunan" title="Panduan pembangunan" data-game-icon="guide"></button>
     <button id="collapse" type="button" aria-label="Tutup panel Bangun" aria-controls="tools" aria-expanded="false" data-game-icon="close" class="icon-control" title="Tutup panel Bangun"></button>
   </header>
+  <div id="buildTutorialSlot"></div>
   <div id="tools">
     <nav class="build-pages" aria-label="Bagian pembangunan">
       <button type="button" data-build-page="room" data-game-icon="business" aria-controls="buildPane">Fasilitas</button>
