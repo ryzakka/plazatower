@@ -5,6 +5,8 @@ const two='paket_aset_toko_2_blok_78/256x128/';
 const three='paket_aset_toko_3_blok_41/384x128/';
 const four='paket_aset_toko_4_blok_36/512x128/';
 const utility='paket_utilitas_lantai_dasar_10/256x128/';
+export const OPERATIONS_OFFICE='util_kantor_operasional';
+export const TECHNICIAN_WORKSHOP='util_bengkel_teknisi';
 export const STRUCTURE_ASSET='paket_dasar_lantai_1_blok_22/128x128/kosong_netral.png';
 const legacy: RoomType[] = [
  {id:'entry',name:'Lobi masuk',width:2,kind:'entry',asset:two+'lobi_mini.png'},
@@ -58,6 +60,8 @@ const legacy: RoomType[] = [
  {id:'supermarket',name:'Supermarket',width:4,kind:'business',asset:four+'supermarket.png'},
  {id:'power',name:'Ruang genset',width:2,kind:'utility',asset:utility+'ruang_genset.png'},
  {id:'water',name:'Ruang pompa',width:2,kind:'utility',asset:utility+'ruang_pompa.png'},
+ {id:OPERATIONS_OFFICE,name:'Kantor Operasional',width:1,kind:'utility',asset:'operations-staff/kantor-operasional.png'},
+ {id:TECHNICIAN_WORKSHOP,name:'Bengkel Teknisi',width:2,kind:'utility',asset:'operations-staff/bengkel-teknisi.png'},
  {id:'clean',name:'Ruang kebersihan',width:1,kind:'utility',asset:one+'ruang_kebersihan.png'},
  {id:'security',name:'Ruang keamanan',width:1,kind:'utility',asset:one+'ruang_keamanan.png'},
 ];

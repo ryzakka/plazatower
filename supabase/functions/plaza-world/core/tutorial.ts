@@ -1,5 +1,5 @@
 import type {Building,Result} from './building.ts';
-import {roomType} from './catalog.ts';
+import {OPERATIONS_OFFICE,TECHNICIAN_WORKSHOP,roomType} from './catalog.ts';
 import type {Management} from './management.ts';
 import {ELECTRICAL,resourceKey} from './resources.ts';
 
@@ -12,9 +12,12 @@ export const utilityTasks=[
  {id:'power',label:'Bangun genset',room:'power'},
  {id:'water',label:'Bangun pompa',room:'water'},
  {id:'crew',label:'Tempatkan operator',room:undefined},
+ {id:'operationsOffice',label:'Bangun Kantor Operasional',room:OPERATIONS_OFFICE,optional:true},
+ {id:'technicianWorkshop',label:'Bangun Bengkel Teknisi',room:TECHNICIAN_WORKSHOP,optional:true},
 ] as const;
 type UtilityTask=typeof utilityTasks[number]['id'];
 export type TutorialProgress={stage:TutorialStage|'done';completed:UtilityTask[]};
+export const basicUtilitiesDone=(completed:readonly UtilityTask[])=>utilityTasks.every(task=>'optional' in task||completed.includes(task.id));
 
 export function readTutorial(value:unknown):TutorialProgress{
  const saved=value as Partial<TutorialProgress>|undefined;
@@ -36,6 +39,8 @@ export function observeTutorial(building:Building,management:Management){
   power:types.has('power'),
   water:types.has('water'),
   crew:staffed('power')&&staffed('water'),
+  operationsOffice:types.has(OPERATIONS_OFFICE),
+  technicianWorkshop:types.has(TECHNICIAN_WORKSHOP),
  };
  const additions=utilityTasks.map(task=>task.id).filter(id=>achieved[id]&&!state.completed.includes(id));
  if(additions.length)management.tutorial={...state,completed:[...state.completed,...additions]};
@@ -44,7 +49,7 @@ export function advanceTutorial(management:Management,expected:unknown,skip=fals
  const current=management.tutorial??readTutorial(undefined);
  if(current.stage==='done')return {ok:true};
  if(current.stage!==expected)return {ok:false,reason:'Tahap panduan sudah berubah.'};
- if(!skip&&current.stage==='utilities'&&current.completed.length<utilityTasks.length){
+ if(!skip&&current.stage==='utilities'&&!basicUtilitiesDone(current.completed)){
   return {ok:false,reason:'Selesaikan daftar utilitas atau pilih Lewati tahap.'};
  }
  const next=tutorialStages[tutorialStages.indexOf(current.stage)+1]??'done';

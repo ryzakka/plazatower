@@ -1,4 +1,4 @@
-import type {RoomType} from './catalog.ts';
+import {OPERATIONS_OFFICE,TECHNICIAN_WORKSHOP,type RoomType} from './catalog.ts';
 import {facility} from './facilities.ts';
 import {roomProfile} from './room-profile.ts';
 
@@ -11,7 +11,7 @@ export const BUSINESS_CATEGORIES={
  health:'Kesehatan',services:'Jasa & kantor',leisure:'Hiburan & pendidikan',
 } as const;
 export const OPERATION_CATEGORIES={
- power:'Kelistrikan',water:'Pengairan',clean:'Kebersihan',security:'Keamanan',logistics:'Logistik',
+ power:'Kelistrikan',water:'Pengairan',clean:'Kebersihan',security:'Keamanan',logistics:'Logistik',staff:'Petugas gedung',
 } as const;
 type Category=keyof typeof FACILITY_CATEGORIES;
 type Classification=
@@ -26,6 +26,7 @@ export function classifyFacility(t:RoomType):Classification{
  if(t.kind==='lift'||t.kind==='stairs'||t.kind==='escalator')return {category:'access'};
  if(t.kind==='entry'||/_(?:[^_]*_)?(?:toilet|informasi)(?:_|$)/.test(t.id))return {category:'public'};
  if(t.kind==='utility'){
+  if(t.id===OPERATIONS_OFFICE||t.id===TECHNICIAN_WORKSHOP)return {category:'operations',subcategory:'staff'};
   const subcategory=t.id==='water'?'water':t.id==='security'?'security':t.id==='clean'||/sampah|incinerator|daur_ulang/.test(t.id)?'clean':'power';
   return {category:'operations',subcategory};
  }

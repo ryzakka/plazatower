@@ -4,7 +4,8 @@ import {roomType} from './catalog';
 import {ownCurrency,setMoneyText} from './currency-ui';
 import {roomKey,setting,type Management,type simulate} from './management';
 import {maintenanceCategory,maintenanceIssues,maintenanceMatches,type MaintenanceIssue,type MaintenanceCategory} from './maintenance';
-import {autoRepairOn,canRepair,crewCapacity,maintenanceAccess,repairOf,repairQuote,repairReachable,techniciansBusy} from './resources';
+import {automaticRepairQueue,autoRepairOn,canRepair,crewCapacity,maintenanceAccess,repairOf,repairQuote,repairReachable,techniciansBusy} from './resources';
+import {repairProgress,staffButton} from './staff-rooms-ui';
 import type {HousingPolicy} from './housing-policy';
 import './maintenance-ui.css';
 
@@ -12,7 +13,8 @@ type Filter='all'|MaintenanceCategory;
 type Controls={
  building:Building;management:Management;snapshot:ReturnType<typeof simulate>;balance:number;
  activity:Record<string,number>;editable?:boolean;
- maintenanceMode?:HousingPolicy['maintenance']['mode'];openPolicy?:()=>void;
+ maintenance?:HousingPolicy['maintenance'];openPolicy?:()=>void;
+ workshop?:Room;openWorkshop:(room?:Room)=>void;openOffice:()=>void;
  openRepair:(room:Room)=>void;
  locate:(room:Room)=>void;
  openUtility:(key:'power'|'water',room?:Room)=>void;
@@ -54,7 +56,7 @@ function stat(icon:GameIcon,value:string,label:string){
  return group;
 }
 
-function card(issue:MaintenanceIssue,c:Controls,free:number,access:ReadonlySet<string>,now:number){
+function card(issue:MaintenanceIssue,c:Controls,queue:readonly Room[],free:number,access:ReadonlySet<string>,now:number){
  const {room,affected}=issue,state=c.management.resources;
  const icon:GameIcon=issue.category==='transport'?'transport':issue.service??(room?.type==='water'?'water':room?.type==='power'?'power':'technician');
  const label=issue.running?'Diperbaiki':issue.kind==='healthy'?'Normal':issue.kind==='operator'?'Butuh operator':
@@ -69,12 +71,19 @@ function card(issue:MaintenanceIssue,c:Controls,free:number,access:ReadonlySet<s
  if(room)title.append(node('small',`${floorName(room.f)} · Blok ${room.x+1}`));
  const badge=node('span',label,'maintenance-status');
  const job=room&&state&&repairOf(state,room);
+ const queueIndex=room?queue.indexOf(room):-1;
  if(job){
   badge.dataset.repairEnds=String(job.ends);
   badge.textContent=`Diperbaiki · ${Math.max(0,Math.ceil((job.ends-now)/1000))} dtk`;
  }
  head.append(gameIcon(icon),title,badge);
  article.append(head);
+ if(job?.started!==undefined){
+  const progress=repairProgress(job.started,job.ends);
+  progress.className='maintenance-repair-progress';
+  article.append(progress);
+ }
+ if(queueIndex>=0)article.append(node('small',`Menunggu teknisi · antrean ke-${queueIndex+1}`,'maintenance-note'));
 
  if(issue.condition!==undefined){
   const condition=node('div',undefined,'maintenance-condition');
@@ -100,6 +109,18 @@ function card(issue:MaintenanceIssue,c:Controls,free:number,access:ReadonlySet<s
  }
 
  const controls=node('div',undefined,'maintenance-actions');
+ if(job?.posts?.length){
+  const post=c.building.rooms.find(candidate=>roomKey(candidate)===job.posts![0]);
+  if(post)controls.append(staffButton('technician',`Dari ${roomType(post.type)!.name}`,()=>c.openWorkshop(post)));
+ }
+ if(c.workshop&&queueIndex>0&&room&&c.editable!==false&&c.snapshot.rooms.get(roomKey(c.workshop))?.active){
+  const priority=staffButton('clock','Dahulukan',async()=>{
+   priority.disabled=true;
+   try{await c.dispatch({action:'repairPriority',key:roomKey(room)});}
+   finally{priority.disabled=false;}
+  });
+  controls.append(priority);
+ }
  const quote=room&&repairQuote(c.building,c.management,c.snapshot,room);
  if(room&&quote){
   const reason=!repairReachable(c.building,c.management,room,access)?'Akses teknisi terputus':
@@ -111,8 +132,8 @@ function card(issue:MaintenanceIssue,c:Controls,free:number,access:ReadonlySet<s
   if(reason)article.append(node('small',reason,'maintenance-note'));
   controls.append(repair);
  }
- if(room&&state&&canRepair(room)&&c.maintenanceMode&&c.maintenanceMode!=='perUnit'&&c.openPolicy){
-  controls.append(button('settings',c.maintenanceMode==='auto'?'Otomatis gedung':'Manual gedung',c.openPolicy));
+ if(room&&state&&canRepair(room)&&c.maintenance&&c.maintenance.mode!=='perUnit'&&c.openPolicy){
+  controls.append(button('settings',c.maintenance.mode==='auto'?'Otomatis gedung':'Manual gedung',c.openPolicy));
  }else if(room&&state&&canRepair(room)){
   const enabled=autoRepairOn(state,room);
   const auto=button('settings','Otomatis',()=>{
@@ -131,6 +152,7 @@ function card(issue:MaintenanceIssue,c:Controls,free:number,access:ReadonlySet<s
    ()=>c.openUtility(service,room),true);
   action.dataset.focusKey='maintenance:utility:'+issue.id;
   controls.append(action);
+  controls.append(staffButton('operator','Kantor Operasional',c.openOffice));
  }else if(room||affected.length){
   const location=room??affected[0];
   const action=button('access',issue.kind==='access'?'Tinjau akses':'Lokasi',()=>c.locate(location));
@@ -147,6 +169,7 @@ export function renderMaintenance(root:HTMLElement,c:Controls){
  const panel=node('section',undefined,'maintenance-panel');
  const now=Date.now(),state=c.management.resources;
  const issues=maintenanceIssues(c.building,c.management,c.snapshot,c.activity,now);
+ const queue=automaticRepairQueue(c.building,c.management,c.snapshot,c.maintenance);
  const free=Math.max(0,crewCapacity(c.building,c.management,r=>c.snapshot.rooms.get(roomKey(r))?.active===true).technician-
   (state?techniciansBusy(state):0));
  const summary=node('div',undefined,'maintenance-stats');
@@ -165,9 +188,9 @@ export function renderMaintenance(root:HTMLElement,c:Controls){
    if(filter==='all'||maintenanceCategory(selected)===filter)list.append(card({
     id:roomKey(selected),title:roomType(selected.type)!.name,category:maintenanceCategory(selected),room:selected,affected:[],
     kind:'healthy',condition:c.snapshot.rooms.get(roomKey(selected))?.condition,running:false,urgent:false,
-   },c,free,access,now));
+   },c,queue,free,access,now));
   }
-  for(const issue of visible)list.append(card(issue,c,free,access,now));
+  for(const issue of visible)list.append(card(issue,c,queue,free,access,now));
   if(!list.childElementCount){
    const empty=node('div',undefined,'maintenance-empty');
    empty.append(gameIcon('technician'),node('p',filter==='all'?'Belum ada perbaikan':'Tidak ada masalah di kategori ini'));
@@ -181,6 +204,9 @@ export function renderMaintenance(root:HTMLElement,c:Controls){
   tabs.append(item);
  }
  panel.append(summary);
+ if(c.workshop||c.editable!==false){
+  panel.append(staffButton('technician',c.workshop?'Lihat Bengkel Teknisi':'Bangun Bengkel Teknisi',()=>c.openWorkshop(c.workshop)));
+ }
  if(c.openPolicy){
   const policy=button('settings','Atur kebijakan perawatan',c.openPolicy);
   policy.dataset.focusKey='maintenance:policy';

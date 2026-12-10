@@ -4,12 +4,12 @@ import {ownCurrency,setMoneyText} from './currency-ui';
 import {buildingEffects,gameIcon,gameImage,type GameIcon} from './building-ui';
 import {openGuide} from './player-guide';
 import {inventoryItemIcon} from './inventory-item-icons';
-import {accessCells,floorName,key as cellKey,type Building,type Room} from './building';
+import {floorName,type Building,type Room} from './building';
 import {roomType} from './catalog';
 import {facility,facilityUnits} from './facilities';
 import {providerCapacity,setting,upgradeCost,type Management,type simulate} from './management';
 import {
- assignedOperators,autoRepairOn,BURNER,canRepair,combinedInventory,conditionOf,crewCapacity,DEPOT,ELECTRICAL,merchandise,patrolOf,quoteStockCart,RECYCLED_PRICE,RECYCLER,REPAIR_WARNING,repairOf,repairQuote,techniciansBusy,
+ autoRepairOn,BURNER,canRepair,combinedInventory,conditionOf,crewCapacity,DEPOT,ELECTRICAL,merchandise,patrolOf,quoteStockCart,RECYCLED_PRICE,RECYCLER,REPAIR_WARNING,repairOf,repairQuote,techniciansBusy,
  inventoryWarehouses,orderSpace,resourceKey,resourceLayout,roomActive,shipmentCargo,shipmentQuantity,shopStockDetail,stockedProductName,stockedProducts,stockOrderPlan,
  TRUCK_CAPACITY,TRUCKS_PER_DOCK,WASTE_FACILITIES,type InventoryWarehouse,type StockCartItem,
 } from './resources';
@@ -43,6 +43,7 @@ type RoomControls=View&{
 type Controls=RoomControls&{
  editLayout:(root:HTMLElement)=>void;
  drawPeople:(root:HTMLElement)=>void;
+ drawOperationsOffice:(root:HTMLElement)=>void;
  drawMaintenance:(root:HTMLElement)=>void;
  drawPolicy?:(root:HTMLElement)=>void;
  drawHousingRents?:(root:HTMLElement)=>void;
@@ -793,10 +794,7 @@ let selectedPanel:GameIcon='overview';
 function crewMetrics(c:Controls){
  const state=c.management.resources!;
  const capacity=crewCapacity(c.building,c.management,r=>roomActive(c.snapshot,r));
- const access=accessCells(c.building,r=>!setting(c.management,r).off);
- const reachable=(r:Room)=>access.has(cellKey(r.x,r.f));
- const deployed=assignedOperators(c.building,state,r=>reachable(r)&&!setting(c.management,r).off,capacity.operator);
- const running={operator:[...deployed].filter(key=>c.snapshot.rooms.get(key)?.active).length,technician:techniciansBusy(state)};
+ const running={operator:[...c.snapshot.rooms.values()].filter(status=>status.operatorPost&&status.active).length,technician:techniciansBusy(state)};
  const metrics=element('div',undefined,'resource-metrics');
  for(const role of ['operator','technician'] as const){
   const assigned=role==='operator'?Object.values(state.crew).filter(crew=>crew.operator).length:running.technician;
@@ -820,7 +818,7 @@ function crewMetrics(c:Controls){
 function crewHelp(){
  const help=element('aside',undefined,'resource-room resource-crew-help');
  help.append(title('Cara mendapatkan petugas','operator'),
-  element('p','Buka Bangun → Ruangan → Utilitas dan pilih Ruang kelistrikan. Hubungkan ruang itu ke lobi dan aktifkan. Setiap level menyediakan 2 slot operator dan 1 slot teknisi.'),
+  element('p','Ruang kelistrikan menyediakan tim dasar. Bangun Kantor Operasional untuk menambah 2 operator per level dan Bengkel Teknisi untuk menambah 1 teknisi per level.'),
   element('p','Pilih Tempatkan operator pada genset dan pompa. Pompa juga memerlukan listrik dari genset.'),
   element('p',`Genset, pompa, lift, dan eskalator bisa aus. Buka Perawatan untuk menugaskan teknisi atau mengaktifkan perbaikan otomatis saat kondisi ${REPAIR_WARNING}% atau lebih rendah.`));
  return help;
@@ -836,6 +834,7 @@ export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon)
  const waste=rooms.filter(r=>WASTE_FACILITIES.includes(r.type));
  const panels:Panel[]=[
   {id:'technician',label:'Perawatan',draw:c.drawMaintenance},
+  {id:'operator',label:'Kantor Operasional',note:'Penugasan operator & pemantauan sistem',draw:c.drawOperationsOffice},
   {id:'housing',label:'Penduduk & Pegawai',note:'Penghuni, tenaga kerja distrik, dan penempatan pegawai',draw:c.drawPeople},
  ];
  if(c.drawPolicy)panels.push({id:'housingPolicy',label:'Kebijakan gedung',note:'Aturan operasional dan layanan gedung',draw:c.drawPolicy});
