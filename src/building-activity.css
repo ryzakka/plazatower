@@ -6,9 +6,12 @@
  font-size:.76rem; line-height:1.15; box-shadow:0 2px 4px #241e2b44;
 }
 #app .activity-chip img { width:25px; height:28px; object-fit:contain; image-rendering:pixelated; }
+#app .activity-chip .activity-deadline-icon { width:19px; height:19px; }
+#app .activity-chip .activity-deadline-icon[hidden] { display:none; }
 #app .activity-chip:focus-visible { outline:2px solid #ffe0a7; outline-offset:2px; }
 #app .activity-chip-urgent { background:#683e3f; border-color:#efb879; }
 .activity-clock,.activity-count,.activity-countdown { font-variant-numeric:tabular-nums; }
+.activity-clock-icon-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 .activity-count { border-radius:4px; background:#fff0cf; color:#533e43; padding:.13rem .24rem; }
 .activity-chip-meter { position:absolute; inset:auto 3px 2px; inline-size:calc(100% - 6px); block-size:3px; accent-color:#acd0a1; }
 #app .activity-chip-meter[hidden] { display:none; }
@@ -24,7 +27,7 @@
 .activity-list { display:grid; gap:.55rem; padding:.65rem; overflow:auto; min-height:0; }
 .activity-empty { margin:.35rem 0; color:#665049; }
 .activity-card {
- display:grid; grid-template-columns:48px minmax(0,1fr); align-items:start; gap:.6rem; padding:.58rem;
+ display:grid; grid-template-columns:48px minmax(0,1fr) 44px; align-items:start; gap:.6rem; padding:.58rem;
  border:1px solid #ceaf86; border-radius:6px; background:#fff5de;
 }
 .activity-card-urgent { border-inline-start:3px solid #9c4739; }
@@ -41,9 +44,11 @@
 .activity-countdown { font-size:.86rem; }
 .activity-meter { display:grid; gap:.2rem; }
 .activity-meter progress { inline-size:100%; block-size:7px; accent-color:#5b795b; }
-.activity-action { min-height:44px; justify-self:start; }
+.activity-action { width:44px; height:44px; padding:0; display:grid; place-items:center; }
+.activity-action img { width:23px; height:23px; object-fit:contain; image-rendering:pixelated; }
+.activity-action:focus-visible { outline:2px solid #715135; outline-offset:2px; }
 @media (max-width:340px) {
- .activity-card { grid-template-columns:37px minmax(0,1fr); gap:.45rem; }
+ .activity-card { grid-template-columns:37px minmax(0,1fr) 44px; gap:.45rem; }
  .activity-art { width:37px; height:43px; }
  #app .activity-chip { padding-inline:.32rem; }
 }

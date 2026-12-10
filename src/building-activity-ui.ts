@@ -5,6 +5,11 @@ import './building-activity.css';
 const groupNames={licenses:'Lisensi jenama',effects:'Efek gedung',research:'Riset gedung'};
 const emptyLabels={licenses:'Belum ada lisensi yang berjalan.',effects:'Belum ada efek yang berjalan.',research:'Belum ada riset yang berjalan.'};
 const actionNames={license:'Lihat kontrak',effect:'Lihat efek',repair:'Lihat perbaikan',shipment:'Pantau kiriman',research:'Lihat riset'};
+const activityControlIcons={
+ inspect:'paket_ui_apartemen_36/kontrol/panah_kanan.png',
+ overdue:'paket_ui_apartemen_jilid5/ikon/peringatan.png',
+ waiting:'paket_ui_apartemen_jilid2_HUD/ikon/jam.png',
+};
 const dateFormat=new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'short'});
 
 function remaining(at:number,now:number){
@@ -41,14 +46,17 @@ export function mountBuildingActivity(root:HTMLElement,dialog:HTMLDialogElement,
   button.setAttribute('aria-haspopup','dialog');
   button.setAttribute('aria-controls',dialog.id);
   const image=shopNode('img'),clock=shopNode('span',undefined,'activity-clock'),count=shopNode('span',undefined,'activity-count');
+  const deadlineIcon=shopNode('img',undefined,'activity-deadline-icon');
+  deadlineIcon.alt='';
+  deadlineIcon.hidden=true;
   const meter=shopNode('progress',undefined,'activity-chip-meter');
   meter.setAttribute('aria-hidden','true');
   image.alt='';
   clock.id='activity-clock-'+group;
   button.setAttribute('aria-describedby',clock.id);
-  button.append(image,clock,count,meter);
+  button.append(image,clock,deadlineIcon,count,meter);
   root.append(button);
-  return {group,button,image,clock,count,meter};
+  return {group,button,image,clock,deadlineIcon,count,meter};
  });
 
  close.onclick=()=>dialog.close();
@@ -64,12 +72,22 @@ export function mountBuildingActivity(root:HTMLElement,dialog:HTMLDialogElement,
   const meterRow=shopNode('div',undefined,'activity-meter');
   const meter=shopNode('progress'),meterCaption=shopNode('small');
   meterRow.append(meterCaption,meter);
-  const inspect=shopButton(actionNames[item.destination.kind],()=>{
+  const name=shopNode('strong',item.name,'activity-name');
+  name.id='activity-name-'+item.id;
+  const actionName=actionNames[item.destination.kind];
+  const inspect=shopButton('',()=>{
    dialog.close();
    open(item);
   },'secondary activity-action');
-  body.append(shopNode('strong',item.name,'activity-name'),status,detail,time,exact,meterRow,inspect);
-  node.append(image,body);
+  inspect.setAttribute('aria-label',actionName);
+  inspect.setAttribute('aria-describedby',name.id);
+  inspect.title=actionName;
+  const inspectIcon=shopNode('img');
+  inspectIcon.alt='';
+  icon(inspectIcon,activityControlIcons.inspect);
+  inspect.append(inspectIcon);
+  body.append(name,status,detail,time,exact,meterRow);
+  node.append(image,body,inspect);
   return {node,image,status,detail,time,exact,meterRow,meter,meterCaption,inspect};
  }
 
@@ -122,7 +140,10 @@ export function mountBuildingActivity(root:HTMLElement,dialog:HTMLDialogElement,
    if(!first)continue;
    const due=first.deadline.at<=now;
    icon(chip.image,first.icon);
-   copy(chip.clock,due?'Cek':remaining(first.deadline.at,now));
+   copy(chip.clock,due?first.deadline.reached:remaining(first.deadline.at,now));
+   chip.clock.classList.toggle('activity-clock-icon-label',due);
+   chip.deadlineIcon.hidden=!due;
+   if(due)icon(chip.deadlineIcon,first.urgent?activityControlIcons.overdue:activityControlIcons.waiting);
    copy(chip.count,String(entries.length));
    chip.count.hidden=entries.length<2;
    chip.meter.hidden=!first.progress;
