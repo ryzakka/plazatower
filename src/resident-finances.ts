@@ -10,7 +10,7 @@ export type ResidentFinance={
  rentDue?:number;feesDue?:number;feesPaid?:number;arrears?:number;arrearsDays?:number;arrearsPaid?:number;
 };
 type HousingInvoice={fees:number;lease:HousingLease;renewalArrearsPaid?:number};
-export type ResidentPurchase={resident:string;origin?:string;period:number;cls:CustomerClass;cash:number;bank:number;state?:'paid'|'released'};
+export type ResidentPurchase={resident:string;origin?:string;redirectVisitHour?:number;period:number;cls:CustomerClass;cash:number;bank:number;state?:'paid'|'released'};
 export type ResidentAccounts=Map<string,ResidentFinance>;
 
 export function residentWage(room:RoomType){
