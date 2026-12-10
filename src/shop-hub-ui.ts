@@ -1,13 +1,14 @@
+import {BUILDING_EFFECT_ICONS,RESEARCH_ACTIVITY_ICON,SHIPMENT_ICON} from './activity-icons';
 import {avatar} from './player-identity-ui';
 import {shopNode,shopTile} from './storefront-ui';
 import './shop-hub-ui.css';
 
 const departments=[
  {name:'Gedung',shops:[
-  {id:'supplier',name:'Katalog Pemasok',art:'building-effects/pasokan_ekstra.webp',tone:'stock'},
-  {id:'effects',name:'Toko Efek Gedung',art:'building-effects/voucher_diskon.webp',tone:'effect'},
+  {id:'supplier',name:'Katalog Pemasok',art:SHIPMENT_ICON,tone:'stock'},
+  {id:'effects',name:'Toko Efek Gedung',art:BUILDING_EFFECT_ICONS.discount,tone:'effect'},
   {id:'customization',name:'Toko Kustomisasi',art:'exterior/facades/balkon-tanaman-lebar-2x1.png',wide:true,tone:'facade'},
-  {id:'research',name:'Pasar Riset',art:'blueprints/legendaris.webp',tone:'research'},
+  {id:'research',name:'Pasar Riset',art:RESEARCH_ACTIVITY_ICON,tone:'research'},
  ]},
  {name:'Pasar Global',shops:[
   {id:'managers',name:'Bursa Manajer',art:()=>avatar({avatarId:'arsitek-lk',avatarBackgroundId:'01'},'large'),tone:'manager'},

@@ -1,3 +1,5 @@
+#app .research-active-title { display:flex; align-items:center; gap:.4rem; }
+#app .research-active-icon { width:28px; height:28px; flex:none; object-fit:contain; image-rendering:pixelated; }
 #app .blueprint-inventory {
  padding:.65rem;
  border:1px solid #bba488;

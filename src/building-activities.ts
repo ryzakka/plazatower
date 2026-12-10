@@ -1,19 +1,19 @@
+import {BUILDING_EFFECT_ICONS,LICENSE_STAGE_ICONS,RESEARCH_ACTIVITY_ICON} from './activity-icons';
 import {floorName} from './building';
 import {BUILDING_EFFECTS,effectDuration,serviceGroup,type BuildingEffectId} from './building-effect-shop';
 import {roomType} from './catalog';
 import type {Game} from './construction';
 import {DAY,dayLength} from './day-clock';
 import type {Economy} from './economy';
-import {brandBanner} from './exterior-catalog';
 import {roomKey,type Management} from './management';
 import {licensedStore} from './specialty-stores';
 
-export type ActivityGroup='licenses'|'effects';
+export type ActivityGroup='licenses'|'effects'|'research';
 export type BuildingActivity={
  id:string;group:ActivityGroup;name:string;icon:string;status:string;detail?:string;
  deadline:{at:number;label:string;reached:string;exact?:boolean};
  progress?:{value:number;max:number;label:string};
- destination:{kind:'license'|'effect'|'repair';id:string}|{kind:'shipment'};
+ destination:{kind:'license'|'effect'|'repair';id:string}|{kind:'shipment'|'research'};
  urgent?:boolean;
 };
 
@@ -21,7 +21,7 @@ function elapsed(now:number,from:number,until:number){
  return Math.max(0,Math.min(1,(now-from)/Math.max(1,until-from)));
 }
 
-export function buildingActivities(game:Game,management:Management,economy:Economy,now:number){
+export function buildingActivities(game:Game,management:Management,economy:Economy,now:number,research?:{id:string;name:string;ends:number}){
  const items:BuildingActivity[]=[];
  for(const [id,period] of Object.entries(management.brandLicenses??{})){
   const store=licensedStore(id);
@@ -39,7 +39,8 @@ export function buildingActivities(game:Game,management:Management,economy:Econo
     contract.sold>=contract.terms.target?'Target transaksi tercapai':
      `${contract.sold.toLocaleString('id-ID')} / ${contract.terms.target.toLocaleString('id-ID')} transaksi`}
    :builtPercent!==undefined?{value:builtPercent,max:100,label:`Konstruksi · ${builtPercent}%`}:undefined;
-  items.push({id,group:'licenses',name:store.brand,icon:brandBanner(id)??store.asset,status,progress,
+  const icon=LICENSE_STAGE_ICONS[operating?'operating':preparing?'preparing':job?'building':'signed'];
+  items.push({id,group:'licenses',name:store.brand,icon,status,progress,
    deadline:{at,label:operating?'Berakhir':preparing?'Tenggat kesiapan':'Tenggat bangun',
     reached:operating?'Menunggu hasil kontrak':'Tenggat lewat',exact:true},
    urgent:!operating&&at-now<=dayLength(economy.dayLengthMs),destination:{kind:'license',id}});
@@ -70,8 +71,7 @@ export function buildingActivities(game:Game,management:Management,economy:Econo
     if(room)scope=roomType(room.type)?.name;
    }
   }
-  const {name,icon}=BUILDING_EFFECTS[id];
-  items.push({id,group:'effects',name,icon,status:scheduled?'Terjadwal':'Aktif',
+  items.push({id,group:'effects',name:BUILDING_EFFECTS[id].name,icon:BUILDING_EFFECT_ICONS[id],status:scheduled?'Terjadwal':'Aktif',
    detail:[scope,duration===1?`Hari ${fromDay+1}`:`Hari ${fromDay+1}–${fromDay+duration}`].filter(Boolean).join(' · '),
    deadline:{at,label:scheduled?'Mulai':'Berakhir',reached:'Menunggu pembaruan hari virtual'},
    progress:scheduled?undefined:{value:day-fromDay+elapsed(now,dayStart,nextAt),max:duration,label:'Durasi terpakai'},
@@ -82,18 +82,19 @@ export function buildingActivities(game:Game,management:Management,economy:Econo
   if(!repair.quickened)continue;
   const room=rooms.find(room=>roomKey(room)===key);
   if(!room)continue;
-  const {name,icon}=BUILDING_EFFECTS.repair;
-  items.push({id:`repair:${key}`,group:'effects',name,icon,status:'Perbaikan dipercepat',
+  items.push({id:`repair:${key}`,group:'effects',name:BUILDING_EFFECTS.repair.name,icon:BUILDING_EFFECT_ICONS.repair,status:'Perbaikan dipercepat',
    detail:[roomType(room.type)?.name,floorName(room.f)].filter(Boolean).join(' · '),
    deadline:{at:repair.ends,label:'Selesai',reached:'Menunggu perbaikan selesai'},destination:{kind:'repair',id:key}});
  }
  for(const truck of management.resources?.orders??[]){
   if(!truck.extraUnits)continue;
-  const {name,icon}=BUILDING_EFFECTS.truck;
-  items.push({id:`truck:${truck.id}`,group:'effects',name,icon,status:'Dipakai pada kiriman',
+  items.push({id:`truck:${truck.id}`,group:'effects',name:BUILDING_EFFECTS.truck.name,icon:BUILDING_EFFECT_ICONS.truck,status:'Dipakai pada kiriman',
    detail:`Truk #${truck.id} · +${truck.extraUnits} unit`,deadline:{at:truck.arrives,label:'Perkiraan tiba',reached:'Menunggu bongkar'},
    destination:{kind:'shipment'}});
  }
+ if(research)items.push({id:`research:${research.id}`,group:'research',name:research.name,icon:RESEARCH_ACTIVITY_ICON,
+  status:research.ends>now?'Sedang diteliti':'Menunggu hasil',
+  deadline:{at:research.ends,label:'Selesai',reached:'Menunggu pembaruan riset'},destination:{kind:'research'}});
  return items.sort((a,b)=>Number(!!b.urgent)-Number(!!a.urgent)||
   Number(a.deadline.at<=now)-Number(b.deadline.at<=now)||a.deadline.at-b.deadline.at);
 }

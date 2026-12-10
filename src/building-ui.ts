@@ -1,4 +1,5 @@
 import {facilityCategoryName} from './facility-category';
+import {SHIPMENT_ICON} from './activity-icons';
 import type {RoomType} from './catalog';
 import {externalCapacity,externalRate,TICKET_OFFICE,facility,facilityUnits} from './facilities';
 import {BALANCE,providerCapacity,roomUtilityDemand,UTILITIES,source,type Utility} from './management';
@@ -27,7 +28,7 @@ const icons={
  access:hud+'lalu_lalang.png',
  build:hud+'konstruksi.png',
  settings:ui+'navigasi/pengaturan.png',
- truck:hud+'jam.png',
+ truck:SHIPMENT_ICON,
  clock:hud+'jam.png',
  land:hud+'ekspansi_lantai.png',
  structure:'paket_ui_apartemen_jilid5/ikon/dasar_lantai.png',
