@@ -2,6 +2,7 @@ import type {GameIcon} from './building-ui';
 import {bubbleIconImage,bubbleImage} from './status-bubbles';
 import {isBubbleEvent,type BubbleIcon} from './status-bubble-assets';
 import type {IssueKind} from './unit-bubble-status';
+import {repairProgress,repairTimer} from './staff-rooms-ui';
 import './unit-diagnosis.css';
 
 export const UNIT_ISSUES={
@@ -23,7 +24,7 @@ export const UNIT_ISSUES={
  inactive:{label:'Nonaktif',icon:'access',sprite:'nonaktif'},
 } as const satisfies Record<IssueKind,{label:string;icon:GameIcon;sprite:BubbleIcon}>;
 
-export type UnitIssue={kind:IssueKind;detail:string;note?:string;actions:{label:string;run:()=>void}[]};
+export type UnitIssue={kind:IssueKind;detail:string;note?:string;repair?:{started?:number;ends:number};actions:{label:string;run:()=>void}[]};
 type Marker={key:string;name:string;x:number;y:number;issues:IssueKind[]};
 
 export function mountUnitMarkers(layer:HTMLElement,open:(key:string)=>void){
@@ -120,6 +121,10 @@ export function mountUnitDiagnosis(dialog:HTMLDialogElement){
    const detail=document.createElement('p');
    detail.textContent=issue.detail;
    card.append(heading,detail);
+   if(issue.repair){
+    card.append(repairTimer(issue.repair.ends));
+    if(issue.repair.started!==undefined)card.append(repairProgress(issue.repair.started,issue.repair.ends));
+   }
    if(issue.note){
     const note=document.createElement('p');
     note.className='unit-diagnosis-note';

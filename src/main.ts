@@ -2033,7 +2033,7 @@ function renderUnitDiagnosis(){
    const post=job?.posts&&b.rooms.find(room=>roomKey(room)===job.posts?.[0]);
    const actions=[next('Pantau perbaikan','technician',openMaintenance)];
    if(post)actions.push(next(`Lihat ${roomType(post.type)!.name}`,'technician',()=>openStaffRoom(post)));
-   return {kind:'technician',detail:job?`${Math.max(0,Math.ceil((job.ends-current.now)/1000))} detik tersisa.`:'Perbaikan sedang berlangsung.',actions};
+   return {kind:'technician',detail:post?`Teknisi dari ${roomType(post.type)!.name}.`:'Perbaikan sedang berlangsung.',repair:job,actions};
   },
   operator:()=>({kind:'operator',detail:'Posisi operator belum terisi.',actions:[next('Lihat operator','operator',operations),next('Kantor Operasional','operator',openOperationsOffice)]}),
   hours:()=>({kind:'hours',detail:'Unit berada di luar jam buka yang dijadwalkan.',actions:[next('Lihat jam operasi','hours',operations)]}),

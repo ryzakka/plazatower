@@ -51,6 +51,7 @@
 .unit-diagnosis-card[data-kind='repair'] {--issue-accent:#9b3d34}
 .unit-diagnosis-card[data-kind='stock'] {--issue-accent:#834b26}
 .unit-diagnosis-card[data-kind='queue'] {--issue-accent:#4c506d}
+.unit-diagnosis-card[data-kind='technician'] progress {display:block;width:100%;margin-block:.3rem}
 #app #unitDiagnosis {
  width:min(430px,calc(100% - 20px));
  max-height:min(85dvh,570px);
