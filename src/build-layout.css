@@ -87,7 +87,7 @@
 #app #tutorialDock {
  position:relative;pointer-events:auto;justify-self:end;
 }
-#app #tutorialDock[hidden],#app.building-open #tutorialDock { display:none; }
+#app #tutorialDock[hidden] { display:none; }
 #app #tutorialDock .starter-checklist,
 #app #tutorialDock .starter-checklist[open] { padding-inline-end:0; }
 #app #tutorialDock summary { padding-inline-end:45px; }
@@ -95,6 +95,18 @@
  position:absolute;top:1px;right:1px;width:40px;height:38px;padding:0;
  border:0;background:none;color:#63433b;box-shadow:none;font-size:1.18rem;
 }
+#app #buildTutorialSlot:has(#tutorialDock:not([hidden])) { padding:.3rem .5rem 0; }
+#app #buildTutorialSlot .starter-checklist { width:100%; }
+#app #buildTutorialSlot .tutorial-body {
+ max-height:clamp(42px,calc(var(--build-sheet-size,var(--build-height-default)) - 152px),145px);
+}
+#app #buildTutorialSlot .starter-checklist summary { padding-block:.42rem; }
+#app #tutorialLand:not([hidden]) {
+ display:flex;align-items:center;gap:.3rem;margin:0 .6rem .3rem;padding:.25rem .35rem;
+ background:#f2e1bb;border-radius:4px;
+}
+#app #tutorialLand .game-icon { width:16px;height:16px;flex:none; }
+#tutorialHint time { font-weight:750;font-variant-numeric:tabular-nums; }
 @media(min-width:760px) and (orientation:landscape) {
  #app.building-open #world { right:var(--workbench-width); }
  #app.building-open:has(.panel:not(.closed)) .camera { left:calc((100% - var(--workbench-width))/2); }
