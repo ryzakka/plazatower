@@ -1,6 +1,7 @@
 import {addStructure,emptyBuilding} from '../src/building';
+import {effectDuration,streetPromotion} from '../src/building-effect-shop';
 import {BILLBOARD_DEFAULT,BILLBOARD_MODELS,brandBanner,readExterior,type ExteriorSettings} from '../src/exterior-catalog';
-import {billboardFrame,exteriorLayout} from '../src/exterior-layout';
+import {billboardFrame,exteriorLayout,STREET_SIGN_POSTERS} from '../src/exterior-layout';
 import {decodeManagement,newManagement} from '../src/management';
 import {LICENSED_STORES} from '../src/specialty-stores';
 import {command,createWorld,projection} from '../src/world';
@@ -16,10 +17,36 @@ const b=emptyBuilding();
 const brands=['license_lenovo','license_gucci','license_asics'];
 check(!exteriorLayout(b,128,true,[]),'an uncustomized building waits for a license');
 const multi=exteriorLayout(b,128,true,brands)!;
-check(multi.main.x<0&&multi.art.id===BILLBOARD_DEFAULT&&multi.banners.length===3,'one main display near transit rotates every signed brand');
-check(new Set(multi.signs.map(s=>s.role)).size===4&&multi.signs.filter(s=>s.role==='brand').length===1,'street companions cover left, right and front without adding another brand display');
+check(multi.main.x<0&&multi.art.id===BILLBOARD_DEFAULT&&multi.main.slides.length===3,'the main display near transit rotates every signed brand');
+check(new Set(multi.signs.map(s=>s.role)).size===4,'street companions cover left, right and front');
 check(billboardFrame(3,5000,false).index===1&&billboardFrame(3,15000,false).index===0&&billboardFrame(3,8000,true).index===0,'five-second cycle wraps and reduced motion presents a static banner');
-check(multi.banners.every((s,i)=>s===brandBanner(brands[i])),'all eligible banners enter the rotation');
+check(multi.main.slides.every((slide,i)=>slide.path===brandBanner(brands[i])),'all eligible banners enter the main rotation');
+const promoSlides=(layout:ReturnType<typeof exteriorLayout>)=>layout?.signs.find(sign=>sign.role==='promotion')?.slides;
+check(multi.signs.find(s=>s.role==='access')?.slides[0]?.path===STREET_SIGN_POSTERS.access&&
+ multi.signs.find(s=>s.role==='directory')?.slides[0]?.path===STREET_SIGN_POSTERS.directory,'access and directory use fixed vertical artwork');
+check(promoSlides(multi)?.map(s=>s.path).join(',')===[...brands.slice(1),brands[0]].map(brandBanner).join(','),
+ 'Info Promo rotates licensed brands out of phase with the main board when there is no campaign');
+check(promoSlides(exteriorLayout(b,128,true,[brands[0]]))?.[0]?.path===brandBanner(brands[0]),'a lone license fills Info Promo');
+for(const campaign of ['sale','concert','expo','discount'] as const){
+ const effects={items:{},campaigns:{[campaign]:{fromDay:3}}};
+ const active=streetPromotion(effects,3);
+ const visitor=exteriorLayout(b,128,false,brands,undefined,active);
+ const slides=promoSlides(visitor);
+ check(slides?.map(s=>s.path).join(',')===[STREET_SIGN_POSTERS[campaign],...brands.map(brandBanner)].join(','),
+  `${campaign} plays before all licensed artwork on Info Promo`);
+ const promoOnly=promoSlides(exteriorLayout(b,128,true,[],undefined,active));
+ check(promoOnly?.length===1&&promoOnly[0].path===STREET_SIGN_POSTERS[campaign],
+  `${campaign} stays on-screen without a brand license`);
+ const ended=streetPromotion(effects,3+effectDuration(campaign));
+ check(promoSlides(exteriorLayout(b,128,true,brands,undefined,ended))?.[0]?.path===brandBanner(brands[1]),
+  `${campaign} stops displaying when it expires`);
+}
+const withOutlet=emptyBuilding();
+withOutlet.rooms.push({type:brands[0],x:0,f:0});
+const idle=exteriorLayout(withOutlet,128,true,[])?.signs.find(s=>s.role==='promotion');
+check(idle?.label==='Info Promo'&&idle.slides.length===0,'Info Promo shows its label while idle');
+const future=promoSlides(exteriorLayout(b,128,true,brands,undefined,'Promo Baru'));
+check(future?.length===4&&future[0].path===undefined,'an unrecognized campaign still has a text slide');
 const standing:ExteriorSettings={model:'33_pedestal_marquee',slot:'right'};
 check(exteriorLayout(b,128,true,[],standing)!.left>b.land*128,'a saved blank board can stand to the right of the property');
 const mounted:ExteriorSettings={model:'02_braket_samping',slot:'facadeLeft'};
