@@ -7,7 +7,7 @@ import {addRoom,addStructure,emptyBuilding} from '../src/building';
 import {newManagement,roomKey,simulate} from '../src/management';
 
 function check(on:unknown,label:string){if(!on)throw Error(label);console.log('OK '+label);}
-check(new Set(BUBBLE_ICONS).size===31&&Object.keys(BUBBLE_FRAMES).length===3,'31 distinct status icons and 3 frames');
+check(new Set(BUBBLE_ICONS).size===33&&Object.keys(BUBBLE_FRAMES).length===3,'33 distinct status icons and 3 frames');
 check(bubbleWidth(.2)===22&&bubbleWidth(1.2)===32,'bubbles stay above the minimum size at far zoom');
 
 const b=emptyBuilding(),m=newManagement();
@@ -20,6 +20,8 @@ check(kinds.join(',')==='repair,access,stock,shipment','primary issue is damage 
 check(unitBubbleIssues({state:{...state,active:false,shortages:['power','water']},disabled:true})[0]==='disabled','manual deactivation leads the unit status');
 check(unitBubbleIssues({state:{...state,active:false,shortages:['power','water']}}).join(',')==='power,water','separate actual electricity and water shortages');
 check(unitBubbleIssues({state:{...state,shortages:undefined,active:true},closed:true,renewed:true})[0]==='hours','closure is a separate scheduled condition');
+check(unitBubbleIssues({state:{...state,shortages:undefined,active:true},patrol:['waste','security'],waste:true}).join(',')==='waste,security',
+ 'patrol and depot issues are available once per unit');
 
 const moves:VisitorMovement[]=[];
 const walk:VisitorMovement={id:'unit/1',goal:'cash',phase:'walk',from:1,until:8,path:[{x:0,f:0},{x:1,f:0}],kinds:['walk'],cue:{icon:'uang-tunai-habis',until:2}};

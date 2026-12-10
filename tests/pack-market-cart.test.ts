@@ -13,7 +13,7 @@ const p=w.members[0],b=p.game.building;
 b.land=20;
 for(let x=0;x<b.land;x++)addStructure(b,x,0);
 for(const [room,x] of [
- ['entry',0],['power',2],['water',4],['clean',6],['security',7],['toko1_ruang_kelistrikan',8],
+ ['entry',0],['power',2],['water',4],['clean',6],['security',7],['util_kantor_operasional',8],
  ['toko1_gudang',9],['util_loading_dock',10],['drink',14],['grocery',15],
 ] as const)check(addRoom(b,room,x,0).ok,'fixture '+room);
 enableResources(p.management,b);

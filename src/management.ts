@@ -11,7 +11,8 @@ import {managerMultiplier,type ManagerRoster} from './manager-catalog';
 import {facilityTheme} from './facility-category';
 import {publicTransport,transportRole,validTransportRole,type TransportRole} from './transport-role';
 import {readTutorial,type TutorialProgress} from './tutorial';
-import {ELECTRICAL,DEPOT,WASTE_FACILITIES,operatorPosts,conditionOf,canRepair,isPlant,patrolOf,repairOf,maintenanceAccess,pruneResources,resourceKey,type Resources} from './resources';
+import {ELECTRICAL,DEPOT,WASTE_FACILITIES,operatorPosts,conditionOf,canRepair,isPlant,patrolFloorRange,repairOf,maintenanceAccess,pruneResources,resourceKey,type Resources} from './resources';
+import {routeFinder} from './tower-routes';
 import {BUS_TERMINAL,LARGE_TERMINAL,externalCapacity,externalRate,facility,facilityEffects,facilityUnits,goodsFamily,transitWingRoom,transitWingSlot,utilityScale} from './facilities';
 import {transportPenalties} from './transport-comfort';
 import {housingComfortBonus,utilityLoad,roomProfile} from './room-profile';
@@ -83,7 +84,7 @@ export function externalVisits(b:Building,s:{rooms:Map<string,{active:boolean;le
  }
  return [...byStop.values()].reduce((total,n)=>total+n,0);
 }
-export interface RoomStatus {shortages?:Utility[];condition?:number;repairing?:boolean;operatorPost?:string;provider?:Utility;transportPenalty?:number;active:boolean;reason:string;need:Vector;used:Vector;comfort:number;relax:number;synergy:number;level:number;capacityFactor:number;qualityFactor:number;priceFactor:number;operatingFactor:number}
+export interface RoomStatus {shortages?:Utility[];condition?:number;repairing?:boolean;operatorPost?:string;patrolFloors?:number[];patrolDepot?:string;provider?:Utility;transportPenalty?:number;active:boolean;reason:string;need:Vector;used:Vector;comfort:number;relax:number;synergy:number;level:number;capacityFactor:number;qualityFactor:number;priceFactor:number;operatingFactor:number}
 export function providerCapacity(t:RoomType,k:Utility,level:number){return Math.round(t.width*BALANCE.capacityPerBlock[k]*BALANCE.capacityMultiplier[level-1]*utilityScale(t.id));}
 export function roomUtilityDemand(t:RoomType,central:boolean,activity:number,level:number):Vector{
  const need=vec();
@@ -106,7 +107,6 @@ export function simulate(b:Building,m:Management,activity?:Record<string,number>
  const providerStatus=new Map<string,{active:boolean;reason:string;draw?:number}>();
  const serviceByFloor={clean:new Map<number,number>(),security:new Map<number,number>()};
  const serviceUsed={clean:new Map<number,number>(),security:new Map<number,number>()};
- const builtFloors=resources?[...new Set(b.cells.map(c=>c.f))].sort((a,c)=>a-c):[];
  for(const r of ordered)if(r.type===OPERATIONS_OFFICE||r.type===TECHNICIAN_WORKSHOP){
   const active=physicallyOpen(r);
   providerStatus.set(roomKey(r),{active,reason:setting(m,r).off?'Dinonaktifkan':active?'Pos petugas aktif':'Tidak ada akses pemeliharaan'});
@@ -127,18 +127,10 @@ export function simulate(b:Building,m:Management,activity?:Record<string,number>
    if(capacity.power-used.power<draw){providerStatus.set(id,{active:false,reason:'Butuh listrik untuk pompa',draw});continue;}
    used.power+=draw;
   }
-  if(!k){providerStatus.set(id,{active:true,reason:r.type===ELECTRICAL?'Pos operator dan teknisi':r.type===DEPOT?'Penampungan sampah':'Pengolahan sampah'});continue;}
-  const boost=k==='clean'||k==='security'?managerMultiplier(m.managers,k,t):1;
-  const output=Math.ceil(providerCapacity(t,k,setting(m,r).level)*condition/100*boost);
-  capacity[k]+=output;
-  if(k==='clean'||k==='security'){
-   const {from,to}=patrolOf(resources!,r), floors=builtFloors.filter(f=>f>=from&&f<=to);
-   floors.forEach((f,i)=>{
-    const share=Math.floor(output/floors.length)+(i<output%floors.length?1:0);
-    serviceByFloor[k].set(f,(serviceByFloor[k].get(f)??0)+share);
-   });
-  }
-  providerStatus.set(id,{active:true,reason:'Penyedia utilitas',draw});
+  if(!k){providerStatus.set(id,{active:true,reason:r.type===ELECTRICAL?'Ruang kelistrikan':r.type===DEPOT?'Penampungan sampah':'Pengolahan sampah'});continue;}
+  const patrol=k==='clean'||k==='security';
+  if(!patrol)capacity[k]+=Math.ceil(providerCapacity(t,k,setting(m,r).level)*condition/100);
+  providerStatus.set(id,{active:true,reason:patrol?'Pos petugas aktif':'Penyedia utilitas',draw});
  }
  for(const r of ordered){const t=roomType(r.type)!;const s=setting(m,r);const k=source(t,!!resources);if(!resources&&k&&!s.off&&reachable(r,potential))capacity[k]+=providerCapacity(t,k,s.level);const upgradeSteps=t.kind==='housing'?0:s.level-1;rooms.set(roomKey(r),{condition:resources&&canRepair(r)?conditionOf(resources,r):undefined,repairing:resources&&!!repairOf(resources,r),provider:k,active:false,reason:s.off?'Dinonaktifkan':'Belum mendapat akses',need:vec(),used:vec(),comfort:100,relax:0,synergy:0,level:s.level,capacityFactor:1+upgradeSteps*.25,qualityFactor:1+upgradeSteps*.1,priceFactor:1+upgradeSteps*.15,operatingFactor:1+upgradeSteps*.2});}
  // Infrastructure power is reserved before category allocations; providers use physical maintenance access to avoid circular dependencies.
@@ -171,6 +163,37 @@ export function simulate(b:Building,m:Management,activity?:Record<string,number>
    if(!st.active&&st.need.power>0&&(reachable(r,access)||t.kind==='lift'&&[r.f-1,r.f+1].some(f=>access.has(key(r.x,f))&&poweredLifts.has(key(r.x,f))))&&st.need.power>capacity.power-used.power)st.shortages=['power'];
    if(!st.active&&st.used.power){used.power-=st.used.power;st.used.power=0;}
    if(st.active)st.reason='Akses aktif';
+  }
+ }
+ if(resources){
+  const posts=ordered.filter(r=>(r.type==='clean'||r.type==='security')&&rooms.get(roomKey(r))?.active);
+  if(posts.length){
+   const route=routeFinder(b,r=>rooms.get(roomKey(r))?.active===true);
+   const floorCells=new Map<number,typeof b.cells>();
+   for(const cell of b.cells){
+    const cells=floorCells.get(cell.f)??[];
+    cells.push(cell);floorCells.set(cell.f,cells);
+   }
+   const planned=[...floorCells.keys()].sort((a,c)=>a-c);
+   const depots=ordered.filter(r=>r.type===DEPOT&&rooms.get(roomKey(r))?.active);
+   for(const post of posts){
+    const service=post.type==='clean'?'clean':'security';
+    const status=rooms.get(roomKey(post))!;
+    const floors=patrolFloorRange(resources,post,planned).filter(f=>floorCells.get(f)!.some(cell=>route(post,cell).length));
+    status.patrolFloors=floors;
+    if(service==='clean'){
+     const depot=depots.find(room=>route(post,room).length);
+     if(depot)status.patrolDepot=roomKey(depot);
+    }
+    if(!floors.length)continue;
+    const type=roomType(post.type)!;
+    const output=Math.ceil(providerCapacity(type,service,status.level)*managerMultiplier(m.managers,service,type));
+    capacity[service]+=output;
+    floors.forEach((f,i)=>{
+     const share=Math.floor(output/floors.length)+(i<output%floors.length?1:0);
+     serviceByFloor[service].set(f,(serviceByFloor[service].get(f)??0)+share);
+    });
+   }
   }
  }
  const normal=ordered.filter(r=>PRIORITIES.includes(roomType(r.type)!.kind as Priority)&&!rooms.get(roomKey(r))!.provider&&!providerStatus.has(roomKey(r)));

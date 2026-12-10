@@ -34,7 +34,7 @@ import {readExterior} from './exterior-catalog.ts';
 import {releaseResidentPurchase,residentAccounts} from './resident-finances.ts';
 import {finishQueue} from './customer-queue.ts';
 import {newEconomy,upgradeEconomyRate,settleDistrict,prepareLiveDistrict,advanceLiveSales,redirectLiveCustomers,closeLiveDistrict,DAY,INSOLVENCY,updateDebt,exchange,exchangeQuote,setPrice,changeHousingPolicy,pruneEconomy,profile,GROUPS,type Economy,type MarketLine} from './economy.ts';
-import {roomType,CATALOG} from './catalog.ts';
+import {roomType,CATALOG,OPERATIONS_OFFICE,TECHNICIAN_WORKSHOP} from './catalog.ts';
 import {HOUSING_SYSTEMS,HOUSING_FACILITY_RESEARCH,THEMED_HOMES} from './tower-operations.ts';
 export const DISTRICTS=[{name:'Arunika',color:'#c79c56',emblem:'☀'},{name:'Embun',color:'#6fa6bd',emblem:'❋'},{name:'Nirmala',color:'#849b75',emblem:'◆'},{name:'Savana',color:'#b28d68',emblem:'✦'},{name:'Cakrawala',color:'#a291bf',emblem:'✧'}];
 export const COLORS=['#b57c78','#c79c56','#849b75','#6fa6bd','#a291bf','#89766b','#568f88','#536b8b'];
@@ -47,7 +47,7 @@ export const RESEARCH=[
  ...HOUSING_SYSTEMS,
 ];
 export type Identity={name:string;emblem:string;color:string};
-export type Member={presenceAt?:number;buildingPermit?:BuildingPermit;permitAssignedAt?:number;permitNoticeReadAt?:number;permitArchive?:PermitArchive;brandOutcomes?:Partial<Record<string,PartnershipOutcome>>;packMarket?:PackMarket;packUnlocks?:string[];blueprints?:BlueprintInventory;joinedAt?:number;achievements?:AchievementState;id:string;district:number;slot:number;identity:Identity;game:Game;management:Management;economy:Economy;lastSeen:number;status:'active'|'dormant'|'bankrupt';frozenAt:number|null;transferSeason:number;sent:number;seasonIncome:number;priorIncome:number;research:Record<string,number>;researchJob:{id:string;ends:number;cost:number}|null;contribution:number;international:Record<string,number>;lastAction:number;receipts:string[]};
+export type Member={staffRulesNotice?:true;presenceAt?:number;buildingPermit?:BuildingPermit;permitAssignedAt?:number;permitNoticeReadAt?:number;permitArchive?:PermitArchive;brandOutcomes?:Partial<Record<string,PartnershipOutcome>>;packMarket?:PackMarket;packUnlocks?:string[];blueprints?:BlueprintInventory;joinedAt?:number;achievements?:AchievementState;id:string;district:number;slot:number;identity:Identity;game:Game;management:Management;economy:Economy;lastSeen:number;status:'active'|'dormant'|'bankrupt';frozenAt:number|null;transferSeason:number;sent:number;seasonIncome:number;priorIncome:number;research:Record<string,number>;researchJob:{id:string;ends:number;cost:number}|null;contribution:number;international:Record<string,number>;lastAction:number;receipts:string[]};
 export type District={liveDayAt?:number;dayLengthMs?:number;lastSettledAt?:number;mobility?:MobilityDay[];economicPolicy?:EconomicPolicy;nextAt:number;rate:number;market:Record<string,MarketLine>;projects:Project[]};
 export type Chat={id:string;sender:string;name:string;district:number|null;text:string;at:number};
 type TransferHistory={transferSeason:number;sent:number;seasonIncome:number;priorIncome:number};
@@ -227,6 +227,17 @@ function settleBrandPartnerships(w:World,p:Member,at:number){
   brandMessage(w,p,id,'ended',`Kontrak ${brand} selesai · ${result}. Kembali G ${outcome.refund}.${bonus}`,outcome.endedAt);
  }
 }
+function announceStaffRequirements(w:World,p:Member,at:number){
+ if(!w.centralResources||p.staffRulesNotice)return;
+ p.staffRulesNotice=true;
+ const rooms=p.game.building.rooms;
+ if(!rooms.length)return;
+ const needsOffice=!rooms.some(room=>room.type===OPERATIONS_OFFICE);
+ const needsWorkshop=!rooms.some(room=>room.type===TECHNICIAN_WORKSHOP);
+ const requirements=[needsOffice?'Genset dan pompa memerlukan Kantor Operasional aktif.':'',
+  needsWorkshop?'Perbaikan baru memerlukan Bengkel Teknisi aktif.':''].filter(Boolean);
+ if(requirements.length)pushNotice(w,p.id,`Aturan petugas berubah. ${requirements.join(' ')} Buka Kelola untuk menyiapkan pos.`,at);
+}
 function finalize(w:World,p:Member,at:number){initializePeople(p);const oldStatus=p.status;if(p.researchJob&&p.researchJob.ends<=at){const id=p.researchJob.id;p.research[id]=(p.research[id]??0)+1;
  if(THEMED_HOMES.some(home=>id==='room:'+home)){
   for(const home of THEMED_HOMES)p.research['room:'+home]??=1;
@@ -243,6 +254,7 @@ function finalize(w:World,p:Member,at:number){initializePeople(p);const oldStatu
    activateBrandOutlet(w,p,room,at);
  }
  if(w.centralResources&&!p.economy.liveDay)enableResources(p.management,p.game.building,p.economy.inventory);
+ announceStaffRequirements(w,p,at);
  if(!p.economy.liveDay&&!p.economy.bankrupt)finishRepairs(p.game.building,p.management,at);
  if(p.management.resources&&!p.economy.liveDay&&(p.management.resources.orders.length||p.management.resources.relocationStock||p.management.resources.haulAt!==undefined)&&!p.economy.bankrupt)advanceResources(p.game,p.management,simulate(p.game.building,p.management,p.economy.activity,at),at);if(completed.finished)pushNotice(w,p.id,`${completed.finished} proyek konstruksi selesai.`,at);if(completed.failed)pushNotice(w,p.id,`${completed.failed} proyek konstruksi gagal diselesaikan.`,at);release(p);observeTutorial(p.game.building,p.management);observeAchievements(p,p.achievements??={});updateDebt(p.game,p.economy,at);if(p.economy.bankrupt){p.status='bankrupt';p.frozenAt=at;p.international={};p.researchJob=null;if(oldStatus!=='bankrupt')pushNotice(w,p.id,'Gedung bangkrut.',at);}}
 function finishProjects(w:World,d:number,at:number){
@@ -435,7 +447,7 @@ function joinBuilding(w:World,id:string,op:Record<string,unknown>,now:number):Re
   management.facade=relocation.facade;management.exterior=relocation.exterior;management.managers=relocation.managers;management.effects=relocation.effects;
   if(Object.keys(relocation.stock).length)management.resources!.relocationStock=relocation.stock;
  }
- w.members.push({id,district:d,slot:s,joinedAt:now,identity:{name:String(name).normalize('NFKC').trim().replace(/\s+/g,' '),color:String(color),emblem:String(emblem)},
+ w.members.push({id,district:d,slot:s,joinedAt:now,staffRulesNotice:true,identity:{name:String(name).normalize('NFKC').trim().replace(/\s+/g,' '),color:String(color),emblem:String(emblem)},
   game,management,economy,lastSeen:now,status:'active',frozenAt:null,...restoreTransferHistory(w,id,now),research:{},researchJob:null,
   contribution:0,international:{},lastAction:0,receipts:[],buildingPermit:isBuildingPermit(permit)?permit:undefined,
   ...relocation?.assets,permitArchive:relocation?.archive});

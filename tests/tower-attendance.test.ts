@@ -22,7 +22,7 @@ function tower(permit:'mall'|'housing',id=permit):DistrictMember{
  game.building.land=24;
  game.local=50_000;
  for(let x=0;x<24;x++)addStructure(game.building,x,0);
- const facilities:[string,number][]=[['entry',0],['power',2],['water',4],['clean',6],['security',7],['toko1_ruang_kelistrikan',8]];
+ const facilities:[string,number][]=[['entry',0],['power',2],['water',4],['clean',6],['security',7],['util_kantor_operasional',8]];
  const units:[string,number][]=permit==='mall'?[['util_terminal_besar',-4],['drink',13],['drink',18]]:[['home2',13],['home2',18]];
  for(const [type,x] of [...facilities,...units])check(addRoom(game.building,type,x,0,true).ok,'build '+type);
  return {id,game,management,economy,buildingPermit:permit};

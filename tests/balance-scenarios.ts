@@ -29,7 +29,7 @@ function permittedDistrict(){
   const b=tower.game.building;
   b.land=20;
   for(let x=0;x<b.land;x++)addStructure(b,x,0);
-  const shared=[['entry',0],['power',2],['water',4],['toko1_ruang_kelistrikan',6],['clean',7],['security',8]];
+  const shared=[['entry',0],['power',2],['water',4],['util_kantor_operasional',6],['clean',7],['security',8]];
   const rooms=permit==='housing'?[['home2',12],['home2',14],['home2',16]]:[['toko1_gudang',9],['util_loading_dock',10],['drink',12]];
   for(const [type,x] of [...shared,...rooms] as [string,number][]){
    assert(permitAllows(tower.buildingPermit,type)&&addRoom(b,type,x,0).ok,`Valid ${permit} unit: ${type}`);

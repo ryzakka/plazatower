@@ -20,8 +20,8 @@ const b=mall.game.building,m=mall.management,e=mall.economy;
 b.land=20;
 for(let x=0;x<b.land;x++)addStructure(b,x,0);
 for(const [type,x] of [
- ['entry',0],['power',2],['water',4],['toko1_ruang_kelistrikan',6],['clean',7],['security',8],
- ['toko1_gudang',9],['util_loading_dock',10],['drink',12],['pharmacy',13],['util_halte_kota',-2],
+ ['entry',0],['power',2],['water',4],['util_kantor_operasional',6],['clean',7],['security',8],
+ ['util_bengkel_teknisi',14],['toko1_gudang',9],['util_loading_dock',10],['drink',12],['pharmacy',13],['util_halte_kota',-2],
 ] as const)check(addRoom(b,type,x,0).ok,'Mall fixture '+type);
 enableResources(m,b);
 const shop=b.rooms.find(r=>r.type==='drink')!,room={x:shop.x,f:shop.f,type:shop.type};

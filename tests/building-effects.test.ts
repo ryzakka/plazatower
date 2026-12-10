@@ -16,9 +16,9 @@ const p=world.members[0],b=p.game.building;
 b.land=24;p.game.local=80_000;
 for(let f=0;f<=1;f++)for(let x=0;x<b.land;x++)addStructure(b,x,f);
 for(const [room,x,f] of [
- ['entry',0,0],['power',2,0],['water',4,0],['clean',6,0],['security',7,0],['toko1_ruang_kelistrikan',8,0],
+ ['entry',0,0],['power',2,0],['water',4,0],['clean',6,0],['security',7,0],['util_kantor_operasional',8,0],
  ['toko1_gudang',9,0],['util_loading_dock',10,0],['drink',14,0],['grocery',15,0],
- ['toko2_kedai_kopi',17,0],['stairs_kanan',0,0],['drink',2,1],['grocery',3,1],
+ ['util_bengkel_teknisi',20,0],['toko2_kedai_kopi',17,0],['stairs_kanan',0,0],['drink',2,1],['grocery',3,1],
  ['util_terminal_besar',-4,0],
 ] as const)check(addRoom(b,room,x,f,true).ok,'fixture '+room);
 const campaignWorld=structuredClone(p);

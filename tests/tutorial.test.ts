@@ -27,13 +27,13 @@ enableResources(saved,building);
 const crew=saved.resources!.crew;
 for(const room of building.rooms.filter(r=>r.type==='power'||r.type==='water'))crew[resourceKey(room)]={operator:true};
 observeTutorial(building,saved);
-check(basicUtilitiesDone(saved.tutorial!.completed)&&!saved.tutorial!.completed.includes('operationsOffice')
- &&!saved.tutorial!.completed.includes('technicianWorkshop'),'existing towers complete the required checklist without the new staff rooms');
+check(!basicUtilitiesDone(saved.tutorial!.completed)&&!saved.tutorial!.completed.includes('operationsOffice')
+ &&!saved.tutorial!.completed.includes('technicianWorkshop'),'the utilities checklist still needs the two staff posts');
 addRoom(building,OPERATIONS_OFFICE,7,0);
 addRoom(building,TECHNICIAN_WORKSHOP,8,0);
 observeTutorial(building,saved);
 check(saved.tutorial?.completed.includes('operationsOffice')&&saved.tutorial?.completed.includes('technicianWorkshop'),
- 'both recommendations are checked after their rooms are built');
+ 'both staff requirements are checked after their rooms are built');
 check(advanceTutorial(saved,'utilities').ok
  &&advanceTutorial(saved,'business').ok
  &&advanceTutorial(saved,'stock').ok

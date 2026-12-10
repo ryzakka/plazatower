@@ -75,6 +75,10 @@ export const newResources=():Resources=>({
 export const conditionOf=(state:Resources,r:Room)=>canRepair(r)?state.condition[resourceKey(r)]??100:100;
 export const autoRepairOn=(state:Resources,r:Room)=>canRepair(r)&&state.autoRepair?.[resourceKey(r)]===true;
 export const patrolOf=(state:Resources,r:Room)=>state.patrols[resourceKey(r)]??{from:r.f,to:r.f};
+export function patrolFloorRange(state:Resources,r:Room,builtFloors:readonly number[]){
+ const {from,to}=patrolOf(state,r);
+ return builtFloors.filter(f=>f>=from&&f<=to);
+}
 export type Product={id:string;label:string;price:number};
 type Merchandise={commodity:Commodity;products:Product[];dishMenu?:true};
 const fruit:Product[]=[{id:'apel',label:'Apel',price:4},{id:'pisang',label:'Pisang',price:3}];
@@ -133,7 +137,7 @@ function originalStock(r:Room){
 export function enableResources(m:Management,b:Building,previous?:Inventory){
  if(m.resources)return;
  const state=m.resources=newResources();
- // Existing staffed electrical rooms start with available operators already posted.
+ // Preserve automatic initial placements for converted buildings that already have an operations office.
  const access=accessCells(b,r=>!m.settings[resourceKey(r)]?.off);
  const reachable=(r:Room)=>!m.settings[resourceKey(r)]?.off&&access.has(cellKey(r.x,r.f));
  const capacity=crewCapacity(b,m,reachable).operator;
@@ -425,14 +429,14 @@ export function crewCapacity(b:Building,m:Management,active:(r:Room)=>boolean){
 }
 export function staffPosts(b:Building,m:Management,active:(r:Room)=>boolean,role:'operator'|'technician'){
  const dedicated=role==='operator'?OPERATIONS_OFFICE:TECHNICIAN_WORKSHOP;
- return b.rooms.filter(r=>(r.type===dedicated||r.type===ELECTRICAL)&&active(r))
-  .sort((a,b)=>Number(b.type===dedicated)-Number(a.type===dedicated)||a.f-b.f||a.x-b.x)
+ return b.rooms.filter(r=>r.type===dedicated&&active(r))
+  .sort((a,b)=>a.f-b.f||a.x-b.x)
   .map(room=>({room,slots:level(m,room)*(role==='operator'?2:1)}));
 }
 export function operatorPosts(b:Building,m:Management,active:(r:Room)=>boolean){
  const state=m.resources;
  const posts=staffPosts(b,m,active,'operator');
- const priority=posts.some(p=>p.room.type===OPERATIONS_OFFICE)?state?.operatorPriority:undefined;
+ const priority=state?.operatorPriority;
  const plants=b.rooms.filter(r=>isPlant(r)&&active(r)&&state?.crew[resourceKey(r)]?.operator);
  if(priority)plants.sort((a,b)=>Number(b.type===priority)-Number(a.type===priority));
  const assigned=new Map<string,Room>();
@@ -494,7 +498,7 @@ function availableTechnicianPosts(b:Building,m:Management,s:ResourceSnapshot){
 }
 function beginRepair(g:Game,m:Management,r:Room,quote:NonNullable<ReturnType<typeof repairQuote>>,now:number):Result{
  const state=m.resources!;
- if(quote.technicians>quote.posts.length)return invalid('Teknisi belum cukup. Cek pos petugas atau tunggu pekerjaan lain selesai.');
+ if(quote.technicians>quote.posts.length)return invalid('Teknisi belum cukup. Aktifkan Bengkel Teknisi atau tunggu pekerjaan lain selesai.');
  if(g.local<quote.cost)return invalid('Saldo tidak cukup untuk perbaikan.');
  g.local-=quote.cost;
  state.recycled-=quote.materials;
@@ -599,8 +603,9 @@ export function settleResources(b:Building,m:Management,s:ResourceSnapshot,repor
    if(after!==before)state.condition[key]=after;
   }
   if(r.type==='clean'&&active(r)){
-   const {from,to}=patrolOf(state,r);
-   const floors=[...new Set(b.cells.map(c=>c.f))].filter(f=>f>=from&&f<=to);
+   const status=s.rooms.get(key);
+   if(status?.patrolFloors&&!status.patrolDepot)continue;
+   const floors=status?.patrolFloors??patrolFloorRange(state,r,[...new Set(b.cells.map(c=>c.f))]);
    let throughput=Math.round(20*level(m,r)*managerMultiplier(m.managers,'clean',roomType(r.type)!));
    const priority=policy?.floor;
    if(priority!==undefined&&priority!==null&&floors.includes(priority)){
@@ -699,7 +704,8 @@ export function resourceCommand(g:Game,m:Management,s:ResourceSnapshot,op:Record
   const key=resourceKey(room), crew=state.crew[key];
   const capacity=crewCapacity(b,m,r=>roomActive(s,r)).operator;
   const assigned=Object.values(state.crew).filter(c=>c.operator).length;
-  if(op.assigned&&!crew?.operator&&assigned>=capacity)return invalid('Slot operator habis. Tambah Kantor Operasional atau aktifkan pos operator.');
+  if(op.assigned&&!capacity)return invalid('Bangun dan aktifkan Kantor Operasional untuk menempatkan operator.');
+  if(op.assigned&&!crew?.operator&&assigned>=capacity)return invalid('Slot operator habis. Tambah atau tingkatkan Kantor Operasional.');
   state.crew[key]={operator:op.assigned};
  }else if(op.action==='operatorPriority'){
   if(!b.rooms.some(r=>r.type===OPERATIONS_OFFICE&&roomActive(s,r)))return invalid('Kantor Operasional belum aktif.');

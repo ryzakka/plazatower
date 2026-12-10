@@ -13,8 +13,8 @@ const now=1_000_000, game=newGame(),management=newManagement(),b=game.building;
 b.land=16;game.local=20_000;
 for(let f=0;f<3;f++)for(let x=0;x<b.land;x++)addStructure(b,x,f);
 for(const [type,x,f] of [
- ['entry',0,0],['power',2,0],['water',4,0],['toko1_ruang_kelistrikan',6,0],['clean',7,0],['security',8,0],
- ['lift',9,0],['lift',9,1],['lift',9,2],['home1',10,1],['home2',10,2],
+ ['entry',0,0],['power',2,0],['water',4,0],['util_kantor_operasional',6,0],['clean',7,0],['security',8,0],
+ ['util_bengkel_teknisi',14,0],['lift',9,0],['lift',9,1],['lift',9,2],['home1',10,1],['home2',10,2],
 ] as const)check(addRoom(b,type,x,f).ok,`Installed ${type} ${floorName(f)}`);
 enableResources(management,b);
 const resources=management.resources!;
