@@ -46,7 +46,7 @@ import {openStoreDetail,shopButton,shopTile} from './storefront-ui';
 import {confirmMoneyAction} from './money-confirm-ui';
 import {openGuide,roomEffect} from './player-guide';
 import './player-guide.css';
-import {automaticRepairQueue,canRepair,conditionOf,crewCapacity,isPlant,REPAIR_WARNING,repairOf,repairQuote,repairReachable,techniciansBusy,enableResources,inventoryWarehouses,orderSpace,reserveLeft,merchandise,resourceLayout,shopStockDetail,starterLeft,resourceCommand,stockedProductName,type StockCartItem,ELECTRICAL,DEPOT,incomingForRoom} from './resources';
+import {automaticRepairQueue,canRepair,conditionOf,crewCapacity,isPlant,REPAIR_WARNING,repairOf,repairQuote,repairReachable,techniciansBusy,enableResources,inventoryWarehouses,orderSpace,reserveLeft,merchandise,resourceLayout,shopStockDetail,starterLeft,resourceCommand,stockedProductName,type StockCartItem,DEPOT,incomingForRoom} from './resources';
 import {maintenanceStatus,operatorAction,renderPatrolDuty,renderResources,renderManagedStock,renderSupplierStore,renderInventoryStock} from './resources-ui';
 import {isPatrolPost,patrolAlerts,patrolStatus,type PatrolAlert} from './patrol-status';
 import {focusMaintenance,renderMaintenance} from './maintenance-ui';
@@ -2418,7 +2418,7 @@ function renderManagement(tab?:GameIcon){
    maintenance:currentMaintenancePolicy(),workshop:staffPost(TECHNICIAN_WORKSHOP),openWorkshop:openTechnicianWorkshop,openOffice:openOperationsOffice,
    openPolicy:policies?openMaintenancePolicy:undefined,
    openUtility:(service,r)=>{
-    if(!b.rooms.some(room=>room.type===service||service==='power'&&room.type===ELECTRICAL)){
+    if(!b.rooms.some(room=>room.type===service)){
      $<HTMLDialogElement>('manage').close();
      showTutorialBuild(service);
      return;

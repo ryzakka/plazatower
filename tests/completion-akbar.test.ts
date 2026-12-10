@@ -23,6 +23,6 @@ b.status='bankrupt';ok(inactivePlots(w,0)[0].status==='bankrupt','bankrupt silho
 import {roomProfile,ROOM_OVERRIDES} from '../src/room-profile';
 import {source} from '../src/management';
 ok(Object.keys(ROOM_OVERRIDES).every(id=>roomType(id)?.kind==='business'),'all individual profile overrides reference business IDs');
-ok(roomType('toko1_ruang_kelistrikan')?.kind==='utility'&&source(roomType('toko1_ruang_kelistrikan')!)==='power','electrical room actually supplies electricity');
+ok(roomType('toko1_ruang_kelistrikan')?.kind==='utility'&&!source(roomType('toko1_ruang_kelistrikan')!),'electrical room supports generators without producing its own electricity');
 ok(['toko1_toilet','toko2_ruang_tunggu','toko2_taman_dalam'].every(id=>roomType(id)?.kind==='relaxation'),'supporting spaces no longer earn retail sales');
 ok(roomProfile(roomType('toko2_restoran_cepat_saji')!).capacity>roomProfile(roomType('toko2_restoran_sushi')!).capacity,'fast food and sushi have differentiated capacity');
