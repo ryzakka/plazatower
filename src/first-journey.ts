@@ -5,7 +5,7 @@ import {PORTRAITS,BACKGROUNDS,playerIdentity,portraitPath,backgroundPath,type Pl
 import {districtImage} from './immersion-ui';
 import {avatar} from './player-identity-ui';
 import {BUILDING_PERMITS,type BuildingPermit} from './building-permits';
-import {permitArchivePanel,permitChoices,renderPermitLine,welcomeScene} from './permit-story';
+import {permitArchivePanel,permitChoices,permitDistrictContext,renderPermitLine,welcomeScene} from './permit-story';
 const asset=(s:string)=>import.meta.env.BASE_URL+'assets/'+s;
 const el=<K extends keyof HTMLElementTagNameMap>(tag:K,text='',cls='')=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n;};
 const button=(text:string,fn:()=>void,cls='',disabled=false)=>{const b=el('button',text,cls);b.type='button';b.disabled=disabled;b.onclick=fn;return b;};
@@ -46,7 +46,8 @@ export function renderJourney(root:HTMLElement,getView:()=>Projection|null,join:
  const coin=el('small','','journey-currency');coin.append(currencyIcon(currency),`${currency.name} · ${currency.code}`);
  b.append(logo,el('strong',d.name),coin,el('small',`${d.count}/10 lahan terisi`),el('small',status,'journey-district-status'));row.append(b);}content.append(row);if(!getView()!.districts.some(d=>d.joinable))content.append(el('p','Tidak ada distrik yang tersedia saat ini. Kembali nanti dan periksa ketersediaan.'));}
  if(current==='Izin Menara'){
-  const name=getView()?.districts.find(d=>d.id===s.district)?.name??'';
+  const district=getView()?.districts.find(d=>d.id===s.district);
+  const name=district?.name??'';
   const scene=welcomeScene(name);
   if(relocation){
    const local=formatCurrency(relocation.local,districtCurrency(relocation.archive.district));
@@ -64,7 +65,9 @@ export function renderJourney(root:HTMLElement,getView:()=>Projection|null,join:
    root.append(actions,button('Keluar akun',logout,'journey-logout'));
    return;
   }
-  content.append(permitChoices(s.permit,permit=>{s.permit=permit;draw();}),el('p','Toilet, ATM, tempat duduk, dan utilitas tersedia untuk kedua izin.'));
+  if(district)content.append(permitDistrictContext(district));
+  content.append(permitChoices(s.permit,permit=>{s.permit=permit;update();}),
+   el('p','Toilet, ATM, tempat duduk, dan utilitas tersedia untuk kedua izin.','permit-shared-facilities'));
  }
  if(current==='Lahan'){const d=getView()!.districts.find(d=>d.id===s.district);if(d){const label=el('div','','journey-region');label.append(districtImage('icon',d.id),el('strong',d.name));content.append(label);const plots=el('div','','journey-plots');for(let i=0;i<10;i++){const occupied=d.slots.includes(i);const b=button('',()=>{s.slot=i;draw();},'journey-plot',occupied||!eligibleDistrict(d));b.setAttribute('aria-label',`Lahan ${i+1}, ${occupied?'terisi':'kosong'}`);b.setAttribute('aria-pressed',String(s.slot===i));b.append(el('span',occupied?'▥':'♧','plot-symbol'),el('strong',`Lahan ${i+1}`),el('small',occupied?'Terisi':'Kosong'));plots.append(b);}content.append(plots);}}
  if(current==='Identitas'){const preview=el('div','','journey-building');const symbol=el('span',s.emblem);const namePreview=el('strong',s.name||'Nama gedung Anda');preview.append(symbol,namePreview);preview.style.setProperty('--chosen',s.color);content.append(preview);const label=el('label','Nama gedung');const name=el('input');name.type='text';name.maxLength=32;name.minLength=3;name.value=s.name;name.placeholder='Contoh: Hanaruka Tower';name.autocomplete='off';name.oninput=()=>{s.name=name.value;namePreview.textContent=s.name.trim()||'Nama gedung Anda';update();};label.append(name);content.append(label);for(const [title,values,isColor] of [['Warna identitas',COLORS,true],['Lambang gedung',EMBLEMS,false]] as const){content.append(el('h4',title));const choices=el('div','','journey-swatches');for(const value of values){const b=button(isColor?'':value,()=>{if(isColor){s.color=value;preview.style.setProperty('--chosen',value);}else{s.emblem=value;symbol.textContent=value;}for(const child of choices.querySelectorAll('button'))child.setAttribute('aria-pressed',String(child.dataset.value===value));},'journey-swatch');b.dataset.value=value;b.setAttribute('aria-label',isColor?`Warna ${value}`:`Lambang ${value}`);b.setAttribute('aria-pressed',String(value===(isColor?s.color:s.emblem)));if(isColor)b.style.setProperty('--swatch',value);choices.append(b);}content.append(choices);}}

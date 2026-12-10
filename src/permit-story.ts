@@ -1,5 +1,5 @@
 import {BUILDING_PERMITS,type BuildingPermit} from './building-permits';
-import {iconControl,setGameIcon} from './building-ui';
+import {gameIcon,iconControl,setGameIcon} from './building-ui';
 import {roomType} from './catalog';
 import {districtCurrency,GLOBAL_CURRENCY,type Currency} from './currency';
 import {currencyAmount,currencyLabel} from './currency-ui';
@@ -99,26 +99,65 @@ export function renderPermitLine(scene:Scene,index:number,district:string,advanc
  return stage;
 }
 
+const permitComparison=[
+ {id:'housing',unit:'home2',fallback:'home1',difficulty:'Disarankan untuk pemula',
+  income:'Sewa unit apartemen',
+  routine:'Terima kontrak dan jaga kenyamanan.',
+  risk:'Unit kosong menekan pemasukan.'},
+ {id:'mall',unit:'toko4_restoran_keluarga',fallback:'restaurant',difficulty:'Lanjutan',
+  income:'Penjualan gerai dan restoran',
+  routine:'Datangkan pembeli, atur stok dan pegawai.',
+  risk:'Biaya berjalan saat gerai sepi atau stok habis.'},
+] as const;
+
+let permitChoiceGroup=0;
 export function permitChoices(selected:BuildingPermit|undefined,choose:(permit:BuildingPermit)=>void){
  const grid=el('div','','permit-choices');
- const options=[
-  {id:'mall',unit:'toko4_restoran_keluarga',fallback:'restaurant',text:'Restoran, gerai, hiburan, dan toko berlisensi.'},
-  {id:'housing',unit:'home2',fallback:'home2',text:'Apartemen, penatu, dan minimarket lingkungan.'},
- ] as const;
- for(const {id,unit,fallback,text} of options){
-  const button=permitButton('',()=>choose(id),'permit-choice');
+ const group=++permitChoiceGroup;
+ grid.setAttribute('role','group');
+ grid.setAttribute('aria-label','Pilihan izin menara');
+ for(const {id,unit,fallback,difficulty,income,routine,risk} of permitComparison){
+  const button=permitButton('',()=>{
+   for(const option of grid.querySelectorAll('button'))option.setAttribute('aria-pressed',String(option===button));
+   choose(id);
+  },'permit-choice');
+  button.dataset.permit=id;
   button.setAttribute('aria-pressed',String(id===selected));
-  const art=el('img');
+  const heading=el('span','','permit-choice-heading');
   const image=roomType(unit)?.asset??roomType(fallback)?.asset;
   if(image){
+   const art=el('img');
    art.src=import.meta.env.BASE_URL+'assets/'+image;
    art.alt='';
-   button.append(art);
+   heading.append(art);
   }
-  button.append(el('strong',BUILDING_PERMITS[id]),el('small',text));
+  const title=el('span','','permit-choice-title');
+  title.id=`permit-title-${group}-${id}`;
+  title.append(el('strong',BUILDING_PERMITS[id]),el('small',difficulty,'permit-difficulty'));
+  heading.append(title);
+  const details=el('span','','permit-choice-details');
+  details.id=`permit-details-${group}-${id}`;
+  details.append(el('span',income,'permit-choice-income'),el('span',routine),el('span',risk,'permit-choice-risk'));
+  button.setAttribute('aria-labelledby',title.id);
+  button.setAttribute('aria-describedby',details.id);
+  button.append(heading,details);
   grid.append(button);
  }
  return grid;
+}
+
+export function permitDistrictContext(district:Projection['districts'][number]){
+ const residents=district.population??(district.count===0?0:undefined);
+ const context=el('aside','','permit-district-context');
+ const summary=el('span','','permit-district-copy');
+ const name=residents===undefined?district.name
+  :`${district.name} · ${residents?new Intl.NumberFormat('id-ID').format(residents)+' penghuni tercatat':'belum ada penghuni tercatat'}`;
+ const tip=residents===0?'Untuk Mal, siapkan akses pengunjung seperti Halte Kota sejak awal.'
+  :residents===undefined?'Untuk Mal, cek kondisi distrik dan siapkan akses pengunjung.'
+  :'Warga distrik berpotensi menjadi pembeli dan pekerja Mal.';
+ summary.append(el('strong',name),el('small',tip));
+ context.append(gameIcon('district'),summary);
+ return context;
 }
 
 function countPermitTotal(amount:HTMLElement,value:number,currency:Currency){

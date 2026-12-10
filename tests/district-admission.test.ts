@@ -1,5 +1,5 @@
 import {createWorld,command,projection,parseOpenDistricts,districtAdmission} from '../src/world';
-import {DAY} from '../src/economy';
+import {DAY,settleDay} from '../src/economy';
 function ok(v:unknown,label:string){if(!v)throw Error(label);console.log('OK district gate: '+label);}
 const now=DAY*100,w=createWorld(now);
 const join=(id:string,district:number,slot:number)=>command(w,id,{action:'join',district,slot,name:'Tower '+id,color:'#b57c78',emblem:'☀'},now);
@@ -28,3 +28,17 @@ const j=(id:string,district:number,slot:number)=>command(b,id,{action:'join',dis
 ok(j('a',1,0).ok&&j('b',1,1).ok,'join an open district even while another is empty');
 ok(!j('late',1,1).ok&&j('late',1,2).ok,'a claimed slot rejects a second join and another plot stays available');
 ok(j('c',2,0).ok,'other open district still available');
+
+const recorded=(id:string,population:number)=>{
+ const tower=b.members.find(member=>member.id===id)!;
+ settleDay(tower.game,tower.management,tower.economy,now+DAY).population=population;
+ return tower;
+};
+recorded('a',9);
+recorded('b',4);
+recorded('late',30).status='dormant';
+recorded('c',21);
+const preview=projection(b,'before-join',now+DAY);
+ok(preview.me===null&&preview.competition===null&&preview.districts[1].population===13
+ &&preview.districts[2].population===21&&preview.districts[0].population===0,
+ 'permit selection receives recent population totals by district, excluding dormant towers');
