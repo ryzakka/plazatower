@@ -44,7 +44,7 @@ function button(label:string,click:()=>void){
 function empty(section:HTMLElement,message:string){
  section.append(element('p',message,'statistics-chart-empty'));
 }
-function distribution(series:Series[],unit:string,onChoose?:(index:number|null)=>void){
+function distribution(series:Series[],unit:string,onChoose?:(index:number|null)=>void,initial:number|null=null){
  const total=series.reduce((sum,item)=>sum+item.count,0);
  const layout=element('div',undefined,'statistics-distribution');
  layout.setAttribute('role','group');
@@ -63,7 +63,7 @@ function distribution(series:Series[],unit:string,onChoose?:(index:number|null)=
  if(total)diagram.style.background=`conic-gradient(${slices.filter(slice=>slice.end>slice.start).map(slice=>`${slice.color} ${slice.start}% ${slice.end}%`).join(',')})`;
  const legend=element('ul',undefined,'statistics-legend');
  const controls:HTMLButtonElement[]=[];
- let selected:number|null=null;
+ let selected=initial!==null&&series[initial]?.count?initial:null;
  function select(index:number){
   if(!onChoose||!series[index].count)return;
   selected=selected===index?null:index;
@@ -83,7 +83,8 @@ function distribution(series:Series[],unit:string,onChoose?:(index:number|null)=
   row.append(marker,label,element('strong',`${fmt(item.count)} · ${percent.format(total?item.count/total:0)}`,'statistics-chart-count'));
   if(row instanceof HTMLButtonElement){
    row.disabled=!item.count;
-   row.setAttribute('aria-pressed','false');
+   row.dataset.statOrigin=String(i);
+   row.setAttribute('aria-pressed',String(i===selected));
    controls.push(row);
   }
   line.append(row);
@@ -102,6 +103,7 @@ function distribution(series:Series[],unit:string,onChoose?:(index:number|null)=
    if(index>=0)select(index);
   };
  }
+ onChoose?.(selected);
  layout.append(diagram,legend);
  return layout;
 }
@@ -142,8 +144,106 @@ function columns(rows:Series[]){
  return plot;
 }
 
-function visits(c:ChartData){
+function metrics(items:{label:string;value:string}[]){
+ const grid=element('dl',undefined,'statistics-activity-metrics');
+ for(const item of items){
+  const cell=element('div');
+  cell.append(element('dt',item.label),element('dd',item.value));
+  grid.append(cell);
+ }
+ return grid;
+}
+
+function activityTable(firstColumn:string,labels:string[],rows:{label:string;counts:number[]}[]){
+ const table=element('table',undefined,'statistics-activity-table');
+ const headings=table.createTHead().insertRow();
+ for(const label of [firstColumn,...labels]){
+  const header=element('th',label);
+  header.scope='col';
+  headings.append(header);
+ }
+ const body=table.createTBody();
+ const max=Math.max(1,...rows.flatMap(row=>row.counts));
+ for(const row of rows){
+  const line=body.insertRow();
+  const label=element('th',row.label);
+  label.scope='row';
+  line.append(label);
+  for(const [i,count] of row.counts.entries()){
+   const cell=line.insertCell();
+   const track=element('span',undefined,'statistics-bar-track');
+   track.setAttribute('aria-hidden','true');
+   const fill=element('span');
+   fill.style.width=`${100*count/max}%`;
+   fill.style.background=palette[i];
+   track.append(fill);
+   cell.append(element('strong',fmt(count)),track);
+  }
+ }
+ return table;
+}
+
+const total=(values:number[])=>values.reduce((n,value)=>n+value,0);
+function attendanceCharts(c:ChartData){
  const result=document.createDocumentFragment();
+ const recorded=c.economy.history.flatMap(day=>day.mallAttendance?[{day:day.day,stats:day.mallAttendance}]:[]).slice(-7);
+ const live=c.economy.liveDay?.report.mallAttendance;
+ const latest=recorded.at(-1);
+ const stats=live??latest?.stats;
+ const headline=card('Kunjungan masuk & pembelian',live?`Hari berjalan · H${c.economy.day+1}`
+  :latest?`Hari tercatat terakhir · H${latest.day}`:'Menunggu pencatatan kunjungan','access');
+ headline.classList.add('statistics-chart-wide');
+ result.append(headline);
+ if(!stats){
+  empty(headline,'Data masuk tersedia saat simulasi kunjungan mall berjalan pada hari virtual baru.');
+  return result;
+ }
+ const entries=total(stats.entries),buyers=total(stats.buyers);
+ headline.append(metrics([
+  {label:'Kunjungan masuk',value:fmt(entries)},
+  {label:'Kunjungan dengan pembelian',value:fmt(buyers)},
+  {label:'Konversi kunjungan',value:entries?percent.format(buyers/entries):'—'},
+ ]),element('p','Satu perjalanan dihitung sekali. Pembelian dikelompokkan menurut jam kunjungan masuk.','statistics-period'));
+ const hours=card('Kunjungan per jam','Interval 3 jam virtual','clock');
+ hours.append(activityTable('Jam',['Masuk','Membeli'],Array.from({length:8},(_,i)=>{
+  const start=i*3;
+  return {label:`${String(start).padStart(2,'0')}–${String(start+3).padStart(2,'0')}`,
+   counts:[total(stats.entries.slice(start,start+3)),total(stats.buyers.slice(start,start+3))]};
+ })));
+ result.append(hours);
+ if(recorded.length){
+  const history=card('Tren kunjungan & pembelian','Hingga 7 hari virtual yang sudah ditutup','overview');
+  history.append(activityTable('Hari',['Masuk','Membeli'],recorded.map(({day,stats})=>
+   ({label:`H${day}`,counts:[total(stats.entries),total(stats.buyers)]}))));
+  result.append(history);
+ }
+ return result;
+}
+
+function housingTurnover(c:ChartData){
+ const section=card('Pergerakan penghuni','Hingga 7 hari virtual yang sudah ditutup','housing');
+ section.classList.add('statistics-chart-wide');
+ const recorded=c.economy.history.flatMap(day=>day.housingTurnover?[{day:day.day,stats:day.housingTurnover}]:[]).slice(-7);
+ const latest=recorded.at(-1);
+ if(!latest){
+  empty(section,'Riwayat masuk, keluar, dan perpanjangan sewa mulai terisi setelah penutupan hari virtual.');
+  return section;
+ }
+ const {arrivals,departures,renewed,due}=latest.stats;
+ section.append(element('p',`Hari tercatat terakhir · H${latest.day}`,'statistics-period'),metrics([
+  {label:'Penghuni masuk',value:fmt(arrivals)},
+  {label:'Penghuni keluar',value:fmt(departures)},
+  {label:'Memperpanjang sewa',value:`${fmt(renewed)} / ${fmt(due)}`},
+ ]),element('p',due?'Perpanjangan dihitung dari sewa yang jatuh tempo hari itu.':'Tidak ada sewa yang jatuh tempo hari itu.','statistics-period'),
+ activityTable('Hari',['Masuk','Keluar','Perpanjang'],recorded.map(({day,stats})=>
+  ({label:`H${day}`,counts:[stats.arrivals,stats.departures,stats.renewed]}))));
+ return section;
+}
+
+function visits(c:ChartData,origin:number|null){
+ const result=document.createDocumentFragment();
+ if(c.online?.me?.buildingPermit==='mall'||c.economy.liveDay?.report.mallAttendance||c.economy.history.some(day=>day.mallAttendance))
+  result.append(attendanceCharts(c));
  const cardVisit=card('Transaksi menurut asal','Hari virtual terakhir dalam data arus distrik','business');
  result.append(cardVisit);
  if(!c.online||c.online.me?.status!=='active'||!c.online.mobilityPolicy?.enabled){
@@ -180,9 +280,8 @@ function visits(c:ChartData){
   cardVisit.append(distribution([
    {label:'Gedung sendiri',count:latest.own},
    {label:'Gedung lain di distrik',count:latest.total-latest.own},
-  ],'transaksi',draw),element('p',`${fmt(latest.recorded)} asal tercatat · ${fmt(latest.total-latest.recorded)} asal diperkirakan`,'statistics-period'));
+  ],'transaksi',draw,origin),element('p',`${fmt(latest.recorded)} asal tercatat · ${fmt(latest.total-latest.recorded)} asal diperkirakan`,'statistics-period'));
   details.append(filter,rows);
-  draw(null);
   result.append(details);
   const category=card('Kategori usaha','Transaksi dalam laporan yang sama','market');
   category.append(bars(latest.categories,'transaksi'));
@@ -245,6 +344,8 @@ function workers(c:ChartData){
 function residents(c:ChartData){
  const result=document.createDocumentFragment();
  const housing=buildingResidents(c.building,c.economy,c.snapshot,c.people);
+ if(c.online?.me?.buildingPermit==='housing'||c.economy.history.some(day=>day.housingTurnover))
+  result.append(housingTurnover(c));
  const occupancy=card('Keterisian hunian','Penghuni / kapasitas aktif per jenis unit','housing');
  result.append(occupancy);
  if(!housing.units.length){
@@ -271,7 +372,10 @@ function residents(c:ChartData){
 
 const renderers={visits,workers,residents};
 export function renderBuildingStatisticsCharts(root:HTMLElement,page:Exclude<BuildingStatisticsSection,'overview'>,data:ChartData){
+ const previous=root.querySelector<HTMLButtonElement>('[data-stat-origin][aria-pressed=true]');
+ const active=document.activeElement instanceof HTMLButtonElement&&root.contains(document.activeElement)?document.activeElement.dataset.statOrigin:undefined;
  const columns=element('div',undefined,'statistics-chart-grid');
- columns.append(renderers[page](data));
+ columns.append(renderers[page](data,previous?Number(previous.dataset.statOrigin):null));
  root.replaceChildren(columns);
+ if(page==='visits'&&active!==undefined)root.querySelector<HTMLButtonElement>(`[data-stat-origin="${active}"]`)?.focus({preventScroll:true});
 }

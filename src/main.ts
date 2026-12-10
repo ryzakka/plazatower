@@ -3319,8 +3319,9 @@ function statsAction(run:()=>void){
 function buildingStatisticsSignature(v:Projection|null){
  switch(buildingStatisticsSection){
   case 'visits':
-   return [onlineMode(),v?.me?.id,v?.me?.status,v?.mobilityPolicy?.enabled,v?.mobility,
-    v?.people?.district.map(({id,name})=>[id,name]),economy.report?.day,economy.report?.at,economy.dayLengthMs];
+   return [onlineMode(),v?.me?.id,v?.me?.status,v?.me?.buildingPermit,v?.mobilityPolicy?.enabled,v?.mobility,
+    v?.people?.district.map(({id,name})=>[id,name]),economy.report?.day,economy.report?.at,economy.dayLengthMs,
+    economy.liveDay?.report.mallAttendance,economy.history.map(day=>day.mallAttendance)];
   case 'workers':{
    const roster=onlineMode()?v?.people:[b.rooms,economy.residents,economy.people,economy.bankrupt,
     [...snapshot.rooms].map(([key,room])=>[key,room.active,room.capacityFactor])];
@@ -3328,8 +3329,8 @@ function buildingStatisticsSignature(v:Projection|null){
     room.mall?.staffAgency?[[key,room.mall.staffAgency]]:[])];
   }
   case 'residents':
-   return [v?.people?.residents,b.rooms,economy.residents,economy.people,economy.bankrupt,
-    [...snapshot.rooms].map(([key,room])=>[key,room.active,room.level])];
+   return [v?.me?.buildingPermit,v?.people?.residents,b.rooms,economy.residents,economy.people,economy.bankrupt,
+    [...snapshot.rooms].map(([key,room])=>[key,room.active,room.level]),economy.history.map(day=>day.housingTurnover)];
   case 'overview':
    return [v?.me?.buildingPermit,blocked,b.rooms,snapshot.used,snapshot.capacity,[...snapshot.rooms],management.resources?.inventory,
     management.resources?.waste,management.resources?.recycled,management.resources?.starter,management.resources?.shelf,

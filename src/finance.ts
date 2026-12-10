@@ -3,6 +3,7 @@ import {roomType} from './catalog';
 import type {Economy,Group,Report} from './economy';
 import type {Utility} from './management';
 import {roomProfile} from './room-profile';
+import type {HousingTurnover,MallAttendance} from './tower-attendance';
 
 export type RevenueSource=Group|'rent'|'office'|'other';
 export type FinanceBreakdown={
@@ -22,7 +23,7 @@ export type FinanceBreakdown={
 };
 type UnitAmounts=[income:number,direct:number,utility?:number|null,fixed?:number|null];
 export type UnitLedger=Record<string,UnitAmounts>;
-export type DayLedger={day:number;net:number;tax:number;balance:number;finance?:FinanceBreakdown;units?:UnitLedger;reputation?:ReputationDay};
+export type DayLedger={day:number;net:number;tax:number;balance:number;finance?:FinanceBreakdown;units?:UnitLedger;reputation?:ReputationDay;mallAttendance?:MallAttendance;housingTurnover?:HousingTurnover};
 export const UNIT_HISTORY_DAYS=7;
 
 export function reportUnits(report:Report):UnitLedger{
@@ -64,7 +65,13 @@ export function reportFinance(report:Report):FinanceBreakdown{
 export function recordDailyFinance(economy:Economy,report:Report,balance:number){
  const reputation=reputationSample(report);
  economy.history.push({day:report.day,net:report.net,tax:report.tax,balance,finance:reportFinance(report),units:reportUnits(report),
-  ...(reputation?{reputation}:undefined)});
- for(const day of economy.history.slice(0,-UNIT_HISTORY_DAYS))delete day.units;
+  ...(reputation?{reputation}:undefined),
+  ...(report.mallAttendance?{mallAttendance:report.mallAttendance}:undefined),
+  ...(report.housingTurnover?{housingTurnover:report.housingTurnover}:undefined)});
+ for(const day of economy.history.slice(0,-UNIT_HISTORY_DAYS)){
+  delete day.units;
+  delete day.mallAttendance;
+  delete day.housingTurnover;
+ }
  if(economy.history.length>30)economy.history.shift();
 }

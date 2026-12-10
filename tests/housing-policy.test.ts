@@ -196,3 +196,7 @@ check(departure?.due===1&&departure.renewed===0&&departure.recurring>0,
  'the closed ledger counts a departing resident and repeated complaints');
 check(reopened.economy.history.at(-1)?.reputation?.retention?.renewed===0,
  'planning and live close record a rejected renewal only in the settled ledger');
+
+const turnover=reopened.economy.history.at(-1)?.housingTurnover;
+check(turnover?.departures===1&&turnover.due===1&&turnover.renewed===0,
+ 'a declined renewal counts as a move-out, with one lease due and no completed renewal');
