@@ -124,6 +124,23 @@ function barRow(label:string,value:number,max:number,caption:string,note?:string
  if(note||remaining)item.append(element('small',[note,remaining].filter(Boolean).join(' · '),'statistics-period'));
  return item;
 }
+function columns(rows:Series[]){
+ const plot=element('ol',undefined,'statistics-columns-plot');
+ const max=Math.max(1,...rows.map(row=>row.count));
+ for(const row of rows){
+  const item=element('li');
+  const column=element('span',undefined,'statistics-trend-column');
+  const fill=element('span');
+  fill.style.height=`${100*row.count/max}%`;
+  column.append(fill);
+  column.setAttribute('aria-hidden','true');
+  const label=element('span',row.label,'statistics-column-label');
+  if(row.note)label.title=row.note;
+  item.append(element('strong',fmt(row.count)),column,label);
+  plot.append(item);
+ }
+ return plot;
+}
 
 function visits(c:ChartData){
  const result=document.createDocumentFragment();
@@ -140,11 +157,11 @@ function visits(c:ChartData){
   return result;
  }
  const report=c.economy.report;
- const dayLabel=(at:number)=>{
+ const virtualDay=(at:number)=>{
   const elapsed=report?(report.at-at)/dayLength(c.economy.dayLengthMs):NaN;
-  return report&&Number.isInteger(elapsed)&&elapsed>=0&&report.day>elapsed?`H${report.day-elapsed}`:time.format(at);
+  if(report&&Number.isInteger(elapsed)&&elapsed>=0&&report.day>elapsed)return `H${report.day-elapsed}`;
  };
- cardVisit.querySelector('.statistics-period')!.textContent=`${dayLabel(latest.at)} · ${dateTime.format(latest.at)} · Data arus distrik`;
+ cardVisit.querySelector('.statistics-period')!.textContent=[virtualDay(latest.at),dateTime.format(latest.at),'Data arus distrik'].filter(Boolean).join(' · ');
  const details=card('Asal per gedung','Ketuk bagian donat atau pilih asal untuk menyaring daftar','district');
  if(!latest.total)empty(cardVisit,'Belum ada transaksi masuk dalam data arus hari ini.');
  else{
@@ -170,34 +187,20 @@ function visits(c:ChartData){
   const category=card('Kategori usaha','Transaksi dalam laporan yang sama','market');
   category.append(bars(latest.categories,'transaksi'));
   result.append(category);
-  const hourly=Array.from({length:8},(_,index)=>{
-   const start=3*index;
-   return {label:`${String(start).padStart(2,'0')}.00–${String(start+3).padStart(2,'0')}.00`,count:latest.hours.slice(start,start+3).reduce((a,b)=>a+b,0)};
-  });
-  if(hourly.some(item=>item.count)){
-   const hours=card('Jam ramai','Transaksi dengan jam virtual tercatat','clock');
-   hours.append(bars(hourly,'transaksi'));
-   result.append(hours);
-  }
  }
  const trend=card('Tren transaksi masuk',`${days.length} hari virtual tercatat`,'overview');
- const plot=element('ol',undefined,'statistics-trend');
- const max=Math.max(1,...days.map(day=>day.total));
- for(const day of days){
-  const item=element('li');
-  const column=element('span',undefined,'statistics-trend-column');
-  const fill=element('span');
-  fill.style.height=`${100*day.total/max}%`;
-  column.append(fill);
-  column.setAttribute('aria-hidden','true');
-  const label=element('time',dayLabel(day.at));
-  label.dateTime=new Date(day.at).toISOString();
-  label.title=dateTime.format(day.at);
-  item.append(element('strong',fmt(day.total)),column,label);
-  plot.append(item);
- }
- trend.append(plot);
+ trend.append(columns(days.map(day=>({label:virtualDay(day.at)??time.format(day.at),count:day.total,note:dateTime.format(day.at)}))));
  result.append(trend);
+ if(latest.hours.some(Boolean)){
+  const hourly=Array.from({length:8},(_,index)=>{
+   const start=3*index;
+   return {label:`${String(start).padStart(2,'0')}–${String(start+3).padStart(2,'0')}`,count:latest.hours.slice(start,start+3).reduce((a,b)=>a+b,0)};
+  });
+  const hours=card('Jam ramai','Transaksi tercatat per 3 jam virtual','clock');
+  hours.classList.add('statistics-chart-wide');
+  hours.append(columns(hourly));
+  result.append(hours);
+ }
  return result;
 }
 
@@ -215,7 +218,7 @@ function workers(c:ChartData){
  else composition.append(distribution([
   {label:'Dari gedung sendiri',count:work.own},
   {label:'Dari gedung lain di distrik',count:work.neighbors},
-  {label:'Agensi',count:work.agency},
+  ...(!agencyUntracked&&(work.agency||c.online?.me?.buildingPermit==='mall')?[{label:'Agensi',count:work.agency}]:[]),
  ],'pekerja'));
  composition.append(element('p',agencyUntracked?`${fmt(work.vacant)} posisi belum diisi warga`:`${fmt(work.vacant)} posisi kosong`,'statistics-chart-callout'));
  if(agencyUntracked)composition.append(element('small','Data penempatan agensi hari berjalan belum tersedia.','statistics-period'));
