@@ -32,6 +32,7 @@ export const GUIDE_TOPICS = {
    'Pilih fungsi jalur saat membangun atau lewat Detail. Jalur Umum menghubungkan toko dan hunian ke lobi. Jalur Servis khusus petugas operasional. Perubahan fungsi lift berlaku untuk satu rangkaian yang tersambung.',
    'Kantor Operasional menyediakan 2 slot operator per level aktif. Tempatkan operator di genset dan pompa lewat Kantor Operasional. Pompa juga membutuhkan listrik.',
    'Kapasitas adalah pasokan yang tersedia. Permintaan adalah kebutuhan ruangan yang terjangkau. Jika listrik atau air kurang, lihat prioritas distribusi di Kelola dan kapasitas fasilitas aktif.',
+   'Ruang Kelistrikan aktif menambah daya genset sebesar 15%, 17%, atau 19% sesuai level. Gedung memakai bonus dari ruang aktif dengan level tertinggi.',
    'Genset, pompa, lift, dan eskalator bisa aus. Buka Kelola → Perawatan untuk menugaskan teknisi atau mengaktifkan perbaikan otomatis saat kondisi 80% atau lebih rendah.',
    'Bengkel Teknisi menyediakan 1 teknisi per level aktif. Buka bengkel untuk melihat pekerjaan tim dan mendahulukan unit dalam antrean otomatis.',
    'Di Kebersihan dan Keamanan, tentukan lantai awal dan akhir. Pilih lantai yang sama untuk fokus di satu lantai.',
@@ -90,7 +91,7 @@ export type GuideTopic=keyof typeof GUIDE_TOPICS;
 const roomEffects:Readonly<Record<string,string>>={
  entry:'Menghubungkan ruang dan lorong gedung ke pintu masuk. Bangun lobi di L1.',
  power:'Memasok listrik ke gedung. Setelah selesai, tempatkan operator di Kelola → Operasional → Utilitas → Listrik.',
- [ELECTRICAL]:'Kantor Operasional dan Bengkel Teknisi menyediakan petugas gedung.',
+ [ELECTRICAL]:'Memperkuat daya genset yang beroperasi. Gedung memakai bonus dari Ruang Kelistrikan aktif dengan level tertinggi.',
  [OPERATIONS_OFFICE]:'Pantau listrik, air, lift, dan eskalator. Tambah operator dan dahulukan genset atau pompa saat slot terbatas.',
  [TECHNICIAN_WORKSHOP]:'Tambah teknisi dan dahulukan unit dalam antrean otomatis. Pekerjaan oleh tim bengkel selesai lebih cepat.',
  water:'Memasok air. Pompa memerlukan operator dan pasokan listrik dari genset.',

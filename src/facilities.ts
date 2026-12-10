@@ -43,4 +43,4 @@ export const facility=(t:RoomType)=>FACILITIES[t.id];
 export const goodsFamily=(family:string)=>['bakery','drink','dining','fresh','grocery','pharmacy','electronics','fashion','luxury','retail','vending'].includes(family);
 export const facilityUnits=(p:FacilityProfile,level:number)=>Math.round(p.units*(1+(level-1)*.5));
 export const facilityEffects=(storage:number,loading:number,transit:number,goodsBlocks:number)=>({storage,loading,transit,goodsBlocks,discount:goodsBlocks?Math.min(.12,.08*Math.min(1,storage/goodsBlocks)+.04*Math.min(1,loading/goodsBlocks)):0,accessBonus:Math.min(8,transit)});
-export const utilityScale=(id:string)=>({toko1_ruang_kelistrikan:.8,util_depo_sampah:1.15,util_incinerator:1.5,util_pusat_daur_ulang:1.35}[id as 'toko1_ruang_kelistrikan'|'util_depo_sampah'|'util_incinerator'|'util_pusat_daur_ulang']??1);
+export const utilityScale=(id:string)=>({util_depo_sampah:1.15,util_incinerator:1.5,util_pusat_daur_ulang:1.35}[id as 'util_depo_sampah'|'util_incinerator'|'util_pusat_daur_ulang']??1);

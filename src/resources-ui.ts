@@ -8,7 +8,7 @@ import {floorName,type Building,type Room} from './building';
 import {roomType} from './catalog';
 import {patrolStatus} from './patrol-status';
 import {facility,facilityUnits} from './facilities';
-import {providerCapacity,setting,upgradeCost,type Management,type simulate} from './management';
+import {providerOutput,setting,upgradeCost,type Management,type simulate} from './management';
 import {
  autoRepairOn,BURNER,canRepair,combinedInventory,conditionOf,crewCapacity,DEPOT,ELECTRICAL,merchandise,quoteStockCart,RECYCLED_PRICE,RECYCLER,REPAIR_WARNING,repairOf,repairQuote,techniciansBusy,
  inventoryWarehouses,orderSpace,resourceKey,resourceLayout,roomActive,shipmentCargo,shipmentQuantity,shopStockDetail,stockedProductName,stockedProducts,stockOrderPlan,
@@ -201,13 +201,18 @@ function appendPlants(body:HTMLElement,rooms:Room[],c:Controls,k:'power'|'water'
  const cards=element('div',undefined,'resource-grid');
  for(const r of rooms){
   const card=roomCard(r,c);
-  const max=providerCapacity(roomType(r.type)!,k,setting(c.management,r).level);
+  const type=roomType(r.type)!,level=setting(c.management,r).level;
+  const boost=c.snapshot.rooms.get(resourceKey(r))?.generatorBoost??0;
+  const max=providerOutput(type,k,level,100,boost);
+  const current=roomActive(c.snapshot,r)?providerOutput(type,k,level,conditionOf(c.management.resources!,r),boost):0;
   const actions=element('div',undefined,'resource-actions');
   actions.append(operatorAction(r,c));
   if(c.maintenanceMode&&c.maintenanceMode!=='perUnit')
    actions.append(element('small',c.maintenanceMode==='auto'?'Otomatis sesuai kebijakan gedung':'Manual sesuai kebijakan gedung'));
   else actions.append(automaticRepairAction(r,c));
-  addCardControls(card,line(k==='power'?'Daya tersedia':'Air tersedia',`${roomActive(c.snapshot,r)?Math.ceil(max*conditionOf(c.management.resources!,r)/100):0} / ${max}`),actions);
+  addCardControls(card,line(k==='power'?'Daya tersedia':'Air tersedia',`${current} / ${max}`));
+  if(boost)addCardControls(card,line('Bonus Ruang Kelistrikan',`+${boost}%`));
+  addCardControls(card,actions);
   cards.append(card);
  }
  body.append(title(k==='power'?'Genset terpasang':'Pompa terpasang',k),cards);

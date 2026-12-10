@@ -2,7 +2,7 @@ import {facilityCategoryName} from './facility-category';
 import {SHIPMENT_ICON} from './activity-icons';
 import {OPERATIONS_OFFICE,TECHNICIAN_WORKSHOP,type RoomType} from './catalog';
 import {externalCapacity,externalRate,TICKET_OFFICE,facility,facilityUnits} from './facilities';
-import {BALANCE,providerCapacity,roomUtilityDemand,UTILITIES,source,type Utility} from './management';
+import {BALANCE,electricalGeneratorBoost,providerCapacity,roomUtilityDemand,UTILITIES,source,type Utility} from './management';
 import {BURNER,DEPOT,ELECTRICAL,RECYCLER} from './resources';
 import {housingCapacity,housingComfortBonus,housingPowerFactor,roomProfile} from './room-profile';
 import {warehouseCapacity} from './supply-chain';
@@ -72,11 +72,9 @@ export function buildingIdentity(t:RoomType,level=1,central=true):BuildingIdenti
  if(t.id==='power'||t.id==='water'){
   const k=t.id;
   return {category,
-   benefits:[benefit(k,`+${providerCapacity(t,k,level)} unit`,k==='power'?'Produksi daya maks.':'Produksi air maks.')]};
+   benefits:[benefit(k,`+${providerCapacity(t,k,level)} unit`,k==='power'?'Daya dasar genset':'Produksi air maks.')]};
  }
- if(t.id===ELECTRICAL)return {category,benefits:central
-  ?[]
-  :[benefit('power',`+${providerCapacity(t,'power',level)} unit`,'Kapasitas listrik')]};
+ if(t.id===ELECTRICAL)return {category,benefits:[benefit('power',`+${electricalGeneratorBoost(level)}%`,'Daya genset')]};
  if(t.id===OPERATIONS_OFFICE)return {category,benefits:[benefit('operator',`+${2*level}`,'Slot operator')]};
  if(t.id===TECHNICIAN_WORKSHOP)return {category,benefits:[benefit('technician',`+${level}`,'Slot teknisi'),benefit('clock','−25%','Durasi oleh tim bengkel, dibulatkan ke atas')]};
  if(t.id==='clean'||t.id==='security'){
@@ -182,7 +180,7 @@ export function utilityPreview(t:RoomType,level:number,central:boolean,all=false
  for(const k of entries)add(k,String(demand[k]),`${utilityLabels[k]} diperlukan saat beban penuh · ${demand[k]} unit`);
  if(provider){
   const capacity=providerCapacity(t,provider,level);
-  add(provider,`+${capacity}`,`${utilityLabels[provider]} kapasitas maksimum · ${capacity} unit`);
+  add(provider,`+${capacity}`,`${t.id==='power'?'Daya dasar genset':utilityLabels[provider]+' kapasitas maksimum'} · ${capacity} unit`);
  }
  return block;
 }

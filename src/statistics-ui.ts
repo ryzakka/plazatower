@@ -4,7 +4,7 @@ import {localMoney,moneyIcon,setMoneyText} from './currency-ui';
 import {projectDesign,projectTarget} from './district-projects';
 import {floorName,type Building,type Room} from './building';
 import {roomType} from './catalog';
-import {displayRoomDemand,providerCapacity,roomKey,UTILITIES,type Management,type RoomStatus,type simulate,type Utility} from './management';
+import {displayRoomDemand,providerOutput,roomKey,UTILITIES,type Management,type RoomStatus,type simulate,type Utility} from './management';
 import {gameIcon,utilityLabels,type GameIcon} from './building-ui';
 import {inventoryWarehouses} from './resources';
 import {profile,type Economy,type Group} from './economy';
@@ -68,9 +68,10 @@ export function renderUnitUtilities(room:Room,status:RoomStatus,management:Manag
  }
  if(status.provider){
   const k=status.provider;
-  const maximum=providerCapacity(type,k,status.level);
-  const capacity=status.active&&!bankrupt?Math.ceil(maximum*(status.condition??100)/100):0;
+  const maximum=providerOutput(type,k,status.level,100,status.generatorBoost);
+  const capacity=status.active&&!bankrupt?providerOutput(type,k,status.level,status.condition??100,status.generatorBoost):0;
   card.append(pair(`Pasokan ${utilityLabels[k].toLowerCase()}`,`${fmt(capacity)} / ${fmt(maximum)} unit`,k));
+  if(status.generatorBoost)card.append(pair('Bonus Ruang Kelistrikan',`+${status.generatorBoost}%`,'power'));
  }
  if(!status.active||bankrupt){
   card.append(node('p',bankrupt?'Gedung bangkrut. Pasokan dihentikan.':`Unit nonaktif · ${status.shortages?.length?'Pasokan '+status.shortages.map(k=>utilityLabels[k].toLowerCase()).join(' dan ')+' kurang':status.reason}`,'manage-note'));
