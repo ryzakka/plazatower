@@ -10,6 +10,7 @@ import {mergeHistory} from './competitive-history';
 import {refreshServerNotices} from './interface-ui';
 import './final-release.css';
 import {avatar,showOwnProfile} from './player-identity-ui';
+import {refreshPresence,setPresence} from './player-presence-ui';
 import {renderDistrictNeighbors,updateDistrictNeighborHours} from './district-neighbors-ui';
 import {confirmMoneyAction} from './money-confirm-ui';
 import type {PublicTower} from './competition';
@@ -245,8 +246,9 @@ function openPermitNotice(){
 }
 
 function applyView(v:Projection){
+ setPresence(v);
  const hud=$('playerProfileOpen');
- hud.replaceChildren(avatar(v.playerProfile));hud.hidden=v.me?.status!=='active';$('menuFallback').hidden=!hud.hidden;
+ hud.replaceChildren(avatar(v.playerProfile,'small',v.me?.id));hud.hidden=v.me?.status!=='active';$('menuFallback').hidden=!hud.hidden;
  const before=view?.me?.status??'none',first=!view;
  if(v.competition&&Array.isArray(v.competition.history)){
   const previous=view?.me?.id===v.me?.id?view?.competition?.history??[]:[];
@@ -294,7 +296,8 @@ export async function remote(op:Record<string,unknown>,quiet=false){
  busy=true;const requestedDistrict=browseDistrict;const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),20000);
  try{
   const {data}=await client.auth.getSession();if(!data.session)throw new OnlineFailure('Sesi berakhir. Keluar akun lalu masuk kembali.');
-  const response=await fetch(url+'/functions/v1/plaza-world',{method:'POST',headers:{'Content-Type':'application/json',apikey:key,Authorization:'Bearer '+data.session.access_token},body:JSON.stringify({...op,browseDistrict:requestedDistrict,historyAfter:view?.competition?.history?.at(-1)?.at,requestId:crypto.randomUUID()}),signal:controller.signal});
+  const presence=!mutation&&!document.hidden&&(!$<HTMLDialogElement>('homeDialog').open||homeIntent==='start');
+  const response=await fetch(url+'/functions/v1/plaza-world',{method:'POST',headers:{'Content-Type':'application/json',apikey:key,Authorization:'Bearer '+data.session.access_token},body:JSON.stringify({...op,presence,browseDistrict:requestedDistrict,historyAfter:view?.competition?.history?.at(-1)?.at,requestId:crypto.randomUUID()}),signal:controller.signal});
   const dataOut=readEnvelope(response.status,await response.text());
   if(dataOut.view&&typeof dataOut.view==='object'&&Array.isArray((dataOut.view as Projection).districts))applyView(dataOut.view as Projection);
   else if(dataOut.ok)throw new OnlineFailure('Snapshot server tidak lengkap.',true);
@@ -313,7 +316,7 @@ export async function remote(op:Record<string,unknown>,quiet=false){
 function startPolling(){if(timer)clearInterval(timer);timer=setInterval(()=>{if(enabled&&!document.hidden)void remote({action:'snapshot'},true);},view?.liveSalesEnabled?10000:live?30000:15000);}
 function signalRefresh(){signalPending=true;if(signalTimer||!enabled||document.hidden)return;signalTimer=setTimeout(()=>{signalTimer=undefined;if(!enabled||document.hidden)return;if(busy){signalRefresh();return;}if(signalPending){signalPending=false;void remote({action:'snapshot'},true);}},900);}
 function startLive(){if(!client||channel)return;channel=client.channel('plaza-revision-v1').on('postgres_changes',{event:'UPDATE',schema:'public',table:'plaza_signal_v1'},()=>signalRefresh()).subscribe((status:string)=>{live=status==='SUBSCRIBED';if(enabled)startPolling();});}
-function stopLive(){enabled=false;updatePermitReadOnly();shownPermitNotice=undefined;permitDialog().close();setCurrencyDistrict();updateCampaignView(null);live=false;signalPending=false;if(timer)clearInterval(timer);if(signalTimer)clearTimeout(signalTimer);timer=undefined;signalTimer=undefined;if(client&&channel)void client.removeChannel(channel);channel=undefined;}
+function stopLive(){enabled=false;setPresence();updatePermitReadOnly();shownPermitNotice=undefined;permitDialog().close();setCurrencyDistrict();updateCampaignView(null);live=false;signalPending=false;if(timer)clearInterval(timer);if(signalTimer)clearTimeout(signalTimer);timer=undefined;signalTimer=undefined;if(client&&channel)void client.removeChannel(channel);channel=undefined;}
 
 function finishHomeEntry(){if(!homeIntent||view?.me?.status!=='active')return;const intent=homeIntent;homeIntent=undefined;if(dialog().open)dialog().close();document.dispatchEvent(new CustomEvent('plaza:home-ready',{detail:{start:intent==='start'}}));}
 export async function homeAccountStatus():Promise<'signed-in'|'signed-out'|'unconfigured'|'unknown'>{if(!client)return 'unconfigured';try{const {data}=await client.auth.getSession();return data.session?'signed-in':'signed-out';}catch{return 'unknown';}}
@@ -354,7 +357,7 @@ function openPlayerProfile(){
   return;
  }
  const summary=p?`${view.districts[p.district].name} · Lahan ${p.slot+1} · ${fmt(p.economy.report?.population??0)} jiwa`:'Belum bergabung ke distrik';
- showOwnProfile(view.playerProfile,p?.identity.name??'Akun Plaza Tower',summary,data=>remote({action:'playerProfile',...data},true));
+ showOwnProfile(view.playerProfile,p?.identity.name??'Akun Plaza Tower',summary,data=>remote({action:'playerProfile',...data},true),p?.id);
 }
 function clearRecovery(){
  recoveryUser=undefined;
@@ -571,6 +574,7 @@ document.addEventListener('visibilitychange',()=>{if(enabled&&!document.hidden){
 window.setInterval(()=>{
  const now=Date.now();
  updateProjectCountdowns(now);
+ refreshPresence();
  if(view&&servicePage==='neighbors'&&serviceDialog().open)updateDistrictNeighborHours($('serviceBody'),view,now);
 },1000);
 export function initOnline(onView:(v:Projection)=>void,onMessage:(s:string,error?:boolean)=>void,onVisit:(tower:PublicTower)=>void,onNeighborFlows:()=>void){apply=onView;notify=onMessage;visitNeighbor=onVisit;showNeighborFlows=onNeighborFlows;queueMicrotask(initPasswordRecovery);$('homeProfile').onclick=$('playerProfileAction').onclick=openPlayerProfile;$('servicesOpen').onclick=()=>openService(servicePage==='transfer'?'projects':servicePage);

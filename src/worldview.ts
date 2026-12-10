@@ -11,6 +11,7 @@ import {openSeason,seasonButton} from './competitive-season-ui';
 import {districtWon} from './competition';
 import {memberShares,rankedDistricts} from './rivalry-ui-model';
 import './rivalry-globe.css';
+import {presenceBadge} from './player-presence-ui';
 import {avatar,showPublicProfile} from './player-identity-ui';
 import {setOnlineBrowseDistrict,remote,openDistrictProject} from './online';
 import {reputationBadge,buildingSign,buildingSignKind,buildingSignLabel,buildingTypeBadge,loveBoard} from './building-sign';
@@ -718,6 +719,7 @@ function globe(root:HTMLElement,v:Projection|null){
    focusWorldControl(key);
   }),'globe-close-player');
   close.setAttribute('aria-label','Tutup kartu pemain');
+  detail.append(presenceBadge(tower.id,true));
   playerCard.append(avatar(tower.playerProfile),detail,visit,close);
   playerCard.hidden=false;
   for(const marker of playersLayer.querySelectorAll('button'))marker.setAttribute('aria-pressed',String(marker.dataset.worldControl===key));
@@ -738,7 +740,7 @@ function globe(root:HTMLElement,v:Projection|null){
   surface.moveTo({...DISTRICT_POINTS[i],zoom:useSheet.matches?1:2.8});
  }
 
- function openMember(player:RankRow,i:number,percent:number|null){showPublicProfile(player.playerProfile,player.name,`${DISTRICTS[i].name} · ${player.values.height} lantai · ${fmt(player.values.population)} jiwa · Skor ${fmt(player.overall)} · Musim ${signed(player.seasonal)} · Kontribusi anggota ${pct(percent)}`);}
+ function openMember(player:RankRow,i:number,percent:number|null){showPublicProfile(player.playerProfile,player.name,`${DISTRICTS[i].name} · ${player.values.height} lantai · ${fmt(player.values.population)} jiwa · Skor ${fmt(player.overall)} · Musim ${signed(player.seasonal)} · Kontribusi anggota ${pct(percent)}`,undefined,globeTowers(v,i)?.find(tower=>tower.identity.name===player.name)?.id);}
  function select(i:number,rebuild=false){
   if(!rebuild&&i!==globeSelected)globeSection='summary';
   globeSelected=i;
@@ -842,12 +844,12 @@ function globe(root:HTMLElement,v:Projection|null){
  for(const tower of otherBuildings){
   const label=tower.identity.name,row=make('div',undefined,'rival-row');
   const profile=button('',()=>showPublicProfile(tower.playerProfile,label,
-   `${d.name} · ${tower.height} lantai · ${fmt(tower.population)} jiwa`));
+   `${d.name} · ${tower.height} lantai · ${fmt(tower.population)} jiwa`,undefined,tower.id));
   profile.className='rival-member';
   profile.setAttribute('aria-label','Lihat profil '+label);
   const identity=make('span');
   identity.append(make('strong',label),buildingTypeBadge(tower));
-  profile.append(avatar(tower.playerProfile),identity);
+  profile.append(avatar(tower.playerProfile,'small',tower.id),identity);
   row.append(worldControl(profile,'profile-'+tower.id),make('strong','—'),make('strong','—'));
   appendRosterActions(row,label,tower);
   roster.append(row);
@@ -884,7 +886,7 @@ function globe(root:HTMLElement,v:Projection|null){
  select(globeSelected,true);renderPlayers();
 }
 
-export function renderWorldRanks(root:HTMLElement,v:Projection|null){root.replaceChildren();const c=v?.competition;root.append(make('h2','Kompetisi & peringkat'));if(!c){root.append(make('p','Peringkat hanya tersedia dalam dunia online dengan backend Paket 05.'));return;}root.append(make('p',`Musim ${c.season} · berakhir ${new Date(c.ends).toLocaleString('id-ID')} · baseline ${new Date(c.baselineAt).toLocaleString('id-ID')}`,'world-note'));root.append(seasonButton(c));const filters=make('div',undefined,'rank-filters');const select=(opts:[string,string][],value:string,fn:(v:string)=>void)=>{const e=document.createElement('select');for(const [v,l] of opts){const o=document.createElement('option');o.value=v;o.textContent=l;e.append(o);}e.value=value;e.onchange=()=>fn(e.value);return e;};filters.append(select([['district','Antardistrik'],['local','Gedung satu distrik'],['global','Gedung global']],rankScope,x=>{rankScope=x;rankMetric='overall';renderWorldRanks(root,v);}),select([['overall','Permanen'],['seasonal','Pertumbuhan musim']],rankPeriod,x=>{rankPeriod=x;renderWorldRanks(root,v);}),select([['overall','Gabungan'],...METRICS.filter(k=>rankScope==='district'?['height','population','economy','development','prestige'].includes(k):k!=='prestige').map(k=>[k,labels[k]] as [string,string])],rankMetric,x=>{rankMetric=x;renderWorldRanks(root,v);}));root.append(filters);const rows=(rankScope==='district'?c.districts:c.players.filter(r=>rankScope==='global'||r.district===v?.me?.district)).slice();const val=(r:RankRow)=>rankMetric==='overall'?(rankPeriod==='overall'?r.overall:r.seasonal):((rankPeriod==='overall'?r.values:r.growth)[rankMetric as Metric]??0);rows.sort((a,b)=>val(b)-val(a)||a.name.localeCompare(b.name));const table=document.createElement('table');table.className='market-table';const tr=table.createTHead().insertRow();for(const h of ['#','Nama','Nilai']){const e=document.createElement('th');e.textContent=h;tr.append(e);}const body=table.createTBody();for(const [i,r] of rows.entries()){const tr=body.insertRow();tr.className=i<3?'rank-medal rank-'+(i+1):'rank-regular';tr.insertCell().textContent=String(i+1);const nameCell=tr.insertCell();if(rankScope!=='district'&&r.playerProfile){const b=button('',()=>showPublicProfile(r.playerProfile,r.name,`${DISTRICTS[r.district].name} · ${r.values.height} lantai · ${r.values.population} jiwa`));b.className='profile-link';b.setAttribute('aria-label','Lihat profil '+r.name);b.append(avatar(r.playerProfile));nameCell.append(b);}nameCell.append(document.createTextNode(rankScope==='district'?DISTRICTS[r.district].name:r.name));tr.insertCell().textContent=fmt(val(r));}root.append(table,make('p','Skor gabungan dan baseline musim adalah parameter beta; penghargaan hanya prestise, tanpa bonus uang.','world-note'));}
+export function renderWorldRanks(root:HTMLElement,v:Projection|null){root.replaceChildren();const c=v?.competition;root.append(make('h2','Kompetisi & peringkat'));if(!c){root.append(make('p','Peringkat hanya tersedia dalam dunia online dengan backend Paket 05.'));return;}root.append(make('p',`Musim ${c.season} · berakhir ${new Date(c.ends).toLocaleString('id-ID')} · baseline ${new Date(c.baselineAt).toLocaleString('id-ID')}`,'world-note'));root.append(seasonButton(c));const filters=make('div',undefined,'rank-filters');const select=(opts:[string,string][],value:string,fn:(v:string)=>void)=>{const e=document.createElement('select');for(const [v,l] of opts){const o=document.createElement('option');o.value=v;o.textContent=l;e.append(o);}e.value=value;e.onchange=()=>fn(e.value);return e;};filters.append(select([['district','Antardistrik'],['local','Gedung satu distrik'],['global','Gedung global']],rankScope,x=>{rankScope=x;rankMetric='overall';renderWorldRanks(root,v);}),select([['overall','Permanen'],['seasonal','Pertumbuhan musim']],rankPeriod,x=>{rankPeriod=x;renderWorldRanks(root,v);}),select([['overall','Gabungan'],...METRICS.filter(k=>rankScope==='district'?['height','population','economy','development','prestige'].includes(k):k!=='prestige').map(k=>[k,labels[k]] as [string,string])],rankMetric,x=>{rankMetric=x;renderWorldRanks(root,v);}));root.append(filters);const rows=(rankScope==='district'?c.districts:c.players.filter(r=>rankScope==='global'||r.district===v?.me?.district)).slice();const val=(r:RankRow)=>rankMetric==='overall'?(rankPeriod==='overall'?r.overall:r.seasonal):((rankPeriod==='overall'?r.values:r.growth)[rankMetric as Metric]??0);rows.sort((a,b)=>val(b)-val(a)||a.name.localeCompare(b.name));const table=document.createElement('table');table.className='market-table';const tr=table.createTHead().insertRow();for(const h of ['#','Nama','Nilai']){const e=document.createElement('th');e.textContent=h;tr.append(e);}const body=table.createTBody();for(const [i,r] of rows.entries()){const tr=body.insertRow();tr.className=i<3?'rank-medal rank-'+(i+1):'rank-regular';tr.insertCell().textContent=String(i+1);const nameCell=tr.insertCell();if(rankScope!=='district'&&r.playerProfile){const b=button('',()=>showPublicProfile(r.playerProfile,r.name,`${DISTRICTS[r.district].name} · ${r.values.height} lantai · ${r.values.population} jiwa`,undefined,globeTowers(v,r.district)?.find(tower=>tower.identity.name===r.name)?.id));b.className='profile-link';b.setAttribute('aria-label','Lihat profil '+r.name);b.append(avatar(r.playerProfile));nameCell.append(b);}nameCell.append(document.createTextNode(rankScope==='district'?DISTRICTS[r.district].name:r.name));tr.insertCell().textContent=fmt(val(r));}root.append(table,make('p','Skor gabungan dan baseline musim adalah parameter beta; penghargaan hanya prestise, tanpa bonus uang.','world-note'));}
 export function refreshWorld(force=false){
  if(current==='tower'||!force&&(current==='globe'?globeInteracting():performance.now()-districtPanAt<180))return;
  syncDistrictScope();

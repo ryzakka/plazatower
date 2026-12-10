@@ -1,4 +1,5 @@
 import {PORTRAITS,BACKGROUNDS,playerIdentity,portraitPath,backgroundPath,type PlayerIdentity} from './player-identity';
+import {presenceBadge} from './player-presence-ui';
 import './player-profile.css';
 
 const asset=(path:string)=>import.meta.env.BASE_URL+'assets/'+path;
@@ -12,12 +13,13 @@ function img(path:string){
  return element;
 }
 
-export function avatar(value:unknown,size='small'){
+export function avatar(value:unknown,size='small',playerId?:string){
  const profile=playerIdentity(value);
  const portrait=document.createElement('span');
  portrait.className=`player-avatar avatar-${size}`;
  portrait.append(img(backgroundPath(profile.avatarBackgroundId)),img(portraitPath(profile.avatarId)));
- portrait.setAttribute('aria-hidden','true');
+ if(playerId)portrait.append(presenceBadge(playerId));
+ else portrait.setAttribute('aria-hidden','true');
  return portrait;
 }
 
@@ -33,7 +35,7 @@ function profileButton(label:string,activate:()=>void){
 }
 
 type ProfileAction={label:string;run:()=>void;secondary?:boolean};
-function openProfile(value:unknown,name:string,stats:string,self:boolean,save?:(profile:PlayerIdentity)=>Promise<boolean>,actions?:ProfileAction[]){
+function openProfile(value:unknown,name:string,stats:string,self:boolean,save?:(profile:PlayerIdentity)=>Promise<boolean>,actions?:ProfileAction[],playerId?:string){
  if(document.getElementById('playerProfileDialog'))return;
  const opener=document.activeElement instanceof HTMLElement?document.activeElement:null;
  const dialog=document.createElement('dialog');
@@ -68,7 +70,9 @@ function openProfile(value:unknown,name:string,stats:string,self:boolean,save?:(
   item.textContent=fact;
   facts.append(item);
  }
- identity.append(heading,facts);
+ identity.append(heading);
+ if(playerId)identity.append(presenceBadge(playerId,true));
+ identity.append(facts);
  hero.append(portrait,identity);
  body.append(hero);
  dialog.append(header,body);
@@ -208,10 +212,10 @@ function openProfile(value:unknown,name:string,stats:string,self:boolean,save?:(
  title.focus({preventScroll:true});
 }
 
-export function showOwnProfile(value:unknown,name:string,stats:string,save?:(profile:PlayerIdentity)=>Promise<boolean>){
- openProfile(value,name,stats,true,save);
+export function showOwnProfile(value:unknown,name:string,stats:string,save?:(profile:PlayerIdentity)=>Promise<boolean>,playerId?:string){
+ openProfile(value,name,stats,true,save,undefined,playerId);
 }
 
-export function showPublicProfile(value:unknown,name:string,stats:string,actions?:ProfileAction[]){
- openProfile(value,name,stats,false,undefined,actions);
+export function showPublicProfile(value:unknown,name:string,stats:string,actions?:ProfileAction[],playerId?:string){
+ openProfile(value,name,stats,false,undefined,actions,playerId);
 }

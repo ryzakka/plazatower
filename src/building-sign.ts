@@ -4,6 +4,7 @@ import {classifyUnitPermits,isBuildingPermit,type PermitClassification} from './
 import {gameIcon,type GameIcon} from './building-ui';
 import type {PlayerIdentity} from './player-identity';
 import {avatar} from './player-identity-ui';
+import {presenceBadge} from './player-presence-ui';
 import './building-sign.css';
 import {DISTRICTS} from './world';
 
@@ -32,7 +33,7 @@ export function buildingTypeBadge(tower:PublicBuilding){
  return badge;
 }
 
-export function buildingSign(tower:PublicBuilding,visiting=false){
+export function buildingSign(tower:PublicBuilding & Pick<PublicTower,'id'>,visiting=false){
  const {identity,playerProfile,population,height,district}=tower;
  const sign=document.createElement('span');
  sign.className='building-sign';
@@ -45,6 +46,7 @@ export function buildingSign(tower:PublicBuilding,visiting=false){
  emblem.textContent=identity.emblem;
  emblem.setAttribute('aria-hidden','true');
  portrait.append(avatar(playerProfile,'sign'),emblem);
+ if(!visiting)portrait.append(presenceBadge(tower.id));
  const copy=document.createElement('span');
  copy.className='building-sign-copy';
  const name=document.createElement('strong');
@@ -62,6 +64,7 @@ export function buildingSign(tower:PublicBuilding,visiting=false){
   scope.className='building-sign-scope';
   scope.textContent=district===undefined?'Kunjungan':'Kunjungan · '+DISTRICTS[district].name;
   copy.prepend(scope);
+  copy.append(presenceBadge(tower.id,true));
  }
  sign.append(portrait,copy);
  return sign;

@@ -75,7 +75,7 @@ export function renderDistrictNeighbors(root:HTMLElement,view:Projection,actions
    `${district.name} · Lahan ${n.slot+1} · ${fmt(n.height)} lantai · ${fmt(n.population)} jiwa`,[
     ...(transferAllowed?[{label:'Transfer Lokal',run:()=>actions.transfer(n.id)}]:[]),
     {label:isBlocked?'Buka blokir':'Blokir',run:()=>actions.block(n.id,isBlocked),secondary:true},
-   ]),'neighbor-profile');
+   ],n.id),'neighbor-profile');
   profile.id=`neighbor-profile-${n.id}`;
   profile.setAttribute('aria-label',`Lihat profil ${n.identity.name}`);
   profile.setAttribute('aria-haspopup','dialog');
@@ -85,7 +85,7 @@ export function renderDistrictNeighbors(root:HTMLElement,view:Projection,actions
   const hours=publicHoursBadge();
   hours.dataset.neighborHours=n.id;
   identity.append(hours);
-  profile.append(avatar(n.playerProfile),identity);
+  profile.append(avatar(n.playerProfile,'small',n.id),identity);
   const tower=towers.get(n.id);
   const visit=shopButton('Kunjungi',()=>{if(tower)actions.visit(tower);},'neighbor-visit');
   visit.id=`neighbor-visit-${n.id}`;

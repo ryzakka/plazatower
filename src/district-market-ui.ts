@@ -203,7 +203,7 @@ export function renderDistrictMarket(root:HTMLElement,market:DistrictMarket|null
     const seller=p.groups[group],share=marketShare(seller.sold,line.sold);
     const rank=ranked.findIndex(x=>x.groups[group].sold===seller.sold)+1;
     const row=el('div',undefined,'market-seller'+(p.id===ownId?' mine':''));
-    const sellerName=button(p.identity.name+(p.id===ownId?' · Anda':''),()=>showPublicProfile(p.playerProfile,p.identity.name,`${LABELS[group]} · ${fmt(seller.sold)} transaksi · pangsa ${percent(share)} · ${fmt(p.population)} penghuni`));
+    const sellerName=button(p.identity.name+(p.id===ownId?' · Anda':''),()=>showPublicProfile(p.playerProfile,p.identity.name,`${LABELS[group]} · ${fmt(seller.sold)} transaksi · pangsa ${percent(share)} · ${fmt(p.population)} penghuni`,undefined,p.id));
     sellerName.className='market-seller-name';sellerName.prepend(avatar(p.playerProfile));
     const info=el('div',undefined,'market-seller-info');
     const index=seller.capacity?fmt(100*seller.priceWeight/seller.capacity):'—';
