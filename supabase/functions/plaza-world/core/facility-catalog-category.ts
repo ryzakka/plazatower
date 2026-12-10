@@ -1,5 +1,5 @@
 import {NATIONAL_RESTAURANTS,NIGHT_CAFE,licensedStoreIds} from './specialty-stores.ts';
-import type {RoomType} from './catalog.ts';
+import {OPERATIONS_OFFICE,TECHNICIAN_WORKSHOP,type RoomType} from './catalog.ts';
 import {FACILITY_CATEGORIES,classifyFacility} from './facility-category.ts';
 
 type FacilityCategory=keyof typeof FACILITY_CATEGORIES;
@@ -209,6 +209,7 @@ export const FACILITY_CATALOG_GROUPS:Readonly<Record<FacilityCategory,readonly C
    {id:'water',name:'Air',roomIds:['water']},
   ]},
   {id:'building-services',name:'Layanan gedung',sections:[
+   {id:'staff',name:'Pos petugas',roomIds:[OPERATIONS_OFFICE,TECHNICIAN_WORKSHOP]},
    {id:'cleaning',name:'Petugas kebersihan',roomIds:['clean']},
    {id:'security',name:'Keamanan',roomIds:['security']},
   ]},

@@ -46,9 +46,10 @@ import {openStoreDetail,shopButton,shopTile} from './storefront-ui';
 import {confirmMoneyAction} from './money-confirm-ui';
 import {openGuide,roomEffect} from './player-guide';
 import './player-guide.css';
-import {canRepair,conditionOf,crewCapacity,isPlant,REPAIR_WARNING,repairOf,repairQuote,repairReachable,techniciansBusy,enableResources,inventoryWarehouses,orderSpace,reserveLeft,merchandise,resourceLayout,shopStockDetail,starterLeft,resourceCommand,stockedProductName,type StockCartItem,ELECTRICAL,DEPOT,incomingForRoom} from './resources';
+import {automaticRepairQueue,canRepair,conditionOf,crewCapacity,isPlant,REPAIR_WARNING,repairOf,repairQuote,repairReachable,techniciansBusy,enableResources,inventoryWarehouses,orderSpace,reserveLeft,merchandise,resourceLayout,shopStockDetail,starterLeft,resourceCommand,stockedProductName,type StockCartItem,ELECTRICAL,DEPOT,incomingForRoom} from './resources';
 import {maintenanceStatus,operatorAction,renderResources,renderManagedStock,renderSupplierStore,renderInventoryStock} from './resources-ui';
 import {focusMaintenance,renderMaintenance} from './maintenance-ui';
+import {renderStaffRoom,repairProgress,staffButton,staffRoomIcons,staffRoomTypes,type StaffRoom} from './staff-rooms-ui';
 import {focusHousingRent,renderHousingPolicy,renderHousingRents} from './housing-policy-ui';
 import {housingPolicyAt} from './housing-policy';
 import {mountManagerCatalog} from './manager-catalog-ui';
@@ -78,7 +79,7 @@ import {facadeCommand,facadeOnBuilding} from './facade-modules';
 import {mountFacadeEditor,mountFacadeShop} from './facade-ui';
 import {preloadFacade,TowerFacade} from './tower-facade';
 import {TowerDuty} from './tower-duty';
-import {advanceTutorial,dismissTutorial,observeTutorial,readTutorial,tutorialStages,utilityTasks} from './tutorial';
+import {advanceTutorial,basicUtilitiesDone,dismissTutorial,observeTutorial,readTutorial,tutorialStages,utilityTasks} from './tutorial';
 import {civilianNpc,dutyNpc,npcFrame,npcSeed,staffNpc,NPC_ASSET,NPC_FRAME_SIZE,NPC_TEXTURE} from './npc';
 import {IMMERSION_TEXTURES,repeatPositions,immersionPath} from './immersion';
 import {buildingShell,roofBanner,streetFacilityInset,streetWingOffset,STREET_WING_OFFSET} from './building-shell';
@@ -137,7 +138,7 @@ import './district-view.css';
 import './game-shell.css';
 import {newManagement,decodeManagement,simulate,setting,setTransportRole,setWaitingRoom,transportRolePlan,canUpgrade,hasUpgrade,terminalExpansion,canToggle,upgrade,upgradeCost,toggle,prune,roomKey,source,theme,BALANCE,UTILITIES,PRIORITIES,type Priority,type Management} from './management';
 import type {Room} from './building';
-import {CATALOG,STRUCTURE_ASSET,roomType} from './catalog';
+import {CATALOG,OPERATIONS_OFFICE,STRUCTURE_ASSET,TECHNICIAN_WORKSHOP,roomType} from './catalog';
 import {type Building,type Result,MIN_FLOOR,MAX_FLOOR,MAX_LAND,emptyBuilding,decodeBuilding,checkStructure,checkRoom,addStructure,addRoom,removeRoom,expand,key,floorName,roomAt,inLand,isFrontTransport,isTransportLayer,transportAt,exactRoom} from './building';
 const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
 const asset=(path:string)=>`${import.meta.env.BASE_URL}assets/${path}`;
@@ -196,12 +197,17 @@ function constructionDuration(seconds:number){
  return minutes?`${minutes} mnt${rest?` ${rest} dtk`:''}`:`${seconds} dtk`;
 }
 function tick(){
- updateShipmentEtas(Date.now());
+ const now=Date.now();
+ updateShipmentEtas(now);
  refreshActivity();
  refreshUnitClock();
  for(const status of document.querySelectorAll<HTMLElement>('[data-repair-ends]')){
-  const seconds=Math.max(0,Math.ceil((Number(status.dataset.repairEnds)-Date.now())/1000));
+  const seconds=Math.max(0,Math.ceil((Number(status.dataset.repairEnds)-now)/1000));
   status.textContent=seconds?`Diperbaiki · ${seconds} dtk`:'Menunggu selesai';
+ }
+ for(const meter of document.querySelectorAll<HTMLProgressElement>('progress[data-repair-started]')){
+  const started=Number(meter.dataset.repairStarted),ends=Number(meter.dataset.repairDeadline);
+  meter.value=Math.max(0,Math.min(1,(now-started)/Math.max(1,ends-started)));
  }
 if(visitor&&(!onlineMode()||onlineView()?.me?.status!=='active')){leaveVisitor();openDistrict(0);}applyAtmosphere($('app'),hourAt(economy.nextAt,Date.now(),economy.dayLengthMs??LEGACY_DAY));refreshWorld();if(onlineMode()){refreshJobs();updateEconomyHud();return;}if(blocked)return;const before=economy.bankrupt,previousDay=economy.day,previousAt=economy.liveDay?.at,previousCredit=economy.liveDay?.credited??0;const r=advance(game,management,economy,Date.now(),true,true);if(r.finished||r.failed||r.days||r.changed||before!==economy.bankrupt){refreshManagement();world?.draw();stats();save();dailyFeedback(previousDay,previousAt,previousCredit);if(r.finished||r.failed||r.days||before!==economy.bankrupt)message(economy.bankrupt?'Gedung bangkrut. Operasi dihentikan.':`${r.days?r.days+' hari ekonomi diselesaikan. ':''}${r.finished?r.finished+' proyek selesai. ':''}${r.failed?r.failed+' proyek gagal.':''}`,!!r.failed||economy.bankrupt);}else {refreshJobs();updateEconomyHud();}}
 
@@ -213,13 +219,14 @@ function updateMaintenanceAlert(){
   const status=snapshot.rooms.get(roomKey(room));
   return !setting(management,room).off&&status?.condition===0&&!status.repairing;
  }).length;
+ const recommend=staffReminders().some(type=>!staffConstruction(type));
  const badge=$('maintenanceAlert');
- badge.hidden=count===0;
- badge.textContent=count?String(count):'';
+ badge.hidden=!count&&!recommend;
+ badge.textContent=count?String(count):recommend?'!':'';
  const notice=$('noticeMaintenance');
  notice.hidden=count===0;
  notice.textContent=count?`Perbaikan · ${count} unit rusak`:'Perbaikan';
- $('manageOpen').title=count?`${count} unit perlu perbaikan`:'Kelola';
+ $('manageOpen').title=count?`${count} unit perlu perbaikan`:recommend?'Saran pembangunan pos petugas':'Kelola';
 }
 function stats(){updateMaintenanceAlert();refreshActivity();renderStarterChecklist();updateEconomyHud();updateLandShortcut();setHudMoney($('cashStat'),game.local,ownCurrency());refreshJobs();setMoneyText($('landCost'),landQuote(game,Number($<HTMLInputElement>('landCount').value))===null?'—':`${ownCurrency().code} ${fmt(landQuote(game,Number($<HTMLInputElement>('landCount').value))!)}`);$('landStat').textContent=`${b.land} / ${MAX_LAND} blok`;updateBuildCounts();$('floorStat').textContent=`${new Set(b.cells.filter(c=>c.f>=0).map(c=>c.f)).size} lantai`;$('roomStat').textContent=`${b.rooms.filter(r=>!isFrontTransport(r.type)).length} ruang`;$<HTMLButtonElement>('expand').disabled=blocked||economy.bankrupt||game.local<0||b.land>=MAX_LAND;}
 type Mode='view'|'structure'|'room'|'remove'|'exterior';let mode:Mode='view';let removalTool:DemolitionTarget['kind']|undefined;let selected='entry';let transportVisible=true,transportSelect=false;let focusRoom:Room|undefined;let focusStructure:Cell|undefined;let choices:Room[]=[];let quickRemovalPending=false;
@@ -246,7 +253,7 @@ const roomLocation=(r:Room)=>transitWingRoom(r)?'Sayap kiri · L1':`${floorName(
 
 const tutorialCopy={
  welcome:{title:'Selamat datang',hint:'Bangun menara pertamamu. Seret untuk menggeser kamera. Tombol L1 membawamu kembali ke lantai dasar.'},
- utilities:{title:'Bangun utilitas dasar',hint:'Ketuk langkah yang belum dicentang. Ruang kelistrikan menyediakan operator untuk genset dan pompa.'},
+ utilities:{title:'Siapkan utilitas & petugas',hint:'Ruang kelistrikan menyediakan tim dasar. Kantor Operasional dan Bengkel Teknisi bisa dibangun untuk memperkuat tim.'},
  business:{title:'Buka usaha pertama',hint:'Hunian mendatangkan pelanggan. Gunakan Pasar untuk melihat kebutuhan mereka, lalu pilih toko dari daftar Ruangan.'},
  stock:{title:'Kelola stok',hint:'Stok awal bisa habis. Pesan barang dari Katalog Pemasok dan pantau truk di Inventaris → Kiriman.'},
  district:{title:'Jelajahi distrik',hint:'Lihat gedung tetangga dan Stasiun Induk di Distrik. Panduan bermain tersedia di Menu Pemain.'},
@@ -262,6 +269,30 @@ function showTutorialBuild(type?:string){
  }else setMode('structure');
  world?.jumpFloor(0);
 }
+function staffConstruction(type:StaffRoom){
+ return game.jobs.some(job=>job.target.kind==='room'&&job.target.type===type);
+}
+function staffReminders(){
+ if(visitor||blocked||economy.bankrupt||!management.resources||onlineMode()&&onlineView()?.me?.status!=='active')return [];
+ return staffRoomTypes.filter(type=>!b.rooms.some(room=>room.type===type));
+}
+function prepareStaffConstruction(type:StaffRoom){
+ if(visitor||blocked||economy.bankrupt)return;
+ $<HTMLDialogElement>('manage').close();
+ $<HTMLDialogElement>('roomInfo').close();
+ if(staffConstruction(type)){$('projectOpen').click();return;}
+ if(viewScale()!=='tower')changeScale('tower');
+ showTutorialBuild(type);
+}
+function staffBuildButton(type:StaffRoom){
+ const name=roomType(type)!.name;
+ return staffButton(staffRoomIcons[type],staffConstruction(type)?`Pantau proyek ${name}`:`Bangun ${name}`,()=>prepareStaffConstruction(type));
+}
+function renderStaffReminders(){
+ const types=staffReminders();
+ $('staffBuildReminder').hidden=!types.length;
+ $('staffBuildActions').replaceChildren(...types.map(staffBuildButton));
+}
 function renderStarterChecklist(){
  const panel=$<HTMLDetailsElement>('starterChecklist');
  if(!onlineMode()&&!visitor&&!blocked)observeTutorial(b,management);
@@ -271,7 +302,7 @@ function renderStarterChecklist(){
  $('tutorialDock').hidden=panel.hidden;
  if(panel.hidden||stage==='done')return;
  const me=onlineView()?.me,permit=me?.buildingPermit;
- const signature=JSON.stringify([state,me?.id,permit]);
+ const signature=JSON.stringify([state,me?.id,permit,staffRoomTypes.map(staffConstruction)]);
  if(signature===tutorialSignature)return;
  tutorialSignature=signature;
  const copy=stage==='business'&&permit==='housing'
@@ -292,11 +323,15 @@ function renderStarterChecklist(){
   const label=done?document.createElement('span'):document.createElement('button');
   const mark=el('span',done?'✓':'○','starter-mark');
   mark.setAttribute('aria-label',done?'Selesai':'Belum selesai');
+  const optional='optional' in task;
+  const underway=optional&&staffConstruction(task.room);
   label.append(mark,task.label);
+  if(optional&&!done)label.append(el('small',underway?' · Sedang dibangun':' · Disarankan'));
   if(label instanceof HTMLButtonElement){
    label.type='button';
    label.onclick=()=>{
-    if(task.id!=='crew')showTutorialBuild(task.room);
+    if(optional)prepareStaffConstruction(task.room);
+    else if(task.id!=='crew')showTutorialBuild(task.room);
     else{
      const hasUnstaffedGenerator=b.rooms.some(r=>r.type==='power'&&!management.resources?.crew[roomKey(r)]?.operator);
      openManagement(hasUnstaffedGenerator?'power':'water');
@@ -342,7 +377,7 @@ function renderStarterChecklist(){
    controls.forEach(button=>button.disabled=false);
   }
  };
- const incomplete=stage==='utilities'&&state.completed.length<utilityTasks.length;
+ const incomplete=stage==='utilities'&&!basicUtilitiesDone(state.completed);
  if(!incomplete)actions.append(action(stage==='welcome'?'Mulai':stage==='district'?'Selesai':'Lanjut',()=>void move()));
  else option('Lewati tahap',()=>void move(true));
  $('tutorialDismiss').onclick=()=>void move(false,true);
@@ -1428,7 +1463,7 @@ if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;focusStructure=undefine
  }
  private drawDutyWorkers(){
   if(this.failed.has(NPC_TEXTURE))return;
-  const {b,management,snapshot,economy}=visualState();
+  const {b,management,snapshot:visualSnapshot,economy}=visualState();
   if(economy.bankrupt)return;
   const resources=management.resources, now=Date.now();
   let trucks=resources?.orders.length??0;
@@ -1444,11 +1479,12 @@ if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;focusStructure=undefine
     this.overlay.add(image);
     this.taskVisuals.push({image,ends:repair.ends,icon:'bantuan-teknisi'});
    }
-   if(!snapshot.rooms.get(roomKey(room))?.active)continue;
+   if(!visualSnapshot.rooms.get(roomKey(room))?.active)continue;
    const support=facility(type)?.kind;
    let character:number|undefined;
    if((room.type==='security'||room.type==='clean')&&(visitor||!resources))character=dutyNpc(room.type==='security'?'guard':'cleaner',seed);
-   else if(room.type===ELECTRICAL||(isPlant(room)&&(!resources||resources.crew[roomKey(room)]?.operator)))character=dutyNpc('operator',seed);
+   else if(room.type===ELECTRICAL||room.type===OPERATIONS_OFFICE||(isPlant(room)&&(!resources||snapshot.rooms.get(roomKey(room))?.operatorPost)))character=dutyNpc('operator',seed);
+   else if(room.type===TECHNICIAN_WORKSHOP&&(!resources||Object.values(resources.repairs??{}).flatMap(job=>job.posts??[]).filter(post=>post===roomKey(room)).length<setting(management,room).level))character=dutyNpc('technician',seed);
    else if(support==='storage')character=dutyNpc('logistics',seed);
    else if(support==='loading'){
     const unloading=resources?.lastUnload;
@@ -1906,7 +1942,8 @@ function renderUnitDiagnosis(){
   go(fresh);
  }});
  if(kinds.includes('repair')){
-  issues.push({kind:'repair',detail:'Kondisi 0%. Unit berhenti beroperasi sampai perbaikan selesai.',
+  const position=automaticRepairQueue(b,management,snapshot,currentMaintenancePolicy()).indexOf(r);
+  issues.push({kind:'repair',detail:position>=0?`Menunggu teknisi · antrean ke-${position+1}.`:'Kondisi 0%. Unit berhenti beroperasi sampai perbaikan selesai.',
    actions:[next('Buka perbaikan','repair',openMaintenance)]});
  }
  if(kinds.includes('access')){
@@ -1989,10 +2026,16 @@ function renderUnitDiagnosis(){
  const current=unitIssueContext();
  const operations=()=>showRoom(r,'Operasional');
  const noteFor:Partial<Record<IssueKind,()=>UnitIssue>>={
-  power:()=>({kind:'power',detail:`${fmt(state?.used.power??0)} / ${fmt(state?.need.power??0)} listrik. ${state?.reason??''}`,actions:[next('Lihat utilitas','power',room=>showRoom(room,'Utilitas'))]}),
+  power:()=>({kind:'power',detail:`${fmt(state?.used.power??0)} / ${fmt(state?.need.power??0)} listrik. ${state?.reason??''}`,actions:[next('Lihat utilitas','power',room=>showRoom(room,'Utilitas')),next('Kantor Operasional','power',openOperationsOffice)]}),
   water:()=>({kind:'water',detail:`${fmt(state?.used.water??0)} / ${fmt(state?.need.water??0)} air.`,actions:[next('Lihat utilitas','water',room=>showRoom(room,'Utilitas'))]}),
-  technician:()=>({kind:'technician',detail:'Perbaikan sedang berlangsung.',actions:[next('Pantau perbaikan','technician',openMaintenance)]}),
-  operator:()=>({kind:'operator',detail:'Posisi operator belum terisi.',actions:[next('Lihat operator','operator',operations)]}),
+  technician:()=>{
+   const job=current.resources&&repairOf(current.resources,r);
+   const post=job?.posts&&b.rooms.find(room=>roomKey(room)===job.posts?.[0]);
+   const actions=[next('Pantau perbaikan','technician',openMaintenance)];
+   if(post)actions.push(next(`Lihat ${roomType(post.type)!.name}`,'technician',()=>openStaffRoom(post)));
+   return {kind:'technician',detail:job?`${Math.max(0,Math.ceil((job.ends-current.now)/1000))} detik tersisa.`:'Perbaikan sedang berlangsung.',actions};
+  },
+  operator:()=>({kind:'operator',detail:'Posisi operator belum terisi.',actions:[next('Lihat operator','operator',operations),next('Kantor Operasional','operator',openOperationsOffice)]}),
   hours:()=>({kind:'hours',detail:'Unit berada di luar jam buka yang dijadwalkan.',actions:[next('Lihat jam operasi','hours',operations)]}),
   disabled:()=>({kind:'disabled',detail:'Unit dinonaktifkan secara manual.',actions:[next('Aktifkan kembali','disabled',room=>changeResourceRoom(room,'toggle'))]}),
   inactive:()=>({kind:'inactive',detail:state?.reason??'Unit belum beroperasi.',actions:[next('Lihat pengaturan unit','inactive',operations)]}),
@@ -2123,18 +2166,65 @@ async function editResources(op:Record<string,unknown>){
  resourceFeedback('Perubahan tersimpan.');
  return true;
 }
+function staffPost(type:StaffRoom){
+ const posts=b.rooms.filter(room=>room.type===type);
+ return posts.find(room=>snapshot.rooms.get(roomKey(room))?.active)??posts[0];
+}
+function openStaffRoom(r:Room){
+ $<HTMLDialogElement>('manage').close();
+ locatePeopleRoom(peopleViewer(),r);
+ showRoom(r,'Operasional');
+}
+function openOperationsOffice(){
+ $<HTMLDialogElement>('roomInfo').close();
+ const office=staffPost(OPERATIONS_OFFICE);
+ if(office)openStaffRoom(office);
+ else prepareStaffConstruction(OPERATIONS_OFFICE);
+}
+function openTechnicianWorkshop(r=staffPost(TECHNICIAN_WORKSHOP)){
+ if(r)openStaffRoom(r);
+ else prepareStaffConstruction(TECHNICIAN_WORKSHOP);
+}
+function currentMaintenancePolicy(){
+ return onlineView()?.me?.buildingPermit?housingPolicyAt(management.housingPolicy,economy.day+1).maintenance:undefined;
+}
+function staffRoomControls(){
+ return {building:b,management,snapshot,editable:!blocked&&!economy.bankrupt,policy:currentMaintenancePolicy(),
+  dispatch:editResources,openRoom:openStaffRoom,openIssue:openMaintenance,openMaintenance:()=>openMaintenance()};
+}
+function drawOperationsOffice(root:HTMLElement){
+ const office=staffPost(OPERATIONS_OFFICE);
+ if(!office){
+  root.append(el('p','Tambah slot operator dan pantau genset, pompa, lift, dan eskalator dari satu tempat. Tim dasar tetap tersedia di Ruang kelistrikan.','manage-note'));
+  if(!blocked)root.append(staffBuildButton(OPERATIONS_OFFICE));
+  return;
+ }
+ renderStaffRoom(root,office,staffRoomControls());
+ const locations=el('div',undefined,'staff-controls');
+ for(const buildingOffice of b.rooms.filter(room=>room.type===OPERATIONS_OFFICE)){
+  locations.append(staffButton('access',`Kantor · ${roomLocation(buildingOffice)}`,()=>openStaffRoom(buildingOffice)));
+ }
+ root.append(locations);
+}
 function appendUnitOperations(root:HTMLElement,r:Room){
  if(!management.resources||blocked||economy.bankrupt||visitor)return;
  const type=roomType(r.type);
  if(!type)return;
  const stock=merchandise(r.type),tab=managementTab(type)??(stock?'stock':undefined);
+ const status=snapshot.rooms.get(roomKey(r));
  if(isPlant(r)){
   const controls={management,dispatch:editResources};
   root.append(operatorAction(r,controls));
+  const post=b.rooms.find(room=>roomKey(room)===status?.operatorPost);
+  if(post)root.append(staffButton('operator',`Operator dari ${roomType(post.type)!.name}`,()=>openStaffRoom(post)));
+  else root.append(staffButton('operator','Kantor Operasional',openOperationsOffice));
  }
  const maintenance=maintenanceStatus(management,r);
  if(maintenance)root.append(maintenance);
- const status=snapshot.rooms.get(roomKey(r));
+ const job=repairOf(management.resources,r);
+ if(job?.started!==undefined)root.append(repairProgress(job.started,job.ends));
+ const repairPost=job?.posts&&b.rooms.find(room=>roomKey(room)===job.posts?.[0]);
+ if(repairPost)root.append(staffButton('technician',`Teknisi dari ${roomType(repairPost.type)!.name}`,()=>openStaffRoom(repairPost)));
  const interrupted=status&&!status.active&&(status.shortages?.length||/akses/i.test(status.reason));
  if(maintenance||interrupted||canRepair(r)){
   const control=action('Perbaikan',()=>openMaintenance(r));
@@ -2170,21 +2260,25 @@ function openRepair(r:Room){
  const feedback=$('repairFeedback');
  const capacity=crewCapacity(b,management,room=>snapshot.rooms.get(roomKey(room))?.active===true).technician;
  const available=Math.max(0,capacity-techniciansBusy(management.resources!));
+ const origins=[...new Set(quote.posts)].flatMap(key=>{
+  const post=b.rooms.find(room=>roomKey(room)===key);
+  return post?[roomType(post.type)!.name]:[];
+ });
  $('repairTitle').textContent=`Perbaiki ${roomType(r.type)!.name} · ${floorName(r.f)}`;
  $('repairQuote').replaceChildren(
   economyTile('technician','Teknisi',String(quote.technicians),`${available} tersedia`),
   economyTile('money','Biaya',`${ownCurrency().code} ${fmt(quote.cost)}`,quote.materials?`Termasuk ${quote.materials} unit bahan daur ulang`:undefined),
-  economyTile('truck','Durasi',`${quote.seconds} detik`),
+  economyTile('clock','Durasi',`${quote.seconds} detik`,origins.join(' + ')||undefined),
  );
  const reachable=repairReachable(b,management,r);
  const disabled=!reachable||available<quote.technicians||game.local<quote.cost;
  confirm.disabled=disabled;
- feedback.textContent=!reachable?'Teknisi belum bisa menjangkau unit ini dari lobi.':available<quote.technicians?'Teknisi belum cukup. Cek ruang kelistrikan atau tunggu perbaikan lain selesai.':game.local<quote.cost?'Saldo tidak cukup.':'';
+ feedback.textContent=!reachable?'Teknisi belum bisa menjangkau unit ini dari lobi.':available<quote.technicians?'Teknisi belum cukup. Cek pos petugas atau tunggu perbaikan lain selesai.':game.local<quote.cost?'Saldo tidak cukup.':'';
  confirm.onclick=async()=>{
   if(confirm.disabled)return;
   confirm.disabled=true;
   try{
-   if(await editResources({action:'repairUnit',key:roomKey(r),expectedCost:quote.cost,expectedTechnicians:quote.technicians,expectedMaterials:quote.materials}))dialog.close();
+   if(await editResources({action:'repairUnit',key:roomKey(r),expectedCost:quote.cost,expectedTechnicians:quote.technicians,expectedMaterials:quote.materials,expectedSeconds:quote.seconds}))dialog.close();
    else feedback.textContent='Perbaikan belum dimulai. Tutup lalu buka kembali untuk mengecek biaya, akses unit, dan ketersediaan teknisi terbaru.';
   }finally{confirm.disabled=disabled;}
  };
@@ -2221,9 +2315,12 @@ function drawPeople(root:HTMLElement){
    const level=setting(management,room).level;
    return [{room,label:'Pos operator dan teknisi',status:status.active?`${level*2} slot operator · ${level} slot teknisi`:status.reason}];
   }
-  if(!isPlant(room))return [];
   const posts:{room:Room;label:string;status:string}[]=[];
-  posts.push({room,label:'Operator',status:resources.crew[roomKey(room)]?.operator?(status.active?'Bertugas':status.reason):'Belum ditugaskan'});
+  if(room.type===OPERATIONS_OFFICE||room.type===TECHNICIAN_WORKSHOP){
+   const operator=room.type===OPERATIONS_OFFICE;
+   return [{room,label:roomType(room.type)!.name,status:status.active?`${status.level*(operator?2:1)} slot ${operator?'operator':'teknisi'}`:status.reason}];
+  }
+  if(isPlant(room))posts.push({room,label:'Operator',status:resources.crew[roomKey(room)]?.operator?(status.active?'Bertugas':status.reason):'Belum ditugaskan'});
   const repair=repairOf(resources,room);
   if(repair)posts.push({room,label:`${repair.technicians} teknisi`,status:'Sedang memperbaiki'});
   return posts;
@@ -2264,7 +2361,7 @@ function renderManagement(tab?:GameIcon){
  renderResources(root,{building:b,management,snapshot,balance:game.local,dispatch:editResources,
   openInventory:openStockInventory,openShipments:openShipmentTracker,
   toggleRoom:r=>changeResourceRoom(r,'toggle'),upgradeRoom:r=>changeResourceRoom(r,'upgrade'),
-  editLayout:renderManagementSettings,openRepair,drawPeople,
+  editLayout:renderManagementSettings,openRepair,drawPeople,drawOperationsOffice,
   drawPolicy:policies?panel=>{
    renderBuildingHours(panel,{...policies,hour:hourAt(economy.nextAt,Date.now(),economy.dayLengthMs??LEGACY_DAY)});
    panel.append(el('p','Perubahan kebijakan berlaku mulai hari virtual berikutnya.','housing-hint'));
@@ -2283,7 +2380,7 @@ function renderManagement(tab?:GameIcon){
   drawMaintenance:panel=>renderMaintenance(panel,{
    building:b,management,snapshot,balance:game.local,activity:economy.activity,editable:!blocked&&!economy.bankrupt,
    openRepair,dispatch:editResources,locate:r=>locatePeopleRoom(peopleViewer(),r),
-   maintenanceMode:policies?housingPolicyAt(management.housingPolicy,economy.day+1).maintenance.mode:undefined,
+   maintenance:currentMaintenancePolicy(),workshop:staffPost(TECHNICIAN_WORKSHOP),openWorkshop:openTechnicianWorkshop,openOffice:openOperationsOffice,
    openPolicy:policies?openMaintenancePolicy:undefined,
    openUtility:(service,r)=>{
     if(!b.rooms.some(room=>room.type===service||service==='power'&&room.type===ELECTRICAL)){
@@ -2617,12 +2714,13 @@ function renderRoom(r:Room,section:string){
  root.append(buildingEffects(t,s.level,!!management.resources),el('p',roomEffect(t),'decision-note'));
  const nextStep=st.reason==='Butuh operator'?'Tempatkan operator pada fasilitas ini lewat Kelola.'
  :st.reason==='Butuh listrik untuk pompa'?'Nyalakan genset yang sudah memiliki operator agar pompa menerima daya.'
- :st.reason==='Peralatan rusak'?'Pilih Perbaiki untuk memakai teknisi dari ruang kelistrikan.'
+ :st.reason==='Peralatan rusak'?'Buka Perawatan untuk mengirim teknisi yang tersedia.'
  :st.reason==='Listrik atau air tidak cukup'?'Bandingkan pasokan dan permintaan di Kelola. Pastikan genset dan pompa aktif.'
  :st.reason==='Tidak ada akses umum'?'Hubungkan lantai ini ke lobi lewat jalur umum.'
  :st.reason==='Belum mendapat akses'||st.reason==='Tidak ada akses pemeliharaan'?'Periksa jalur petak lantai yang tersambung dari lobi. Untuk beda lantai, cek tangga atau lift.'
  :'';
  if(!economy.bankrupt&&nextStep)root.append(el('p',nextStep,'manage-note'));
+ if(r.type===OPERATIONS_OFFICE||r.type===TECHNICIAN_WORKSHOP)renderStaffRoom(root,r,staffRoomControls());
  root.append(locate);
  const operations=el('div',undefined,'unit-operations');
  appendUnitOperations(operations,r);
@@ -2738,6 +2836,7 @@ function openManagement(tab?:GameIcon|'managers'){
  permit.hidden=!owner?.buildingPermit;
  permit.textContent=owner?.buildingPermit?BUILDING_PERMITS[owner.buildingPermit]:'';
  updateManagementHours();
+ if(!tab)renderStaffReminders();
  const managers=tab==='managers';
  const operations=tab!==undefined&&!managers&&!policies&&!maintenance;
  const showResources=operations||policies||maintenance;
@@ -3593,6 +3692,9 @@ initInterface({
    list.push({message:'Kapasitas '+utilityLabels[key]+' belum memenuhi permintaan.',open:()=>openManagement(key)});
   }
   if(game.jobs.length)list.push({message:game.jobs.length+' proyek konstruksi sedang berjalan.',open:()=>$('projectOpen').click()});
+  for(const type of staffReminders())if(!staffConstruction(type)){
+   list.push({message:`Bangun ${roomType(type)!.name} untuk menambah ${type===OPERATIONS_OFFICE?'operator':'teknisi'}.`,open:()=>prepareStaffConstruction(type)});
+  }
   return list;
  },
  identity:()=>{const p=onlineView()?.me;return {name:p?.identity.name??'Gedung uji lokal',subtitle:p?'Dunia online · Lahan '+(p.slot+1):'Mode uji lokal',emblem:p?.identity.emblem??'◆',color:p?.identity.color??'#9aaa77'};}

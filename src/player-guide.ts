@@ -1,4 +1,4 @@
-import type {RoomType} from './catalog';
+import {OPERATIONS_OFFICE,TECHNICIAN_WORKSHOP,type RoomType} from './catalog';
 import {transitDescription,facility} from './facilities';
 import {roomProfile} from './room-profile';
 import {BURNER,DEPOT,ELECTRICAL,merchandise,RECYCLER} from './resources';
@@ -10,6 +10,7 @@ export const GUIDE_TOPICS = {
    'Buka Bangun → Struktur. Bangun petak lantai yang dibutuhkan, lalu tunggu sampai selesai.',
    'Di Bangun → Ruangan, letakkan lobi di L1. Sambungkan lantai lain dengan tangga atau lift agar penghuni dan petugas bisa lewat.',
    'Bangun ruang kelistrikan, genset, dan pompa. Buka Kelola, lalu tempatkan operator pada genset dan pompa.',
+   'Di Bangun → Operasional → Layanan gedung → Pos petugas, pilih Kantor Operasional untuk operator tambahan atau Bengkel Teknisi untuk memperkuat tim perbaikan.',
    'Bangun hunian untuk menarik penghuni. Tambahkan toko sesuai permintaan di Pasar, lalu cek hasil dan biaya setelah satu hari virtual.',
   ],
  },
@@ -32,6 +33,7 @@ export const GUIDE_TOPICS = {
    'Bangun Ruang kelistrikan dari Bangun → Fasilitas → Utilitas dan hubungkan ke lobi. Setiap level aktif menyediakan 2 slot operator dan 1 slot teknisi. Tempatkan operator di Kelola → Operasional → Utilitas untuk genset dan pompa. Pompa juga membutuhkan listrik.',
    'Kapasitas adalah pasokan yang tersedia. Permintaan adalah kebutuhan ruangan yang terjangkau. Jika listrik atau air kurang, lihat prioritas distribusi di Kelola dan kapasitas fasilitas aktif.',
    'Genset, pompa, lift, dan eskalator bisa aus. Buka Kelola → Perawatan untuk menugaskan teknisi atau mengaktifkan perbaikan otomatis saat kondisi 80% atau lebih rendah.',
+   'Ketuk Kantor Operasional untuk melihat penugasan operator. Ketuk Bengkel Teknisi untuk memantau pekerjaan timnya dan mendahulukan unit dalam antrean otomatis.',
    'Di Kebersihan dan Keamanan, tentukan lantai awal dan akhir. Pilih lantai yang sama untuk fokus di satu lantai.',
   ],
  },
@@ -89,6 +91,8 @@ const roomEffects:Readonly<Record<string,string>>={
  entry:'Menghubungkan ruang dan lorong gedung ke pintu masuk. Bangun lobi di L1.',
  power:'Memasok listrik ke gedung. Setelah selesai, tempatkan operator di Kelola → Operasional → Utilitas → Listrik.',
  [ELECTRICAL]:'Menyediakan operator untuk genset dan pompa. Teknisi dipakai saat Anda memulai perbaikan unit.',
+ [OPERATIONS_OFFICE]:'Pantau listrik, air, lift, dan eskalator. Tambah operator dan dahulukan genset atau pompa saat slot terbatas.',
+ [TECHNICIAN_WORKSHOP]:'Tambah teknisi dan dahulukan unit dalam antrean otomatis. Pekerjaan oleh tim bengkel selesai lebih cepat.',
  water:'Memasok air. Pompa memerlukan operator dan pasokan listrik dari genset.',
  clean:'Melayani kebersihan dan mengumpulkan sampah pada lantai yang ditugaskan di Kelola.',
  security:'Melayani keamanan pada lantai yang ditugaskan di Kelola.',

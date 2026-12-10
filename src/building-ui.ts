@@ -1,6 +1,6 @@
 import {facilityCategoryName} from './facility-category';
 import {SHIPMENT_ICON} from './activity-icons';
-import type {RoomType} from './catalog';
+import {OPERATIONS_OFFICE,TECHNICIAN_WORKSHOP,type RoomType} from './catalog';
 import {externalCapacity,externalRate,TICKET_OFFICE,facility,facilityUnits} from './facilities';
 import {BALANCE,providerCapacity,roomUtilityDemand,UTILITIES,source,type Utility} from './management';
 import {BURNER,DEPOT,ELECTRICAL,RECYCLER} from './resources';
@@ -77,6 +77,8 @@ export function buildingIdentity(t:RoomType,level=1,central=true):BuildingIdenti
  if(t.id===ELECTRICAL)return {category,benefits:central
   ?[benefit('operator',`+${2*level}`,'Slot operator'),benefit('technician',`+${level}`,'Slot teknisi')]
   :[benefit('power',`+${providerCapacity(t,'power',level)} unit`,'Kapasitas listrik')]};
+ if(t.id===OPERATIONS_OFFICE)return {category,benefits:[benefit('operator',`+${2*level}`,'Slot operator')]};
+ if(t.id===TECHNICIAN_WORKSHOP)return {category,benefits:[benefit('technician',`+${level}`,'Slot teknisi'),benefit('clock','−25%','Durasi oleh tim bengkel, dibulatkan ke atas')]};
  if(t.id==='clean'||t.id==='security'){
   const k=t.id;
   return {category,

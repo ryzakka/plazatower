@@ -11,12 +11,12 @@ import {managerMultiplier,type ManagerRoster} from './manager-catalog';
 import {facilityTheme} from './facility-category';
 import {publicTransport,transportRole,validTransportRole,type TransportRole} from './transport-role';
 import {readTutorial,type TutorialProgress} from './tutorial';
-import {ELECTRICAL,DEPOT,WASTE_FACILITIES,assignedOperators,crewCapacity,conditionOf,canRepair,isPlant,patrolOf,repairOf,maintenanceAccess,pruneResources,resourceKey,type Resources} from './resources';
+import {ELECTRICAL,DEPOT,WASTE_FACILITIES,operatorPosts,conditionOf,canRepair,isPlant,patrolOf,repairOf,maintenanceAccess,pruneResources,resourceKey,type Resources} from './resources';
 import {BUS_TERMINAL,LARGE_TERMINAL,externalCapacity,externalRate,facility,facilityEffects,facilityUnits,goodsFamily,transitWingRoom,transitWingSlot,utilityScale} from './facilities';
 import {transportPenalties} from './transport-comfort';
 import {housingComfortBonus,utilityLoad,roomProfile} from './room-profile';
 import {accessCells,accessNetwork,key,landings,isFrontTransport,type Building,type Room,type Result} from './building';
-import {roomType,type RoomType} from './catalog';
+import {OPERATIONS_OFFICE,TECHNICIAN_WORKSHOP,roomType,type RoomType} from './catalog';
 import {liftShaft,type Game} from './construction';
 export const UTILITIES=['power','water','clean','security'] as const;
 export type Utility=typeof UTILITIES[number];
@@ -83,10 +83,11 @@ export function externalVisits(b:Building,s:{rooms:Map<string,{active:boolean;le
  }
  return [...byStop.values()].reduce((total,n)=>total+n,0);
 }
-export interface RoomStatus {shortages?:Utility[];condition?:number;repairing?:boolean;provider?:Utility;transportPenalty?:number;active:boolean;reason:string;need:Vector;used:Vector;comfort:number;relax:number;synergy:number;level:number;capacityFactor:number;qualityFactor:number;priceFactor:number;operatingFactor:number}
+export interface RoomStatus {shortages?:Utility[];condition?:number;repairing?:boolean;operatorPost?:string;provider?:Utility;transportPenalty?:number;active:boolean;reason:string;need:Vector;used:Vector;comfort:number;relax:number;synergy:number;level:number;capacityFactor:number;qualityFactor:number;priceFactor:number;operatingFactor:number}
 export function providerCapacity(t:RoomType,k:Utility,level:number){return Math.round(t.width*BALANCE.capacityPerBlock[k]*BALANCE.capacityMultiplier[level-1]*utilityScale(t.id));}
 export function roomUtilityDemand(t:RoomType,central:boolean,activity:number,level:number):Vector{
  const need=vec();
+ if(t.id===OPERATIONS_OFFICE||t.id===TECHNICIAN_WORKSHOP)return need;
  if(central&&t.id==='water')need.power=t.width*2;
  else if(t.kind==='lift'||t.kind==='escalator')need.power=t.width*(t.kind==='lift'?3:2);
  else if(!source(t,central)&&PRIORITIES.includes(t.kind as Priority)&&(!central||t.id!==ELECTRICAL&&!WASTE_FACILITIES.includes(t.id))){
@@ -101,11 +102,15 @@ export function displayRoomDemand(t:RoomType,central:boolean,status:RoomStatus,a
 export function simulate(b:Building,m:Management,activity?:Record<string,number>,at=Date.now()){const potential=maintenanceAccess(b,m);const capacity=vec(),requested=vec(),used=vec(),rooms=new Map<string,RoomStatus>();const ordered=b.rooms.slice().sort((a,c)=>a.f-c.f||a.x-c.x);const floors=floorThemes(b);
  const resources=m.resources;
  const physicallyOpen=(r:Room)=>!setting(m,r).off&&reachable(r,potential);
- const operators=resources?assignedOperators(b,resources,physicallyOpen,crewCapacity(b,m,physicallyOpen).operator):new Set<string>();
+ const operators=resources?operatorPosts(b,m,physicallyOpen):new Map<string,Room>();
  const providerStatus=new Map<string,{active:boolean;reason:string;draw?:number}>();
  const serviceByFloor={clean:new Map<number,number>(),security:new Map<number,number>()};
  const serviceUsed={clean:new Map<number,number>(),security:new Map<number,number>()};
  const builtFloors=resources?[...new Set(b.cells.map(c=>c.f))].sort((a,c)=>a-c):[];
+ for(const r of ordered)if(r.type===OPERATIONS_OFFICE||r.type===TECHNICIAN_WORKSHOP){
+  const active=physicallyOpen(r);
+  providerStatus.set(roomKey(r),{active,reason:setting(m,r).off?'Dinonaktifkan':active?'Pos petugas aktif':'Tidak ada akses pemeliharaan'});
+ }
  // Power generation is resolved before pumps and powered transportation.
  const infrastructure=resources?ordered.filter(r=>['power','water','clean','security',ELECTRICAL,...WASTE_FACILITIES].includes(r.type)).sort((a,c)=>Number(c.type==='power')-Number(a.type==='power')):[];
  for(const r of infrastructure){
@@ -147,6 +152,8 @@ export function simulate(b:Building,m:Management,activity?:Record<string,number>
  for(let pass=0;pass<transport.length;pass++){let changed=false;for(const r of transport){const t=roomType(r.type)!;const st=rooms.get(roomKey(r))!;if(powered.has(roomKey(r))||st.need.power>capacity.power-used.power)continue;const atLanding=reachable(r,access)||(t.kind==='lift'&&[r.f-1,r.f+1].some(f=>access.has(key(r.x,f))&&poweredLifts.has(key(r.x,f))));if(!atLanding)continue;powered.add(roomKey(r));st.used.power=st.need.power;used.power+=st.need.power;if(t.kind==='lift')poweredLifts.add(key(r.x,r.f));network.activate(r);changed=true;}if(!changed)break;}
  for(const r of ordered){
   const t=roomType(r.type)!, st=rooms.get(roomKey(r))!, provider=providerStatus.get(roomKey(r));
+  const operator=operators.get(roomKey(r));
+  if(operator)st.operatorPost=roomKey(operator);
   if(setting(m,r).off&&!st.repairing)continue;
   if(provider){
    st.active=provider.active;

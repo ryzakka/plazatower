@@ -1,7 +1,8 @@
 import {addRoom,addStructure,emptyBuilding,removeRoom} from '../src/building';
 import {newManagement,decodeManagement} from '../src/management';
 import {ELECTRICAL,enableResources,resourceKey} from '../src/resources';
-import {advanceTutorial,dismissTutorial,observeTutorial,utilityTasks} from '../src/tutorial';
+import {advanceTutorial,basicUtilitiesDone,dismissTutorial,observeTutorial} from '../src/tutorial';
+import {OPERATIONS_OFFICE,TECHNICIAN_WORKSHOP} from '../src/catalog';
 import {createWorld,command} from '../src/world';
 
 function check(condition:unknown,label:string){
@@ -26,7 +27,13 @@ enableResources(saved,building);
 const crew=saved.resources!.crew;
 for(const room of building.rooms.filter(r=>r.type==='power'||r.type==='water'))crew[resourceKey(room)]={operator:true};
 observeTutorial(building,saved);
-check(saved.tutorial?.completed.length===utilityTasks.length,'both assigned operators finish the utilities checklist');
+check(basicUtilitiesDone(saved.tutorial!.completed)&&!saved.tutorial!.completed.includes('operationsOffice')
+ &&!saved.tutorial!.completed.includes('technicianWorkshop'),'existing towers complete the required checklist without the new staff rooms');
+addRoom(building,OPERATIONS_OFFICE,7,0);
+addRoom(building,TECHNICIAN_WORKSHOP,8,0);
+observeTutorial(building,saved);
+check(saved.tutorial?.completed.includes('operationsOffice')&&saved.tutorial?.completed.includes('technicianWorkshop'),
+ 'both recommendations are checked after their rooms are built');
 check(advanceTutorial(saved,'utilities').ok
  &&advanceTutorial(saved,'business').ok
  &&advanceTutorial(saved,'stock').ok
