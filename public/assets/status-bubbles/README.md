@@ -2,7 +2,7 @@
 
 Paket PNG transparan berisi 31 ikon berukuran **24 × 24 piksel** dan 3 bingkai berukuran **36 × 38 piksel**. Ikon dan bingkai bisa dipadukan dan dipakai kembali di permukaan yang berbeda.
 
-[Lihat semua aset pada ukuran asli dan ukuran kecil](preview.png)
+[Lihat ikon lepas, contoh berbingkai, dan tampilan 22 piksel](preview.png)
 
 ## Bingkai
 
