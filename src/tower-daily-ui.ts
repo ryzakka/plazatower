@@ -3,13 +3,14 @@ import {gameIcon} from './building-ui';
 import {localMoney,setMoneyText} from './currency-ui';
 import {dailyRecapFindings,type RecapAction} from './daily-recap-findings';
 import type {Economy} from './economy';
+import type {housingBreakEven} from './recap-finances';
 import {towerDaily,type TowerDailyAction} from './tower-daily';
 import './tower-daily.css';
 
 const fmt=(value:number)=>value.toLocaleString('id-ID');
 const actionLabels={
  housing:'Kelola hunian',rent:'Tinjau tarif sewa',maintenance:'Buka perawatan',market:'Lihat pasar distrik',
- stock:'Cek stok gerai',staff:'Cek pelayanan',campaign:'Lihat promosi mal',buyers:'Lihat akses pengunjung',
+ stock:'Cek stok gerai',staff:'Cek pelayanan',campaign:'Lihat promosi mal',buyers:'Lihat akses pengunjung',agency:'Buka aturan agensi',finance:'Lihat laba-rugi',applications:'Buka kontrak masuk',
 } satisfies Record<TowerDailyAction,string>;
 
 function text<K extends keyof HTMLElementTagNameMap>(tag:K,value:string,cls=''){
@@ -21,7 +22,7 @@ function text<K extends keyof HTMLElementTagNameMap>(tag:K,value:string,cls=''){
 
 const recapActions={
  visits:{label:'Lihat statistik kunjungan',icon:'overview'},
- stock:{label:'Cek stok toko',icon:'stock'},
+ stock:{label:'Diagnosis stok gerai',icon:'stock'},
  queue:{label:'Cek pelayanan gerai',icon:'business'},
  residents:{label:'Lihat statistik penghuni',icon:'housing'},
  rent:{label:'Tinjau tarif sewa',icon:'housingRents'},
@@ -50,6 +51,7 @@ export function renderDailyRecapFindings(permit:BuildingPermit,economy:Economy,r
   for(const detail of finding.details)card.append(text('p',detail));
   const open=text('button',control.label,'secondary');
   open.type='button';
+  open.dataset.action=target.kind;
   open.prepend(gameIcon(control.icon));
   open.onclick=()=>openAction(target);
   card.append(open);
@@ -59,21 +61,44 @@ export function renderDailyRecapFindings(permit:BuildingPermit,economy:Economy,r
  return section;
 }
 
-export function renderTowerDaily(permit:BuildingPermit,economy:Economy,openAction:(action:TowerDailyAction)=>void){
- const {day,current,metrics:data}=towerDaily(permit,economy);
+export function renderTowerDaily(permit:BuildingPermit,economy:Economy,openAction:(action:TowerDailyAction)=>void,
+ context?:{breakEven?:ReturnType<typeof housingBreakEven>;contracts?:number;hideStockAction?:boolean}){
+ const {day,current,metrics:data,loss}=towerDaily(permit,economy,!!context?.contracts);
  const card=document.createElement('section');
  card.className='statistics-card tower-daily';
  card.dataset.permit=permit;
  const heading=text('h3','Peluang saat ini','statistics-heading');
  heading.prepend(gameIcon(permit==='housing'?'housing':'business'));
  card.append(heading);
+ const breakEven=context?.breakEven;
+ if(breakEven){
+  const {current:occupants,target,met}=breakEven;
+  const title=met?'Hunian sudah impas':target===null?'Belum impas pada kapasitas yang tercatat'
+   :`Perkiraan impas · ${fmt(target)} penghuni`;
+  const estimate=text('div','','recap-diagnosis');
+  estimate.append(text('strong',title),text('small',
+   `${fmt(occupants)} penghuni tercatat · Berdasarkan tarif unit dan biaya operasional terakhir.`));
+  card.append(estimate);
+ }
+ if(loss?.amount){
+  const diagnosis=text('div','','recap-diagnosis');
+  const cost=text('strong','');
+  setMoneyText(cost,`Biaya terbesar · ${loss.label} ${localMoney(loss.amount)}`);
+  const detail=text('small','');
+  setMoneyText(detail,`H${day} · Pendapatan ${localMoney(economy.report!.income)} dari ${fmt(data?.sales??0)} penjualan.`);
+  diagnosis.append(cost,detail);
+  card.append(diagnosis);
+ }
 
  const task=text('div','','tower-daily-task');
  task.append(text('strong',current.title),text('p',current.detail,'manage-note'));
- const action=text('button',actionLabels[current.action],'secondary');
+ const action=text('button',current.action==='applications'&&context?.contracts?
+  `Kontrak masuk · ${fmt(context.contracts)}`:actionLabels[current.action],'secondary');
+ action.dataset.action=current.action;
+ if(current.action==='applications')action.prepend(gameIcon('lease'));
  action.type='button';
  action.onclick=()=>openAction(current.action);
- task.append(action);
+ if(current.action!=='stock'||!context?.hideStockAction)task.append(action);
  card.append(task);
 
  if(!data)return card;

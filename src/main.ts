@@ -9,9 +9,9 @@ import {renderUnitUpgrade,unitUpgrade} from './unit-upgrade-ui';
 import './tower-navigation.css';
 import {focusBuildingHours,renderBuildingHours} from './building-hours-ui';
 import {buildingHoursAt,buildingOpenAt,clockHour,hoursLabel,opensAt,overlappingHours,publicGateOpen,publicHourAt} from './building-hours';
-import {focusMallPolicy,focusMallStock,renderMallPolicies} from './mall-policy-ui';
+import {focusMallAgency,focusMallPolicy,focusMallStock,renderMallPolicies} from './mall-policy-ui';
 import {mallOpening,mallPolicyAt,mallUnitPolicy} from './mall-policy';
-import {BUILDING_PERMITS,permitAllows,permitForUnit} from './building-permits';
+import {BUILDING_PERMITS,permitAllows,permitForUnit,type BuildingPermit} from './building-permits';
 import {mountBuildingEffectShop} from './building-effect-ui';
 import {buildingActivities} from './building-activities';
 import {mountBuildingActivity} from './building-activity-ui';
@@ -37,6 +37,7 @@ import {currencyArt,currencyLabel,localMoney,ownCurrency,saleIndicator,setCurren
 import {renderBuildingStatistics,renderComparisonStatistics,renderDistrictStatistics,renderUnitUtilities} from './statistics-ui';
 import {renderBuildingStatisticsCharts,type BuildingStatisticsSection} from './building-statistics-charts';
 import {renderDailyRecapFindings,renderTowerDaily} from './tower-daily-ui';
+import {closedCashMovement,housingBreakEven} from './recap-finances';
 import type {RecapAction} from './daily-recap-findings';
 import type {TowerDailyAction} from './tower-daily';
 import {peopleCommand,peopleView,residentName} from './people';
@@ -142,7 +143,7 @@ import './district-view.css';
 import './game-shell.css';
 import './interface-navigation.css';
 import './interface-icons.css';
-import {markNavigation,openLinkedPanel,setInterfacePath} from './interface-navigation';
+import {closeLinkedPanels,markNavigation,openLinkedPanel,setInterfacePath} from './interface-navigation';
 import {newManagement,decodeManagement,simulate,setting,setTransportRole,setWaitingRoom,transportRolePlan,canUpgrade,canToggle,upgrade,toggle,prune,roomKey,source,theme,BALANCE,PRIORITIES,type Priority,type Management} from './management';
 import type {Room} from './building';
 import {CATALOG,OPERATIONS_OFFICE,STRUCTURE_ASSET,TECHNICIAN_WORKSHOP,roomType} from './catalog';
@@ -246,7 +247,7 @@ function updateApplicationShortcut(){
  const count=visibleHousingApplications(economy).filter(offer=>!offer.accepted).length;
  entry.querySelector('span')!.textContent=count?`Kontrak masuk · ${fmt(count)} baru`:'Kontrak masuk';
 }
-function stats(){updateMaintenanceAlert();updateApplicationShortcut();refreshActivity();renderStarterChecklist();updateEconomyHud();updateLandShortcut();setHudMoney($('cashStat'),game.local,ownCurrency());refreshJobs();setMoneyText($('landCost'),landQuote(game,Number($<HTMLInputElement>('landCount').value))===null?'—':`${ownCurrency().code} ${fmt(landQuote(game,Number($<HTMLInputElement>('landCount').value))!)}`);$('landStat').textContent=`${b.land} / ${MAX_LAND} blok`;updateBuildCounts();$('floorStat').textContent=`${new Set(b.cells.filter(c=>c.f>=0).map(c=>c.f)).size} lantai`;$('roomStat').textContent=`${b.rooms.filter(r=>!isFrontTransport(r.type)).length} ruang`;$<HTMLButtonElement>('expand').disabled=blocked||economy.bankrupt||game.local<0||b.land>=MAX_LAND;}
+function stats(){refreshRecapBalance();updateMaintenanceAlert();updateApplicationShortcut();refreshActivity();renderStarterChecklist();updateEconomyHud();updateLandShortcut();setHudMoney($('cashStat'),game.local,ownCurrency());refreshJobs();setMoneyText($('landCost'),landQuote(game,Number($<HTMLInputElement>('landCount').value))===null?'—':`${ownCurrency().code} ${fmt(landQuote(game,Number($<HTMLInputElement>('landCount').value))!)}`);$('landStat').textContent=`${b.land} / ${MAX_LAND} blok`;updateBuildCounts();$('floorStat').textContent=`${new Set(b.cells.filter(c=>c.f>=0).map(c=>c.f)).size} lantai`;$('roomStat').textContent=`${b.rooms.filter(r=>!isFrontTransport(r.type)).length} ruang`;$<HTMLButtonElement>('expand').disabled=blocked||economy.bankrupt||game.local<0||b.land>=MAX_LAND;}
 type Mode='view'|'structure'|'room'|'remove'|'exterior';let mode:Mode='view';let removalTool:DemolitionTarget['kind']|undefined;let selected='entry';let transportVisible=true,transportSelect=false;let focusRoom:Room|undefined;let focusStructure:Cell|undefined;let choices:Room[]=[];let quickRemovalPending=false;
 let world:Tower|undefined;
 let facadeMode:FacadeMode='street';
@@ -2126,11 +2127,15 @@ const diagnosisDialog=$<HTMLDialogElement>('unitDiagnosis');
 const unitDiagnosis=mountUnitDiagnosis(diagnosisDialog);
 const visitorInspection=mountVisitorInspection($<HTMLDialogElement>('visitorInspection'),()=>world?.inspectableVisitors()??{scope:undefined,cards:[]});
 $('visitorInspectOpen').onclick=()=>{closeViewTools(true);visitorInspection.open();};
-let diagnosedUnit:string|undefined;
+let diagnosedUnit:string|undefined,recapDiagnosis=false;
 const diagnosisUnitDetail=$<HTMLButtonElement>('diagnosisUnitDetail');
 diagnosisUnitDetail.onclick=()=>{
  const room=b.rooms.find(room=>roomKey(room)===diagnosedUnit);
  if(!room||visitor)return;
+ if(recapDiagnosis){
+  openLinkedPanel(diagnosisDialog,$<HTMLDialogElement>('roomInfo'),()=>showRoom(room),'Diagnosis gerai');
+  return;
+ }
  unitDiagnosis.close();
  focusRoom=room;
  choices=candidates(room.x,room.f);
@@ -2158,13 +2163,31 @@ function openUnitDiagnosis(key:string){
  const patrol=context.patrol?.get(key)?.find(alert=>alert.kind===primary);
  if(kinds.length===1&&patrol){openPatrolAlert(patrol);return;}
  if(kinds.length===1&&primary==='waste'&&room.type===DEPOT){openWasteControl(room);return;}
+ recapDiagnosis=false;
  diagnosedUnit=key;
  if(renderUnitDiagnosis())unitDiagnosis.open();
+}
+function recapStockRoom(report=economy.report){
+ const layout=management.resources?resourceLayout(b,management,snapshot):undefined;
+ return b.rooms.filter(room=>merchandise(room.type)&&snapshot.rooms.get(roomKey(room))?.active&&ownStockout(room,layout?.storage))
+  .sort((a,c)=>(report?.rooms[roomKey(c)]?.mall?.agencyCost??0)-(report?.rooms[roomKey(a)]?.mall?.agencyCost??0))[0];
+}
+function openRecapStockDiagnosis(source:HTMLDialogElement,label:string,key?:string){
+ const room=key?b.rooms.find(room=>roomKey(room)===key&&merchandise(room.type)):recapStockRoom();
+ if(!room||visitor||blocked||economy.bankrupt){
+  openLinkedPanel(source,$<HTMLDialogElement>('inventoryDialog'),()=>inventory.open('shops'),label);
+  return;
+ }
+ openLinkedPanel(source,diagnosisDialog,()=>{
+  recapDiagnosis=true;
+  diagnosedUnit=roomKey(room);
+  if(renderUnitDiagnosis())unitDiagnosis.open();
+ },label);
 }
 function renderUnitDiagnosis(){
  const key=diagnosedUnit;
  const r=b.rooms.find(room=>roomKey(room)===key);
- if(!r||visitor||blocked||economy.bankrupt||!floorVisible(r.f)){
+ if(!r||visitor||blocked||economy.bankrupt||!recapDiagnosis&&!floorVisible(r.f)){
   unitDiagnosis.close();
   return false;
  }
@@ -2172,10 +2195,13 @@ function renderUnitDiagnosis(){
  const issues:UnitIssue[]=[];
  const current=unitIssueContext();
  const kinds=unitIssues(r,current);
+ if(recapDiagnosis&&!kinds.includes('stock')&&ownStockout(r,current.layout?.storage))kinds.unshift('stock');
+ const inventoryPage=(page:'orders'|'warehouses')=>openLinkedPanel(diagnosisDialog,$<HTMLDialogElement>('inventoryDialog'),
+  ()=>inventory.open(page),'Diagnosis gerai');
  const next=(label:string,kind:IssueKind,go:(room:Room)=>void,keepOpen=false)=>({label,run:()=>{
   tick();
   const fresh=exactRoom(b,r.x,r.f,r.type);
-  if(!diagnosisDialog.open||!fresh||!unitIssues(fresh).includes(kind)){
+  if(!diagnosisDialog.open||!fresh||!unitIssues(fresh).includes(kind)&&!(recapDiagnosis&&kind==='stock'&&ownStockout(fresh))){
    refreshUnitDiagnosis();
    return;
   }
@@ -2218,9 +2244,14 @@ function renderUnitDiagnosis(){
     actions:[build('Bangun jalur','stairs_kanan'),highlight]});
   }
  }
+ if(recapDiagnosis&&!kinds.includes('stock')){
+  issues.push({kind:'stock',heading:'Status stok terbaru',detail:'Stok gerai sekarang tersedia.',
+   actions:[{label:'Lihat stok gerai',run:()=>openLinkedPanel(diagnosisDialog,$<HTMLDialogElement>('roomInfo'),()=>showRoom(r,'Stok'),'Diagnosis gerai')}]});
+ }
  if(kinds.includes('stock')){
   const stock=shopStockDetail(b,management,snapshot,r),state=management.resources;
-  const inspect=next('Lihat stok gerai','stock',room=>showRoom(room,'Stok'));
+  const inspect=next('Lihat stok gerai','stock',room=>openLinkedPanel(diagnosisDialog,$<HTMLDialogElement>('roomInfo'),
+   ()=>showRoom(room,'Stok'),'Diagnosis gerai'),true);
   let issue:UnitIssue={kind:'stock',detail:'Pasokan unit habis pada catatan terbaru.',actions:[inspect]};
   if(stock&&state){
    const incoming=stock.items.reduce((total,item)=>total+item.incoming,0);
@@ -2232,26 +2263,30 @@ function renderUnitDiagnosis(){
    if(incoming&&Number.isFinite(arrives)){
     const timing=arrives>current.now?` · Perkiraan tiba ${new Date(arrives).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}`:' · Menunggu bongkar';
     issue={kind:'stock',detail,note:`${fmt(incoming)} unit cocok dalam kiriman${timing}.`,
-     actions:[next('Pantau kiriman','stock',openShipmentTracker)]};
+     actions:[next('Pantau kiriman','stock',()=>inventoryPage('orders'),true)]};
    }else if(unavailable){
     issue={kind:'stock',detail,note:`${fmt(unavailable)} unit cocok ada di gudang nonaktif.`,
-     actions:[next('Periksa gudang','stock',()=>inventory.open('warehouses'))]};
+     actions:[next('Periksa gudang','stock',()=>inventoryPage('warehouses'),true)]};
    }else if(!stock.activeWarehouses||!docks){
     const type=!stock.activeWarehouses?'toko1_gudang':'util_loading_dock';
     const label=!stock.activeWarehouses?'gudang':'loading dock';
     const existing=b.rooms.find(room=>room.type===type);
     issue={kind:'stock',detail,note:`Kiriman perlu ${label} aktif.`,
      actions:[next(existing?`Periksa ${label}`:`Bangun ${label}`,'stock',()=>{
-      if(existing)showRoom(existing,'Operasional');
-      else showTutorialBuild(type);
-     })]};
+      if(existing)openLinkedPanel(diagnosisDialog,$<HTMLDialogElement>('roomInfo'),()=>showRoom(existing,'Operasional'),'Diagnosis gerai');
+      else{
+       closeLinkedPanels(diagnosisDialog);
+       if(viewScale()!=='tower')changeScale('tower');
+       showTutorialBuild(type);
+      }
+     },true)]};
    }else if(plan.units){
     issue={kind:'stock',detail,note:`${fmt(plan.units)} unit · ${localMoney(plan.cost)} · Truk tiba sekitar ${DELIVERY_MS/1000} dtk setelah dipesan.`,
      actions:[next('Pesan stok','stock',room=>openRoomSupplier(room,true),true)]};
    }else{
     const note=!plan.slots?'Slot truk penuh.':!plan.free?'Ruang kiriman di gudang habis.':'Saldo belum cukup untuk pesanan ini.';
-    issue={kind:'stock',detail,note,actions:[!plan.slots?next('Pantau kiriman','stock',openShipmentTracker)
-     :!plan.free?next('Periksa gudang','stock',()=>inventory.open('warehouses')):inspect]};
+    issue={kind:'stock',detail,note,actions:[!plan.slots?next('Pantau kiriman','stock',()=>inventoryPage('orders'),true)
+     :!plan.free?next('Periksa gudang','stock',()=>inventoryPage('warehouses'),true):inspect]};
    }
   }
   issues.push(issue);
@@ -2306,6 +2341,7 @@ function renderUnitDiagnosis(){
    issues.push({kind,detail:patrol.detail,actions:[next(patrol.kind==='waste'?'Lihat depo':patrol.target?'Lihat pos':'Lihat layanan lantai',kind,()=>openPatrolAlert(patrol))]});
    continue;
   }
+  if(kind==='shipment'&&kinds.includes('stock'))continue;
   if(kind==='waste'){
    issues.push({kind,detail:`${fmt(current.resources?.waste??0)} / ${fmt(current.layout?.wasteCapacity??0)} kapasitas depo aktif terisi.`,actions:[next('Lihat depo','waste',openWasteControl)]});
    continue;
@@ -2313,7 +2349,8 @@ function renderUnitDiagnosis(){
   const describe=noteFor[kind];
   if(describe)issues.push(describe());
  }
- issues.sort((a,b)=>kinds.indexOf(a.kind)-kinds.indexOf(b.kind));
+ issues.sort((a,b)=>recapDiagnosis&&a.kind!==b.kind&&(a.kind==='stock'||b.kind==='stock')
+  ?(a.kind==='stock'?-1:1):kinds.indexOf(a.kind)-kinds.indexOf(b.kind));
  unitDiagnosis.render({name:type.name,location:roomLocation(r)},issues);
  return diagnosisDialog.open||issues.length>0;
 }
@@ -3239,9 +3276,12 @@ function openTowerDailyAction(action:TowerDailyAction,source:HTMLDialogElement,l
    if(visibleHousingApplications(economy).some(offer=>!offer.accepted))link('housingApplicationsDialog',openHousingApplications);
    else link('manage',()=>{openPeoplePage(peopleViewer(),'residents');openManagement('housing');});
    break;
+  case 'applications':link('housingApplicationsDialog',openHousingApplications);break;
   case 'rent':link('manage',()=>{focusHousingRent();openManagement('housingRents');});break;
   case 'maintenance':link('manage',openMaintenance);break;
-  case 'stock':link('inventoryDialog',()=>inventory.open('shops'));break;
+  case 'stock':openRecapStockDiagnosis(source,label);break;
+  case 'agency':link('manage',()=>{focusMallAgency();openManagement('housingPolicy');});break;
+  case 'finance':link('economyDialog',()=>openEconomy('finance'));break;
   case 'staff':link('manage',()=>{openPeoplePage(peopleViewer(),'shops');openManagement('housing');});break;
   case 'campaign':link('shopDialog',()=>shopHub.open('effects'));break;
   case 'buyers':openMallBuyerAccess(source,label);break;
@@ -3256,7 +3296,7 @@ function openRecapAction(action:RecapAction,source:HTMLDialogElement){
    link('statisticsDialog',()=>openStatistics('building',undefined,false,false,section));
    break;
   }
-  case 'stock':link('inventoryDialog',()=>inventory.open('shops'));break;
+  case 'stock':openRecapStockDiagnosis(source,'Rekap harian',action.room);break;
   case 'queue':{
    const room=b.rooms.find(room=>roomKey(room)===action.room);
    if(room)link('roomInfo',()=>{locatePeopleRoom(peopleViewer(),room);showRoom(room,'Pelayanan');});
@@ -3310,22 +3350,103 @@ function markRecapSeen(day:number){
  try{localStorage.setItem(scope,String(day));}catch{}
  updateDailyShortcut();
 }
+function recapOpportunity(permit:BuildingPermit,dialog:HTMLDialogElement,label:string,hideStockAction=false){
+ const member=onlineView()?.me,report=economy.report;
+ const breakEven=permit==='housing'&&report?housingBreakEven(report,economy,management,b.rooms,snapshot,
+  onlineView()?.economicPolicy?.operatingCost,!!member?.research.housingMonitoring):undefined;
+ const contracts=permit==='housing'?visibleHousingApplications(economy)
+  .filter(offer=>!offer.accepted&&snapshot.rooms.get(offer.lease.home)?.active).length:0;
+ return renderTowerDaily(permit,economy,action=>openTowerDailyAction(action,dialog,label),{breakEven,contracts,hideStockAction});
+}
+function recapStandby(){
+ if(!onlineMode()||onlineView()?.me?.buildingPermit!=='mall'||blocked||economy.bankrupt)return;
+ const room=recapStockRoom();
+ if(!room)return;
+ const key=roomKey(room),group=profile(roomType(room.type)!).group;
+ const read=(day:number)=>mallPolicyAt(management.mallPolicy,day,management.agencyOptOut);
+ const day=economy.day+1;
+ const current=mallUnitPolicy(read(day),key,group),next=mallUnitPolicy(read(day+1),key,group);
+ const panel=el('section',undefined,'recap-response');
+ panel.append(gameIcon('standby'));
+ const feedback=el('span');
+ feedback.setAttribute('role','status');
+ if(next.stockout==='immediate'){
+  feedback.textContent=current.stockout==='immediate'?`Siaga langsung aktif · ${roomType(room.type)!.name}`
+   :`Siaga dijadwalkan mulai H${day+1} · ${roomType(room.type)!.name}`;
+  panel.append(feedback);
+  return panel;
+ }
+ const button=action('Aktifkan siaga',async()=>{
+  const current=exactRoom(b,room.x,room.f,room.type);
+  if(button.disabled||visitor||blocked||economy.bankrupt||!current||!ownStockout(current)){
+   feedback.textContent='Stok sudah berubah. Periksa diagnosis gerai.';
+   return;
+  }
+  button.disabled=true;
+  try{
+   const saved=await remote({action:'mallPolicy',section:'unitStockout',...current,value:'immediate'},true);
+   if(saved){
+    feedback.textContent=`Siaga dijadwalkan mulai H${management.mallPolicy?.pending?.day??economy.day+2}.`;
+    button.hidden=true;
+   }else feedback.textContent=$('onlineStatus').textContent||'Pengaturan belum tersimpan.';
+  }finally{button.disabled=false;}
+ });
+ const name=el('span',roomType(room.type)!.name);
+ panel.append(name,button,el('small',`Berlaku mulai H${day+1} saat gerai ini kehabisan stok.`),feedback);
+ return panel;
+}
+function refreshRecapBalance(){
+ const values=$('dailyRecapBody').querySelectorAll<HTMLElement>('[data-recap-balance]');
+ for(const value of values){
+  const kind=value.dataset.recapBalance;
+  const change=kind==='balance'?game.local:game.local-Number(kind);
+  const label=localMoney(change);
+  if(value.textContent!==label)setMoneyText(value,label);
+ }
+}
 function openDailyRecap(){
  const r=economy.report;
  if(!r)return;
- const body=$('dailyRecapBody');
+ const body=$('dailyRecapBody'),closed=economy.history.find(day=>day.day===r.day);
  $('dailyRecapTitle').textContent=`Hari ${r.day} selesai`;
- body.replaceChildren(row('Pendapatan kotor',localMoney(r.income)),row('Biaya operasional & utilitas',localMoney(r.expenses)),
-  row('Pajak',localMoney(r.tax)),row(r.net<0?'Rugi bersih':'Laba bersih',localMoney(r.net)),
-  row('Saldo penutupan',localMoney(economy.history.find(day=>day.day===r.day)?.balance??game.local)));
+ const cashSummary=el('div',undefined,'recap-cash-summary');
+ const operating=el('div',undefined,'recap-cash-tile'),balance=el('div',undefined,'recap-cash-tile');
+ const net=el('strong'),cash=el('strong');
+ setMoneyText(net,localMoney(r.net));
+ setMoneyText(cash,localMoney(game.local));
+ cash.dataset.recapBalance='balance';
+ operating.append(el('span',r.net<0?'Rugi operasional':'Laba operasional'),net);
+ balance.append(el('span','Saldo saat ini'),cash);
+ if(closed){
+  const change=el('small');
+  change.dataset.recapBalance=String(closed.balance);
+  setMoneyText(change,localMoney(game.local-closed.balance));
+  const sinceClose=el('small',`Sejak tutup H${r.day} · `,'recap-cash-change');
+  sinceClose.append(change);
+  balance.append(sinceClose);
+ }
+ cashSummary.append(operating,balance);
+ const finance=el('details',undefined,'recap-finance-details');
+ finance.append(el('summary',`Rincian keuangan H${r.day}`),row('Pendapatan kotor',localMoney(r.income)),
+  row('Biaya operasional & utilitas',localMoney(r.expenses)),row('Pajak',localMoney(r.tax)));
+ if(closed)finance.append(row('Saldo penutupan',localMoney(closed.balance)));
+ const cashChange=closedCashMovement(economy.history,r.day,r.day);
+ if(cashChange!==undefined)finance.append(row('Perubahan saldo hari itu',localMoney(cashChange)));
+ finance.append(el('p','Saldo mencakup belanja stok, konstruksi, dan transaksi lain di luar laba-rugi operasional.','manage-note'));
+ body.replaceChildren(finance);
  const permit=onlineView()?.me?.buildingPermit;
  const dialog=$<HTMLDialogElement>('dailyRecap');
  const unread=unreadRecapDays();
  if(permit&&!blocked){
-  body.prepend(renderTowerDaily(permit,economy,action=>openTowerDailyAction(action,dialog,'Rekap harian')));
   const findings=renderDailyRecapFindings(permit,economy,new Set(b.rooms.map(roomKey)),action=>openRecapAction(action,dialog));
+  const opportunity=recapOpportunity(permit,dialog,'Rekap harian',!!findings?.querySelector('[data-action="stock"]'));
+  body.prepend(opportunity);
+  if(permit==='mall'){
+   const standby=recapStandby();
+   if(standby)body.prepend(standby);
+  }
   if(findings)body.prepend(findings);
-  if(permit==='housing'){
+  if(permit==='housing'&&!opportunity.querySelector('[data-action="applications"]')){
    const offers=visibleHousingApplications(economy).filter(offer=>!offer.accepted);
    if(offers.length){
     const contracts=action(`Kontrak masuk · ${offers.length}`,()=>openLinkedPanel(dialog,$<HTMLDialogElement>('housingApplicationsDialog'),openHousingApplications,'Rekap harian'));
@@ -3338,7 +3459,9 @@ function openDailyRecap(){
   const timeline=el('section',undefined,'recap-return');
   timeline.append(el('h3',`Sejak rekap terakhir · ${unread.length} hari tercatat`));
   const net=unread.reduce((sum,day)=>sum+day.net,0);
-  timeline.append(row(net<0?'Rugi bersih':'Laba bersih',localMoney(Math.abs(net))));
+  timeline.append(row(net<0?'Rugi operasional':'Laba operasional',localMoney(Math.abs(net))));
+  const movement=closedCashMovement(economy.history,unread[0].day,unread.at(-1)!.day);
+  if(movement!==undefined)timeline.append(row('Perubahan saldo',localMoney(movement)));
   if(permit==='housing'){
    const turnover=unread.filter(day=>day.housingTurnover);
    if(turnover.length)timeline.append(row('Penghuni masuk / keluar',
@@ -3357,6 +3480,7 @@ function openDailyRecap(){
   repairs.prepend(gameIcon('technician'));
   body.append(repairs);
  }
+ body.prepend(cashSummary);
  markRecapSeen(r.day);
  if(!dialog.open)dialog.showModal();
 }
@@ -3916,7 +4040,9 @@ function renderStatistics(force=false){
     openFinance:()=>link('economyDialog',()=>openEconomy('finance')),
    });
    const permit=v?.me?.buildingPermit;
-   if(permit&&!blocked)root.prepend(renderTowerDaily(permit,economy,action=>openTowerDailyAction(action,statisticsDialog,'Statistik gedung')));
+   if(permit&&!blocked){
+    root.prepend(recapOpportunity(permit,statisticsDialog,'Statistik gedung'));
+   }
   }
  }else if(statisticsPage==='district'){
   renderDistrictStatistics(root,v,statisticsDistrict,!!canShowFlows,market,group=>

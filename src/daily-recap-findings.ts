@@ -7,7 +7,8 @@ import type {MallAttendance} from './tower-attendance';
 import {HOUSING_DEPARTURE_REASONS,type HousingDepartureReason} from './tower-operations';
 
 export type RecapAction=
- |{kind:'visits'|'stock'|'residents'|'maintenance'|'arrears'}
+ |{kind:'visits'|'residents'|'maintenance'|'arrears'}
+ |{kind:'stock';room:string}
  |{kind:'queue';room:string}
  |{kind:'rent';room?:string};
 type Finding={title:string;details:string[];action:RecapAction};
@@ -59,7 +60,8 @@ function mallFindings(report:Report,previous?:DayLedger){
   const shops=[...new Set(stockouts.map(([key])=>roomType(key.split(':')[2])?.name).filter(Boolean))];
   const details=[`${fmt(stockouts.length)} gerai kehabisan stok saat tutup${shops.length?` · ${shops.slice(0,2).join(', ')}`:''}.`];
   if(conversion&&queues.length)details.push(`${fmt(queues.length)} gerai juga mencatat antrean meluber pada hari yang sama.`);
-  findings.push({title:'Stok habis saat tutup',details,action:{kind:'stock'}});
+  const [room]=stockouts.reduce((worst,entry)=>entry[1].sold>worst[1].sold?entry:worst);
+  findings.push({title:'Stok habis saat tutup',details,action:{kind:'stock',room}});
  }
  if(queues.length&&findings.length<2){
   const first=queues[0];

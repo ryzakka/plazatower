@@ -25,6 +25,15 @@ export function setInterfacePath(dialog:HTMLDialogElement,labels:readonly string
 
 const linkedSources=new WeakMap<HTMLDialogElement,HTMLDialogElement>();
 
+export function closeLinkedPanels(source:HTMLDialogElement){
+ let panel:HTMLDialogElement|undefined=source;
+ while(panel?.open){
+  const parent=linkedSources.get(panel);
+  panel.close();
+  panel=parent;
+ }
+}
+
 // A task opened from another panel keeps the source and its scroll position available.
 export function openLinkedPanel(source:HTMLDialogElement,target:HTMLDialogElement,open:()=>void,label:string){
  if(source!==target&&source.open&&target.open){
