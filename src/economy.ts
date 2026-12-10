@@ -7,7 +7,7 @@ import {BRAND_AD_SHARE,operatingPartnership,recordBrandSales} from './brand-lice
 import {managerMultiplier} from './manager-catalog';
 import {recordDailyFinance,type DayLedger} from './finance';
 import {BASE_EXCHANGE_RATE,LOCAL_CURRENCY,formatCurrency,indexedExchangeRate,isLegacyRate,normalizeExchangeRate,validExchangeRate,type Currency} from './currency';
-import {initializePeople,personSeed,readPeople,settlePeople,shopJobs,type People,type Resident} from './people';
+import {initializePeople,readPeople,settlePeople,shopJobs,type People,type Resident} from './people';
 import {openResidentPeriod,payResidentPurchase,releaseResidentPurchase,reserveResidentPurchase,residentAccounts,residentAvailable,residentWage,settleRenewalArrears,withdrawResidentPurchase,type ResidentAccounts,type ResidentPurchase} from './resident-finances';
 import {advanceResources,enableResources,finishRepairs,reserveLeft,inventoryCount,merchandise,resourceLayout,sellFromStock,settleResources,startAutomaticRepairs,starterLeft,takeHaulExpense} from './resources';
 import {newQueue,advanceQueue,queueStats,queueCorridor,regularQueueHasSpace,receiveRedirect,finishQueue,type CustomerQueue,type QueueStats,type CustomerClass} from './customer-queue';
@@ -19,14 +19,15 @@ import {dailyStock,stockCommodity,planSupply,warehouseCapacity,normalizeInventor
 import {mobilityRecorder,splitVisits,type MobilityHours} from './district-mobility';
 import {DEFAULT_POLICY,type EconomicPolicy} from './economic-policy';
 import {facility,goodsFamily,facilityUnits} from './facilities';
-import {roomProfile,utilityLoad,housingCapacity,housingMix} from './room-profile';
+import {roomProfile,utilityLoad,housingCapacity} from './room-profile';
 import {type Building,type Room,type Result} from './building';
 import {roomType,type RoomType} from './catalog';
 import {type Game,settle} from './construction';
 import {externalVisits,type Management,type RoomStatus,type Utility,simulate,roomKey,setting,prune,BALANCE,UTILITIES,source,theme} from './management';
 import type {BuildingPermit} from './building-permits';
 import {assessResident,commercialCoverage,housingServices,mallLayout,RESIDENT_PROFILES,type HousingDay,type HousingDepartureReason,type MallDay,type HousingIssue,type ResidentProfile} from './tower-operations';
-import {allocateHousingFees,housingPolicyAt,housingShare,leaseOffer,queueHousingPolicy,readPolicySection,wifiLevel,WIFI_COST,type HousingMeter} from './housing-policy';
+import {allocateHousingFees,housingPolicyAt,housingShare,leaseOffer,queueHousingPolicy,readPolicySection,wifiLevel,WIFI_COST,type HousingLease,type HousingMeter} from './housing-policy';
+import {housingClass,readHousingApplications,settleHousingApplications,type HousingApplications} from './housing-applications';
 export {DAY};
 export const INSOLVENCY=86_400_000, MAX_OFFLINE=7*INSOLVENCY;
 export const GROUPS=['food','daily','health','services','leisure','shopping','luxury'] as const;
@@ -43,7 +44,7 @@ export const emptyParticipation=():MarketParticipationMap=>Object.fromEntries(GR
 export type HourlySales=Partial<Record<Group,number[]>>;
 export interface Report {mallAttendance?:MallAttendance;housingTurnover?:HousingTurnover;salesByHour?:HourlySales;residentProfiles?:Partial<Record<ResidentProfile,number>>;supply?:SupplyReport;taxRate?:number;participation?:MarketParticipationMap;day:number;at:number;population:number;classes:Classes;jobs:number;employed:number;housingCapacity:number;satisfaction:number;income:number;expenses:number;utility:number;utilityCosts?:Record<Utility,number>;relaxation:number;haulExpense?:number;tax:number;net:number;market:Record<Group,MarketLine>;rooms:Record<string,RoomDay>;rate:number;districtConsumption?:{classes:Classes;spent:Classes;remaining:Classes;primaryFulfillment:Classes;primaryRequested?:Classes}}
 export type RoomLedger={day:number;revenue:number;expense:number;sold:number;occupants:number};
-export interface Economy {removedResidents?:number;housingRents?:Record<string,number>;people?:People;liveDay?:LiveDay;dayLengthMs?:number;inventory?:Inventory;roomHistory?:Record<string,RoomLedger[]>;version:1;global:number;day:number;nextAt:number;lastAt:number;negativeSince:number|null;bankrupt:boolean;residents:Record<string,Classes>;prices:Record<string,number>;activity:Record<string,number>;report:Report|null;history:DayLedger[];totalTax:number;taxGlobal?:number;rate:number;skippedMs:number}
+export interface Economy {removedResidents?:number;housingRents?:Record<string,number>;housingApplications?:HousingApplications;people?:People;liveDay?:LiveDay;dayLengthMs?:number;inventory?:Inventory;roomHistory?:Record<string,RoomLedger[]>;version:1;global:number;day:number;nextAt:number;lastAt:number;negativeSince:number|null;bankrupt:boolean;residents:Record<string,Classes>;prices:Record<string,number>;activity:Record<string,number>;report:Report|null;history:DayLedger[];totalTax:number;taxGlobal?:number;rate:number;skippedMs:number}
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n));
 const sum=(a:number[])=>a.reduce((s,n)=>s+n,0);
 const emptyClasses=():Classes=>[0,0,0];
@@ -128,18 +129,12 @@ export function pruneEconomy(e:Economy,b:Building){
   const removed=sum(counts);
   if(removed)e.removedResidents=(e.removedResidents??0)+removed;
  }
- const keyed=[e.residents,e.prices,e.activity,e.roomHistory??{},e.inventory??{},e.report?.supply?.stores??{},e.report?.supply?.warehouses??{}];
+ const keyed=[e.residents,e.prices,e.activity,e.housingApplications??{},e.roomHistory??{},e.inventory??{},e.report?.supply?.stores??{},e.report?.supply?.warehouses??{}];
  for(const dict of keyed)for(const k of Object.keys(dict))if(!valid.has(k))delete dict[k];
 }
 export function recordRoomHistory(e:Economy,rooms:Record<string,RoomDay>){const history=e.roomHistory??={};for(const [k,d] of Object.entries(rooms)){const a=history[k]??=[];a.push({day:e.day,revenue:d.revenue,expense:d.expense,sold:d.sold,occupants:d.occupants});if(a.length>7)a.shift();}}
-function addPeople(counts:Classes,arrivals:number,t:RoomType,seed:string,comfort=0){
- const [baseBasic,baseMiddle]=housingMix(t);
- const bonus=Math.min(12,Math.max(0,Math.floor((comfort-110)/2)));
- const basic=Math.max(0,baseBasic-bonus),middle=Math.min(100-basic,baseMiddle+Math.floor(bonus/2));
- for(let i=0;i<arrivals;i++){
-  const roll=personSeed(`${seed}/${i}`)%100;
-  counts[roll<basic?0:roll<basic+middle?1:2]++;
- }
+function addPeople(counts:Classes,arrivals:number,t:RoomType,seed:string){
+ for(let i=0;i<arrivals;i++)counts[housingClass(t,`${seed}/${i}`)]++;
 }
 function removePeople(c:Classes,n:number){for(let i=0;i<n&&sum(c)>0;i++){const k=c.indexOf(Math.max(...c));c[k]--;}}
 function allocate<T>(items:T[],count:number,cap:(v:T)=>number,weight:(v:T)=>number,apply:(v:T,n:number)=>void){let remaining=Math.max(0,Math.floor(count));const left=items.map(v=>({v,c:Math.max(0,Math.floor(cap(v))),w:Math.max(0,weight(v))}));while(remaining>0){const active=left.filter(x=>x.c>0&&x.w>0);const total=sum(active.map(x=>x.w));if(!total)break;const start=remaining;for(const x of active){const n=Math.min(x.c,remaining,Math.floor(start*x.w/total));if(n){apply(x.v,n);x.c-=n;remaining-=n;}}if(remaining===start){active.sort((a,b)=>b.w-a.w);const x=active[0];apply(x.v,1);x.c--;remaining--;}}return count-remaining;}
@@ -196,12 +191,13 @@ export function settleDistrict(members:DistrictMember[],at:number,policy:Settlem
   const c=e.residents[k]??emptyClasses(),cap=housingCapacity(t,s.level),base=priceBounds(t,s.level).base,rent=price(e,m,r);
   const before=sum(c);
   let arrivals=0;
+  let offer:HousingLease|undefined;
   const comfort=s.comfort+s.relax+s.synergy;
   d.capacity=cap;
   let offerCost=rent;
   if(assessHome&&terms){
    const meter=housingMeter(t,s,Math.max(1,sum(c)),cap,wifi,monitoring,policy.operatingCost);
-   const offer=leaseOffer(k,rent,terms,wifi,policy.operatingCost);
+   offer=leaseOffer(k,rent,terms,wifi,policy.operatingCost);
    offerCost+=housingShare(meter,offer,sum(c));
    const issues=assessHome(r,s,offerCost/base);
    let total=0,count=0,complaints=0,departures=0;
@@ -239,14 +235,14 @@ export function settleDistrict(members:DistrictMember[],at:number,policy:Settlem
     satisfaction:count?Math.round(total/count):0,complaints,departures,interest:housingInterest,retention,
     ...(departures?{departuresByReason}:undefined)};
   }
+  let interested=0;
   if(s.active){
    activeHousingCapacity+=cap;
    const attraction=comfort/100*base/offerCost*(.4+.6*prior/100)*(1+(d.housing?.interest??0)/100);
    const target=Math.min(cap,Math.round(cap*clamp(attraction,.12,1)));
    if(sum(c)<target&&!d.housing?.departures){
-    const existing=sum(c);
-    addPeople(c,Math.min(target-existing,Math.max(1,Math.ceil(cap*policy.populationGrowth*managerMultiplier(m.managers,'arrivals',t)))),t,`${id??index}/${k}/${at}`,assessHome?comfort:0);
-    arrivals=sum(c)-existing;
+    interested=Math.min(target-sum(c),Math.max(1,Math.ceil(cap*policy.populationGrowth*managerMultiplier(m.managers,'arrivals',t))));
+    if(!offer)addPeople(c,interested,t,`${id??index}/${k}/${at}`);
    }else if(!assessHome&&sum(c)>target)removePeople(c,Math.min(sum(c)-target,Math.max(1,Math.ceil(cap*.06))));
   }else if(!assessHome)removePeople(c,Math.max(1,Math.ceil(cap*.15)));
   if(sum(c)>cap)removePeople(c,sum(c)-cap);
@@ -255,6 +251,7 @@ export function settleDistrict(members:DistrictMember[],at:number,policy:Settlem
    if(move===1){if(c[0]){c[0]--;c[1]++;}else if(c[1]){c[1]--;c[2]++;}}
    else if(move===-1){if(c[2]){c[2]--;c[1]++;}else if(c[1]){c[1]--;c[0]++;}}
   }
+  if(offer)arrivals=settleHousingApplications(members[index],t,c,{lease:offer,capacity:cap,active:s.active,interested,comfort});
   e.residents[k]=c;d.occupants=sum(c);d.classes=[...c];for(let i=0;i<3;i++)classes[i]+=c[i];
   if(turnover){
    turnover.arrivals+=arrivals;
@@ -700,7 +697,7 @@ export function prepareLiveDistrict(members:DistrictMember[],start:number,at:num
    }
   }
  const supply=report.supply?structuredClone(report.supply):undefined;if(supply&&!supply.manual){e.inventory=structuredClone(result.opening?.[i]??{});for(const [k,w] of Object.entries(supply.warehouses)){w.stock=structuredClone(e.inventory[k]??{});w.issued=0;}for(const s of Object.values(supply.stores)){s.sold=0;s.used=0;s.remaining=s.direct;s.outOfStock=false;s.serviceLimitReached=false;s.availableReserve=s.reserved;}supply.issued=0;supply.stock=Object.values(e.inventory).reduce((n,v)=>n+stockTotalForRoom(v),0);}
- e.residents=c.residents;e.people=c.people;
+ e.residents=c.residents;e.people=c.people;e.housingApplications=c.housingApplications;
  delete e.removedResidents;
  e.liveDay={start,at,report,sales,supply,credited:0,...(customerExperience?{visitorMoves:[]}:undefined),
   ...(outside?{mallVisits:{outside:{},walkIns:outside.unassigned,through:-1}}:undefined)};
@@ -1078,4 +1075,4 @@ export function decodeEconomy(v:unknown):Economy{if(!v||typeof v!=='object')thro
   if(type?.kind!=='housing'||!Number.isSafeInteger(value)||value<priceBounds(type,1).min||value>priceBounds(type,1).max)
    throw Error('Tarif hunian tidak valid');
  }
-}if(e.people!==undefined)e.people=readPeople(e.people);if(e.inventory!==undefined)e.inventory=normalizeInventory(e.inventory);if(e.liveDay){const l=e.liveDay;if(!Number.isSafeInteger(l.at)||l.at!==e.nextAt||!Number.isSafeInteger(l.start)||l.start>=l.at||!l.report?.rooms||!l.sales||!Number.isSafeInteger(l.credited)||l.credited<0||Object.values(l.sales).some(s=>![s.planned,s.sold,s.attempted,s.unit].every(n=>Number.isSafeInteger(n)&&n>=0)||s.sold>s.attempted||s.attempted>s.planned))throw Error("Jurnal transaksi hari berjalan tidak valid");}upgradeEconomyRate(e);return e;}
+}if(e.people!==undefined)e.people=readPeople(e.people);if(e.housingApplications!==undefined)e.housingApplications=readHousingApplications(e.housingApplications);if(e.inventory!==undefined)e.inventory=normalizeInventory(e.inventory);if(e.liveDay){const l=e.liveDay;if(!Number.isSafeInteger(l.at)||l.at!==e.nextAt||!Number.isSafeInteger(l.start)||l.start>=l.at||!l.report?.rooms||!l.sales||!Number.isSafeInteger(l.credited)||l.credited<0||Object.values(l.sales).some(s=>![s.planned,s.sold,s.attempted,s.unit].every(n=>Number.isSafeInteger(n)&&n>=0)||s.sold>s.attempted||s.attempted>s.planned))throw Error("Jurnal transaksi hari berjalan tidak valid");}upgradeEconomyRate(e);return e;}
