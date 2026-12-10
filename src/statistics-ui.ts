@@ -5,6 +5,7 @@ import {projectDesign,projectTarget} from './district-projects';
 import {floorName,type Building,type Room} from './building';
 import {roomType} from './catalog';
 import {displayRoomDemand,providerOutput,roomKey,UTILITIES,type Management,type RoomStatus,type simulate,type Utility} from './management';
+import {WASTE_ALERT_LOAD,crowdPressure} from './floor-services';
 import {gameIcon,utilityLabels,type GameIcon} from './building-ui';
 import {inventoryWarehouses} from './resources';
 import {profile,type Economy,type Group} from './economy';
@@ -57,8 +58,8 @@ export function renderUnitUtilities(room:Room,status:RoomStatus,management:Manag
  const central=!!management.resources;
  const demand=displayRoomDemand(type,central,status,activity);
  const used=(k:Utility)=>bankrupt?0:status.used[k];
- const relevant=UTILITIES.filter(k=>demand[k]>0);
- if(!relevant.length&&!status.provider)return;
+ const relevant=(['power','water'] as const).filter(k=>demand[k]>0);
+ if(!relevant.length&&!status.provider&&!status.serviceBonus)return;
  const card=node('section',undefined,'statistics-card unit-utilities');
  card.append(heading('Utilitas','settings','h3'),node('small','Pasokan diterima / kebutuhan saat ini','statistics-period'));
  for(const k of relevant){
@@ -78,6 +79,13 @@ export function renderUnitUtilities(room:Room,status:RoomStatus,management:Manag
  }else if(relevant.some(k=>demand[k]>used(k))){
   card.append(node('p','Pasokan layanan belum memenuhi kebutuhan unit.','manage-note'));
  }
+ if(status.active&&!bankrupt&&status.serviceBonus){
+  card.append(heading('Layanan lantai','clean','h3'));
+  for(const k of ['clean','security'] as const){
+   const bonus=status.serviceBonus[k];
+   card.append(pair(utilityLabels[k],bonus?`+${bonus} poin kenyamanan`:'Layanan dasar',k));
+  }
+ }
  return card;
 }
 
@@ -91,6 +99,17 @@ const resourceDetail=(c:BuildingData)=>{
  const card=section('Sumber daya','Saat ini','settings');
  const rows=node('div',undefined,'statistics-metrics statistics-resource-grid');
  for(const k of UTILITIES){
+  if(k==='clean'||k==='security'){
+   const floors=[...snapshot.floorServices].sort(([a],[b])=>a-b);
+   const upgraded=economy.bankrupt?0:floors.filter(([,floor])=>floor[k].coverage>0).length;
+   const alerts=economy.bankrupt?[]:floors.filter(([,floor])=>k==='clean'?floor.waste>=WASTE_ALERT_LOAD:!!crowdPressure(floor));
+   const item=node('article',undefined,'statistics-metric');
+   item.append(heading(utilityLabels[k],k,'h3'),node('strong',upgraded?`${upgraded} lantai ditingkatkan`:'Layanan dasar'));
+   if(alerts.length)item.append(node('small',`${fmt(alerts.length)} lantai perlu perhatian`));
+   if(!economy.bankrupt)item.append(button(`Kelola ${utilityLabels[k].toLowerCase()}`,()=>c.openUtilities(k)));
+   rows.append(item);
+   continue;
+  }
   const affected=building.rooms.filter(r=>{
    const room=snapshot.rooms.get(roomKey(r));
    return room&&(room.shortages?.includes(k)||room.active&&room.need[k]>room.used[k]);

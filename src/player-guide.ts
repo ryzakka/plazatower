@@ -37,7 +37,7 @@ export const GUIDE_TOPICS = {
    'Ruang Kelistrikan aktif menambah daya genset sebesar 15%, 17%, atau 19% sesuai level. Gedung memakai bonus dari ruang aktif dengan level tertinggi.',
    'Genset, pompa, lift, dan eskalator bisa aus. Buka Kelola → Perawatan untuk menugaskan teknisi atau mengaktifkan perbaikan otomatis saat kondisi 80% atau lebih rendah.',
    'Bengkel Teknisi menyediakan 1 teknisi per level aktif. Buka bengkel untuk melihat pekerjaan tim dan mendahulukan unit dalam antrean otomatis.',
-   'Di Kebersihan dan Keamanan, tentukan lantai awal dan akhir. Pilih lantai yang sama untuk fokus di satu lantai.',
+   'Gedung mulai dengan layanan dasar. Ruang keamanan dan kebersihan memberi bonus di lantai yang dijangkau. Di Kelola, atur lantai awal dan akhir patroli atau pilih lantai yang sama untuk fokus.',
   ],
  },
  stock: {
@@ -52,7 +52,7 @@ export const GUIDE_TOPICS = {
  waste: {
   title:'Mengumpulkan dan mengolah sampah',
   steps:[
-   'Hunian dan transaksi menghasilkan sampah di lantainya. Tempatkan petugas kebersihan pada lantai itu dan sediakan depo aktif dengan ruang yang cukup.',
+   'Layanan dasar menangani beban sampah ringan. Untuk lantai yang lebih ramai, tugaskan petugas kebersihan dan sediakan depo aktif untuk menampung hasil pengumpulan.',
    'Di Kelola → Operasional → Pengelolaan → Sampah, jadwalkan truk ketika depo berisi sampah. Insinerator dan pusat daur ulang mengolah sampah dari depo saat aktif.',
    'Jual hasil daur ulang dari depo. Hasil daur ulang juga bisa mengurangi biaya perbaikan saat depo aktif.',
   ],

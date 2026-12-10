@@ -4,6 +4,7 @@ import {type Building,type Room,key,isFrontTransport,landings} from './building'
 import {roomType} from './catalog';
 import {BALANCE,roomKey,usesPublicAccess,type RoomStatus,type Utility, type simulate} from './management';
 import {profile,type Economy} from './economy';
+import {crowdPressure,WASTE_ALERT_LOAD} from './floor-services';
 export const INSPECTIONS=['none','attention','power','water','clean','security','access','productivity','profit','occupancy','relax','synergy'] as const;
 export type Inspection=typeof INSPECTIONS[number];
 export type Tone='good'|'warn'|'bad'|'neutral'|'provider';
@@ -26,6 +27,13 @@ export function roomMark(mode:Inspection,r:Room,snapshot:ReturnType<typeof simul
  if(mode==='productivity'){if(!operating)return;if(!s.active)return mark('neutral','—',s.reason);if(!d)return mark('neutral','?','Belum ada laporan harian');const p=d.productivity;return mark(p>=80?'good':p>=50?'warn':'bad',`${p}%`,'Produktivitas laporan hari terakhir');}
  if(mode==='attention'){if(s.repairing)return mark('neutral','↻','Sedang diperbaiki');if(s.condition!==undefined&&s.condition>0&&s.condition<=REPAIR_WARNING)return mark('warn','!',`Perlu perbaikan · kondisi ${s.condition}%`);if(!s.active)return mark('bad','!',s.reason);if(operating&&s.comfort<75)return mark('warn','!',`Kenyamanan ${s.comfort}%`);if(operating&&d&&d.productivity<50)return mark('warn','!',`Produktivitas ${d.productivity}% pada laporan terakhir`);return;}
  const k=mode as Utility;if(s.provider===k)return mark(s.active?'provider':'neutral',s.active?'SUMBER':'—',s.reason);
+ if(k==='clean'||k==='security'){
+  if(!s.active)return mark('neutral','—',s.reason);
+  const floor=snapshot.floorServices.get(r.f),bonus=s.serviceBonus?.[k]??0;
+  if(k==='clean'&&(floor?.waste??0)>=WASTE_ALERT_LOAD)return mark('warn','!','Sampah menumpuk di lantai ini');
+  if(k==='security'&&crowdPressure(floor))return mark('warn','!','Lantai ramai dan patroli terbatas');
+  return bonus?mark('good',`+${bonus}`,'Bonus kenyamanan dari layanan lantai'):mark('neutral','Dasar','Layanan dasar');
+ }
  if(!s.active&&s.need[k]===0)return mark('neutral','—',s.reason+' · kebutuhan belum dihitung');
  if(s.need[k]===0)return mark('neutral','—','Tidak membutuhkan utilitas ini');
  const ratio=s.used[k]/s.need[k];return mark(ratio>=1?'good':ratio>0?'warn':'bad',`${s.used[k]}/${s.need[k]}`,!s.active?'Alokasi tidak diberikan · '+s.reason:'Pemakaian / kebutuhan');

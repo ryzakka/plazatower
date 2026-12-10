@@ -2,8 +2,9 @@ import {floorName,type Building,type Room} from './building';
 import {roomType} from './catalog';
 import type {Management,simulate} from './management';
 import {DEPOT,patrolFloorRange,patrolOf,resourceKey,roomActive,type ResourceSnapshot} from './resources';
+import {crowdPressure,WASTE_ALERT_LOAD,type FloorServiceKind} from './floor-services';
 
-export type PatrolKind='clean'|'security';
+export type PatrolKind=FloorServiceKind;
 export type PatrolAlert={kind:PatrolKind|'waste';detail:string;target?:Room};
 export const isPatrolPost=(room:Room)=>room.type==='clean'||room.type==='security';
 
@@ -20,8 +21,8 @@ export function patrolStatus(b:Building,m:Management,s:ResourceSnapshot,post:Roo
   ??b.rooms.find(room=>room.type===DEPOT&&roomActive(s,room))??b.rooms.find(room=>room.type===DEPOT);
  const status=!roomActive(s,post)?roomStatus?.reason??'Pos nonaktif'
   :!floors.length?'Jangkauan terputus':post.type==='security'?'Patroli terjadwal'
-  :!wasteCapacity?'Menunggu depo aktif':!depotReachable?'Jalur ke depo terputus':state.waste>=wasteCapacity?'Depo penuh'
-  :backlog?'Pengumpulan terjadwal':'Siaga';
+  :!wasteCapacity?'Bersih-bersih aktif · menunggu depo aktif':!depotReachable?'Bersih-bersih aktif · jalur ke depo terputus':state.waste>=wasteCapacity?'Bersih-bersih aktif · depo penuh'
+  :backlog?'Pengumpulan terjadwal':'Bersih-bersih aktif';
  return {settings,floors,unreachable,backlog,destination,depotReachable,status};
 }
 
@@ -42,7 +43,7 @@ export function patrolAlerts(b:Building,m:Management,s:ReturnType<typeof simulat
  const floors=new Map<number,Room[]>();
  for(const room of b.rooms){
   const kind=roomType(room.type)?.kind;
-  if(kind!=='business'&&kind!=='housing')continue;
+  if(kind!=='business'&&kind!=='housing'||!roomActive(s,room))continue;
   const list=floors.get(room.f)??[];
   list.push(room);floors.set(room.f,list);
  }
@@ -54,28 +55,16 @@ export function patrolAlerts(b:Building,m:Management,s:ReturnType<typeof simulat
   return rank(a)-rank(b)||Math.abs(a.f-floor)-Math.abs(b.f-floor)||a.x-b.x;
  })[0];
  for(const [floor,units] of floors){
-  const affected=(kind:PatrolKind)=>units.find(room=>{
-   const status=s.rooms.get(resourceKey(room));
-   return status?.active&&status.need[kind]>status.used[kind];
-  });
-  const security=affected('security'),clean=affected('clean');
-  if(security){
-   const post=nearby('security',floor);
-   const covered=post&&status.get(post)!.floors.includes(floor);
-   add(security,{kind:'security',target:post,detail:covered?`Layanan satpam di ${floorName(floor)} belum memenuhi kebutuhan.`:`${floorName(floor)} belum terjangkau patroli satpam.`});
-  }
+  const anchor=units.find(room=>roomType(room.type)?.kind==='business')??units[0];
+  if(crowdPressure(s.floorServices.get(floor)))add(anchor,{kind:'security',target:nearby('security',floor),detail:`${floorName(floor)} ramai dan patroli yang tersedia belum cukup untuk meredakan kepadatan.`});
   const rubbish=state.floorWaste[floor]??0;
-  if(!clean&&rubbish<8)continue;
+  if(rubbish<WASTE_ALERT_LOAD)continue;
   const post=nearby('clean',floor);
   const duty=post&&status.get(post)!;
-  if(!duty?.floors.includes(floor)){
-   add(clean??units[0],{kind:'clean',target:post,detail:`${floorName(floor)} belum terjangkau petugas kebersihan.`});
-  }else if(rubbish>=8&&(!wasteCapacity||!duty.depotReachable||state.waste>=wasteCapacity)){
+  if(duty?.floors.includes(floor)&&(!wasteCapacity||!duty.depotReachable||state.waste>=wasteCapacity)){
    // The full depot already has its own marker, but the floor icon leads to the same destination.
-   add(clean??units[0],{kind:'waste',target:duty.destination,detail:`${rubbish} unit sampah di ${floorName(floor)} · ${duty.status.toLowerCase()}.`});
-  }else if(clean){
-   add(clean,{kind:'clean',target:post,detail:`Layanan kebersihan di ${floorName(floor)} belum memenuhi kebutuhan.`});
-  }
+   add(anchor,{kind:'waste',target:duty.destination,detail:`Sampah menumpuk di ${floorName(floor)} · ${duty.status.toLowerCase()}.`});
+  }else add(anchor,{kind:'clean',target:post,detail:`${rubbish} unit sampah menumpuk di ${floorName(floor)}.`});
  }
  return results;
 }

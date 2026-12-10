@@ -2,9 +2,10 @@ import {facilityCategoryName} from './facility-category';
 import {SHIPMENT_ICON} from './activity-icons';
 import {OPERATIONS_OFFICE,TECHNICIAN_WORKSHOP,type RoomType} from './catalog';
 import {externalCapacity,externalRate,TICKET_OFFICE,facility,facilityUnits} from './facilities';
-import {BALANCE,electricalGeneratorBoost,providerCapacity,roomUtilityDemand,UTILITIES,source,type Utility} from './management';
+import {BALANCE,electricalGeneratorBoost,providerCapacity,roomUtilityDemand,source,type Utility} from './management';
 import {BURNER,DEPOT,ELECTRICAL,RECYCLER} from './resources';
 import {housingCapacity,housingComfortBonus,housingPowerFactor,roomProfile} from './room-profile';
+import {FLOOR_COMFORT_BONUS} from './floor-services';
 import {warehouseCapacity} from './supply-chain';
 
 const hud='paket_ui_apartemen_jilid2_HUD/ikon/';
@@ -80,7 +81,8 @@ export function buildingIdentity(t:RoomType,level=1,central=true):BuildingIdenti
  if(t.id==='clean'||t.id==='security'){
   const k=t.id;
   return {category,
-   benefits:[benefit(k,`+${providerCapacity(t,k,level)} unit`,k==='clean'?'Layanan kebersihan':'Layanan keamanan')]};
+   benefits:[benefit(k,`${providerCapacity(t,k,level)} unit`,'Kapasitas layanan lantai'),
+    benefit('relax',`+${FLOOR_COMFORT_BONUS[k]} poin`,'Kenyamanan di lantai dengan cakupan penuh')]};
  }
  if([DEPOT,BURNER,RECYCLER].includes(t.id)){
   const benefits=central
@@ -150,7 +152,7 @@ export function utilityLevelIcons(t:RoomType,central:boolean){
  const demand=roomUtilityDemand(t,central,1,1);
  const block=document.createElement('span');
  block.className='build-utility-levels';
- for(const kind of UTILITIES){
+ for(const kind of ['power','water'] as const){
   const units=demand[kind];
   if(!units)continue;
   const count=units<=2?1:units<=5?2:3;
@@ -166,10 +168,10 @@ export function utilityLevelIcons(t:RoomType,central:boolean){
  }
  return block;
 }
-export function utilityPreview(t:RoomType,level:number,central:boolean,all=false,showLabels=false){
+export function utilityPreview(t:RoomType,level:number,central:boolean,showLabels=false){
  const demand=roomUtilityDemand(t,central,1,level);
  const provider=source(t,central);
- const entries=UTILITIES.filter(k=>demand[k]&&(all||k==='power'||k==='water'));
+ const entries=(['power','water'] as const).filter(k=>demand[k]);
  const block=document.createElement('span');block.className='utility-preview';
  const add=(k:Utility,value:string,label:string)=>{
   const chip=document.createElement('span');chip.className='utility-preview-chip';
@@ -180,7 +182,7 @@ export function utilityPreview(t:RoomType,level:number,central:boolean,all=false
  for(const k of entries)add(k,String(demand[k]),`${utilityLabels[k]} diperlukan saat beban penuh · ${demand[k]} unit`);
  if(provider){
   const capacity=providerCapacity(t,provider,level);
-  add(provider,`+${capacity}`,`${t.id==='power'?'Daya dasar genset':utilityLabels[provider]+' kapasitas maksimum'} · ${capacity} unit`);
+  add(provider,`+${capacity}`,`${t.id==='power'?'Daya dasar genset':utilityLabels[provider]+' kapasitas layanan'} · ${capacity} unit`);
  }
  return block;
 }

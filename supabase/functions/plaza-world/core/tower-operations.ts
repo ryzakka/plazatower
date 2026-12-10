@@ -5,6 +5,7 @@ import {roomKey,type Management,type RoomStatus,type simulate} from './managemen
 import {roomProfile} from './room-profile.ts';
 import {routeFinder} from './tower-routes.ts';
 import {publicTransport} from './transport-role.ts';
+import {WASTE_ALERT_LOAD,crowdPressure} from './floor-services.ts';
 
 export const RESIDENT_PROFILES={
  student:{label:'Mahasiswa',needs:'Sewa terjangkau, Wi-Fi, tempat belajar',demand:{food:1.12,daily:.9,health:.85,services:1,leisure:1.14,shopping:.9,luxury:.7},work:2},
@@ -30,7 +31,7 @@ export function residentProfile(type:string,seed:number):ResidentProfile{
 
 export const HOUSING_SYSTEMS=[
  {id:'housingWifi',name:'Jaringan Wi-Fi hunian',max:2,description:'Menjawab kebutuhan internet penyewa. Level 2 memberi jangkauan yang lebih baik.'},
- {id:'housingCards',name:'Akses kartu penghuni',max:1,description:'Mengurangi keluhan keamanan. Ruang keamanan aktif memperkuat manfaatnya.'},
+ {id:'housingCards',name:'Akses kartu penghuni',max:1,description:'Mengurangi keluhan saat lantai hunian terlalu ramai.'},
  {id:'housingSoundproof',name:'Peredam suara',max:1,description:'Melindungi unit hunian dari kebisingan fasilitas sekitar.'},
  {id:'housingMonitoring',name:'Pemantauan utilitas',max:1,description:'Menghemat 8% biaya listrik dan air hunian serta memberi waktu lebih untuk menyelesaikan keluhan.'},
 ] as const;
@@ -75,7 +76,6 @@ const within=(n:number,low:number,high:number)=>Math.max(low,Math.min(high,n));
 
 export function housingServices(b:Building,m:Management,s:Snapshot,research:Readonly<Record<string,number>>){
  const noisy=b.rooms.filter(r=>s.rooms.get(roomKey(r))?.active&&/bioskop|musik|senam|gym|ruang_event/.test(r.type));
- const hasGuard=b.rooms.some(r=>r.type==='security'&&s.rooms.get(roomKey(r))?.active);
  const quiet=research.housingSoundproof?0:12;
  const wifi=research.housingWifi??0;
  return (r:Room,st:RoomStatus,rentRatio:number):Issues=>{
@@ -86,13 +86,11 @@ export function housingServices(b:Building,m:Management,s:Snapshot,research:Read
    if(!issues.water&&!issues.power)issues.access=34;
   }else{
    if(st.transportPenalty&&st.transportPenalty>=5)issues.access=Math.min(16,st.transportPenalty);
-   if(st.need.clean>st.used.clean)issues.clean=Math.round(13*(1-st.used.clean/st.need.clean));
-   if(st.need.security>st.used.security){
-    const shortage=1-st.used.security/st.need.security;
-    issues.security=Math.max(0,Math.round(14*shortage)-(research.housingCards?(hasGuard?14:7):0));
-   }
+   const crowd=crowdPressure(s.floorServices.get(r.f));
+   const concern=research.housingCards?Math.max(0,crowd-4):crowd;
+   if(concern)issues.security=concern;
   }
-  if((m.resources?.floorWaste[r.f]??0)>=8)issues.waste=12;
+  if((m.resources?.floorWaste[r.f]??0)>=WASTE_ALERT_LOAD)issues.waste=12;
   if(wifi<2)issues.internet=wifi?3:9;
   if(quiet&&noisy.some(n=>n.f===r.f&&Math.max(r.x-n.x-roomType(n.type)!.width,n.x-r.x-roomType(r.type)!.width)<=1))issues.noise=quiet;
   if(rentRatio>1.12)issues.rent=Math.min(35,Math.round((rentRatio-1.12)*42));
