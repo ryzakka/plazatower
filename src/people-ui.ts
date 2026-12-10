@@ -8,7 +8,7 @@ import {localMoney,setMoneyText} from './currency-ui';
 import {HOUSING_ISSUES,LEASE_DAYS,RESIDENT_CLASSES,RESIDENT_PROFILES,RESIDENT_PRIORITIES} from './tower-operations';
 import {PROFESSIONS,professionOf} from './resident-career';
 import type {JobMarketView} from './district-jobs';
-import {gameIcon,type GameIcon} from './building-ui';
+import {gameIcon,gameImage,type GameIcon} from './building-ui';
 import './people.css';
 
 const pages=[['residents','Penduduk gedung'],['applications','Kontrak masuk'],['district','Tenaga kerja distrik'],['shops','Pegawai per toko']] as const;
@@ -21,13 +21,13 @@ type Controls={
  edit:(room:Room,action:string,resident?:string)=>Promise<boolean>;
  openFlows?:()=>void;
  openAgencyPolicy?:()=>void;
- career?:{market:JobMarketView;monitoring:boolean;openResident:(id:string)=>void;openShop:(room:Room)=>void};
+ career?:{market:JobMarketView;monitoring:boolean;openResident:(id:string,source:HTMLDialogElement)=>void;openShop:(room:Room)=>void};
  applications?:{entries:HousingApplication[];active:(room:Room)=>boolean;
   respond:(room:Room,id:string,decision:'accept'|'skip')=>Promise<void>};
  operations:{label:string;status:string;room:Room}[];
 };
 let page:Page='residents',shopKey='',focusUnit='',scope='';
-let refreshResidentProfile:((view:PeopleView,day:number)=>void)|undefined;
+let refreshResidentProfile:((controls:Controls)=>void)|undefined;
 const fmt=(n:number)=>n.toLocaleString('id-ID');
 const node=<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string,cls?:string)=>{
  const el=document.createElement(tag);
@@ -118,83 +118,135 @@ function origin(c:Controls,person:Person){
 }
 function profile(c:Controls,p:Person,shop?:Shop){
  const own=c.view.residents.find(person=>person.id===p.id);
- const job=own?.job??(shop?{building:c.viewer,room:shop.room}:undefined);
- const destination=job&&c.view.district.find(site=>site.id===job.building)?.name;
- let refresh:((view:PeopleView,day:number)=>void)|undefined;
+ let refresh:((controls:Controls)=>void)|undefined;
  const dialog=popup('Profil penduduk',(body,close)=>{
-  const header=node('div',undefined,'people-profile');
-  header.append(personAvatar(p.id),node('h3',residentName(p.id)));
-  body.append(header,node('h4','Tempat tinggal'),node('p',origin(c,p)));
-  if(p.building===c.viewer)body.append(button('Lihat unit hunian',()=>{close();c.locate(p.building,p.home);}));
-  const leaseSlot=node('div');
-  const historySlot=node('section',undefined,'resident-lease');
-  if(own?.life){
-   const life=own.life,identity=RESIDENT_PROFILES[life.profile];
-   body.append(node('h4','Profil penyewa'),
-    node('p',`${identity.label} · Daya beli ${RESIDENT_CLASSES[life.class]}`),node('p',identity.needs,'manage-note'),
-    node('p',`Kepuasan ♥ ${life.satisfaction}/100`),leaseSlot,historySlot);
-   if(life.complaints)body.append(node('p',`Keluhan beruntun selama ${life.complaints} hari virtual.`,'manage-note'));
+  function title(icon:GameIcon,text:string){
+   const h=node('h4',text);
+   h.prepend(gameIcon(icon));
+   return h;
   }
-  body.append(node('h4','Pekerjaan'));
-  const placement=c.career?.market.hires.find(entry=>entry.resident===p.id&&entry.status==='scheduled')??c.career?.market.hires.find(entry=>entry.resident===p.id);
-  if(own)body.append(node('p',PROFESSIONS[professionOf(own)]));
-  if(placement?.status==='paused'||placement?.status==='scheduled'){
-   body.append(node('p',`${roomTitle(placement.room)} · ${placement.employer} · ${placement.status==='paused'?'Menunggu toko buka':'Tersedia mulai hari virtual berikutnya'}`));
-  }else if(job){
-   body.append(node('p',`${roomTitle(job.room)} · ${roomLocation(job.room)} · ${destination??'Gedung sendiri'}`),
-    button('Lihat tempat kerja',()=>{close();c.locate(job.building,job.room);}));
-  }else{
-   const reserved=own?.pending||c.view.shops.some(s=>s.manual.some(person=>person.id===p.id));
-   body.append(node('p',reserved?'Dijadwalkan mulai hari virtual berikutnya':own?.career?.outside?'Pemasukan dari luar distrik':own&&!own.eligible?'Di luar tenaga kerja aktif':'Mencari kerja'));
+  const identity=node('header',undefined,'resident-nameplate');
+  const identityText=node('div');
+  identityText.append(node('h3',residentName(p.id)));
+  if(own?.life)identityText.append(node('p',RESIDENT_PROFILES[own.life.profile].label+' · '+RESIDENT_CLASSES[own.life.class]));
+  identity.append(personAvatar(p.id),identityText);
+  body.append(identity);
+  const homeUnit=c.view.homes.find(room=>roomKey(room)===p.home);
+  const home=node('section',undefined,'resident-sheet resident-home');
+  home.append(title('housing','Tempat tinggal'),node('p',origin(c,p)));
+  if(homeUnit){
+   const type=roomType(homeUnit.type);
+   if(type)home.append(gameImage(type.asset,'resident-home-sprite'));
   }
-  if(own&&c.career)body.append(button('Bantu karier',()=>{close();c.career!.openResident(own.id);}));
-  if(own){
-   const finance=node('section',undefined,'people-finance');
-   const facts=node('dl');
-   const missing=node('p','Belum ada catatan keuangan untuk penghuni ini.','manage-note');
-   const amounts:HTMLElement[]=[];
-   for(const label of ['Gaji harian','Saldo rekening','Tunai','Dicadangkan untuk belanja','Sewa dibayar','Iuran dibayar','Tunggakan','Pembayaran tunggakan']){
-    const row=node('div'),value=node('dd');
-    row.append(node('dt',label),value);
-    facts.append(row);
-    amounts.push(value);
+  if(p.building===c.viewer)home.append(button('Lihat unit hunian',()=>{close();c.locate(p.building,p.home);}));
+  const job=node('section',undefined,'resident-sheet resident-work');
+  const jobDetails=node('div',undefined,'resident-work-detail');
+  job.append(title('operator','Pekerjaan'),jobDetails);
+  if(own&&c.career){
+   const career=button('Bantu karier',()=>c.career!.openResident(own.id,body.closest('dialog')!));
+   career.classList.add('resident-primary');career.prepend(gameIcon('build'));
+   job.append(career);
+  }
+  const quick=node('div',undefined,'resident-overview');
+  quick.append(home,job);body.append(quick);
+  let displayedJob='';
+  function renderJob(controls:Controls){
+   const resident=controls.view.residents.find(person=>person.id===p.id);
+   const current=resident?.job??(shop?{building:c.viewer,room:shop.room}:undefined);
+   const destination=current&&controls.view.district.find(site=>site.id===current.building)?.name;
+   const hires=controls.career?.market.hires.filter(entry=>entry.resident===p.id);
+   const placement=hires?.find(entry=>entry.status==='scheduled')??hires?.[0];
+   const profession=resident&&PROFESSIONS[professionOf(resident)];
+   const reserved=resident?.pending||controls.view.shops.some(s=>s.manual.some(person=>person.id===p.id));
+   const details=placement?.status==='paused'||placement?.status==='scheduled'
+    ?placement.employer+' · '+(placement.status==='paused'?'Menunggu toko buka':'Mulai hari virtual berikutnya')
+    :current?roomTitle(current.room)+' · '+(destination??'Gedung sendiri')
+    :reserved?'Dijadwalkan mulai hari virtual berikutnya':resident?.career?.outside?'Pemasukan luar distrik':
+     resident&&!resident.eligible?'Di luar tenaga kerja aktif':'Mencari kerja';
+   const signature=JSON.stringify([profession,details,current]);
+   if(signature===displayedJob)return;
+   displayedJob=signature;jobDetails.replaceChildren();
+   if(profession)jobDetails.append(node('strong',profession));
+   jobDetails.append(node('p',details));
+   if(current)jobDetails.append(button('Lihat tempat kerja',()=>{close();controls.locate(current.building,current.room);}));
+  }
+  renderJob(c);
+  if(!own)return;
+  const welfare=node('section',undefined,'resident-sheet resident-welfare');
+  const satisfaction=node('strong');
+  const meter=node('progress');meter.max=100;meter.setAttribute('aria-label','Kepuasan penghuni');
+  const comfort=node('div',undefined,'resident-comfort');
+  comfort.append(title('relax','Kepuasan'),satisfaction);
+  const outlook=node('p',undefined,'resident-outlook');
+  const priorities=node('div',undefined,'resident-priorities');
+  const leaseSlot=node('div',undefined,'resident-lease-slot');
+  if(own.life){
+   welfare.append(comfort,meter,outlook,priorities);
+   const living=node('div',undefined,'resident-overview');
+   living.append(welfare,leaseSlot);body.append(living);
+  }
+  const history=node('details',undefined,'resident-disclosure resident-history');
+  const timeline=node('ul');
+  const historyTitle=node('summary','Riwayat tinggal');historyTitle.prepend(gameIcon('clock'));
+  history.append(historyTitle,timeline);history.hidden=true;
+  body.append(history);
+  const finance=node('details',undefined,'resident-disclosure');
+  const financeTitle=node('summary','Keuangan');financeTitle.prepend(gameIcon('money'));
+  const facts=node('dl',undefined,'resident-finance');
+  const missing=node('p','Belum ada catatan keuangan untuk penghuni ini.','manage-note');
+  const amounts:HTMLElement[]=[];
+  for(const label of ['Gaji harian','Saldo rekening','Tunai','Dicadangkan untuk belanja','Sewa dibayar','Iuran dibayar','Tunggakan','Pembayaran tunggakan']){
+   const value=node('dd');
+   facts.append(node('dt',label),value);
+   amounts.push(value);
+  }
+  finance.append(financeTitle,facts,missing);body.append(finance);
+  let displayed='',displayedLease='',displayedHistory='',displayedProfile='';
+  refresh=controls=>{
+   renderJob(controls);
+   const person=controls.view.residents.find(resident=>resident.id===p.id);
+   const lease=person&&residentLeaseSummary(person,controls.day);
+   const signatureLease=JSON.stringify(lease);
+   if(signatureLease!==displayedLease){
+    displayedLease=signatureLease??'';
+    leaseSlot.replaceChildren(...(lease?[leaseSummaryCard(lease)]:[]));
    }
-   finance.append(node('h4','Keuangan'),facts,missing);
-   body.append(finance);
-   let displayed='';
-   let displayedLease='';
-   refresh=(view,day)=>{
-    const person=view.residents.find(person=>person.id===p.id);
-    const lease=person&&residentLeaseSummary(person,day),signatureLease=JSON.stringify(lease);
-    if(signatureLease!==displayedLease){
-     displayedLease=signatureLease??'';
-     leaseSlot.replaceChildren(...(lease?[leaseSummaryCard(lease)]:[]));
+   const life=person?.life;
+   const account=person?.finance;
+   if(life){
+    const risk=life.complaints>=(controls.career?.monitoring?3:2)||!!account?.arrearsDays&&account.arrearsDays>(person.lease?.grace??3);
+    const outlookLabel=risk?'Berisiko pindah':life.satisfaction>=68?'Cenderung bertahan':'Masih mempertimbangkan';
+    const reason=life.mainIssue?HOUSING_ISSUES[life.mainIssue]:undefined;
+    const profile=JSON.stringify([life.satisfaction,life.profile,outlookLabel,reason]);
+    if(profile!==displayedProfile){
+     displayedProfile=profile;
+     satisfaction.textContent=life.satisfaction+'/100';meter.value=life.satisfaction;
+     outlook.dataset.tone=risk?'warning':life.satisfaction>=68?'positive':'neutral';
+     outlook.textContent=outlookLabel+(reason?' · '+reason:'');
+     priorities.replaceChildren(...RESIDENT_PRIORITIES[life.profile].values.map(value=>node('span',value)));
     }
-    const life=person?.life;
-    if(life){
-     const risk=life.complaints>=(c.career?.monitoring?3:2)||!!person.finance?.arrearsDays&&person.finance.arrearsDays>(person.lease?.grace??3);
-     const outlook=risk?'Berisiko pindah':life.satisfaction>=68?'Cenderung bertahan':'Masih mempertimbangkan';
-     const priority=RESIDENT_PRIORITIES[life.profile];
-     historySlot.replaceChildren(node('h4','Selama tinggal'),node('p',priority.values.join(' · ')),node('p',`${outlook}${life.mainIssue?' · '+HOUSING_ISSUES[life.mainIssue]:''}`));
-     if(life.history?.length){
-      const timeline=node('ul');
-      for(const entry of life.history.slice().reverse())timeline.append(node('li',`H${entry.day} · ♥ ${entry.satisfaction}${entry.issue?' · '+HOUSING_ISSUES[entry.issue]:''}`));
-      historySlot.append(timeline);
-     }
+    const historySignature=JSON.stringify(life.history);
+    if(historySignature!==displayedHistory){
+     displayedHistory=historySignature??'';
+     history.hidden=!life.history?.length;
+     timeline.replaceChildren(...(life.history??[]).slice().reverse().map(entry=>{
+      const event=node('li');
+      event.append(node('strong','H'+entry.day),node('span','♥ '+entry.satisfaction+(entry.issue?' · '+HOUSING_ISSUES[entry.issue]:'')));
+      return event;
+     }));
     }
-    const account=person?.finance;
-    facts.hidden=!account;
-    missing.hidden=!!account;
-    if(!account)return;
-    const values=[account.salary,account.bank,account.cash,account.bankHeld+account.cashHeld,account.rentPaid,account.feesPaid??0,account.arrears??0,account.arrearsPaid??0];
-    const signature=values.join(',');
-    if(signature===displayed)return;
-    displayed=signature;
-    amounts.forEach((value,index)=>setMoneyText(value,localMoney(values[index])));
-   };
-   refresh(c.view,c.day);
-  }
+   }
+   facts.hidden=!account;missing.hidden=!!account;
+   if(!account)return;
+   const values=[account.salary,account.bank,account.cash,account.bankHeld+account.cashHeld,account.rentPaid,account.feesPaid??0,account.arrears??0,account.arrearsPaid??0];
+   const signature=values.join(',');
+   if(signature===displayed)return;
+   displayed=signature;
+   amounts.forEach((value,index)=>setMoneyText(value,localMoney(values[index])));
+  };
+  refresh(c);
  });
+ dialog.classList.add('resident-profile-dialog');
  refreshResidentProfile=refresh;
  dialog.addEventListener('close',()=>{if(refreshResidentProfile===refresh)refreshResidentProfile=undefined;},{once:true});
 }
@@ -253,7 +305,8 @@ function renderApplications(root:HTMLElement,c:Controls){
  const list=node('div',undefined,'people-applications');
  for(const entry of offers){
   const lease=entry.lease,room=homes.get(lease.home)!,active=unitActive(room);
-  const card=node('article',undefined,'people-card');
+  const card=node('article',undefined,'people-card people-contract-card');
+  card.dataset.state=entry.accepted?'accepted':'pending';
   const intro=node('header',undefined,'people-application-profile');
   const profile=node('div'),name=node('h4',residentName(entry.id));
   profile.append(name,node('p',`${RESIDENT_PROFILES[entry.profile].label} · ${RESIDENT_CLASSES[entry.class]}`));
@@ -420,7 +473,7 @@ export function openPeoplePage(viewer:string,tab:Page,room?:Room){
  if(room&&tab==='shops')shopKey=roomKey(room);
 }
 export function renderPeople(root:HTMLElement,c:Controls){
- refreshResidentProfile?.(c.view,c.day);
+ refreshResidentProfile?.(c);
  if(scope!==c.viewer){scope=c.viewer;page='residents';shopKey='';focusUnit='';}
  if(page==='applications'&&!c.applications)page='residents';
  root.classList.add('people-panel');

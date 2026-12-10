@@ -2477,7 +2477,7 @@ function drawPeople(root:HTMLElement){
  renderPeople(root,{view,viewer,day:economy.day+1,online:onlineMode(),editable:!blocked&&!economy.bankrupt,
   locate:locatePeopleRoom,operations,
   career:onlineView()?.jobMarket?{market:onlineView()!.jobMarket!,monitoring:!!onlineView()?.me?.research.housingMonitoring,
-   openResident:id=>openLinkedPanel($<HTMLDialogElement>('manage'),$<HTMLDialogElement>('serviceDialog'),()=>openDistrictJobs({resident:id}),'Profil penghuni'),
+   openResident:(id,source)=>openLinkedPanel(source,$<HTMLDialogElement>('serviceDialog'),()=>openDistrictJobs({resident:id}),'Profil penghuni'),
    openShop:room=>openLinkedPanel($<HTMLDialogElement>('manage'),$<HTMLDialogElement>('serviceDialog'),()=>openDistrictJobs({unit:roomKey(room)}),'Pegawai per toko'),
   }:undefined,
   applications:onlineView()?.me?.buildingPermit==='housing'?{

@@ -20,7 +20,7 @@ import {type Projection} from './world';
 import {CATALOG,roomType} from './catalog';
 import {readEnvelope,describeFailure,OnlineFailure} from './network';
 import {markNavigation,setInterfacePath} from './interface-navigation';
-import {renderJobMarket} from './district-jobs-ui';
+import {renderJobMarket,type JobSelection} from './district-jobs-ui';
 const url=String(import.meta.env.VITE_SUPABASE_URL??'').replace(/\/$/,'');
 const key=String(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY??'');
 const configured=/^https:\/\/[^/]+$/.test(url)&&!!key;
@@ -78,12 +78,12 @@ const serviceDialog=()=>$<HTMLDialogElement>('serviceDialog');
 const serviceLabels:Record<ServicePage,string>={
  projects:'Proyek distrik',neighbors:'Tetangga',transfer:'Transfer Lokal',chat:'Chat',jobs:'Bursa Kerja',
 };
-let jobSelection:{resident?:string;unit?:string}={},jobSignature='';
+let jobSelection:JobSelection={},jobSignature='';
 export function openDistrictJobs(selection:{resident?:string;unit?:string}={}){
- jobSelection=selection;
+ jobSelection={...selection,page:selection.resident?'career':'openings',posting:!!selection.unit};
  openService('jobs');
 }
-const jobMarketSignature=(v:Projection)=>JSON.stringify([v.me?.id,v.me?.game.local,v.jobMarket,v.people?.residents.map(p=>[p.id,p.job,p.life?.profile,p.career])]);
+const jobMarketSignature=(v:Projection)=>JSON.stringify([v.me?.id,v.me?.game.local,v.jobMarket,v.people?.residents.map(p=>[p.id,p.job,p.life?.profile,p.life?.class,p.career])]);
 const walletDialog=()=>$<HTMLDialogElement>('economyDialog');
 let transferRecipient:string|undefined;
 let neighborsSignature='';

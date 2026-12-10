@@ -117,3 +117,138 @@
 .people-applications dd {margin:0;text-align:end;font-weight:650}
 .people-application-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem}
 .people-application-actions button {min-height:44px}
+
+.resident-profile-dialog {
+ width:min(40rem,calc(100vw - 16px));
+ max-width:100%;
+ background:#f7e7c7;
+ border:1px solid #ad865a;
+ color:#44323d;
+}
+.resident-profile-dialog > .dialog-head {background:#44344b;color:#fff0d2}
+.resident-profile-dialog > .dialog-head h2 {color:inherit}
+.resident-profile-dialog .people-popup-body {gap:.62rem}
+.resident-profile-dialog .resident-nameplate {
+ display:flex;
+ align-items:center;
+ gap:.66rem;
+ min-width:0;
+ padding:.65rem .78rem;
+ background:linear-gradient(#554057,#3c2d43);
+ border:1px solid #b6946b;
+ border-radius:.38rem;
+ color:#fff0cf;
+ box-shadow:0 2px #9d744e5c;
+}
+.resident-profile-dialog .resident-nameplate .people-avatar,
+#manage .people-contract-card .people-avatar {
+ box-sizing:content-box;
+ flex:none;
+ border:2px solid #f4d795;
+ outline:1px solid #aa8257;
+ background-color:#e4bd7f;
+ image-rendering:pixelated;
+}
+.resident-profile-dialog .resident-nameplate h3 {font-size:1.13rem;color:#fff2d5;overflow-wrap:anywhere}
+.resident-profile-dialog .resident-nameplate p {font-size:.79rem;color:#edcba1}
+.resident-overview {
+ display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ align-items:start;
+ gap:.52rem;
+ min-width:0;
+}
+.resident-sheet,.resident-disclosure {
+ min-width:0;
+ display:grid;
+ gap:.42rem;
+ padding:.55rem .62rem;
+ border:1px solid #c4a075;
+ border-radius:.34rem;
+ background:#fff3da;
+ overflow-wrap:anywhere;
+}
+.resident-sheet h4,.resident-disclosure > summary,.resident-comfort {
+ display:flex;
+ align-items:center;
+ gap:.32rem;
+}
+.resident-sheet h4 {font-size:.86rem;color:#624537}
+.resident-sheet p,.resident-work-detail {font-size:.82rem}
+.resident-work-detail {display:grid;gap:.26rem}
+.resident-sheet .game-icon,.resident-disclosure .game-icon {width:17px;height:17px}
+.resident-sheet button {min-height:44px;max-width:100%;justify-self:start;font-size:.8rem}
+.resident-sheet .resident-primary {
+ display:inline-flex;
+ gap:.34rem;
+ align-items:center;
+ background:#536d53;
+ color:#fff1d3;
+ border-color:#405742;
+ box-shadow:inset 0 1px #8fa575,0 2px #334636;
+}
+.resident-home-sprite {
+ width:min(100%,150px);
+ height:43px;
+ object-fit:contain;
+ object-position:left center;
+ image-rendering:pixelated;
+}
+.resident-comfort {justify-content:space-between}
+.resident-comfort > strong {font-size:.82rem;color:#465a43;font-variant-numeric:tabular-nums}
+.resident-welfare progress {width:100%;height:.57rem;accent-color:#607c53}
+.resident-outlook {
+ justify-self:start;
+ padding:.22rem .35rem;
+ color:#57402f;
+ background:#f0dfbf;
+ border-radius:.22rem;
+}
+.resident-outlook[data-tone=positive] {background:#e4eacb;color:#374730}
+.resident-outlook[data-tone=warning] {background:#f3dbc1;color:#753f33}
+.resident-priorities {display:flex;gap:.24rem;flex-wrap:wrap}
+.resident-priorities > span {
+ padding:.16rem .32rem;
+ border:1px solid #d1ad7d;
+ border-radius:.22rem;
+ color:#5b4130;
+ font-size:.72rem;
+}
+.resident-disclosure > summary {
+ cursor:pointer;
+ min-height:35px;
+ font-weight:700;
+ color:#583e39;
+}
+.resident-disclosure > summary::-webkit-details-marker {display:none}
+.resident-disclosure > summary::after {content:'›';margin-inline-start:auto;color:#90633d;font-size:1.2rem}
+.resident-disclosure[open] > summary::after {transform:rotate(90deg)}
+.resident-history ul,.resident-finance {margin:0;padding:0;display:grid;gap:.3rem}
+.resident-history li {display:grid;grid-template-columns:auto minmax(0,1fr);gap:.4rem;font-size:.8rem}
+.resident-history li strong {background:#eed8ae;padding:.14rem .25rem;border-radius:.2rem}
+.resident-history li span {padding-block:.15rem}
+.resident-finance {grid-template-columns:minmax(0,1fr) auto;font-size:.81rem}
+.resident-finance dd {margin:0;text-align:end;font-weight:700}
+#manage .people-contract-card {
+ border-color:#ba9061;
+ box-shadow:0 2px #aa7f542f;
+}
+#manage .people-contract-card .people-application-profile {
+ align-items:center;
+ background:#49374e;
+ color:#fff2d4;
+ padding:.37rem .42rem;
+ border-radius:.3rem;
+}
+#manage .people-contract-card .people-application-profile p {color:#eed0a4}
+#manage .people-contract-card[data-state=accepted] .people-application-profile {background:#4f6750}
+#manage .people-contract-card .people-application-actions > button:first-child {
+ background:#547354;
+ color:#fff3d8;
+ border-color:#4b6248;
+ box-shadow:inset 0 1px #8ba777,0 2px #3d4d3a;
+}
+@media (max-width:480px) {
+ .resident-overview {grid-template-columns:minmax(0,1fr)}
+ .resident-profile-dialog .people-popup-body {padding:.57rem}
+}
