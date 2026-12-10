@@ -97,6 +97,9 @@
 #app .map-activities #districtProjectShortcuts:not([hidden]) { gap:.15rem;border:0;background:none;box-shadow:none; }
 #app #districtProjectShortcuts button { min-width:30px; }
 #app #viewToolsToggle[aria-expanded=true] { background:#665145; }
+#app .map-activities #viewToolsToggle { min-width:44px; min-height:44px; }
+#app .map-activities #viewToolsToggle .game-icon { width:23px; height:23px; }
+#app :is(#viewToolsToggle,#floorJump):focus-visible { outline:2px solid #ffd68d; outline-offset:2px; }
 .manage-shortcuts,.achievement-filters { display:flex;gap:.35rem;margin:.4rem 0; }
 .manage-shortcuts { justify-content:flex-end; }
 .achievement-filters [aria-pressed=true] { background:#506c56;color:#fff5d4; }
