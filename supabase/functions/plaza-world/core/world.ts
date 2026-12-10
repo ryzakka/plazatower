@@ -36,6 +36,7 @@ import {finishQueue} from './customer-queue.ts';
 import {newEconomy,upgradeEconomyRate,settleDistrict,prepareLiveDistrict,advanceLiveSales,redirectLiveCustomers,closeLiveDistrict,DAY,INSOLVENCY,updateDebt,exchange,exchangeQuote,setPrice,changeHousingPolicy,pruneEconomy,profile,GROUPS,type Economy,type MarketLine} from './economy.ts';
 import {roomType,CATALOG,OPERATIONS_OFFICE,TECHNICIAN_WORKSHOP} from './catalog.ts';
 import {HOUSING_SYSTEMS,HOUSING_FACILITY_RESEARCH,THEMED_HOMES} from './tower-operations.ts';
+import {HOUSING_STARTER_BUSINESSES,MALL_FOOD_COURT,MALL_STARTER_BUSINESSES,UNIT_MILESTONES,unitMilestone,unitMilestoneProgress} from './unit-progression.ts';
 export const DISTRICTS=[{name:'Arunika',color:'#c79c56',emblem:'☀'},{name:'Embun',color:'#6fa6bd',emblem:'❋'},{name:'Nirmala',color:'#849b75',emblem:'◆'},{name:'Savana',color:'#b28d68',emblem:'✦'},{name:'Cakrawala',color:'#a291bf',emblem:'✧'}];
 export const COLORS=['#b57c78','#c79c56','#849b75','#6fa6bd','#a291bf','#89766b','#568f88','#536b8b'];
 export const EMBLEMS=['☀','◆','✦','✧','❋','▲','●','♜'];
@@ -47,12 +48,12 @@ export const RESEARCH=[
  ...HOUSING_SYSTEMS,
 ];
 export type Identity={name:string;emblem:string;color:string};
-export type Member={staffRulesNotice?:true;presenceAt?:number;buildingPermit?:BuildingPermit;permitAssignedAt?:number;permitNoticeReadAt?:number;permitArchive?:PermitArchive;brandOutcomes?:Partial<Record<string,PartnershipOutcome>>;packMarket?:PackMarket;packUnlocks?:string[];blueprints?:BlueprintInventory;joinedAt?:number;achievements?:AchievementState;id:string;district:number;slot:number;identity:Identity;game:Game;management:Management;economy:Economy;lastSeen:number;status:'active'|'dormant'|'bankrupt';frozenAt:number|null;transferSeason:number;sent:number;seasonIncome:number;priorIncome:number;research:Record<string,number>;researchJob:{id:string;ends:number;cost:number}|null;contribution:number;international:Record<string,number>;lastAction:number;receipts:string[]};
+export type Member={unitUnlocks?:string[];staffRulesNotice?:true;presenceAt?:number;buildingPermit?:BuildingPermit;permitAssignedAt?:number;permitNoticeReadAt?:number;permitArchive?:PermitArchive;brandOutcomes?:Partial<Record<string,PartnershipOutcome>>;packMarket?:PackMarket;packUnlocks?:string[];blueprints?:BlueprintInventory;joinedAt?:number;achievements?:AchievementState;id:string;district:number;slot:number;identity:Identity;game:Game;management:Management;economy:Economy;lastSeen:number;status:'active'|'dormant'|'bankrupt';frozenAt:number|null;transferSeason:number;sent:number;seasonIncome:number;priorIncome:number;research:Record<string,number>;researchJob:{id:string;ends:number;cost:number}|null;contribution:number;international:Record<string,number>;lastAction:number;receipts:string[]};
 export type District={liveDayAt?:number;dayLengthMs?:number;lastSettledAt?:number;mobility?:MobilityDay[];economicPolicy?:EconomicPolicy;nextAt:number;rate:number;market:Record<string,MarketLine>;projects:Project[]};
 export type Chat={id:string;sender:string;name:string;district:number|null;text:string;at:number};
 type TransferHistory={transferSeason:number;sent:number;seasonIncome:number;priorIncome:number};
 type ReceiptHistory={at:number;ids:string[]};
-export type World={permitRulesAt?:number;permitRelocations?:Record<string,PermitRelocation>;baseExchangeRate?:number;brandContracts?:BrandContract[];towerLikes?:Record<string,string[]>;centralResources?:boolean;customerExperienceEnabled?:boolean;liveSalesEnabled?:boolean;version:1;supplyEnabled?:boolean;mobilityPolicy?:MobilityPolicy;economicPolicy?:EconomicPolicy;competitiveHistory?:Observation[];notices?:Record<string,ServerNotice[]>;projectContributors?:Record<string,Contributor[]>;pendingChat?:Chat[];lastChatAt?:Record<string,number>;moderationVersion?:1;playerProfiles?:Record<string,PlayerIdentity>;transferHistory?:Record<string,TransferHistory>;receiptHistory?:Record<string,ReceiptHistory>;openDistricts?:number[];chatEnabled?:boolean;chatMode?:'review'|'direct';competition?:CompetitionState;members:Member[];districts:District[];chat:Chat[];reports:ModerationReport[];mutes:Record<string,string[]>;blocks?:Record<string,string[]>};
+export type World={unitUnlockArchive?:Record<string,string[]>;permitRulesAt?:number;permitRelocations?:Record<string,PermitRelocation>;baseExchangeRate?:number;brandContracts?:BrandContract[];towerLikes?:Record<string,string[]>;centralResources?:boolean;customerExperienceEnabled?:boolean;liveSalesEnabled?:boolean;version:1;supplyEnabled?:boolean;mobilityPolicy?:MobilityPolicy;economicPolicy?:EconomicPolicy;competitiveHistory?:Observation[];notices?:Record<string,ServerNotice[]>;projectContributors?:Record<string,Contributor[]>;pendingChat?:Chat[];lastChatAt?:Record<string,number>;moderationVersion?:1;playerProfiles?:Record<string,PlayerIdentity>;transferHistory?:Record<string,TransferHistory>;receiptHistory?:Record<string,ReceiptHistory>;openDistricts?:number[];chatEnabled?:boolean;chatMode?:'review'|'direct';competition?:CompetitionState;members:Member[];districts:District[];chat:Chat[];reports:ModerationReport[];mutes:Record<string,string[]>;blocks?:Record<string,string[]>};
 export type PermitArchive={identity:Identity;district:number;slot:number;at:number;rooms:number;floors:number;heights:number[];compensation:PermitCompensation;workerRefund:number};
 type PermitRelocation={archive:PermitArchive;local:number;global:number;stock:Record<string,number>;
  assets:Pick<Member,'packMarket'|'packUnlocks'|'blueprints'|'achievements'|'research'|'researchJob'|'contribution'|'brandOutcomes'>;
@@ -123,7 +124,13 @@ export const season=(now:number)=>Math.floor(now/SEASON);
 function roll(p:TransferHistory,now:number){const s=season(now);if(s!==p.transferSeason){p.priorIncome=s===p.transferSeason+1?p.seasonIncome:0;p.seasonIncome=0;p.sent=0;p.transferSeason=s;}}
 // The seasonal outgoing quota belongs to the account. Resigning or losing a
 // building must not refill it. Other building progress is still reset.
-function saveTransferHistory(w:World,p:Member,now:number){roll(p,now);(w.transferHistory??={})[p.id]={transferSeason:p.transferSeason,sent:p.sent,seasonIncome:p.seasonIncome,priorIncome:p.priorIncome};}
+function saveTransferHistory(w:World,p:Member,now:number){
+ roll(p,now);
+ (w.transferHistory??={})[p.id]={transferSeason:p.transferSeason,sent:p.sent,seasonIncome:p.seasonIncome,priorIncome:p.priorIncome};
+ const completed=Object.keys(p.research).filter(id=>id.startsWith('room:')&&p.research[id]>0).map(id=>id.slice(5));
+ const units=Array.from(new Set([...(p.unitUnlocks??legacyUnitUnlocks(p)),...completed.filter(permanentUnit)]));
+ if(units.length)(w.unitUnlockArchive??={})[p.id]=units;
+}
 function restoreTransferHistory(w:World,id:string,now:number):TransferHistory{const h=w.transferHistory?.[id];const out=h?{...h}:{transferSeason:season(now),sent:0,seasonIncome:0,priorIncome:0};roll(out,now);if(w.transferHistory)delete w.transferHistory[id];return out;}
 // Receipts survive resignation/rejoin for a bounded retry window. Only the server
 // stores them; no additional tables, and no private IDs in the public projection.
@@ -289,6 +296,7 @@ type ScheduledEconomicPolicy={policy:EconomicPolicy;updatedAt:number;baseExchang
 // Run only a bounded number of virtual days per request. Cron and later requests drain backlog.
 export function advanceWorld(w:World,now:number,limit=24,settings?:ScheduledEconomicPolicy){
  initializeBuildingPermits(w);
+ for(const p of w.members)p.unitUnlocks??=legacyUnitUnlocks(p);
  if(w.baseExchangeRate===undefined){
   for(const p of w.members)upgradeEconomyRate(p.economy);
   for(const [d,district] of w.districts.entries())if(isLegacyRate(district.rate))refreshDistrictRate(w,d);
@@ -336,7 +344,7 @@ function advanceWorldSlice(w:World,now:number,limit:number,clockNow:number,setti
  if(hadPlan)for(const p of planned()){const cutoff=Math.min(at,p.lastSeen+DORMANT,p.economy.negativeSince===null?Infinity:p.economy.negativeSince+INSOLVENCY);advanceLiveSales(p,cutoff,p.status==='active',closingAccounts);}
  finishProjects(w,d,at);for(const p of active(w,d)){if(at>=p.lastSeen+DORMANT){p.status='dormant';p.frozenAt=p.lastSeen+DORMANT;pushNotice(w,p.id,'Gedung memasuki status dorman.',at);continue;}finalize(w,p,at);}
  const a=active(w,d);const participants=hadPlan?planned():a;
- if(participants.length){refreshDistrictRate(w,d);const result=hadPlan?closeLiveDistrict(inputs(participants),at,(w.mobilityPolicy??DEFAULT_MOBILITY).enabled):settleDistrict(inputs(a),at,{...policy,baseExchangeRate},(w.mobilityPolicy??DEFAULT_MOBILITY).enabled,w.supplyEnabled!==false,false,at-1,finances);if(result){for(const p of participants){if(p.economy.report)earnBlueprints(p.blueprints??=emptyBlueprints(),p.economy.report);}if(result.mobility)dist.mobility=keepMobility(dist.mobility,result.mobility,(w.mobilityPolicy??DEFAULT_MOBILITY).historyDays);dist.rate=result.rate;dist.market=result.market;dist.lastSettledAt=at;}for(const p of participants){roll(p,at);p.seasonIncome+=p.economy.report?.income??0;p.economy.lastAt=at;if(p.status==='active')finalize(w,p,at);}refreshDistrictRate(w,d);for(const p of active(w,d))if(p.economy.report)p.economy.report.rate=dist.rate;}
+ if(participants.length){refreshDistrictRate(w,d);const result=hadPlan?closeLiveDistrict(inputs(participants),at,(w.mobilityPolicy??DEFAULT_MOBILITY).enabled):settleDistrict(inputs(a),at,{...policy,baseExchangeRate},(w.mobilityPolicy??DEFAULT_MOBILITY).enabled,w.supplyEnabled!==false,false,at-1,finances);if(result){for(const p of participants){if(p.economy.report)earnBlueprints(p.blueprints??=emptyBlueprints(),p.economy.report);observeUnitMilestone(w,p,at);}if(result.mobility)dist.mobility=keepMobility(dist.mobility,result.mobility,(w.mobilityPolicy??DEFAULT_MOBILITY).historyDays);dist.rate=result.rate;dist.market=result.market;dist.lastSettledAt=at;}for(const p of participants){roll(p,at);p.seasonIncome+=p.economy.report?.income??0;p.economy.lastAt=at;if(p.status==='active')finalize(w,p,at);}refreshDistrictRate(w,d);for(const p of active(w,d))if(p.economy.report)p.economy.report.rate=dist.rate;}
  else if(!hadPlan||!a.length){dist.rate=baseExchangeRate;dist.market={};dist.mobility=[];}
  for(const p of w.members)if(p.district===d)settleBrandPartnerships(w,p,at);
  delete dist.liveDayAt;Object.assign(dist,clock);for(const p of active(w,d)){
@@ -363,23 +371,52 @@ function advanceWorldSlice(w:World,now:number,limit:number,clockNow:number,setti
 const validText=(v:unknown,min:number,max:number)=>typeof v==='string'&&v.trim().length>=min&&v.trim().length<=max&&!/[\p{Cc}\p{Cf}]/u.test(v);
 const norm=(s:string)=>s.normalize('NFKC').trim().replace(/\s+/g,' ').toLocaleLowerCase('id-ID');
 const integer=(v:unknown)=>typeof v==='number'&&Number.isSafeInteger(v);
-export const starter=(id:string,permit?:BuildingPermit)=>{
+function permanentUnit(id:string){return !!roomType(id)&&id!==EXCLUSIVE_UNIT_ID&&!licensedStore(id);}
+function legacyStarter(id:string,permit?:BuildingPermit){
  const t=roomType(id);
  if(permit==='housing'&&HOUSING_FACILITY_RESEARCH[id])return false;
- return !!t&&id!==EXCLUSIVE_UNIT_ID&&!licensedStore(id)&&!nationalRestaurant(id)&&(t.kind!=='business'||['food','daily','health'].includes(profile(t).group));
-};
+ return !!t&&permanentUnit(id)&&!nationalRestaurant(id)&&(t.kind!=='business'||['food','daily','health'].includes(profile(t).group));
+}
+export function starter(id:string,permit?:BuildingPermit){
+ if(permit&&roomType(id)?.kind==='business'){
+  const businesses=permit==='mall'?MALL_STARTER_BUSINESSES:HOUSING_STARTER_BUSINESSES;
+  return businesses.has(id);
+ }
+ return legacyStarter(id,permit);
+}
+function legacyUnitUnlocks(p:Pick<Member,'buildingPermit'|'game'>){
+ const permits:BuildingPermit[]=p.buildingPermit?[p.buildingPermit]:['mall','housing'];
+ const units=CATALOG.filter(t=>permits.some(permit=>permitAllows(permit,t.id)&&legacyStarter(t.id,permit)&&!starter(t.id,permit))).map(t=>t.id);
+ const owned=[...p.game.building.rooms.map(room=>room.type),...p.game.jobs.flatMap(job=>job.target.kind==='room'?[job.target.type]:[])];
+ for(const id of owned){
+  if(permanentUnit(id)&&permits.some(permit=>permitAllows(permit,id)&&!starter(id,permit)))units.push(id);
+ }
+ return [...new Set(units)];
+}
 export const isUnitResearch=(id:string,permit?:BuildingPermit)=>
- !!roomType(id)&&id!==EXCLUSIVE_UNIT_ID&&!licensedStore(id)&&!starter(id,permit)&&permitAllows(permit,id);
+ permanentUnit(id)&&!starter(id,permit)&&permitAllows(permit,id)&&unitMilestone(id,permit)?.research!==false;
 export const researchFitsPermit=(permit:BuildingPermit|undefined,id:string)=>
  id.startsWith('room:')?permitAllows(permit,id.slice(5)):!HOUSING_SYSTEMS.some(branch=>branch.id===id)||permit==='housing';
-export const unlocked=(p:Pick<Member,'research'>&Partial<Pick<Member,'management'|'packUnlocks'|'buildingPermit'>>,id:string,now=Date.now())=>
+export const unlocked=(p:Pick<Member,'research'>&Partial<Pick<Member,'management'|'packUnlocks'|'buildingPermit'|'unitUnlocks'>>,id:string,now=Date.now())=>
  permitAllows(p.buildingPermit,id)&&(id===EXCLUSIVE_UNIT_ID?!!p.packUnlocks?.includes(id):
- licensedStore(id)?hasBrandLicense(p.management?.brandLicenses,id,now):starter(id,p.buildingPermit)||!!p.research['room:'+id]);
+ licensedStore(id)?hasBrandLicense(p.management?.brandLicenses,id,now):starter(id,p.buildingPermit)||!!p.research['room:'+id]
+  ||(p.unitUnlocks?.includes(id)??legacyStarter(id,p.buildingPermit)));
+
+function observeUnitMilestone(w:World,p:Member,at:number){
+ if(!p.buildingPermit||p.economy.report?.at!==at)return;
+ const id=UNIT_MILESTONES[p.buildingPermit];
+ const goal=unitMilestone(id,p.buildingPermit);
+ if(!goal||unlocked(p,id)||unitMilestoneProgress(id,p.economy.report)<goal.required)return;
+ (p.unitUnlocks??=[]).push(id);
+ if(p.researchJob?.id==='room:'+id)p.researchJob.ends=at;
+ pushNotice(w,p.id,`${roomType(id)!.name} terbuka. Pilih unit ini di katalog Bangun.`,at);
+}
 
 // A smaller room in the same operational family can be a prerequisite if the permit allows it.
 export function researchRequirement(t:NonNullable<ReturnType<typeof roomType>>,permit?:BuildingPermit){
  const housing=permit==='housing'&&HOUSING_FACILITY_RESEARCH[t.id];
  if(housing)return {technology:housing.blueprints?1:0,economy:0,room:housing.previous??null};
+ if(permit==='mall'&&t.id===MALL_FOOD_COURT)return {technology:1,economy:0,room:null};
  const national=nationalRestaurant(t.id);
  if(national)return {technology:t.width===4?2:0,economy:0,room:national.prerequisite};
  const pr=profile(t);
@@ -403,7 +440,7 @@ export function unitResearchOffer(type:NonNullable<ReturnType<typeof roomType>>,
  return {...unitResearchPayment(type,complexity,pricing),requirement,seconds:120*type.width*complexity};
 }
 
-export function researchQuote(p:Pick<Member,'research'|'buildingPermit'>,id:string,district?:Pick<District,'projects'>,pricing?:MarketPricing){
+export function researchQuote(p:Pick<Member,'research'|'buildingPermit'|'unitUnlocks'>,id:string,district?:Pick<District,'projects'>,pricing?:MarketPricing){
  const factor=district?projectEffects(district).researchFactor:1;
  const branch=RESEARCH.find(r=>r.id===id);
  if(branch){
@@ -413,10 +450,10 @@ export function researchQuote(p:Pick<Member,'research'|'buildingPermit'>,id:stri
   return level>branch.max?null:{cost:price.upgrade_local_per_level*level,seconds:Math.ceil(180*level*factor),blueprint:undefined};
  }
  const type=id.startsWith('room:')?roomType(id.slice(5)):undefined;
- if(!type||!isUnitResearch(type.id,p.buildingPermit)||p.research[id])return null;
+ if(!type||!isUnitResearch(type.id,p.buildingPermit)||unlocked(p,type.id))return null;
  const {requirement,cost,blueprint,seconds}=unitResearchOffer(type,pricing,p.buildingPermit);
  if((p.research.technology??0)<requirement.technology||(p.research.economy??0)<requirement.economy
-    ||requirement.room&&!p.research['room:'+requirement.room])return null;
+    ||requirement.room&&!unlocked(p,requirement.room))return null;
  return {cost,seconds:Math.ceil(seconds*factor),blueprint};
 }
 export function constructionQuote(w:World,p:Member,t:Target,now=Date.now()){
@@ -450,7 +487,8 @@ function joinBuilding(w:World,id:string,op:Record<string,unknown>,now:number):Re
  w.members.push({id,district:d,slot:s,joinedAt:now,staffRulesNotice:true,identity:{name:String(name).normalize('NFKC').trim().replace(/\s+/g,' '),color:String(color),emblem:String(emblem)},
   game,management,economy,lastSeen:now,status:'active',frozenAt:null,...restoreTransferHistory(w,id,now),research:{},researchJob:null,
   contribution:0,international:{},lastAction:0,receipts:[],buildingPermit:isBuildingPermit(permit)?permit:undefined,
-  ...relocation?.assets,permitArchive:relocation?.archive});
+  ...relocation?.assets,permitArchive:relocation?.archive,unitUnlocks:w.unitUnlockArchive?.[id]??[]});
+ if(w.unitUnlockArchive)delete w.unitUnlockArchive[id];
  if(relocation)delete w.permitRelocations![id];
  refreshDistrictRate(w,d);
  return yes;
@@ -491,6 +529,7 @@ function claimTakeover(w:World,p:Member,op:Record<string,unknown>,now:number):Re
 
 export function command(w:World,id:string,op:Record<string,unknown>,now:number,pricing?:MarketPricing):Result{
  const p=w.members.find(a=>a.id===id),a=op.action;
+ if(p)p.unitUnlocks??=legacyUnitUnlocks(p);
  const permitsAt=w.permitRulesAt;
  if(permitsAt!==undefined&&p?.status==='active'&&!p.buildingPermit){
   const classification=classifyBuilding(p.game);
@@ -619,7 +658,10 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number,p
    const required=permitForUnit(t.type);
    if(required&&p.buildingPermit&&required!==p.buildingPermit)return no(`Unit ini memerlukan izin ${BUILDING_PERMITS[required]}.`);
    const licenseError=brandBuildProblem(g,m.brandLicenses,t.type,now);if(licenseError)return no(licenseError);
-   if(!unlocked(p,t.type,now))return no(t.type===EXCLUSIVE_UNIT_ID?'Unit ini diperoleh dari Pasar Paket.':'Ruangan belum dibuka melalui penelitian.');
+   if(!unlocked(p,t.type,now)){
+    const milestone=unitMilestone(t.type,p.buildingPermit);
+    return no(t.type===EXCLUSIVE_UNIT_ID?'Unit ini diperoleh dari Pasar Paket.':milestone?`${milestone.label}${milestone.research?' atau selesaikan riset unit.':'.'}`:'Ruangan belum dibuka melalui penelitian.');
+   }
   }
   const q=constructionQuote(w,p,t,now);
   const partnership=t.kind==='room'?m.brandLicenses?.[t.type]?.partnership:undefined;
@@ -706,7 +748,7 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number,p
    if(!permitAllows(p.buildingPermit,reward.id))return reward.exclusive?{kind:'legendary',rarity:4}:{kind:'blueprint',field:reward.field,quantity:5,rarity:reward.rarity};
    const id=reward.exclusive?reward.id:'room:'+reward.id;
    const collection=reward.exclusive?owned:researched;
-   if(collection.has(id))return {kind:'blueprint',field:reward.field,quantity:5,rarity:reward.rarity,duplicateOf:reward.id};
+   if(collection.has(id)||!reward.exclusive&&unlocked(p,reward.id,now))return {kind:'blueprint',field:reward.field,quantity:5,rarity:reward.rarity,duplicateOf:reward.id};
    collection.add(id);
    return reward;
   });

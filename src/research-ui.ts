@@ -7,7 +7,8 @@ import {districtCurrency,formatCurrency} from './currency';
 import {CATALOG,roomType} from './catalog';
 import {facilityCatalogPath,facilityCatalogPlacement} from './facility-catalog-category';
 import {BLUEPRINT_FIELDS,BLUEPRINT_DAYS,LEGENDARY_BLUEPRINT,LEGENDARY_BLUEPRINT_DAYS,canUseBlueprints,type BlueprintInventory,type BlueprintRecipe} from './blueprints';
-import {RESEARCH,isUnitResearch,researchFitsPermit,researchQuote,unitResearchOffer,type Member,type District,projectEffects} from './world';
+import {RESEARCH,isUnitResearch,researchFitsPermit,researchQuote,unitResearchOffer,unlocked,type Member,type District,projectEffects} from './world';
+import {unitMilestone,unitMilestoneProgress} from './unit-progression';
 import {openStoreDetail,shopButton,shopTile} from './storefront-ui';
 import {confirmMoneyAction} from './money-confirm-ui';
 import {THEMED_HOMES} from './tower-operations';
@@ -54,7 +55,7 @@ function researchTools(label:string,content:HTMLElement){
  return panel;
 }
 
-type ResearchMember=Pick<Member,'research'|'researchJob'|'economy'|'game'|'district'|'blueprints'|'buildingPermit'>;
+type ResearchMember=Pick<Member,'research'|'researchJob'|'economy'|'game'|'district'|'blueprints'|'buildingPermit'|'unitUnlocks'>;
 export type ResearchFilters={search:string;group:string;method:string;done:boolean};
 export function researchName(id:string){
  return (id.startsWith('room:')?roomType(id.slice(5))?.name:RESEARCH.find(research=>research.id===id)?.name)??id;
@@ -107,8 +108,8 @@ export function renderResearch(root:HTMLElement,p:ResearchMember,now:number,remo
   const path=facilityCatalogPath(facilityCatalogPlacement(t));
   return {t,path,group:path.length>2?path[1]:path[0],offer:unitResearchOffer(t,pricing,p.buildingPermit)};
  });
- root.append(el('h4',p.buildingPermit?`Riset unit · ${BUILDING_PERMITS[p.buildingPermit]}`:'Riset unit'));
- root.append(el('p',`${available.filter(({t})=>p.research['room:'+t.id]).length}/${available.length} riset unit selesai`,'research-progress'));
+ root.append(el('h4',p.buildingPermit?`Pasar Riset ${BUILDING_PERMITS[p.buildingPermit]}`:'Riset unit'));
+ root.append(el('p',`${available.filter(({t})=>unlocked(p,t.id)).length}/${available.length} unit terbuka`,'research-progress'));
  const filters=el('div',undefined,'blueprint-research-filters');
  const search=el('input');search.type='search';search.placeholder='Cari unit atau bidang…';search.setAttribute('aria-label','Cari penelitian ruangan');
  const group=el('select');group.setAttribute('aria-label','Kelompok penelitian');
@@ -125,7 +126,7 @@ export function renderResearch(root:HTMLElement,p:ResearchMember,now:number,remo
   method.value=selection.method;
   done.checked=selection.done;
  }
- const showDone=el('label');showDone.append(done,' Tampilkan yang sudah selesai');
+ const showDone=el('label');showDone.append(done,' Tampilkan unit yang sudah terbuka');
  filters.append(search,group,method,showDone);
  const count=el('p',undefined,'blueprint-result-count');count.setAttribute('role','status');
  const grid=el('div',undefined,'store-grid store-grid-wide');
@@ -134,7 +135,7 @@ export function renderResearch(root:HTMLElement,p:ResearchMember,now:number,remo
  function render(){
   const terms=search.value.trim().toLocaleLowerCase('id').split(/\s+/).filter(Boolean);
   const items=available.filter(({t,path,group:name,offer})=>{
-   if(!done.checked&&p.research['room:'+t.id]||group.value!=='all'&&group.value!==name)return false;
+   if(!done.checked&&unlocked(p,t.id)||group.value!=='all'&&group.value!==name)return false;
    if(method.value!=='all'&&method.value!==offer.tier)return false;
    const text=[t.name,...path,RESEARCH_TIERS[offer.tier],offer.blueprint?recipeText(offer.blueprint):'Uang Lokal'].join(' ').toLocaleLowerCase('id');
    return terms.every(term=>text.includes(term));
@@ -143,7 +144,7 @@ export function renderResearch(root:HTMLElement,p:ResearchMember,now:number,remo
   grid.replaceChildren();
   for(const {t,path,offer} of items){
    const {blueprint,requirement:req,tier}=offer;
-   const id='room:'+t.id,complete=!!p.research[id],quote=researchQuote(p,id,district,pricing);
+   const id='room:'+t.id,complete=unlocked(p,t.id),quote=researchQuote(p,id,district,pricing);
    const priceText=(value:{cost:number;blueprint?:BlueprintRecipe})=>value.blueprint?recipeText(value.blueprint):formatCurrency(value.cost,currency);
    const affordable=blueprint?blueprintsEnabled&&canUseBlueprints(p.blueprints,blueprint):!!quote&&p.game.local>=quote.cost;
    const label=complete?'Dibuka':!quote?'Prasyarat belum lengkap':blueprint&&!blueprintsEnabled?'Menunggu server':!affordable?(blueprint?'Cetak biru kurang':'Saldo kurang'):p.researchJob?'Riset sedang berjalan':`Mulai · ${quote.seconds} dtk`;
@@ -153,12 +154,14 @@ export function renderResearch(root:HTMLElement,p:ResearchMember,now:number,remo
     mark:complete?'Dibuka':RESEARCH_TIERS[tier],
    });
    tile.root.dataset.researchRoom=t.id;
+   tile.trigger.querySelector('.store-name')?.after(el('small',`${t.width} blok`,'store-price'));
    tile.trigger.onclick=()=>{
     const detail=openStoreDetail(tile.trigger,{name:t.name,art:t.asset,wide:true,tone:'research'});
     detail.modal.classList.add('research-unit-detail');
     detail.body.append(el('p',path.join(' › ')));
     const facts=el('dl'),payment=el('dd',priceText(offer)),rank=el('dd',RESEARCH_TIERS[tier]);
     let shownQuote=quote;
+    facts.append(el('dt','Ukuran'),el('dd',`${t.width} blok`));
     if(complete)facts.append(el('dt','Status'),el('dd','Sudah dibuka'));
     else{
      facts.append(el('dt','Tingkatan'),rank,el('dt','Biaya riset'),payment,el('dt','Teknologi'),el('dd',String(req.technology)),el('dt','Ekonomi'),el('dd',String(req.economy)));
@@ -166,6 +169,11 @@ export function renderResearch(root:HTMLElement,p:ResearchMember,now:number,remo
       facts.append(el('dt','Hasil'),el('dd','Kelima hunian tema Jepang, Tiongkok, Indonesia, Thailand, dan Arab terbuka bersama.'));
      if(req.room)facts.append(el('dt','Riset sebelumnya'),el('dd',roomType(req.room)?.name??req.room));
      if(quote)facts.append(el('dt','Durasi'),el('dd',`${quote.seconds} dtk`));
+     const milestone=unitMilestone(t.id,p.buildingPermit);
+     if(milestone){
+      const progress=Math.min(milestone.required,unitMilestoneProgress(t.id,p.economy.report));
+      facts.append(el('dt','Jalur operasional'),el('dd',`${milestone.label} · ${progress} / ${milestone.required}`));
+     }
     }
     detail.body.append(facts);
     const control=shopButton(label,async()=>{
