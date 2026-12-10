@@ -31,7 +31,7 @@ export const GUIDE_TOPICS = {
    'Pilih fungsi jalur saat membangun atau lewat Detail. Jalur Umum menghubungkan toko dan hunian ke lobi. Jalur Servis khusus petugas operasional. Perubahan fungsi lift berlaku untuk satu rangkaian yang tersambung.',
    'Bangun Ruang kelistrikan dari Bangun → Fasilitas → Utilitas dan hubungkan ke lobi. Setiap level aktif menyediakan 2 slot operator dan 1 slot teknisi. Tempatkan operator di Kelola → Operasional → Utilitas untuk genset dan pompa. Pompa juga membutuhkan listrik.',
    'Kapasitas adalah pasokan yang tersedia. Permintaan adalah kebutuhan ruangan yang terjangkau. Jika listrik atau air kurang, lihat prioritas distribusi di Kelola dan kapasitas fasilitas aktif.',
-   'Genset, pompa, lift, dan eskalator bisa aus. Buka Kelola → Operasional → Perbaikan untuk menugaskan teknisi atau mengaktifkan perbaikan otomatis saat kondisi 80% atau lebih rendah.',
+   'Genset, pompa, lift, dan eskalator bisa aus. Buka Kelola → Perawatan untuk menugaskan teknisi atau mengaktifkan perbaikan otomatis saat kondisi 80% atau lebih rendah.',
    'Di Kebersihan dan Keamanan, tentukan lantai awal dan akhir. Pilih lantai yang sama untuk fokus di satu lantai.',
   ],
  },
@@ -41,7 +41,7 @@ export const GUIDE_TOPICS = {
    'Buka Kelola → Kebijakan → Stok & pasokan. Respons saat stok habis menentukan kapan toko siaga. Aturan ini tetap berlaku tanpa manajer atau loading dock.',
    'Pesan stok manual dari rincian toko atau Katalog Pemasok. Aktifkan loading dock di L1 dan cek slot truk serta ruang gudang. Satu truk reguler bisa mengangkut hingga 20 unit.',
    'Pemesanan otomatis memerlukan manajer dengan kemampuan pemesanan stok aktif. Atur ambang dan anggaran di Kebijakan. Pesanan otomatis memakai jalur kiriman yang sama dengan pesanan manual.',
-   'Pantau truk di Inventaris → Stok → Kiriman atau rincian loading dock. Barang bisa dipakai toko yang cocok begitu dibongkar ke gudang aktif. Stok yang sudah tersimpan tetap bisa dipakai saat dock nonaktif.',
+   'Pantau truk di Inventaris → Kiriman atau rincian loading dock. Barang bisa dipakai toko yang cocok begitu dibongkar ke gudang aktif. Stok yang sudah tersimpan tetap bisa dipakai saat dock nonaktif.',
   ],
  },
  waste: {

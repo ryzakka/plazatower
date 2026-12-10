@@ -65,7 +65,7 @@
  min-height:44px;
  white-space:normal;
 }
-#app #manageTabs { padding:.4rem 0;grid-template-columns:repeat(4,minmax(0,1fr)); }
+#app #manageTabs { padding:.4rem 0; grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); }
 #app #manageTabs button[aria-pressed=true] {
  background:#4e6b54;
  color:#fff4db;
@@ -108,9 +108,15 @@
   padding:.45rem .6rem;
  }
  #app #economyTabs { grid-template-columns:repeat(2,minmax(0,1fr)); }
- #app #manageTabs { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ #app #manageTabs { gap:.22rem; }
+ #app #manageTabs button { flex-direction:column; justify-content:center; gap:.14rem; font-size:.72rem; line-height:1.15; padding:.25rem .1rem; overflow-wrap:anywhere; }
+ #app #manageTabs button .game-icon { width:18px; height:18px; }
  #app :is(#serviceTabs,#statisticsTabs) { grid-template-columns:repeat(2,minmax(0,1fr)); }
  #app :is(#economyTabs,#manageTabs,#serviceTabs,#statisticsTabs) button { padding-inline:.35rem; }
+}
+@media (max-width:420px) {
+ #app #manageTabs { display:flex; flex-wrap:wrap; }
+ #app #manageTabs button { flex:1 1 calc(33.33% - .35rem); overflow-wrap:normal; }
 }
 @media (max-width:360px) {
  #app #quickNav > button { font-size:.74rem; }

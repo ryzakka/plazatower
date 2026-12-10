@@ -275,7 +275,8 @@
  <header class="resource-top"><h2 id="manageTitle">Kelola gedung</h2><button type="button" id="manageGuide" class="secondary">Panduan</button><button type="button" id="manageClose" aria-label="Tutup kelola gedung">×</button></header>
  <nav id="manageTabs" class="page-tabs" aria-label="Halaman kelola gedung">
   <button id="manageSummary" data-game-icon="overview" type="button" aria-controls="manageOverview">Ringkasan</button>
-  <button id="manageOperations" data-game-icon="technician" type="button" aria-controls="manageBody">Operasional</button>
+  <button id="manageOperations" data-game-icon="power" type="button" aria-controls="manageBody">Operasional</button>
+  <button id="manageMaintenance" data-game-icon="technician" type="button" aria-controls="manageBody">Perawatan</button>
   <button id="managePolicies" data-game-icon="housingPolicy" type="button" aria-controls="manageBody" hidden>Kebijakan</button>
   <button id="manageManagers" data-game-icon="operator" type="button" aria-controls="managerCatalog">Manajer</button>
  </nav>
@@ -283,6 +284,15 @@
   <section class="manage-overview-hero">
    <div><h3 id="manageOverviewName">Gedung saya</h3><p id="manageOverviewPermit" hidden></p></div>
    <p id="manageOverviewHours" class="building-hours-badge" hidden></p>
+  </section>
+  <section class="manage-quick" aria-labelledby="manageQuickTitle">
+   <h3 id="manageQuickTitle">Akses cepat</h3>
+   <div class="manage-quick-grid">
+    <button id="manageStockLink" type="button" data-game-icon="stock" aria-haspopup="dialog" aria-controls="inventoryDialog"><span><strong>Stok</strong><small>Barang, gudang, dan toko</small></span></button>
+    <button id="manageOrdersLink" type="button" data-game-icon="truck" aria-haspopup="dialog" aria-controls="inventoryDialog"><span><strong>Kiriman</strong><small>Lacak truk &amp; loading dock</small></span></button>
+    <button id="manageRepairLink" type="button" data-game-icon="technician" aria-controls="manageBody"><span><strong>Perawatan</strong><small>Kondisi unit &amp; teknisi</small></span></button>
+    <button id="managePolicyLink" type="button" data-game-icon="housingPolicy" aria-controls="manageBody" hidden><span><strong>Kebijakan</strong><small>Aturan operasional gedung</small></span></button>
+   </div>
   </section>
   <div class="summary-stats">
    <div data-game-icon="housing"><span>Penghuni<strong id="populationStat"></strong></span></div>
@@ -340,6 +350,12 @@
  <nav id="inventoryTabs" class="page-tabs" aria-label="Isi inventaris">
   <button type="button" data-inventory="items" data-game-icon="items">Item Pakai</button>
   <button type="button" data-inventory="stock" data-game-icon="stock">Stok</button>
+  <button type="button" data-inventory="orders" data-game-icon="truck">Kiriman</button>
+ </nav>
+ <nav id="inventoryStockTabs" class="page-tabs" aria-label="Kategori stok" hidden>
+  <button type="button" data-stock-page="goods" data-game-icon="stock">Barang</button>
+  <button type="button" data-stock-page="warehouses" data-game-icon="structure">Gudang</button>
+  <button type="button" data-stock-page="shops" data-game-icon="market">Stok toko</button>
  </nav>
  <div id="inventoryFeedback" class="resource-feedback" role="status" hidden></div>
  <div id="inventoryBody"></div>
