@@ -1,18 +1,280 @@
-#app #serviceDialog #serviceTabs:has([data-service=jobs]:not([hidden])) {grid-template-columns:repeat(4,minmax(0,1fr))}
-#app #serviceDialog[data-page=jobs] #serviceBody {display:grid;gap:.6rem}
-#app #serviceDialog[data-page=jobs] #serviceBody :is(h3,h4,p) {margin:0}
-#app #serviceDialog .job-list,#app #serviceDialog .job-assignments {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.55rem}
-#app #serviceDialog .job-list:empty,#app #serviceDialog .job-assignments:empty {display:none}
-#app #serviceDialog .job-card {display:grid;gap:.42rem;margin-block:.35rem}
-#app #serviceDialog .job-card-header {display:flex;gap:.35rem;flex-wrap:wrap;align-items:center;justify-content:space-between}
-#app #serviceDialog .job-training > summary {min-height:44px;padding:.65rem 0;cursor:pointer;font-weight:650}
-#app #serviceDialog .job-form {display:flex;flex-wrap:wrap;align-items:end;gap:.5rem}
-#app #serviceDialog [data-page=jobs] label,#app #serviceDialog[data-page=jobs] label {display:grid;gap:.2rem;min-width:0}
-#app #serviceDialog .job-form label {flex:1 1 8rem}
-#app #serviceDialog[data-page=jobs] :is(select,input,button) {min-height:44px;max-width:100%}
-#app #serviceDialog[data-page=jobs] :is(select,input) {font:inherit;padding:.35rem;background:#fff5dc;color:#48362d;border:1px solid #ae8860;border-radius:.3rem}
-#app #serviceDialog .job-applicant {display:grid;gap:.3rem;border-top:1px solid #d5bc96;padding-top:.45rem}
-#app #serviceDialog .job-actions {display:flex;gap:.35rem;flex-wrap:wrap}
+#app #serviceDialog #serviceTabs:has([data-service=jobs]:not([hidden])) {
+ grid-template-columns:repeat(4,minmax(0,1fr));
+}
+#app #serviceDialog[data-page=jobs] #serviceBody {
+ --job-ink:#43333c;
+ --job-edge:#ad855d;
+ --job-paper:#fff2d8;
+ --job-plum:#3c3045;
+ --job-gold:#e9bf76;
+ --job-green:#48664e;
+ display:grid;
+ gap:.56rem;
+ min-width:0;
+ color:var(--job-ink);
+}
+#app #serviceDialog[data-page=jobs] #serviceBody :is(h3,h4,h5,p) {margin:0}
+#app #serviceDialog .job-tabs {
+ display:grid;
+ grid-auto-flow:column;
+ grid-auto-columns:minmax(0,1fr);
+ gap:.3rem;
+ position:sticky;
+ top:0;
+ z-index:2;
+ padding:.28rem;
+ border:1px solid #98714f;
+ border-radius:.32rem;
+ background:#47354b;
+ box-shadow:inset 0 1px #b899744d,0 2px #79533c55;
+}
+#app #serviceDialog .job-tabs .job-action {
+ justify-content:center;
+ padding:.25rem .2rem;
+ color:#f7e5c6;
+ font-size:.85rem;
+ border-color:transparent;
+ background:#55405a;
+ box-shadow:none;
+}
+#app #serviceDialog .job-tabs .job-action[aria-current=page] {
+ border-color:#a5ba85;
+ background:#567157;
+ color:#fff4d8;
+ box-shadow:inset 0 -2px #283e31;
+}
+#app #serviceDialog .job-tabs .game-icon {width:19px;height:19px}
+#app #serviceDialog .job-tab-count {
+ min-width:1.45em;
+ padding:0 .2em;
+ border-radius:.22rem;
+ background:#ead09e;
+ color:#43313e;
+ font-size:.73rem;
+ text-align:center;
+}
+#app #serviceDialog .job-board-content {display:grid;gap:.65rem;min-width:0}
+#app #serviceDialog .job-feedback {font-size:.79rem;color:#504d36}
+#app #serviceDialog .job-feedback:empty {display:none}
+#app #serviceDialog .job-list {
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,15.8rem),1fr));
+ gap:.72rem;
+ align-items:start;
+}
+#app #serviceDialog .job-card {
+ min-width:0;
+ overflow:hidden;
+ border:1px solid var(--job-edge);
+ border-radius:.38rem;
+ background:var(--job-paper);
+ box-shadow:0 3px #a0714d45;
+}
+#app #serviceDialog .job-room-art {
+ display:grid;
+ grid-template-rows:minmax(60px,clamp(80px,12vh,111px)) auto;
+ overflow:hidden;
+ align-items:end;
+ padding:.42rem .46rem .3rem;
+ background:
+  linear-gradient(0deg,#584050 9%,transparent 9%),
+  repeating-linear-gradient(90deg,transparent 0 27px,#f2d7a714 27px 28px),
+  linear-gradient(#372b43,#6b5060);
+ border-bottom:2px solid #b99062;
+}
+#app #serviceDialog .job-room-sprite {
+ width:100%;
+ height:100%;
+ min-height:0;
+ object-fit:contain;
+ object-position:center bottom;
+ image-rendering:pixelated;
+ filter:drop-shadow(0 3px 0 #21182985);
+}
+#app #serviceDialog .job-room-art > .game-icon {align-self:center;justify-self:center;width:39px;height:39px}
+#app #serviceDialog .job-room-caption {
+ position:relative;
+ min-width:0;
+ padding:.4rem .44rem .16rem;
+ color:#fff1d3;
+ text-align:start;
+}
+#app #serviceDialog .job-room-caption h4 {color:#fff4d9;font-size:.99rem;line-height:1.18;overflow-wrap:anywhere}
+#app #serviceDialog .job-room-caption p {color:#f1d3a9;font-size:.79rem;overflow-wrap:anywhere}
+#app #serviceDialog .job-card-content {display:grid;gap:.55rem;padding:.63rem}
+#app #serviceDialog .job-metrics {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.28rem}
+#app #serviceDialog .job-metrics strong {font-size:.97rem;color:#35523c;font-variant-numeric:tabular-nums}
+#app #serviceDialog .job-metrics strong small {font-size:.75rem;color:#5e4a3a;font-weight:500}
+#app #serviceDialog .job-tags {display:flex;flex-wrap:wrap;align-items:center;gap:.25rem}
+#app #serviceDialog .job-tag {
+ display:inline-flex;
+ gap:.22rem;
+ align-items:center;
+ justify-self:start;
+ min-width:0;
+ padding:.17rem .34rem;
+ border:1px solid #d0ad7e;
+ border-radius:.25rem;
+ background:#f3e3c5;
+ color:#4e3a33;
+ font-size:.73rem;
+ line-height:1.23;
+ font-weight:650;
+ overflow-wrap:anywhere;
+}
+#app #serviceDialog .job-tag .game-icon {width:15px;height:15px}
+#app #serviceDialog .job-tag[data-tone=positive] {background:#e0ead4;border-color:#a4b586;color:#344e3a}
+#app #serviceDialog .job-tag[data-tone=warning] {background:#f1ddbf;border-color:#ceab76;color:#6a482c}
+#app #serviceDialog .job-card-footer {
+ display:flex;
+ flex-wrap:wrap;
+ align-items:center;
+ justify-content:space-between;
+ gap:.32rem;
+ padding-top:.4rem;
+ border-top:1px solid #dac095;
+}
+#app #serviceDialog .job-card-footer > button:only-child {margin-inline-start:auto}
+#app #serviceDialog .job-actions {display:flex;gap:.32rem;flex-wrap:wrap}
+#app #serviceDialog .job-action {
+ min-width:0;
+ min-height:44px;
+ max-width:100%;
+ display:inline-flex;
+ align-items:center;
+ justify-content:center;
+ gap:.28rem;
+ padding:.34rem .53rem;
+ border:1px solid #a98556;
+ border-radius:.28rem;
+ font-size:.83rem;
+ color:#4b382f;
+ background:#f8e9c9;
+ box-shadow:inset 0 1px #fff8e7,0 2px #987554;
+ text-align:center;
+}
+#app #serviceDialog .job-action.job-primary {
+ color:#fff3d9;
+ background:#526f53;
+ border-color:#476248;
+ box-shadow:inset 0 1px #8da87a,0 2px #354934;
+}
+#app #serviceDialog .job-action:enabled:hover {filter:brightness(1.08)}
+#app #serviceDialog .job-action .game-icon {width:17px;height:17px}
+#app #serviceDialog .job-note {color:#725742;font-size:.76rem;line-height:1.32}
+#app #serviceDialog .job-applicants {display:grid;gap:.35rem;padding:.42rem;background:#f4e2c1;border:1px solid #ddbe94;border-radius:.3rem}
+#app #serviceDialog .job-applicants h5 {font-size:.8rem;color:#664936}
+#app #serviceDialog .job-applicant {display:grid;gap:.3rem;padding-top:.42rem;border-top:1px solid #d3b68c}
+#app #serviceDialog .job-person {
+ display:grid;
+ grid-template-columns:auto minmax(0,1fr);
+ gap:.5rem;
+ align-items:center;
+ min-width:0;
+}
+#app #serviceDialog .job-person strong,#app #serviceDialog .job-person small {display:block;overflow-wrap:anywhere}
+#app #serviceDialog .job-person small {font-size:.78rem;color:#6c503e}
+#app #serviceDialog .job-person .people-avatar,#app #serviceDialog .job-character .people-avatar {
+ image-rendering:pixelated;
+ outline:1px solid #a67c54;
+ border:2px solid #f9dfaa;
+ box-sizing:content-box;
+ background-color:#e2be83;
+}
+#app #serviceDialog .job-character {
+ display:grid;
+ grid-template-columns:auto minmax(0,1fr);
+ align-items:center;
+ gap:.68rem;
+ padding:.57rem .63rem;
+ min-width:0;
+ background:linear-gradient(#4b394f,#3e3047);
+ border:1px solid #a68462;
+ border-radius:.37rem;
+ box-shadow:0 2px #8a633e66;
+ color:#fff0d0;
+}
+#app #serviceDialog .job-character-identity {display:grid;gap:.36rem;min-width:0}
+#app #serviceDialog .job-character .job-tag {background:#612f4144;border-color:#a88975;color:#ffe5b8}
+#app #serviceDialog .job-character .job-field select {width:100%;font-weight:700}
+#app #serviceDialog .job-hire,#app #serviceDialog .job-tracked,#app #serviceDialog .job-training,#app #serviceDialog .job-posting {
+ min-width:0;
+ padding:.67rem;
+ border-radius:.36rem;
+ border:1px solid #b58c60;
+ background:var(--job-paper);
+ box-shadow:0 2px #ac83564d;
+}
+#app #serviceDialog .job-hire,#app #serviceDialog .job-training {display:grid;gap:.43rem}
+#app #serviceDialog .job-tracked {
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ gap:.45rem;
+ flex-wrap:wrap;
+ border-inline-start:3px solid #b48344;
+}
+#app #serviceDialog .job-tracked p {font-size:.83rem;padding-top:.2rem}
+#app #serviceDialog .job-posting > summary,#app #serviceDialog .job-training h4 {
+ display:flex;
+ align-items:center;
+ gap:.38rem;
+ color:#554135;
+ font-size:.89rem;
+}
+#app #serviceDialog .job-posting > summary {cursor:pointer;min-height:36px;list-style:none;font-weight:750}
+#app #serviceDialog .job-posting > summary::-webkit-details-marker {display:none}
+#app #serviceDialog .job-posting > summary::after {content:'›';margin-inline-start:auto;font-size:1.2rem}
+#app #serviceDialog .job-posting[open] > summary::after {transform:rotate(90deg)}
+#app #serviceDialog .job-posting > summary .game-icon,#app #serviceDialog .job-training h4 .game-icon {width:20px;height:20px}
+#app #serviceDialog .job-posting .job-form {padding-top:.48rem;border-top:1px solid #d8ba8e}
+#app #serviceDialog .job-form {display:flex;flex-wrap:wrap;align-items:end;gap:.42rem}
+#app #serviceDialog .job-form .job-field {flex:1 1 8rem}
+#app #serviceDialog .job-form .job-note {flex:1 1 70%}
+#app #serviceDialog .job-field {display:grid;gap:.2rem;min-width:0;font-size:.76rem;font-weight:650}
+#app #serviceDialog[data-page=jobs] :is(select,input) {
+ width:100%;
+ min-width:0;
+ min-height:44px;
+ font:inherit;
+ padding:.3rem .42rem;
+ border:1px solid #b18a64;
+ border-radius:.28rem;
+ background:#fffae9;
+ color:#48362d;
+}
+#app #serviceDialog .job-empty {
+ display:grid;
+ justify-items:center;
+ gap:.27rem;
+ padding:1.15rem .65rem;
+ text-align:center;
+ background:#f4e0be;
+ border:1px dashed #b39166;
+ border-radius:.36rem;
+}
+#app #serviceDialog .job-empty > .game-icon {width:30px;height:30px}
+#app #serviceDialog .job-empty > p {font-size:.8rem;color:#70553d}
+@media (min-width:760px) {
+ #app #serviceDialog .job-list:has(> .job-card:only-child) {grid-template-columns:minmax(0,1fr)}
+ #app #serviceDialog .job-list > .job-card:only-child {display:grid;grid-template-columns:minmax(12rem,31%) minmax(0,1fr)}
+ #app #serviceDialog .job-list > .job-card:only-child .job-room-art {
+  grid-template-rows:minmax(68px,1fr) auto;
+  min-height:145px;
+  border-bottom:0;
+  border-inline-end:2px solid #b99062;
+ }
+ #app #serviceDialog .job-list > .job-card:only-child .job-room-sprite {max-height:118px}
+ #app #serviceDialog .job-list > .job-card:only-child .job-room-caption {text-align:center;padding-bottom:.38rem}
+}
+@media (max-width:520px) {
+ #app #serviceDialog .job-list {grid-template-columns:minmax(0,1fr)}
+ #app #serviceDialog .job-room-art {grid-template-columns:minmax(75px,36%) minmax(0,1fr);grid-template-rows:74px;align-items:center}
+ #app #serviceDialog .job-room-caption {padding:.21rem .2rem .24rem .45rem}
+ #app #serviceDialog .job-room-caption h4 {font-size:.94rem}
+}
 @media (max-width:375px) {
  #app #serviceDialog #serviceTabs:has([data-service=jobs]:not([hidden])) {grid-template-columns:repeat(2,minmax(0,1fr))}
+ #app #serviceDialog .job-tabs .job-action {font-size:.74rem;gap:.18rem}
+ #app #serviceDialog .job-tabs .game-icon {width:16px;height:16px}
 }
