@@ -1,22 +1,26 @@
-import {buildingResidents,buildingTransactions,buildingWorkforce} from './building-statistics-data';
+import {buildingFinanceDays,buildingResidents,buildingTransactions,buildingWorkforce,financeSources,residentWorkDestinations,unitFinanceGroups} from './building-statistics-data';
 import {floorName,type Building} from './building';
-import {gameIcon,type GameIcon} from './building-ui';
+import {gameIcon,utilityLabels,type GameIcon} from './building-ui';
 import {roomType} from './catalog';
+import {localMoney} from './currency-ui';
 import {dayLength} from './day-clock';
 import type {Economy} from './economy';
-import type {simulate} from './management';
+import {transitWingRoom} from './facilities';
+import {UTILITIES,type simulate} from './management';
 import type {PeopleView} from './people';
+import {mallStockReview,type TowerDailyAction} from './tower-daily';
 import type {Projection} from './world';
 import './building-statistics-charts.css';
 
 type ChartData={
  viewer:string;building:Building;economy:Economy;snapshot:ReturnType<typeof simulate>;
  people?:PeopleView;online:Projection|null;openPeople:(page:'shops'|'residents')=>void;
+ openAction:(action:TowerDailyAction)=>void;openUnit:(key:string)=>(()=>void)|undefined;openVisits:()=>void;
 };
 type Series={label:string;count:number;note?:string};
-type BuildingStatisticsSection='overview'|'visits'|'workers'|'residents';
+type BuildingStatisticsSection='overview'|'finance'|'visits'|'workers'|'residents';
 export type {BuildingStatisticsSection};
-const palette=['#3e725e','#9b4e61','#8a632e'];
+const palette=['#3e725e','#9b4e61','#8a632e','#6e5a97','#396380','#8a614b'];
 const integer=new Intl.NumberFormat('id-ID');
 const percent=new Intl.NumberFormat('id-ID',{style:'percent',maximumFractionDigits:1});
 const dateTime=new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'short'});
@@ -304,6 +308,7 @@ function visits(c:ChartData,origin:number|null){
 }
 
 function workers(c:ChartData){
+ if(c.online?.me?.buildingPermit==='housing')return residentJobs(c);
  const result=document.createDocumentFragment();
  const composition=card('Asal pekerja','Penempatan di unit usaha aktif','operator');
  result.append(composition);
@@ -341,6 +346,30 @@ function workers(c:ChartData){
  return result;
 }
 
+function residentJobs(c:ChartData){
+ const result=document.createDocumentFragment();
+ const destinations=card('Tujuan kerja penghuni','Penempatan dan sumber penghasilan kerja saat ini','operator');
+ result.append(destinations);
+ if(!c.people?.residents.length){
+  empty(destinations,'Grafik tersedia setelah penghuni masuk.');
+  return result;
+ }
+ const work=residentWorkDestinations(c.people,c.viewer);
+ destinations.append(distribution([
+  {label:'Bekerja di gedung sendiri',count:work.own},
+  {label:'Bekerja di gedung lain di distrik',count:work.neighbors},
+  {label:'Pemasukan luar distrik',count:work.outside},
+  {label:'Belum tercatat bekerja',count:work.unrecorded},
+ ],'penghuni'),button('Lihat penghuni',()=>c.openPeople('residents')));
+ if(work.destinations.length){
+  const names=new Map(c.people.district.map(building=>[building.id,building.name]));
+  const buildings=card('Gedung tempat bekerja','Berdasarkan penempatan penghuni di distrik','district');
+  buildings.append(bars(work.destinations.map(([id,count])=>({label:id===c.viewer?'Gedung sendiri':names.get(id)??'Gedung distrik',count})),'orang'));
+  result.append(buildings);
+ }
+ return result;
+}
+
 function residents(c:ChartData){
  const result=document.createDocumentFragment();
  const housing=buildingResidents(c.building,c.economy,c.snapshot,c.people);
@@ -370,8 +399,197 @@ function residents(c:ChartData){
  return result;
 }
 
+type FinanceDay=ReturnType<typeof buildingFinanceDays>[number];
+const financeLines=[
+ {label:'Pemasukan',color:'#39654c',value:(day:FinanceDay)=>day.finance?.income},
+ {label:'Biaya + pajak',color:'#a15d30',value:(day:FinanceDay)=>day.finance&&day.finance.expenses+day.tax},
+ {label:'Laba bersih',color:'#624b85',value:(day:FinanceDay)=>day.net},
+];
+
+function drawFinanceLines(canvas:HTMLCanvasElement,days:ReturnType<typeof buildingFinanceDays>,selected:number){
+ const context=canvas.getContext('2d');
+ if(!context)return;
+ const {width,height}=canvas;
+ const values=financeLines.flatMap(line=>days.map(line.value).filter(value=>value!==undefined));
+ const min=Math.min(0,...values),max=Math.max(1,...values);
+ const x=(i:number)=>(i+.5)*width/days.length;
+ const y=(value:number)=>height-12-(height-24)*(value-min)/(max-min);
+ context.clearRect(0,0,width,height);
+ context.fillStyle='#ead8b7';
+ context.fillRect(x(selected)-width/days.length/2,0,width/days.length,height);
+ context.lineWidth=1;
+ for(let i=0;i<=4;i++){
+  const guide=y(min+(max-min)*i/4);
+  context.strokeStyle='#d3bd97';
+  context.beginPath();context.moveTo(0,guide);context.lineTo(width,guide);context.stroke();
+ }
+ context.strokeStyle='#8b705a';
+ context.beginPath();context.moveTo(0,y(0));context.lineTo(width,y(0));context.stroke();
+ for(const line of financeLines){
+  context.strokeStyle=context.fillStyle=line.color;
+  context.lineWidth=3.5;
+  context.beginPath();
+  let connected=false;
+  days.forEach((day,i)=>{
+   const value=line.value(day);
+   if(value===undefined){connected=false;return;}
+   if(connected)context.lineTo(x(i),y(value));
+   else context.moveTo(x(i),y(value));
+   connected=true;
+  });
+  context.stroke();
+  days.forEach((day,i)=>{
+   const value=line.value(day);
+   if(value===undefined)return;
+   context.beginPath();context.arc(x(i),y(value),i===selected?6:4,0,Math.PI*2);context.fill();
+  });
+ }
+}
+
+function moneyBars(rows:{label:string;amount:number}[]){
+ const list=element('ul',undefined,'statistics-bars');
+ const max=Math.max(1,...rows.map(row=>Math.abs(row.amount)));
+ for(const row of rows)list.append(barRow(row.label,Math.abs(row.amount),max,localMoney(row.amount)));
+ return list;
+}
+
+function financeDayCards(day:FinanceDay,c:ChartData){
+ const result=document.createDocumentFragment();
+ const amounts=day.finance,period=`H${day.day} · Hari ditutup`;
+ const sources=card('Sumber pemasukan',period,'money');
+ const costs=card('Pengeluaran',period,'ledger');
+ costs.classList.add('statistics-expense-card');
+ const units=card('Hasil per fasilitas',period,'business');
+ units.classList.add('statistics-chart-wide');
+ if(amounts){
+  const revenue=financeSources(amounts);
+  if(revenue.length)sources.append(moneyBars(revenue));
+  else empty(sources,'Belum ada pemasukan hari ini.');
+  if(amounts.external)sources.append(element('small',`Termasuk ${localMoney(amounts.external)} dari pembeli luar.`, 'statistics-period'));
+  const expenses=[['Biaya tetap usaha',amounts.fixed],['Biaya variabel penjualan',amounts.variable],
+   ['Operasional hunian',amounts.housing],['Fasilitas pendukung',amounts.support],['Relaksasi',amounts.relaxation],
+   ['Angkut sampah otomatis',amounts.haulExpense??0],['Biaya lain',amounts.directOther],['Pajak',day.tax],
+   ...(amounts.utilityCosts?UTILITIES.map(kind=>[utilityLabels[kind],amounts.utilityCosts![kind]] as const):[['Utilitas',amounts.utilities]] as const),
+  ] as const;
+  const expenseBars=expenses.filter(([,amount])=>amount!==0).map(([label,amount])=>({label,amount})).sort((a,b)=>b.amount-a.amount);
+  if(expenseBars.length)costs.append(moneyBars(expenseBars));
+  else empty(costs,'Belum ada biaya tercatat hari ini.');
+ }else{
+  empty(sources,'Rincian pemasukan hari ini belum tersimpan.');
+  empty(costs,'Rincian biaya hari ini belum tersimpan.');
+ }
+ const groups=day.units&&unitFinanceGroups(day.units);
+ if(!groups?.length)empty(units,day.units?'Belum ada pemasukan atau biaya per unit.':'Rincian unit hari ini belum tersimpan.');
+ else{
+  const max=Math.max(1,...groups.flatMap(group=>[Math.abs(group.income),Math.abs(group.cost)]));
+  units.append(element('small','Hasil unit sebelum biaya bersama dan pajak. Ketuk jenis fasilitas untuk melihat tiap unit.','statistics-period'));
+  for(const group of groups){
+   const detail=element('details',undefined,'statistics-unit-group');
+   detail.append(element('summary',`${group.label} · ${group.units.length} unit`));
+   const totals=element('ul',undefined,'statistics-bars statistics-unit-bars');
+   totals.append(barRow('Masuk',Math.abs(group.income),max,localMoney(group.income)),
+    barRow('Biaya',Math.abs(group.cost),max,localMoney(group.cost)));
+   const list=element('ul',undefined,'statistics-unit-list');
+   for(const unit of group.units){
+    const row=element('li');
+    const label=transitWingRoom(unit)?'Sayap kiri · L1':`${floorName(unit.f)} · Blok ${unit.x+1}`;
+    const open=c.openUnit(unit.key);
+    row.append(open?button(label,open):element('strong',label),element('span',
+     `${localMoney(unit.income)} masuk · ${localMoney(unit.cost)} biaya · ${localMoney(unit.income-unit.cost)} hasil`));
+    list.append(row);
+   }
+   detail.append(list);
+   const block=element('div',undefined,'statistics-unit-category');
+   block.append(detail,totals);
+   units.append(block);
+  }
+ }
+ result.append(sources,costs,units);
+ return result;
+}
+
+function mallFinanceReview(c:ChartData){
+ const review=mallStockReview(c.economy.report);
+ const section=card('Sebelum tambah stok',review?`H${review.day} · Laporan terakhir`:'Menunggu penutupan hari','stock');
+ section.classList.add('statistics-chart-wide');
+ const salesToday=Object.values(c.economy.liveDay?.sales??{}).reduce((n,sale)=>n+sale.sold,0);
+ if(review){
+  const labels=[['Penjualan',fmt(review.sales)],['Pemasukan',localMoney(review.income)],
+   ['Biaya + pajak',localMoney(review.costs)]] as const;
+  const metrics=element('dl',undefined,'statistics-activity-metrics');
+  for(const [label,value] of labels){
+   const item=element('div');item.append(element('dt',label),element('dd',value));metrics.append(item);
+  }
+  section.append(metrics,element('small',[
+   review.visits===undefined?'Kunjungan belum tercatat':`${fmt(review.visits)} kunjungan`,
+   review.stockouts?`${fmt(review.stockouts)} gerai kehabisan stok saat tutup`:'',
+   review.loss?.amount?`Biaya terbesar: ${review.loss.label.toLocaleLowerCase('id-ID')} ${localMoney(review.loss.amount)}`:'',
+  ].filter(Boolean).join(' · '),'statistics-period'));
+ }
+ if(!review||salesToday&&!review.sales){
+  empty(section,`${salesToday?`${fmt(salesToday)} penjualan hari ini. `:''}Tunggu laporan hari ini untuk membandingkan permintaan dan biaya.`);
+  return section;
+ }
+ const {action,title,detail}=review.response;
+ const labels={buyers:'Lihat akses pengunjung',agency:'Buka aturan agensi',finance:'Lihat rincian laba-rugi',stock:'Cek stok dan kiriman'} as const;
+ section.append(element('strong',title),element('p',detail,'manage-note'),action==='market'
+  ?button('Lihat statistik kunjungan',c.openVisits)
+  :button(labels[action],()=>c.openAction(action)));
+ return section;
+}
+
+function renderFinanceCharts(root:HTMLElement,c:ChartData){
+ const grid=element('div',undefined,'statistics-chart-grid');
+ const days=buildingFinanceDays(c.economy);
+ const trend=card('Tren keuangan','Hingga 7 hari virtual yang sudah ditutup','ledger');
+ trend.classList.add('statistics-chart-wide');
+ grid.append(trend);
+ if(c.online?.me?.buildingPermit==='mall')grid.prepend(mallFinanceReview(c));
+ if(!days.length){
+  empty(trend,'Grafik muncul setelah penutupan hari pertama.');
+  root.replaceChildren(grid);
+  return;
+ }
+ const focused=root.contains(document.activeElement)?(document.activeElement as HTMLElement).dataset.financePoint:undefined;
+ const controls=element('div',undefined,'statistics-finance-days');
+ controls.setAttribute('role','group');controls.setAttribute('aria-label','Pilih hari laporan');
+ const canvas=element('canvas',undefined,'statistics-finance-plot');
+ canvas.width=720;canvas.height=176;canvas.setAttribute('aria-hidden','true');
+ const legend=element('dl',undefined,'statistics-activity-metrics statistics-finance-legend');
+ legend.setAttribute('aria-live','polite');
+ const breakdown=element('div',undefined,'statistics-chart-grid statistics-finance-breakdown');
+ const dayButtons=days.map((day,index)=>{
+  const control=button(`H${day.day}`,()=>{root.dataset.financeDay=String(day.day);showDay(index);});
+  control.dataset.financePoint=String(day.day);
+  return control;
+ });
+ function showDay(index:number){
+  const day=days[index];
+  drawFinanceLines(canvas,days,index);
+  dayButtons.forEach((control,i)=>control.setAttribute('aria-pressed',String(i===index)));
+  legend.replaceChildren(...financeLines.map(line=>{
+   const tile=element('div'),caption=element('dt',line.label),marker=element('span',undefined,'statistics-swatch');
+   marker.style.background=line.color;marker.setAttribute('aria-hidden','true');caption.prepend(marker);
+   const value=line.value(day);
+   tile.append(caption,element('dd',value===undefined?'—':localMoney(value)));return tile;
+  }));
+  breakdown.replaceChildren(financeDayCards(day,c));
+ }
+ controls.append(...dayButtons);
+ trend.append(canvas,controls,legend);
+ grid.append(breakdown);
+ const saved=days.findIndex(day=>String(day.day)===root.dataset.financeDay);
+ showDay(saved>=0?saved:days.length-1);
+ root.replaceChildren(grid);
+ if(focused)dayButtons.find(control=>control.dataset.financePoint===focused)?.focus({preventScroll:true});
+}
+
 const renderers={visits,workers,residents};
 export function renderBuildingStatisticsCharts(root:HTMLElement,page:Exclude<BuildingStatisticsSection,'overview'>,data:ChartData){
+ if(page==='finance'){
+  renderFinanceCharts(root,data);
+  return;
+ }
  const previous=root.querySelector<HTMLButtonElement>('[data-stat-origin][aria-pressed=true]');
  const active=document.activeElement instanceof HTMLButtonElement&&root.contains(document.activeElement)?document.activeElement.dataset.statOrigin:undefined;
  const columns=element('div',undefined,'statistics-chart-grid');

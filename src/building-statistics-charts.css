@@ -1,10 +1,11 @@
 #app #buildingStatisticsTabs {
- display:grid;grid-template-columns:repeat(4,minmax(0,1fr));flex:none;
+ display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);flex:none;
 }
 #app #buildingStatisticsTabs button {
  justify-content:center;min-width:0;min-height:44px;padding:.28rem;color:#4d3b30;
 }
 #app #buildingStatisticsTabs button[aria-pressed=true] { color:#fff8df;background:#49664d;border-color:#49664d; }
+#app #buildingStatisticsTabs button[hidden] { display:none; }
 #app #statisticsBack { color:#f8ecd1; }
 
 .statistics-chart-grid {
@@ -88,6 +89,21 @@ button.statistics-legend-row[aria-pressed=true] { background:#e5eddc;border-colo
 .statistics-activity-table thead th { color:#715b43; }
 .statistics-activity-table :is(th,td):last-child { padding-right:0; }
 .statistics-activity-table .statistics-bar-track { display:block;height:.3rem;margin-top:.2rem; }
+.statistics-finance-plot { display:block;width:100%;height:clamp(7.5rem,22vw,11rem);background:#f1e1c4;border-radius:.3rem; }
+.statistics-finance-days { display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:.18rem; }
+.statistics-finance-days button { min-width:0;min-height:44px;padding:.25rem .05rem;font-size:.8rem; }
+.statistics-finance-days button[aria-pressed=true] { background:#49664d;color:#fff8df;border-color:#49664d; }
+.statistics-finance-legend dt { display:flex;align-items:center;gap:.3rem; }
+.statistics-finance-legend .statistics-swatch { flex:none; }
+.statistics-finance-legend dd { font-size:clamp(.88rem,2.4vw,1.15rem); }
+.statistics-finance-breakdown { grid-column:1/-1; }
+.statistics-unit-category { padding:.5rem;background:#f6e9ce;border-radius:.35rem;border:1px solid #e4d0a9; }
+.statistics-unit-group summary { cursor:pointer;min-height:36px;padding:.4rem 0;font-weight:700; }
+.statistics-unit-bars { grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem; }
+.statistics-unit-list { list-style:none;padding:0;margin:.3rem 0 .45rem; }
+.statistics-unit-list li { display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.35rem .65rem;padding:.35rem 0;border-top:1px solid #e4d0a9;font-size:.8rem; }
+.statistics-unit-list button { min-height:40px; }
+.statistics-unit-bars li:nth-child(2) .statistics-bar-track span,.statistics-expense-card .statistics-bar-track span { background:#a15d30; }
 @media(max-width:380px) {
  .statistics-activity-metrics { gap:.28rem; }
  .statistics-activity-metrics div { padding:.34rem .39rem; }

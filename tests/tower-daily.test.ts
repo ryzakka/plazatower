@@ -5,7 +5,7 @@ import {newManagement,simulate} from '../src/management';
 import {planSupply} from '../src/supply-chain';
 import {newMallAttendance} from '../src/tower-attendance';
 import {closedCashMovement,housingBreakEven} from '../src/recap-finances';
-import {towerDaily} from '../src/tower-daily';
+import {housingStarterGoal,mallStockReview,towerDaily} from '../src/tower-daily';
 
 function check(condition:unknown,label:string){
  if(!condition)throw new Error(label);
@@ -71,3 +71,20 @@ check(housingBreakEven({...sample,expenses:1000,net:-986},economy,management,apa
  simulate(apartment,management))?.target===null,'The estimate reports when the measured capacity cannot cover costs');
 check(closedCashMovement([{day:1,balance:1000,net:0,tax:0},{day:2,balance:620,net:100,tax:0}],2,2)===-380,
  'Cash movement uses balances even when operating profit is positive');
+
+const target={current:1,target:3,met:false};
+check(housingStarterGoal(target,2,1,false).detail.includes('2/3')&&housingStarterGoal(target,2,1,false).action==='applications',
+ 'The housing goal uses live occupancy and offers the next contract');
+check(housingStarterGoal({...target,target:null},1,0,false).action==='rent'
+ &&housingStarterGoal(target,3,0,false).action==='finance'
+ &&housingStarterGoal({...target,met:true},3,0,false).action==='residents',
+ 'The housing goal distinguishes an unreachable estimate, live target attainment and a closed break-even report');
+
+report.supply.stores[restaurant].outOfStock=true;
+check(mallStockReview(report)?.response.action==='stock','A selling mall with covered expenses can review replenishment');
+const losing={...report,income:10,expenses:80,net:-70};
+check(mallStockReview(losing)?.response.action==='finance'&&towerDaily('mall',{report:losing}).current.action==='finance',
+ 'The transition and recap prioritize costs when sales cannot cover expenses even with a stockout');
+const empty={...losing,rooms:{[restaurant]:{...room,sold:0}},mallAttendance:newMallAttendance()};
+check(mallStockReview(empty)?.response.action==='buyers'&&mallStockReview(null)===undefined,
+ 'The mall first needs demand or a closed report before reviewing stock purchases');
