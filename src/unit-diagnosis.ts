@@ -26,7 +26,7 @@ export const UNIT_ISSUES={
  inactive:{label:'Nonaktif',icon:'access',sprite:'nonaktif'},
 } as const satisfies Record<IssueKind,{label:string;icon:GameIcon;sprite:BubbleIcon}>;
 
-export type UnitIssue={kind:IssueKind;detail:string;note?:string;repair?:{started?:number;ends:number};actions:{label:string;run:()=>void}[]};
+export type UnitIssue={heading?:string;kind:IssueKind;detail:string;note?:string;repair?:{started?:number;ends:number};actions:{label:string;run:()=>void}[]};
 type Marker={key:string;name:string;x:number;y:number;issues:IssueKind[]};
 
 export function mountUnitMarkers(layer:HTMLElement,open:(key:string)=>void){
@@ -119,7 +119,7 @@ export function mountUnitDiagnosis(dialog:HTMLDialogElement){
    card.className='unit-diagnosis-card';
    card.dataset.kind=issue.kind;
    const heading=document.createElement('h3');
-   heading.append(bubbleIconImage(sprite),label);
+   heading.append(bubbleIconImage(sprite),issue.heading??label);
    const detail=document.createElement('p');
    detail.textContent=issue.detail;
    card.append(heading,detail);

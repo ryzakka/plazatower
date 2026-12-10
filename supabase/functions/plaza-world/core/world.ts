@@ -642,14 +642,16 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number,p
    if(value==='standard')delete shifts[op.group];
    else shifts[op.group]=value;
    change={shifts};
-  }else if(section==='unit'&&r){
-   const type=roomType(r.type)!;
+  }else if((section==='unit'||section==='unitStockout')&&r){
+   const type=roomType(r.type)!,key=roomKey(r);
    if(type.kind!=='business'||profile(type).office)return no('Pilih unit toko yang dapat melayani pengunjung.');
-   const unit=readMallOverride(value);
+   const unit=section==='unitStockout'
+    ?stockoutMode(value)?{...saved.units[key],stockout:value}:undefined
+    :readMallOverride(value);
    if(!unit)return no('Pengecualian unit tidak valid.');
    if(!merchandise(r.type)&&(unit.stockout!==undefined||unit.restock!==undefined))
     return no('Toko ini tidak menggunakan persediaan.');
-   const units={...saved.units},key=roomKey(r);
+   const units={...saved.units};
    if(Object.keys(unit).length)units[key]=unit;
    else delete units[key];
    change={units};

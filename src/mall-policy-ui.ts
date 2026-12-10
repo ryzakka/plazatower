@@ -23,10 +23,11 @@ const stockEffects={
  immediate:'Toko langsung masuk siaga saat stok habis.',
  hour:'Toko masuk siaga setelah kehabisan stok selama 1 jam virtual.',
 };
-let focusedRoom:string|undefined,selectedRoom:string|undefined,stockFocused=false;
+let focusedRoom:string|undefined,selectedRoom:string|undefined,stockFocused=false,agencyFocused=false;
 let selectedGroup:MarketGroup='food';
 export function focusMallPolicy(room:Room){focusedRoom=roomKey(room);}
 export function focusMallStock(){stockFocused=true;}
+export function focusMallAgency(){agencyFocused=true;}
 
 function text<K extends keyof HTMLElementTagNameMap>(tag:K,label:string,className=''){
  const element=document.createElement(tag);
@@ -183,6 +184,14 @@ export function renderMallPolicies(root:HTMLElement,c:Controls){
 
  panel.append(unitPolicies(outlets,next,active,c,submit,day));
  root.append(panel);
+ if(agencyFocused){
+  agencyFocused=false;
+  agency.card.open=true;
+  requestAnimationFrame(()=>{
+   agency.card.querySelector('summary')?.focus({preventScroll:true});
+   agency.card.scrollIntoView({block:'nearest'});
+  });
+ }
  if(stockFocused){
   stockFocused=false;
   requestAnimationFrame(()=>{

@@ -1,8 +1,10 @@
+import {addRoom,addStructure} from '../src/building';
 import {newGame} from '../src/construction';
 import {newEconomy,settleDay,type RoomDay} from '../src/economy';
-import {newManagement} from '../src/management';
+import {newManagement,simulate} from '../src/management';
 import {planSupply} from '../src/supply-chain';
 import {newMallAttendance} from '../src/tower-attendance';
+import {closedCashMovement,housingBreakEven} from '../src/recap-finances';
 import {towerDaily} from '../src/tower-daily';
 
 function check(condition:unknown,label:string){
@@ -51,3 +53,21 @@ check(towerDaily('housing',economy).current.title==='Sesuaikan hunian dengan pen
  'An occupied and satisfied building gets a different opportunity');
 report.rooms['0:1:home1'].occupants=2;
 check(towerDaily('housing',economy).current.title==='Isi unit yang masih kosong','Vacancies get an occupancy opportunity');
+
+
+const apartment=newGame().building;
+apartment.land=8;
+for(let x=0;x<apartment.land;x++)addStructure(apartment,x,0);
+for(const [type,x] of [['entry',0],['power',2],['water',4],['home1',6]] as const)addRoom(apartment,type,x,0);
+const management=newManagement();
+const sample={...report,population:1,housingCapacity:4,income:14,expenses:26,net:-12,rooms:{
+ '0:6:home1':{...room,occupants:1,capacity:4,revenue:14,utilityExpense:13},
+}};
+check(housingBreakEven(sample,economy,management,apartment.rooms,simulate(apartment,management))?.target===3,
+ 'The break-even estimate includes the additional utilities when filling two more places');
+check(towerDaily('housing',{report:sample},true).current.action==='applications',
+ 'A loss and an available contract surface the contract instead of a general rent suggestion');
+check(housingBreakEven({...sample,expenses:1000,net:-986},economy,management,apartment.rooms,
+ simulate(apartment,management))?.target===null,'The estimate reports when the measured capacity cannot cover costs');
+check(closedCashMovement([{day:1,balance:1000,net:0,tax:0},{day:2,balance:620,net:100,tax:0}],2,2)===-380,
+ 'Cash movement uses balances even when operating profit is positive');

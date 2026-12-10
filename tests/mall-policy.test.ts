@@ -42,6 +42,12 @@ check(policy(1).agency==='all'&&policy(1).stockout==='open','Current day retains
 check(policy(2).agency==='food'&&policy(2).stockout==='hour'&&policy(2).shifts.food==='late','Mall policy activates on the next virtual day');
 let rule=mallUnitPolicy(policy(2),key,'food');
 check(rule.shift==='allDay'&&!rule.agency&&!mallUnitPolicy(policy(2),otherKey,'health').agency,'Per-unit settings override category defaults');
+check(!edit('unitStockout','unexpected',room).ok
+ &&!command(w,home.id,op('unitStockout','immediate',room),now).ok,'Quick standby validates the mode and building permit');
+check(edit('unitStockout','immediate',room).ok,'Quick standby schedules the selected shop only');
+rule=mallUnitPolicy(policy(2),key,'food');
+check(rule.stockout==='immediate'&&rule.shift==='allDay'&&!rule.agency&&mallUnitPolicy(policy(2),otherKey,'health').stockout==='hour',
+ 'Quick standby preserves pending staffing and hours overrides and other shops');
 check(edit('unit',{},room).ok,'Override can return to inherited settings');
 rule=mallUnitPolicy(policy(2),key,'food');
 check(rule.shift==='late'&&rule.agency,'Reset follows the category again');
