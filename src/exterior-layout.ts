@@ -51,15 +51,22 @@ export function exteriorLayout(b:Building,cell:number,owner:boolean,brands:reado
  const signs=[main];
  if(campaigns.length||promotion||hasOutlet){
   const model=billboardModel(DEFAULT_EXTERIOR.model)!;
-  const small=cell*.55/512,w=model.width*small,h=model.height*small;
-  const marker=(role:SignRole,x:number,bottom:number,label:string,slides:readonly Slide[])=>{
+  const small=cell*.72/512,w=model.width*small,h=model.height*small;
+  const marker=(role:SignRole,x:number,bottom:number,label:string,poster:Slide,offset:number)=>{
+   const slides=[poster,...campaigns.slice(offset),...campaigns.slice(0,offset)];
    signs.push({role,art:model,x,y:bottom-h,width:w,height:h,scale:small,label,slides});
   };
-  const promoSlides=promotion?[{path:promotionPosters.get(promotion)},...campaigns]:
-   campaigns.length>1?[...campaigns.slice(1),campaigns[0]]:campaigns;
-  marker('access',slot==='transit'?x-w-12:transitEdge-gap-w,18,'Akses',[{path:STREET_SIGN_POSTERS.access}]);
-  marker('promotion',slot==='right'?x+width+12:b.land*cell+16,18,promotion??'Info Promo',promoSlides);
-  if(slot!=='front')marker('directory',Math.max(0,Math.min(b.land*cell-w,front)),36,'Direktori',[{path:STREET_SIGN_POSTERS.directory}]);
+  const plotRight=b.land*cell,mainRight=x+width;
+  const accessEdge=onLeft?Math.min(transitEdge-gap,x-12):transitEdge-gap;
+  let directoryX=Math.max(0,Math.min(plotRight-w,front));
+  if(slot==='front'){
+   const after=mainRight+12,before=x-w-12;
+   directoryX=after+w>plotRight&&before>=0?before:after;
+  }
+  const promoX=Math.max(plotRight+16,mainRight+12,directoryX+w+12);
+  marker('access',accessEdge-w,18,'Akses',{path:STREET_SIGN_POSTERS.access},1);
+  marker('promotion',promoX,18,promotion??'Info Promo',{path:promotion&&promotionPosters.get(promotion)},0);
+  marker('directory',directoryX,36,'Direktori',{path:STREET_SIGN_POSTERS.directory},2);
  }
  return {
   art,width,height,scale,facade,origin,main,signs,
@@ -69,7 +76,7 @@ export function exteriorLayout(b:Building,cell:number,owner:boolean,brands:reado
 }
 
 export function billboardFrame(count:number,elapsed:number,reduced:boolean){
- if(count<2||reduced)return {index:0,alpha:1};
+ if(count<2)return {index:0,alpha:1};
  const time=Math.max(0,elapsed),phase=time%5000;
- return {index:Math.floor(time/5000)%count,alpha:.35+.65*Math.min(1,phase/430,(5000-phase)/430)};
+ return {index:Math.floor(time/5000)%count,alpha:reduced?1:.35+.65*Math.min(1,phase/430,(5000-phase)/430)};
 }

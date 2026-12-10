@@ -89,7 +89,7 @@ export class ExteriorSigns{
    let board=this.boards[i];
    if(!board){
     const image=()=>this.scene.add.image(0,0,blank).setOrigin(0);
-    const label=this.scene.add.text(0,0,'',{fontFamily:'system-ui',fontSize:role==='brand'?'11px':'9px',fontStyle:'bold',
+    const label=this.scene.add.text(0,0,'',{fontFamily:'system-ui',fontSize:'11px',fontStyle:'bold',
      color:'#fff2c9',backgroundColor:'#493848',padding:{x:3,y:2},align:'center'}).setOrigin(.5);
     board={blank:image(),banner:image(),frame:image(),label,lastIndex:-1};
     this.boards.push(board);this.group.add([board.blank,board.banner,board.frame,label]);
