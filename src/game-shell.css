@@ -41,7 +41,6 @@
 }
 #app .hud .hud-actions button:hover,
 #app .hud .stats > button:hover { background: #fff0d21b !important; }
-#app .hud #shopOpen { background: #644c48; font-weight: 800; }
 #app .hud #dayStat { padding-inline: 7px; font-variant-numeric: tabular-nums; }
 #app .hud #dayStat .game-icon { width: 15px; height: 15px; flex: none; }
 #app .hud #noticeCount {
@@ -230,7 +229,6 @@
 }
 @media (max-width:760px) {
  #app > .hud.game-chrome .logo { display: none; }
- #app .hud #shopOpen > span { display: none; }
 }
 @media (max-width:560px) {
  #app > .hud.game-chrome { padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right)); gap: 2px; }
@@ -244,7 +242,7 @@
  #app .hud .world-nav > button[data-scale] { min-width: 36px; padding-inline: 2px; font-size: 10px; }
 }
 @media (max-width:420px) {
- #app .hud :is(#shopOpen,#noticeOpen) { display: none; }
+ #app .hud #noticeOpen { display: none; }
  #app .hud #menuNoticeDot:not([hidden]) {
   display: block;
   position: absolute;

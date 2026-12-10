@@ -12,7 +12,6 @@
   <button id="dayStat" type="button" aria-label="Waktu virtual">H1</button>
  </div>
  <div class="hud-actions">
-  <button id="shopOpen" type="button" aria-label="Toko" title="Toko" aria-haspopup="dialog" aria-controls="shopDialog"><img src="/assets/paket_ui_apartemen_36/navigasi/toko.png" alt=""><span>Toko</span></button>
   <button id="noticeOpen" type="button" class="notice-button" aria-label="Notifikasi permainan"><img src="/assets/paket_ui_apartemen_36/kontrol/notifikasi.png" alt=""><span id="noticeCount" hidden>0</span></button>
   <button id="menuOpen" type="button" class="hud-menu" aria-label="Menu pemain" aria-haspopup="dialog" aria-controls="playerMenu">
    <span id="playerProfileOpen" hidden></span><img id="menuFallback" src="/assets/paket_ui_apartemen_36/navigasi/pengaturan.png" alt="">
@@ -127,8 +126,8 @@
       <button type="button" data-build-page="land" data-game-icon="land">Lahan</button>
       <button type="button" data-build-page="structure" data-game-icon="structure">Struktur</button>
       <button type="button" data-build-page="room" data-game-icon="business">Fasilitas</button>
+      <button type="button" data-build-page="exterior" data-game-icon="facade">Eksterior</button>
       <button type="button" data-build-page="remove" data-game-icon="demolish">Bongkar</button>
-      <button type="button" data-build-page="exterior" data-game-icon="facade" aria-label="Modifikasi luar bangunan">Luar</button>
     </nav>
     <div id="buildStatusSlot"></div>
     <nav id="exteriorTabs" aria-label="Bagian luar bangunan" hidden>
@@ -206,7 +205,7 @@
               <label class="catalog-unlocked"><input type="checkbox" id="onlyUnlocked" checked> Hanya ruangan yang sudah terbuka</label>
             </div>
           </details>
-          <div class="catalog-label"><span id="catalogCount" role="status"></span></div>
+          <div class="catalog-label catalog-bar"><span id="catalogCount" role="status"></span><button type="button" id="buildResearchLink" class="secondary build-primary-link" data-game-icon="brand" hidden>Pasar Riset</button></div>
         </div>
         <div id="catalog" class="catalog"></div>
       </div>
@@ -254,10 +253,11 @@
 <dialog id="timeDialog" class="manage-dialog" aria-labelledby="timeTitle"><header class="dialog-head"><h2 id="timeTitle">Waktu virtual</h2><button id="timeClose" aria-label="Tutup waktu">×</button></header><div id="timeBody"></div><button type="button" id="timePolicyOpen" data-game-icon="clock" class="secondary" hidden>Atur jam gedung</button></dialog>
 <div id="salePulse" hidden role="status" aria-live="polite"></div><nav id="quickNav" class="game-chrome" aria-label="Menu permainan">
  <button id="buildOpen" type="button" aria-controls="tools" aria-pressed="false"><img src="/assets/paket_ui_apartemen_36/navigasi/bangun.png" alt="">Bangun</button>
- <button id="manageOpen" type="button" aria-haspopup="dialog"><img src="/assets/paket_ui_apartemen_jilid2_HUD/ikon/pemeliharaan.png" alt="">Kelola<span id="maintenanceAlert" class="maintenance-alert" aria-hidden="true" hidden></span></button>
+ <button id="manageOpen" type="button" aria-haspopup="dialog" aria-controls="manage"><img src="/assets/paket_ui_apartemen_jilid2_HUD/ikon/pemeliharaan.png" alt="">Kelola<span id="maintenanceAlert" class="maintenance-alert" aria-hidden="true" hidden></span></button>
  <button id="inventoryOpen" type="button" aria-haspopup="dialog" aria-controls="inventoryDialog"><img src="/assets/paket_ui_apartemen_jilid4/ikon/keranjang.png" alt="">Inventaris</button>
- <button id="economyOpen" type="button" aria-haspopup="dialog"><img src="/assets/currency/finance/ledger.png" alt="">Ekonomi</button>
- <button id="servicesOpen" type="button" aria-haspopup="dialog"><img src="/assets/paket_ui_apartemen_jilid4/ikon/distrik.png" alt="">Layanan Distrik<span id="chatUnread" aria-hidden="true" hidden></span></button>
+ <button id="economyOpen" type="button" aria-haspopup="dialog" aria-controls="economyDialog"><img src="/assets/currency/finance/ledger.png" alt="">Ekonomi</button>
+ <button id="shopOpen" type="button" aria-haspopup="dialog" aria-controls="shopDialog"><img src="/assets/paket_ui_apartemen_36/navigasi/toko.png" alt="">Toko</button>
+ <button id="servicesOpen" type="button" aria-label="Layanan Distrik" aria-haspopup="dialog" aria-controls="serviceDialog"><img src="/assets/paket_ui_apartemen_jilid4/ikon/distrik.png" alt="">Layanan<span id="chatUnread" aria-hidden="true" hidden></span></button>
 </nav><div class="hint">Geser kamera dengan seret · gulir untuk zoom · klik blok untuk membangun</div><dialog id="rangeOrder" class="manage-dialog"><header class="dialog-head"><h2>Bangun struktur sekaligus</h2><button id="rangeCancel" aria-label="Tutup">×</button></header><p id="rangeSummary"></p><div id="rangeCost" class="order-metrics"></div><p class="manage-note">Semua blok dimulai bersamaan. Petak dapat dipakai setelah selesai.</p><button id="rangeConfirm">Mulai semua konstruksi</button></dialog><dialog id="order" aria-labelledby="orderTitle">
   <header class="order-heading"><h2 id="orderTitle"></h2></header>
   <div class="order-content">
@@ -290,15 +290,6 @@
    <p id="staffBuildNote" class="manage-note"></p>
    <div id="staffBuildActions" class="staff-controls"></div>
   </section>
-  <section class="manage-quick" aria-labelledby="manageQuickTitle">
-   <h3 id="manageQuickTitle">Akses cepat</h3>
-   <div class="manage-quick-grid">
-    <button id="manageStockLink" type="button" data-game-icon="stock" aria-haspopup="dialog" aria-controls="inventoryDialog"><span><strong>Stok</strong><small>Barang, gudang, dan toko</small></span></button>
-    <button id="manageOrdersLink" type="button" data-game-icon="truck" aria-haspopup="dialog" aria-controls="inventoryDialog"><span><strong>Kiriman</strong><small>Lacak truk &amp; loading dock</small></span></button>
-    <button id="manageRepairLink" type="button" data-game-icon="technician" aria-controls="manageBody"><span><strong>Perawatan</strong><small>Kondisi unit &amp; teknisi</small></span></button>
-    <button id="managePolicyLink" type="button" data-game-icon="housingPolicy" aria-controls="manageBody" hidden><span><strong>Kebijakan</strong><small>Aturan operasional gedung</small></span></button>
-   </div>
-  </section>
   <div class="summary-stats">
    <div data-game-icon="housing"><span>Penghuni<strong id="populationStat"></strong></span></div>
    <div data-game-icon="land"><span>Lahan<strong id="landStat"></strong></span></div>
@@ -306,7 +297,11 @@
    <div data-game-icon="business"><span>Ruangan<strong id="roomStat"></strong></span></div>
   </div>
   <p id="debtStat" class="debt-notice" hidden></p>
-  <button id="manageStatistics" class="manage-detail-link secondary" type="button" data-game-icon="overview" aria-haspopup="dialog">Statistik gedung</button>
+  <div class="manage-entry-links" role="group" aria-label="Tindak lanjut dan laporan gedung">
+   <button id="manageIssue" class="secondary" type="button" data-game-icon="technician" hidden><span></span></button>
+   <button id="manageStatistics" class="secondary" type="button" data-game-icon="overview" aria-haspopup="dialog" aria-controls="statisticsDialog">Statistik gedung</button>
+   <button id="manageDaily" class="secondary" type="button" data-game-icon="ledger" aria-haspopup="dialog" aria-controls="dailyRecap" hidden>Rekap harian</button>
+  </div>
  </section>
  <p id="resourceFeedback" class="resource-feedback" role="status" hidden></p><div id="manageBody" hidden></div>
  <section id="managerCatalog" aria-label="Katalog manajer" hidden></section>
@@ -335,9 +330,9 @@
   <button id="economyClose" type="button" aria-label="Tutup ekonomi">×</button>
  </header>
  <nav id="economyTabs" class="page-tabs" aria-label="Halaman ekonomi">
-  <button type="button" data-economy="market" data-game-icon="market">Pasar distrik</button>
   <button type="button" data-economy="finance" data-game-icon="ledger">Keuangan</button>
   <button type="button" data-economy="wallet" data-game-icon="money">Dompet</button>
+  <button type="button" data-economy="market" data-game-icon="market">Pasar Distrik</button>
  </nav>
  <div id="economyBody"></div>
 </dialog>
@@ -353,9 +348,10 @@
 <dialog id="inventoryDialog" class="manage-dialog" aria-labelledby="inventoryTitle">
  <header class="dialog-head"><h2 id="inventoryTitle" tabindex="-1">Inventaris</h2><button type="button" id="inventoryClose" aria-label="Tutup inventaris">×</button></header>
  <nav id="inventoryTabs" class="page-tabs" aria-label="Isi inventaris">
-  <button type="button" data-inventory="items" data-game-icon="items">Item Pakai</button>
   <button type="button" data-inventory="stock" data-game-icon="stock">Stok</button>
   <button type="button" data-inventory="orders" data-game-icon="truck">Kiriman</button>
+  <button type="button" data-inventory="items" data-game-icon="items">Item</button>
+  <button type="button" data-inventory="blueprints" data-game-icon="brand">Cetak Biru</button>
  </nav>
  <nav id="inventoryStockTabs" class="page-tabs" aria-label="Kategori stok" hidden>
   <button type="button" data-stock-page="goods" data-game-icon="stock">Barang</button>
@@ -367,7 +363,7 @@
 </dialog>
 <dialog id="shopDialog" class="manage-dialog" aria-labelledby="shopTitle">
  <header class="shop-head">
-  <button id="shopBack" type="button" hidden>Kembali</button>
+  <button id="shopBack" type="button" hidden>Daftar toko</button>
   <h2 id="shopTitle" tabindex="-1">Toko</h2>
   <button id="shopClose" type="button" aria-label="Tutup toko">×</button>
  </header>
@@ -443,7 +439,6 @@
  <section class="hub-section" aria-labelledby="playerQuickTitle">
   <h3 id="playerQuickTitle">Pintasan</h3>
   <div class="hub-grid">
-   <button id="playerShop" class="hub-card" type="button" data-game-icon="market">Toko</button>
    <button id="playerNotices" class="hub-card" type="button"><img src="/assets/paket_ui_apartemen_36/kontrol/notifikasi.png" alt="">Notifikasi<span id="playerNoticeTotal" hidden></span></button>
    <button id="playerTime" class="hub-card" type="button" data-game-icon="clock">Waktu virtual</button>
   </div>
@@ -472,8 +467,8 @@
   <button id="serviceClose" type="button" aria-label="Tutup layanan">×</button>
  </header>
  <nav id="serviceTabs" class="page-tabs" aria-label="Layanan distrik">
-  <button type="button" data-service="projects" data-game-icon="district">Proyek distrik</button>
   <button type="button" data-service="neighbors" data-game-icon="neighbors">Tetangga</button>
+  <button type="button" data-service="projects" data-game-icon="district">Proyek distrik</button>
   <button type="button" data-service="chat" data-game-icon="chat">Chat</button>
  </nav>
  <div class="service-toolbar"><p id="serviceStatus" role="status"></p><button type="button" id="serviceRefresh" class="secondary">Segarkan</button></div>
@@ -490,5 +485,5 @@
  </nav>
  <div id="statisticsScroll"><div id="statisticsBody"></div><div id="statisticsFlows" hidden></div></div>
 </dialog>
-<dialog id="noticeDialog" class="manage-dialog interface-notices"><header class="dialog-head"><h2>Notifikasi</h2><button id="noticeClose" aria-label="Tutup">×</button></header><button id="noticeDaily" hidden>Rekap harian terakhir</button><button id="noticeMaintenance" hidden>Perbaikan</button><div id="noticeBody"></div><button id="noticeRead" class="secondary">Tandai semua dibaca</button></dialog>
+<dialog id="noticeDialog" class="manage-dialog interface-notices"><header class="dialog-head"><h2>Notifikasi</h2><button id="noticeClose" aria-label="Tutup">×</button></header><div id="noticeEntryLinks" role="group" aria-label="Tindak lanjut gedung"><button type="button" id="noticeDaily" data-game-icon="ledger" hidden>Rekap harian</button><button type="button" id="noticeMaintenance" data-game-icon="technician" hidden><span>Perbaikan</span></button></div><div id="noticeBody"></div><button id="noticeRead" class="secondary">Tandai semua dibaca</button></dialog>
 <button id="onlineOpen" hidden type="button">Akun online</button></main><script type="module" src="/src/main.ts"></script></body></html>

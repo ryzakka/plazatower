@@ -8,6 +8,7 @@ import {floorName,type Building,type Room} from './building';
 import {roomType} from './catalog';
 import {patrolStatus} from './patrol-status';
 import {facility,facilityUnits} from './facilities';
+import {setInterfacePath} from './interface-navigation';
 import {providerOutput,setting,upgradeCost,type Management,type simulate} from './management';
 import {
  autoRepairOn,BURNER,canRepair,combinedInventory,conditionOf,crewCapacity,DEPOT,ELECTRICAL,merchandise,quoteStockCart,RECYCLED_PRICE,RECYCLER,REPAIR_WARNING,repairOf,repairQuote,techniciansBusy,
@@ -46,6 +47,7 @@ type Controls=RoomControls&{
  drawPeople:(root:HTMLElement)=>void;
  drawOperationsOffice:(root:HTMLElement)=>void;
  openWaste:(room?:Room)=>void;
+ buildFacility:(id:string)=>void;
  drawMaintenance:(root:HTMLElement)=>void;
  drawPolicy?:(root:HTMLElement)=>void;
  drawHousingRents?:(root:HTMLElement)=>void;
@@ -197,7 +199,10 @@ function appendPlants(body:HTMLElement,rooms:Room[],c:Controls,k:'power'|'water'
  metrics.append(supplyMetric(c,k,k==='power'?'Daya listrik':'Pasokan air'),
   metric(k,k==='power'?'Genset':'Pompa',`${active} / ${rooms.length}`,'Beroperasi dari jumlah terpasang',active,rooms.length));
  body.append(metrics);
- if(!rooms.length)return;
+ if(!rooms.length){
+  body.append(button(k==='power'?'Bangun genset':'Bangun ruang pompa',()=>c.buildFacility(k),c.editable===false));
+  return;
+ }
  const cards=element('div',undefined,'resource-grid');
  for(const r of rooms){
   const card=roomCard(r,c);
@@ -263,7 +268,10 @@ function appendPatrol(body:HTMLElement,rooms:Room[],c:Controls,k:'clean'|'securi
  metrics.append(supplyMetric(c,k,k==='clean'?'Layanan kebersihan':'Layanan keamanan'),
   metric(k,'Pos layanan',`${active} / ${rooms.length}`,'Aktif dari jumlah terpasang',active,rooms.length));
  body.append(metrics);
- body.append(element('p','Pilih lantai awal dan akhir jangkauan petugas. Untuk fokus di satu lantai, pilih lantai yang sama di kedua kolom.','manage-note'));
+ if(!rooms.length){
+  body.append(button(k==='clean'?'Bangun ruang kebersihan':'Bangun ruang keamanan',()=>c.buildFacility(k),c.editable===false));
+  return;
+ }
  const cards=element('div',undefined,'resource-grid');
  for(const r of rooms){
   const card=roomCard(r,c),duty=element('div');
@@ -731,7 +739,7 @@ function appendWaste(body:HTMLElement,rooms:Room[],c:Controls){
  }
  const guide=button('Panduan sampah',()=>openGuide('waste'));
  if(!rooms.some(r=>r.type===DEPOT)){
-  body.append(element('p','Bangun depo agar petugas kebersihan punya tempat menampung sampah.','resource-empty'),cards,guide);
+  body.append(button('Bangun depo sampah',()=>c.buildFacility(DEPOT),c.editable===false),cards,guide);
   return;
  }
  const actions=element('div',undefined,'resource-actions');
@@ -843,14 +851,11 @@ function crewMetrics(c:Controls){
  }
  return metrics;
 }
-function crewHelp(){
- const help=element('aside',undefined,'resource-room resource-crew-help');
- help.append(title('Cara mendapatkan petugas','operator'),
-  element('p','Kantor Operasional menyediakan 2 operator per level. Bengkel Teknisi menyediakan 1 teknisi per level. Pos harus aktif dan terhubung ke lobi.'),
-  element('p','Pilih Tempatkan operator pada genset dan pompa. Pompa juga memerlukan listrik dari genset.'),
-  element('p',`Genset, pompa, lift, dan eskalator bisa aus. Buka Perawatan untuk menugaskan teknisi atau mengaktifkan perbaikan otomatis saat kondisi ${REPAIR_WARNING}% atau lebih rendah.`));
- return help;
-}
+const operationGroups=[
+ {label:'Utilitas',panels:['power','water']},
+ {label:'Layanan gedung',panels:['clean','security','waste']},
+ {label:'Petugas & pengaturan lantai',panels:['operator','housing','settings']},
+] as const;
 const disclosureKey=(node:HTMLDetailsElement)=>`${node.closest<HTMLElement>('[data-room-key]')?.dataset.roomKey??''}/${node.dataset.disclosure}`;
 
 export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon){
@@ -870,23 +875,17 @@ export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon)
   {id:'housingRents',label:'Tarif Sewa',note:'Tarif standar per jenis dan tarif khusus per unit',draw:c.drawHousingRents},
  );
  const add=(id:GameIcon,label:string,group:Room[],note:string,draw:Panel['draw'])=>{
-  if(!group.length)return;
   const active=group.filter(r=>roomActive(c.snapshot,r)).length;
-  panels.push({id,label,summary:`${active} / ${group.length} aktif`,note,draw});
+  panels.push({id,label,summary:group.length?`${active} / ${group.length} aktif`:'Belum dibangun',note,draw});
  };
  if(state){
   add('power','Listrik',[...electric,...generators],'Operator, genset, dan perawatan',body=>{
-   body.append(crewMetrics(c));
    appendPlants(body,generators,c,'power');
    const cards=element('div',undefined,'resource-grid');
    for(const r of electric)cards.append(roomCard(r,c));
    if(cards.childElementCount)body.append(title('Ruang kelistrikan','power'),cards);
-   body.append(crewHelp());
   });
-  add('water','Perairan',pumps,'Pompa dan pasokan air',body=>{
-   appendPlants(body,pumps,c,'water');
-   body.append(crewHelp());
-  });
+  add('water','Air',pumps,'Pompa dan pasokan air',body=>appendPlants(body,pumps,c,'water'));
   for(const [kind,label] of [['clean','Kebersihan'],['security','Keamanan']] as const){
    const group=rooms.filter(r=>r.type===kind);
    add(kind,label,group,'Pos dan jangkauan lantai',body=>appendPatrol(body,group,c,kind));
@@ -894,16 +893,17 @@ export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon)
   add('waste','Sampah',waste,'Depo, angkut, dan daur ulang',body=>appendWaste(body,waste,c));
  }
  panels.push({id:'settings',label:'Prioritas & lantai',note:'Distribusi utilitas dan nama lantai',draw:c.editLayout});
- const operational=panels.filter(panel=>!['technician','housingPolicy','housingRents'].includes(panel.id));
  panels.unshift({id:'overview',label:'Ikhtisar operasional',draw:body=>{
   const sections=[
-   {label:'Stok & kiriman',entries:[
+   ...operationGroups.map(group=>({label:group.label,entries:panels.filter(panel=>group.panels.some(id=>id===panel.id))
+    .map(panel=>({...panel,open:()=>select(panel.id)}))})),
+   {label:'Pasokan',entries:[
     {id:'stock' as const,label:'Stok',note:'Inventaris · Barang, gudang, dan stok toko',open:c.openInventory},
     {id:'truck' as const,label:'Kiriman',note:'Inventaris · Truk dan loading dock',open:c.openShipments},
    ]},
-   {label:'Layanan & pengelolaan gedung',entries:operational.map(panel=>({...panel,open:()=>select(panel.id)}))},
   ];
   for(const group of sections){
+   if(!group.entries.length)continue;
    const section=element('section',undefined,'resource-overview-group');
    const grid=element('div',undefined,'resource-overview');
    for(const entry of group.entries){
@@ -919,9 +919,9 @@ export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon)
     grid.append(control);
    }
    section.append(element('h3',group.label),grid);
+   if(state&&group.entries.some(entry=>entry.id==='operator'))section.append(crewMetrics(c));
    body.append(section);
   }
-  if(state)body.append(crewMetrics(c));
  }});
 
  const select=(id:GameIcon,focus=false)=>{
@@ -939,9 +939,12 @@ export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon)
  selectedPanel=current.id;
  const policyIds=['housingPolicy','housingRents'];
  const policies=policyIds.includes(current.id);
- const utilities=['power','water','clean','security'];
- const related=policies?policyIds:utilities.includes(current.id)?utilities:[current.id];
- const visiblePanels=panels.filter(p=>related.includes(p.id));
+ const group=operationGroups.find(group=>group.panels.some(id=>id===current.id));
+ const siblingGroup=group&&group!==operationGroups[2]?group.panels:undefined;
+ const related=policies?policyIds:siblingGroup??[current.id];
+ const visiblePanels=panels.filter(p=>related.some(id=>id===p.id));
+ const dialog=root.closest<HTMLDialogElement>('dialog');
+ if(dialog)setInterfacePath(dialog,policies?['Kebijakan',current.label]:current.id==='technician'||current.id==='overview'?[]:['Operasional',...(group?[group.label]:[]),current.label]);
  const header=element('div',undefined,'resource-subpage');
  if(!policies&&current.id!=='overview'&&current.id!=='technician'){
   const back=button('Operasional',()=>{
@@ -949,11 +952,11 @@ export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon)
    root.querySelector<HTMLButtonElement>(`[data-focus-key="operational:${current.id}"]`)?.focus();
   });
   back.prepend(element('span','‹','resource-back-arrow'));
-  header.append(back,title(current.label,current.id));
+  header.append(back);
  }
  const tabs=element('div',undefined,'resource-tabs');
  tabs.setAttribute('role','tablist');
- tabs.setAttribute('aria-label','Manajemen gedung');
+ tabs.setAttribute('aria-label',policies?'Kebijakan gedung':group?.label??'Operasional gedung');
  const panel=element('section',undefined,'resource-section-body');
  panel.id='resource-panel';
  panel.dataset.panel=current.id;

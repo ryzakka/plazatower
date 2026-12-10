@@ -1,18 +1,19 @@
 import {BUILDING_EFFECT_ICONS,RESEARCH_ACTIVITY_ICON,SHIPMENT_ICON} from './activity-icons';
 import {avatar} from './player-identity-ui';
 import {shopNode,shopTile} from './storefront-ui';
+import {setInterfacePath} from './interface-navigation';
 import './shop-hub-ui.css';
 
 const departments=[
- {name:'Operasional',shops:[
+ {name:'Pasokan & petugas',shops:[
   {id:'supplier',name:'Katalog Pemasok',art:SHIPMENT_ICON,tone:'stock'},
   {id:'managers',name:'Bursa Manajer',art:()=>avatar({avatarId:'arsitek-lk',avatarBackgroundId:'01'},'large'),tone:'manager'},
  ]},
- {name:'Pengembangan',shops:[
+ {name:'Riset & lisensi',shops:[
   {id:'research',name:'Pasar Riset',art:RESEARCH_ACTIVITY_ICON,tone:'research'},
   {id:'licenses',name:'Lisensi Jenama',art:'specialty-stores/brand/lenovo.webp',tone:'license',wide:true},
  ]},
- {name:'Efek & dekorasi',shops:[
+ {name:'Efek & tampilan',shops:[
   {id:'effects',name:'Toko Efek Gedung',art:BUILDING_EFFECT_ICONS.discount,tone:'effect'},
   {id:'customization',name:'Toko Kustomisasi',art:'exterior/facades/balkon-tanaman-lebar-2x1.png',wide:true,tone:'facade'},
  ]},
@@ -24,7 +25,7 @@ const departments=[
 export type ShopPage=(typeof departments)[number]['shops'][number]['id'];
 type PageMount=(root:HTMLElement,page:ShopPage)=>void|(()=>void);
 
-export function initShopHub(dialog:HTMLDialogElement,trigger:HTMLButtonElement,mount:PageMount){
+export function initShopHub(dialog:HTMLDialogElement,trigger:HTMLButtonElement,mount:PageMount,available:(page:ShopPage)=>boolean){
  const title=dialog.querySelector<HTMLHeadingElement>('#shopTitle')!;
  const back=dialog.querySelector<HTMLButtonElement>('#shopBack')!;
  const close=dialog.querySelector<HTMLButtonElement>('#shopClose')!;
@@ -43,19 +44,24 @@ export function initShopHub(dialog:HTMLDialogElement,trigger:HTMLButtonElement,m
   update=undefined;
   back.hidden=!next;
   title.textContent='Toko';
+  setInterfacePath(dialog,[]);
   if(next){
-   const shop=departments.flatMap(group=>[...group.shops]).find(shop=>shop.id===next)!;
+   const department=departments.find(group=>group.shops.some(shop=>shop.id===next))!;
+   const shop=department.shops.find(shop=>shop.id===next)!;
    title.textContent=shop.name;
+   setInterfacePath(dialog,['Toko',department.name]);
    const storefront=shopNode('section');
    body.append(storefront);
    update=mount(storefront,next);
   }else{
    const directory=shopNode('div',undefined,'shop-directory');
    for(const group of departments){
+    const shops=group.shops.filter(shop=>available(shop.id));
+    if(!shops.length)continue;
     const section=shopNode('section',undefined,'shop-department');
     const heading=shopNode('h3',group.name);
     const grid=shopNode('div',undefined,'shop-directory-grid');
-    for(const shop of group.shops){
+    for(const shop of shops){
      const tile=shopTile({...shop,wide:'wide' in shop&&shop.wide});
      tile.trigger.removeAttribute('aria-haspopup');
      tile.trigger.onclick=()=>open(shop.id);
@@ -74,7 +80,7 @@ export function initShopHub(dialog:HTMLDialogElement,trigger:HTMLButtonElement,m
  back.onclick=()=>open();
  close.onclick=dismiss;
  dialog.addEventListener('cancel',event=>{
-  if(!page)return;
+  if(!page||dialog.classList.contains('interface-linked'))return;
   event.preventDefault();
   back.click();
  });

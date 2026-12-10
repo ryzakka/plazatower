@@ -1,11 +1,13 @@
 import type {StockPage} from './resources-ui';
 import {BLUEPRINT_FIELDS,LEGENDARY_BLUEPRINT,type BlueprintInventory} from './blueprints';
 import {shopNode,shopTile} from './storefront-ui';
+import {markNavigation,setInterfacePath} from './interface-navigation';
 import './inventory-ui.css';
 
-type Page='items'|StockPage;
+type Page='items'|'blueprints'|StockPage;
 type Options={
  renderItems:(root:HTMLElement)=>()=>void;
+ renderBlueprints:(root:HTMLElement)=>()=>void;
  renderStock:(root:HTMLElement,page:StockPage,watch:(update:()=>void)=>void)=>void;
  hasStockPages:()=>boolean;
  stockSignature:(page:StockPage)=>string;
@@ -18,16 +20,19 @@ export function initInventory(dialog:HTMLDialogElement,options:Options){
  const tabs=[...dialog.querySelectorAll<HTMLButtonElement>('[data-inventory]')];
  const stockNav=dialog.querySelector<HTMLElement>('#inventoryStockTabs')!;
  const stockTabs=[...stockNav.querySelectorAll<HTMLButtonElement>('[data-stock-page]')];
- let page:Page='items',stockPage:Exclude<StockPage,'orders'>='goods';
- let updateItems:(()=>void)|undefined,updateProduct:(()=>void)|undefined;
+ let page:Page='items',stockPage:Exclude<StockPage,'orders'>='goods',visited=false;
+ let updateCollection:(()=>void)|undefined,updateProduct:(()=>void)|undefined;
  let previous='';
 
  function refresh(force=false){
   if(!dialog.open)return;
-  stockNav.hidden=page==='items'||page==='orders'||!options.hasStockPages();
-  if(page==='items'){
-   if(updateItems)updateItems();
-   else{root.replaceChildren();updateItems=options.renderItems(root);}
+  stockNav.hidden=page==='items'||page==='blueprints'||page==='orders'||!options.hasStockPages();
+  if(page==='items'||page==='blueprints'){
+   if(updateCollection)updateCollection();
+   else{
+    root.replaceChildren();
+    updateCollection=(page==='items'?options.renderItems:options.renderBlueprints)(root);
+   }
    return;
   }
   const signature=options.stockSignature(page);
@@ -52,18 +57,21 @@ export function initInventory(dialog:HTMLDialogElement,options:Options){
 
  function select(next:Page){
   if(page!==next){
-   page=next;updateItems=updateProduct=undefined;root.replaceChildren();
+   page=next;updateCollection=updateProduct=undefined;root.replaceChildren();
    root.scrollTop=0;feedback.hidden=true;
   }
-  const section=page==='items'||page==='orders'?page:'stock';
-  if(page!=='items'&&page!=='orders')stockPage=page;
+  const section=page==='items'||page==='blueprints'||page==='orders'?page:'stock';
+  if(page!=='items'&&page!=='blueprints'&&page!=='orders')stockPage=page;
   dialog.dataset.page=page;
-  for(const tab of tabs)tab.setAttribute('aria-pressed',String(tab.dataset.inventory===section));
-  for(const tab of stockTabs)tab.setAttribute('aria-pressed',String(tab.dataset.stockPage===page));
+  markNavigation(tabs,tab=>tab.dataset.inventory===section);
+  markNavigation(stockTabs,tab=>tab.dataset.stockPage===page);
+  setInterfacePath(dialog,section==='stock'&&options.hasStockPages()?['Stok',stockTabs.find(tab=>tab.dataset.stockPage===page)?.textContent?.trim()??'Barang']:[]);
   refresh(true);
  }
 
- function open(next:Page=page,warehouse?:string){
+ function open(next?:Page,warehouse?:string){
+  next??=visited?page:options.hasStockPages()?'goods':'items';
+  visited=true;
   const wasOpen=dialog.open;
   const changeFromContents=page!==next&&root.contains(document.activeElement);
   if(!wasOpen)dialog.showModal();
@@ -92,9 +100,11 @@ function disclosure(node:HTMLDetailsElement){
 export function mountInventoryBlueprints(root:HTMLElement,state:()=>BlueprintInventory|undefined,openResearch:()=>void){
  const section=shopNode('section',undefined,'inventory-blueprints');
  const grid=shopNode('div',undefined,'store-grid');
- section.append(shopNode('h3','Bahan riset'),grid);
+ const empty=shopNode('p','Belum ada cetak biru di inventaris.','manage-note');
+ const market=shopNode('button','Buka Pasar Riset','secondary');market.type='button';market.onclick=openResearch;
+ section.append(empty,grid,market);
  root.append(section);
- let previous='';
+ let previous:string|undefined;
  function update(){
   const inventory=state();
   const entries=[...(Object.keys(BLUEPRINT_FIELDS) as (keyof typeof BLUEPRINT_FIELDS)[])
@@ -104,7 +114,7 @@ export function mountInventoryBlueprints(root:HTMLElement,state:()=>BlueprintInv
   if(previous===next)return;
   previous=next;
   grid.replaceChildren();
-  section.hidden=!entries.length;
+  empty.hidden=entries.length>0;
   for(const {id,label,asset,count} of entries){
    const tile=shopTile({id:`inventory-blueprint-${id}`,name:`Cetak Biru ${label}`,art:asset,price:`${count.toLocaleString('id-ID')} lembar`,tone:'research'});
    tile.trigger.removeAttribute('aria-haspopup');

@@ -42,7 +42,7 @@
 }
 #app .summary-stats div[data-game-icon] > span { padding:0;background:none;font-size:.76rem; }
 #app .summary-stats strong { display:block;color:#493443;font-size:.92rem; }
-#app .manage-detail-link:not([hidden]),#app #timePolicyOpen:not([hidden]) {
+#app #timePolicyOpen:not([hidden]) {
  display:inline-flex;
  align-items:center;
  gap:.45rem;

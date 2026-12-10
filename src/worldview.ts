@@ -338,7 +338,7 @@ function district(root:HTMLElement,v:Projection|null){
    actions.append(projects);
   }
  }
- toolbar.append(title);
+ toolbar.append(title,actions);
  root.append(toolbar);
  const feedback=make('p',undefined,'district-visit-status');
  feedback.id='districtVisitStatus';
@@ -390,10 +390,6 @@ function district(root:HTMLElement,v:Projection|null){
  places.append(worldControl(pageButton('Alun-alun','district',()=>choosePlace(()=>centerDistrictSquare(strip))),'district-square'));
  if(home&&towers.some(tower=>tower.id===local.id))
   places.append(worldControl(pageButton('Lahan saya','housing',()=>choosePlace(()=>jump(`[data-slot="${local.slot}"]`))),'district-own-plot'));
- actions.addEventListener('click',()=>{
-  options.open=false;
-  mapControl.focus({preventScroll:true});
- },true);
  menu.append(places);
  const zoom=make('div',undefined,'district-map-navigation');
  const mapButton=(text:string,label:string,action:()=>void,key:string)=>{
@@ -429,7 +425,6 @@ function district(root:HTMLElement,v:Projection|null){
   };
   menu.append(plots);
  }
- menu.append(actions);
  options.append(menu);
  options.addEventListener('keydown',event=>{
   if(event.key!=='Escape'||!options.open)return;

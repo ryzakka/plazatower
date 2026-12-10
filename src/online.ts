@@ -19,6 +19,7 @@ import {createClient} from '@supabase/supabase-js';
 import {type Projection} from './world';
 import {CATALOG,roomType} from './catalog';
 import {readEnvelope,describeFailure,OnlineFailure} from './network';
+import {markNavigation,setInterfacePath} from './interface-navigation';
 const url=String(import.meta.env.VITE_SUPABASE_URL??'').replace(/\/$/,'');
 const key=String(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY??'');
 const configured=/^https:\/\/[^/]+$/.test(url)&&!!key;
@@ -71,7 +72,7 @@ function status(s:string){setMoneyText($('onlineStatus'),s);setMoneyText($('serv
 function dialog(){return $<HTMLDialogElement>('onlineDialog');}
 function open(){dialog().classList.toggle('entry-screen',$<HTMLDialogElement>('homeDialog').open); $('localMode').textContent=$<HTMLDialogElement>('homeDialog').open?'Kembali ke beranda':'Kembali ke mode uji lokal';if(!dialog().open)dialog().showModal();}
 type ServicePage='projects'|'neighbors'|'transfer'|'chat';
-let servicePage:ServicePage='projects';let campaignSignature='';let chat:ReturnType<typeof mountChat>|undefined;let pendingService:ServicePage|undefined;
+let servicePage:ServicePage='neighbors';let campaignSignature='';let chat:ReturnType<typeof mountChat>|undefined;let pendingService:ServicePage|undefined;
 const serviceDialog=()=>$<HTMLDialogElement>('serviceDialog');
 const serviceLabels:Record<ServicePage,string>={
  projects:'Proyek distrik',neighbors:'Tetangga',transfer:'Transfer Lokal',chat:'Chat',
@@ -107,8 +108,9 @@ function renderService(){
  $('serviceBack').hidden=!(returningToWallet()||returningToNeighbors());
  $('serviceTabs').hidden=servicePage==='transfer';
  $('serviceRefresh').hidden=!active;
- for(const tab of document.querySelectorAll<HTMLButtonElement>('[data-service]'))
-  tab.setAttribute('aria-pressed',String(tab.dataset.service===servicePage));
+ markNavigation(document.querySelectorAll<HTMLButtonElement>('[data-service]'),tab=>tab.dataset.service===servicePage);
+ setInterfacePath(panel,servicePage==='transfer'?(returningToNeighbors()?['Layanan Distrik','Tetangga']:['Ekonomi','Dompet']):
+  active&&p&&view?[view.districts[p.district].name]:[]);
  if(!active||!p||!view){
   chat=undefined;root.replaceChildren(node('h3',serviceLabels[servicePage]));
   $('serviceStatus').textContent=configured?'Perlu gedung online aktif.':'Dunia online belum dikonfigurasi.';
@@ -139,7 +141,7 @@ function renderService(){
  }else if(servicePage==='transfer'){
   renderTransfer(root,view,p,transferRecipient);
  }else{
-  root.replaceChildren(node('p',`${view.districts[p.district].name} · ${p.identity.name}`),node('small','Data terakhir ditampilkan: '+new Date(view.now).toLocaleTimeString('id-ID')));
+  root.replaceChildren();
   campaignSignature=JSON.stringify(view.projects);
   renderDistrictProjects(root,view,remote);
  }
@@ -577,7 +579,7 @@ window.setInterval(()=>{
  refreshPresence();
  if(view&&servicePage==='neighbors'&&serviceDialog().open)updateDistrictNeighborHours($('serviceBody'),view,now);
 },1000);
-export function initOnline(onView:(v:Projection)=>void,onMessage:(s:string,error?:boolean)=>void,onVisit:(tower:PublicTower)=>void,onNeighborFlows:()=>void){apply=onView;notify=onMessage;visitNeighbor=onVisit;showNeighborFlows=onNeighborFlows;queueMicrotask(initPasswordRecovery);$('homeProfile').onclick=$('playerProfileAction').onclick=openPlayerProfile;$('servicesOpen').onclick=()=>openService(servicePage==='transfer'?'projects':servicePage);
+export function initOnline(onView:(v:Projection)=>void,onMessage:(s:string,error?:boolean)=>void,onVisit:(tower:PublicTower)=>void,onNeighborFlows:()=>void){apply=onView;notify=onMessage;visitNeighbor=onVisit;showNeighborFlows=onNeighborFlows;queueMicrotask(initPasswordRecovery);$('homeProfile').onclick=$('playerProfileAction').onclick=openPlayerProfile;$('servicesOpen').onclick=()=>openService(servicePage==='transfer'?'neighbors':servicePage);
  $('permitNoticeOpen').onclick=openPermitNotice;
  $('permitReadOnlyOpen').onclick=openPermitNotice;
  $('permitNoticeClose').onclick=()=>{if(!onlinePermitPending())permitDialog().close();};
@@ -601,8 +603,4 @@ export function initOnline(onView:(v:Projection)=>void,onMessage:(s:string,error
   event.preventDefault();
   back();
  });
- $('serviceClose').onclick=()=>{
-  const closeWallet=returningToWallet();
-  serviceDialog().close();
-  if(closeWallet)walletDialog().close();
- };$('serviceRefresh').onclick=()=>void remote({action:'snapshot'});document.querySelectorAll<HTMLButtonElement>('[data-service]').forEach(b=>b.onclick=()=>openService(b.dataset.service as ServicePage));$('onlineOpen').onclick=async()=>{open();if(!client){render();return;}const {data}=await client.auth.getSession();if(data.session&&!enabled)await enter();else render();};$('onlineClose').onclick=()=>{if(closeOnlineFromHome())return;pendingService=undefined;if(enabled&&!view?.me){sessionStorage.removeItem('plaza-online');location.reload();}else if(!enabled||view?.me?.status==='active')dialog().close();else status('Pulihkan atau lepaskan gedung dahulu, atau pilih mode lokal.');};$('localMode').onclick=()=>{if(closeOnlineFromHome())return;sessionStorage.removeItem('plaza-online');location.reload();};dialog().addEventListener('cancel',e=>{if($<HTMLDialogElement>('homeDialog').open){e.preventDefault();closeOnlineFromHome();}else if(enabled&&view?.me?.status!=='active')e.preventDefault();else pendingService=undefined;});}
+ $('serviceClose').onclick=()=>serviceDialog().close();$('serviceRefresh').onclick=()=>void remote({action:'snapshot'});document.querySelectorAll<HTMLButtonElement>('[data-service]').forEach(b=>b.onclick=()=>openService(b.dataset.service as ServicePage));$('onlineOpen').onclick=async()=>{open();if(!client){render();return;}const {data}=await client.auth.getSession();if(data.session&&!enabled)await enter();else render();};$('onlineClose').onclick=()=>{if(closeOnlineFromHome())return;pendingService=undefined;if(enabled&&!view?.me){sessionStorage.removeItem('plaza-online');location.reload();}else if(!enabled||view?.me?.status==='active')dialog().close();else status('Pulihkan atau lepaskan gedung dahulu, atau pilih mode lokal.');};$('localMode').onclick=()=>{if(closeOnlineFromHome())return;sessionStorage.removeItem('plaza-online');location.reload();};dialog().addEventListener('cancel',e=>{if($<HTMLDialogElement>('homeDialog').open){e.preventDefault();closeOnlineFromHome();}else if(enabled&&view?.me?.status!=='active')e.preventDefault();else pendingService=undefined;});}
