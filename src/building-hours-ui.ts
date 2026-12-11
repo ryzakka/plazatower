@@ -20,7 +20,7 @@ export function renderBuildingHours(root:HTMLElement,options:{
  const {economy,management,dispatch}=options,day=economy.day+1,schedule=management.buildingHours;
  const active=buildingHoursAt(schedule,day),next=buildingHoursAt(schedule,day+1);
  const open=buildingOpenAt(active,options.hour);
- const {card,body}=disclosure('tower:hours','clock','Jam operasional gedung',hoursLabel(active));
+ const {card,body}=disclosure('tower:hours','operatingSchedule','Jam operasional gedung',hoursLabel(active));
  card.classList.add('building-hours-card');
  if(schedule?.pending&&schedule.pending.day>day)card.querySelector('summary')?.append(node('span',`H${schedule.pending.day}`,'housing-tag'));
  if(focused){

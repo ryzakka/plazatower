@@ -35,6 +35,13 @@ export function iconControl(button:HTMLButtonElement,icon:GameIcon,label:string)
  return button;
 }
 
+export function iconField(control:HTMLInputElement|HTMLSelectElement,icon:GameIcon){
+ const field=document.createElement('span');
+ field.className='game-icon-field';
+ field.append(gameIcon(icon),control);
+ return field;
+}
+
 export function iconValue(icon:GameIcon,label:string,value:string){
  const item=document.createElement('span');
  item.className='icon-value';

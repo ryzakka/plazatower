@@ -52,11 +52,12 @@ export function disclosure(id:string,icon:GameIcon,title:string,status:string|HT
  return {card,body};
 }
 export function save(label:string,apply:()=>Promise<boolean>,disabled=false){
- const control=button(label,async()=>{
+ const control=button('Simpan',async()=>{
   control.disabled=true;
   try{await apply();}
   finally{if(control.isConnected)control.disabled=disabled;}
  },disabled,true);
+ control.setAttribute('aria-label',label);
  setGameIcon(control,'accept');
  return control;
 }
@@ -135,7 +136,7 @@ export function renderHousingPolicy(root:HTMLElement,c:Controls,scope:'housing'|
 
  }
  if(scope==='housing'){
- const arrears=section(grid,c,'arrears','invoice','Tunggakan',`${terms.arrears.grace} hari tenggang · ${terms.arrears.installments?'Cicilan':'Pelunasan'}`);
+ const arrears=section(grid,c,'arrears','rentArrears','Tunggakan',`${terms.arrears.grace} hari tenggang · ${terms.arrears.installments?'Cicilan':'Pelunasan'}`);
  const grace=select('Masa tenggang',[0,1,2,3,4].map(n=>[n,`${n} hari virtual`]),arrears.current.grace,disabled);
  const repayment=select('Pelunasan',[['installments','Cicilan'],['full','Bayar sekaligus']],arrears.current.installments?'installments':'full',disabled);
  const debt=(c.economy.people?.residents??[]).reduce((n,p)=>n+(p.finance?.arrears??0),0);

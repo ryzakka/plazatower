@@ -10,7 +10,7 @@ import {localMoney,setMoneyText} from './currency-ui';
 import {HOUSING_ISSUES,LEASE_DAYS,RESIDENT_CLASSES,RESIDENT_PROFILES,RESIDENT_PRIORITIES} from './tower-operations';
 import {PROFESSIONS,professionOf} from './resident-career';
 import type {JobMarketView} from './district-jobs';
-import {gameIcon,gameImage,iconControl,iconValue,type GameIcon} from './building-ui';
+import {gameIcon,gameImage,iconControl,iconField,iconValue,type GameIcon} from './building-ui';
 import './people.css';
 
 const pages=[['residents','Penghuni','housing'],['shops','Daftar gerai','business'],['district','Tenaga kerja distrik','district']] as const;
@@ -24,13 +24,13 @@ type Controls={
  locate:(building:string,room:Room|string)=>void;
  edit:(room:Room,action:string,resident?:string)=>Promise<boolean>;
  openFlows?:()=>void;
- openAgencyPolicy?:()=>void;
  career?:{market:JobMarketView;monitoring:boolean;openResident:(id:string,source:HTMLDialogElement)=>void;openShop:(room:Room)=>void};
  section?:'residents'|'shops';
  openShopStock?:(r:Room)=>void;
  openShopSchedule?:(r:Room)=>void;
  openShopPrice?:(r:Room)=>void;
- shopStatus?:(r:Room)=>string|undefined;
+ shopStock?:(r:Room)=>{label:string;empty:boolean}|undefined;
+ orderShopStock?:(r:Room)=>void;
  operations:{label:string;status:string;room:Room}[];
 };
 let page:Page='residents',shopKey='',focusUnit='',scope='';
@@ -79,7 +79,7 @@ export function residentLeaseSummary(person:Resident,day:number):LeaseSummary|un
 export function leaseSummaryCard(summary:LeaseSummary){
  const box=node('section',undefined,'resident-lease');
  const title=node('h4','Perpanjangan sewa');
- title.prepend(gameIcon('clock'));box.append(title);
+ title.prepend(gameIcon('leaseDeadline'));box.append(title);
  const list=node('dl');
  function add(label:string,value:string,icon:GameIcon,money=false){
   const line=node('div');const name=node('dt',label),amount=node('dd');
@@ -87,7 +87,7 @@ export function leaseSummaryCard(summary:LeaseSummary){
   else {name.prepend(gameIcon(icon));amount.textContent=value;}
   line.append(name,amount);list.append(line);
  }
- add('Jadwal',summary.renewal,'clock');
+ add('Tenggat',summary.renewal,'leaseDeadline');
  if(summary.cost)add(summary.cost.label,localMoney(summary.cost.amount),'money',true);
  add('Keluhan utama',summary.complaint??'Belum ada keluhan aktif','relax');
  box.append(list);
@@ -204,7 +204,9 @@ function profile(c:Controls,p:Person,shop?:Shop){
   const amounts:HTMLElement[]=[];
   for(const label of ['Gaji harian','Saldo rekening','Tunai','Dicadangkan untuk belanja','Sewa dibayar','Iuran dibayar','Tunggakan','Pembayaran tunggakan']){
    const value=node('dd');
-   facts.append(node('dt',label),value);
+   const name=node('dt',label);
+   if(label==='Tunggakan'){name.classList.add('panel-icon-text');name.prepend(gameIcon('rentArrears'));}
+   facts.append(name,value);
    amounts.push(value);
   }
   finance.append(financeTitle,facts,missing);body.append(finance);
@@ -336,7 +338,7 @@ export function renderHousingApplications(root:HTMLElement,rooms:Room[],applicat
     clock.title=date.toLocaleString('id-ID');
    }
    clock.dataset.applicationDeadline=String(expiresAt);
-   due.append(gameIcon('clock'),clock);
+   due.append(gameIcon('leaseDeadline'),clock);
   }
   card.append(price,due);
   const details=node('details');
@@ -356,8 +358,12 @@ export function renderHousingApplications(root:HTMLElement,rooms:Room[],applicat
   details.append(facts);
   if(!entry.accepted&&editable){
    const controls=node('div',undefined,'people-application-actions');
-   const accept=iconControl(button('',()=>void decide('accept')),'accept','Terima');
-   const skip=iconControl(button('',()=>void decide('skip')),'skip','Lewati');
+   const accept=button('Terima kontrak',()=>void decide('accept'));
+   accept.classList.add('labelled-action');
+   accept.prepend(gameIcon('accept'));
+   const skip=button('Lewati',()=>void decide('skip'));
+   skip.classList.add('labelled-action');
+   skip.prepend(gameIcon('skip'));
    accept.dataset.focusKey='application:accept';
    skip.dataset.focusKey='application:skip';
    accept.classList.remove('secondary');
@@ -391,7 +397,11 @@ function renderDistrict(root:HTMLElement,c:Controls){
   list.append(entry);
  }
  root.append(list);
- if(c.openFlows)root.append(button('Lihat Arus NPC',c.openFlows));
+ if(c.openFlows){
+  const flow=button('Arus distrik',c.openFlows);
+  flow.classList.add('labelled-action');flow.prepend(gameIcon('district'));
+  root.append(flow);
+ }
 }
 function chooseResident(c:Controls,shop:Shop){
  popup('Pilih pegawai',(body,close)=>{
@@ -423,7 +433,7 @@ function chooseResident(c:Controls,shop:Shop){
   search.addEventListener('input',()=>{shown=20;render();});
   body.append(node('p',`${roomTitle(shop.room)} · ${roomLocation(shop.room)}`),
    node('p',shop.staff.length>=shop.need?'Jika posisi terisi, pilihan manual menggantikan satu penempatan otomatis mulai hari virtual berikutnya.':'Pilihan diprioritaskan mulai hari virtual berikutnya.','manage-note'),
-   search,feedback,list);
+   iconField(search,'search'),feedback,list);
   render();
  });
 }
@@ -431,10 +441,24 @@ function renderShopDetail(root:HTMLElement,c:Controls,shop:Shop){
  const staff=new Set(shop.staff.map(p=>p.id));
  const manual=new Set(shop.manual.map(p=>p.id));
  const needed=Math.max(0,shop.need-shop.staff.length);
- root.append(node('h3',roomTitle(shop.room)),node('p',roomLocation(shop.room),'manage-note'),
-  node('p',!shop.active?shop.reason:needed?`${needed} posisi belum terisi`:'Semua posisi terisi',shop.active&&needed?'people-vacancy':'manage-note'));
- const status=c.shopStatus?.(shop.room);
- if(status)root.append(node('p',status,'manage-note'));
+ root.append(node('h3',roomTitle(shop.room)),node('p',roomLocation(shop.room),'manage-note'));
+ if(!shop.active||needed){
+  const staffStatus=node('p',shop.active?`${needed} posisi kosong`:shop.reason,'people-vacancy panel-icon-text');
+  if(shop.active)staffStatus.prepend(gameIcon('vacantPosition'));
+  root.append(staffStatus);
+ }
+ const stock=c.shopStock?.(shop.room);
+ if(stock){
+  const status=node('p',stock.label,'manage-note panel-icon-text');
+  status.prepend(gameIcon('shelfStock'));
+  root.append(status);
+  if(stock.empty&&shop.active&&c.editable&&c.orderShopStock){
+   const order=button('Pesan stok',()=>c.orderShopStock?.(shop.room));
+   order.className='labelled-action shop-primary-action';
+   order.prepend(gameIcon('orderStock'));
+   root.append(order);
+  }
+ }
  for(const person of [...shop.staff,...shop.manual.filter(p=>!staff.has(p.id))]){
   const line=node('div',undefined,'people-staff');
   const pinned=manual.has(person.id);
@@ -445,14 +469,20 @@ function renderShopDetail(root:HTMLElement,c:Controls,shop:Shop){
   root.append(line);
  }
  const actions=node('div',undefined,'people-actions');
- actions.append(button('Lihat toko',()=>c.locate(c.viewer,shop.room)));
- if(c.openShopStock&&merchandise(shop.room.type))actions.append(button('Stok gerai',()=>c.openShopStock?.(shop.room)));
- if(c.editable&&c.openShopPrice)actions.append(button('Atur harga',()=>c.openShopPrice?.(shop.room)));
- if(c.editable&&c.openShopSchedule&&!roomProfile(roomType(shop.room.type)!).office)actions.append(button('Jadwal gerai',()=>c.openShopSchedule?.(shop.room)));
+ actions.setAttribute('role','group');actions.setAttribute('aria-label','Tindakan gerai');
+ const shortcut=(key:GameIcon,text:string,open:()=>void)=>{
+  const control=iconControl(button('',open),key,text);
+  control.dataset.focusKey='shop-action:'+key;
+  actions.append(control);
+ };
+ shortcut('locate','Lihat toko',()=>c.locate(c.viewer,shop.room));
+ if(c.openShopStock&&merchandise(shop.room.type))shortcut('shelfStock','Stok gerai',()=>c.openShopStock?.(shop.room));
+ if(c.editable&&c.openShopPrice)shortcut('setPrice','Atur harga',()=>c.openShopPrice?.(shop.room));
+ if(c.editable&&c.openShopSchedule&&!roomProfile(roomType(shop.room.type)!).office)shortcut('operatingSchedule','Jadwal gerai',()=>c.openShopSchedule?.(shop.room));
  if(c.editable&&c.career?.market.units.some(unit=>roomKey(unit.room)===shop.key))
-  actions.append(button('Buka lowongan',()=>c.career!.openShop(shop.room)));
+  shortcut('openings','Buka lowongan',()=>c.career!.openShop(shop.room));
  if(c.editable&&shop.active&&shop.manual.length<shop.need){
-  if(c.view.candidates.length)actions.append(button('Pilih pegawai',()=>chooseResident(c,shop)));
+  if(c.view.candidates.length)shortcut('assignStaff','Pilih pegawai',()=>chooseResident(c,shop));
   else root.append(node('p','Belum ada calon pegawai yang tersedia.','manage-note'));
  }
  if(c.editable&&shop.manual.length)actions.append(button('Kembalikan ke otomatis',()=>void c.edit(shop.room,'resetShopStaff')));
@@ -461,7 +491,8 @@ function renderShopDetail(root:HTMLElement,c:Controls,shop:Shop){
 function renderShops(root:HTMLElement,c:Controls){
  const active=c.view.shops.filter(s=>s.active);
  if(c.view.shops.length>1)root.append(node('p',`${active.reduce((n,s)=>n+s.staff.length,0)} pegawai · ${active.reduce((n,s)=>n+s.need-s.staff.length,0)} posisi kosong di gerai aktif`,'people-vacancy'));
- const layout=node('div',undefined,'people-shops');
+ const multiple=c.view.shops.length>1;
+ const layout=node('div',undefined,multiple?'people-shops':'people-shops people-shop-single');
  const list=node('div',undefined,'people-shop-list');
  const detail=node('section',undefined,'people-card people-shop-detail');
  const selected=c.view.shops.find(s=>s.key===shopKey)??active[0]??c.view.shops[0];
@@ -476,7 +507,7 @@ function renderShops(root:HTMLElement,c:Controls){
    detail.scrollIntoView({block:'nearest'});
   }
  }
- for(const shop of c.view.shops){
+ for(const shop of multiple?c.view.shops:[]){
   const control=button('',()=>select(shop,true));
   control.dataset.shop=shop.key;
   control.dataset.focusKey='people-shop:'+shop.key;
@@ -484,13 +515,11 @@ function renderShops(root:HTMLElement,c:Controls){
    node('span',shop.active?`${shop.staff.length}/${shop.need} pegawai`:'Nonaktif'));
   list.append(control);
  }
- if(selected){layout.append(list,detail);root.append(layout);select(selected);}
- else root.append(node('p','Daftar akan terisi saat toko pertama selesai dibangun.','resource-empty'));
- if(c.openAgencyPolicy){
-  const agency=button('Kebijakan agensi',c.openAgencyPolicy);
-  agency.prepend(gameIcon('operator'));
-  root.append(agency);
+ if(selected){
+  if(multiple)layout.append(list);
+  layout.append(detail);root.append(layout);select(selected);
  }
+ else root.append(node('p','Daftar akan terisi saat toko pertama selesai dibangun.','resource-empty'));
  if(c.section)return;
  const operations=node('details',undefined,'people-card people-operations');
  operations.dataset.disclosure='building-operations';

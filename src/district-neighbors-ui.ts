@@ -107,7 +107,8 @@ export function renderDistrictNeighbors(root:HTMLElement,view:Projection,actions
   identity.append(hours);
   profile.append(avatar(n.playerProfile,'small',n.id),identity);
   const tower=towers.get(n.id);
-  const visit=shopButton('Kunjungi',()=>{if(tower)actions.visit(tower);},'neighbor-visit');
+  const visit=shopButton('',()=>{if(tower)actions.visit(tower);},'neighbor-visit labelled-action');
+  visit.append(gameIcon('visitTower'),shopNode('span','Kunjungi'));
   visit.id=`neighbor-visit-${n.id}`;
   visit.dataset.towerName=n.identity.name;
   visit.setAttribute('aria-label',`Kunjungi ${n.identity.name}`);
@@ -135,7 +136,8 @@ export function updateDistrictNeighborHours(root:HTMLElement,view:Projection,now
   const name=visit?.dataset.towerName;
   if(!visit||!name)continue;
   const label=state==='closed'?'Lihat gedung':'Kunjungi';
-  if(visit.textContent!==label)visit.textContent=label;
+  const caption=visit.lastElementChild;
+  if(caption&&caption.textContent!==label)caption.textContent=label;
   const accessibleLabel=state==='closed'?label+' '+name+' · Tutup untuk umum':label+' '+name;
   if(visit.getAttribute('aria-label')!==accessibleLabel)visit.setAttribute('aria-label',accessibleLabel);
  }

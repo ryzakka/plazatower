@@ -3,6 +3,7 @@ import {conversionImage,currencyIcon,moneyIcon,ownCurrency,setMoneyText} from '.
 import {exchangeQuote,type Direction,type Economy} from './economy';
 import {formatIndicativeCurrency,indicativeExchange,publishedDistrictRate} from './exchange-rates';
 import {DISTRICTS,type Projection} from './world';
+import {gameIcon} from './building-ui';
 
 function node<K extends keyof HTMLElementTagNameMap>(tag:K,label?:string,className?:string){
  const element=document.createElement(tag);
@@ -52,7 +53,9 @@ export function renderWallet(root:HTMLElement,localBalance:number,globalBalance:
   const control=node('button');
   control.type='button';
   control.dataset.walletAction=id;
-  control.append(node('strong',label),node('small',description));
+  const heading=node('strong',label,'panel-icon-text');
+  if(id==='transfer')heading.prepend(gameIcon('localTransfer'));
+  control.append(heading,node('small',description));
   control.onclick=activate;
   buttons.append(control);
  }

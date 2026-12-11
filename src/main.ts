@@ -188,7 +188,9 @@ function refreshJobs(){
    image.src=asset(j.target.kind==='room'?roomType(j.target.type)?.asset??STRUCTURE_ASSET:STRUCTURE_ASSET);
    image.alt='';image.className='project-sprite';
    const text=el('div',undefined,'project-progress');
-   text.append(el('strong',`${name} · ${location}`),el('small'),progress);
+   const remaining=el('small',undefined,'panel-icon-text');
+   remaining.append(gameIcon('remainingTime'),el('span'));
+   text.append(el('strong',`${name} · ${location}`),remaining,progress);
    item.append(image,text,button);root.append(item);
   }
   if(!count)root.append(el('p','Belum ada proyek berjalan.','manage-note'));
@@ -197,7 +199,7 @@ function refreshJobs(){
  for(const [index,j] of game.jobs.entries()){
   const item=root.children[index];
   const remaining=Math.max(0,Math.ceil((j.ends-now)/1000));
-  item.querySelector('small')!.textContent=remaining?`${constructionDuration(remaining)} tersisa`:'Menunggu penyelesaian';
+  item.querySelector('small > span')!.textContent=remaining?`${constructionDuration(remaining)} tersisa`:'Menunggu penyelesaian';
   item.querySelector('progress')!.value=Math.max(0,Math.min(1,(now-j.started)/(j.ends-j.started)));
  }
 }
@@ -2765,11 +2767,11 @@ function drawPeople(root:HTMLElement,section?:'residents'|'shops'){
   openShopStock:management.resources?room=>openManagementInventory('shops',roomKey(room)):undefined,
   openShopPrice:showQuickPrice,
   openShopSchedule:onlineView()?.me?.buildingPermit==='mall'?room=>{focusMallPolicy(room);openManagement('housingPolicy');}:undefined,
-  shopStatus:management.resources?room=>{
+  orderShopStock:room=>openRoomSupplier(room,true),
+  shopStock:management.resources?room=>{
    const stock=shopStockDetail(b,management,snapshot,room);
-   return stock?`${fmt(stock.starter+stock.shelf)} siap jual · ${fmt(stock.available)} di gudang aktif`:undefined;
+   if(stock)return {label:`${fmt(stock.starter+stock.shelf)} siap jual · ${fmt(stock.available)} di gudang`,empty:stock.starter+stock.shelf+stock.available===0};
   }:undefined,
-  openAgencyPolicy:onlineView()?.me?.buildingPermit==='mall'?()=>openManagement('housingPolicy'):undefined,
   openFlows:onlineMode()&&onlineView()?.mobilityPolicy?.enabled?()=>{
    $<HTMLDialogElement>('manage').close();openDistrictFlows();
   }:undefined,
@@ -2809,8 +2811,11 @@ function renderManagement(tab?:GameIcon){
    drawPeople(panel,'shops');
    if(permit==='mall'&&!blocked){
     const links=el('div',undefined,'resource-actions');
+    links.setAttribute('role','group');links.setAttribute('aria-label','Tindakan Mal');
     const open=(page:ShopPage)=>openLinkedPanel($<HTMLDialogElement>('manage'),$<HTMLDialogElement>('shopDialog'),()=>shopHub.open(page),'Gerai');
-    links.append(staffButton('items','Promosi',()=>open('effects')),staffButton('lease','Lisensi jenama',()=>open('licenses')));
+    links.append(iconControl(action('',()=>{focusMallAgency();openManagement('housingPolicy');}),'policy','Kebijakan agensi'),
+     iconControl(action('',()=>open('effects')),'campaign','Promosi'),
+     iconControl(action('',()=>open('licenses')),'brandLicense','Lisensi jenama'));
     panel.append(links);
    }
   },drawOperationsOffice,openWaste:openWasteControl,buildFacility:showFacilityConstruction,
@@ -2950,16 +2955,16 @@ function ownUnitStatus(room:Room):UnitStatus{
   add({...UNIT_ISSUES.access,tone:'warn'},unitAction('access','Lihat diagnosis akses',()=>{close();openUnitDiagnosis(key);}));
  }else if(!state?.active){
   add({icon:state?.reason==='Butuh operator'?'operator':'access',label:state?.reason??'Nonaktif',tone:'warn'},
-   unitAction('settings','Lihat pengaturan',()=>showRoom(room,'Operasional')));
+   unitAction('policy','Lihat aturan',()=>showRoom(room,'Operasional')));
  }else if(type.kind==='business'&&!profile(type).office){
   const now=hourAt(economy.nextAt,Date.now(),economy.dayLengthMs??LEGACY_DAY);
   const publicHours=buildingHoursAt(management.buildingHours,economy.day+1);
   const opening=mallRoomOpening(room)??profile(type);
   if(!buildingOpenAt(publicHours,now)){
-   const editHours=onlineView()?.me?.buildingPermit?unitAction('clock','Jam gedung',()=>{close();focusBuildingHours();openManagement('housingPolicy');}):undefined;
+   const editHours=onlineView()?.me?.buildingPermit?unitAction('operatingSchedule','Jam gedung',()=>{close();focusBuildingHours();openManagement('housingPolicy');}):undefined;
    add({icon:'closedDoor',label:'Gedung tutup',detail:hoursLabel(publicHours),tone:'warn'},editHours);
   }else if(((now-opening.start+24)%24)>=opening.hours){
-   const editShop=mallRoomOpening(room)?unitAction('clock','Jadwal toko',()=>{close();focusMallPolicy(room);openManagement('housingPolicy');}):undefined;
+   const editShop=mallRoomOpening(room)?unitAction('operatingSchedule','Jadwal gerai',()=>{close();focusMallPolicy(room);openManagement('housingPolicy');}):undefined;
    add({icon:'closedDoor',label:'Toko tutup',tone:'warn'},editShop);
   }
  }
@@ -2969,8 +2974,8 @@ function ownUnitStatus(room:Room):UnitStatus{
   const fixed=standby&&sale?Math.max(0,sale.fixed-(economy.liveDay?.report.rooms[key]?.mall?.agencyCost??0)):0;
   add({...UNIT_ISSUES.stock,icon:standby?'standby':'stock',label:standby?'Siaga · stok habis':current?'Stok habis':'Stok habis · H-1',tone:'bad',
    detail:fixed?`Biaya tetap gerai ${localMoney(fixed)} untuk hari virtual ini.`:undefined},
-   merchandise(room.type)&&management.resources?unitAction('stock','Pesan stok',()=>openRoomSupplier(room)):
-    unitAction('stock','Lihat pasokan',()=>{close();inventory.open('goods');}));
+   merchandise(room.type)&&management.resources?unitAction('orderStock','Pesan stok',()=>openRoomSupplier(room)):
+    unitAction('shelfStock','Lihat pasokan',()=>{close();inventory.open('goods');}));
  }
  if(queue&&queueFull(queue)&&!economy.bankrupt){
   add(queueCue(queue),queue.staffShort?unitAction('operator','Kelola pegawai',()=>openUnitPeople(room,'shops')):
@@ -2981,7 +2986,7 @@ function ownUnitStatus(room:Room):UnitStatus{
  }
  if(!issues.length){
   if(type.kind==='business'||type.kind==='housing'){
-   primary=unitAction(type.kind==='housing'?'housingRents':'money',type.kind==='housing'?'Atur sewa':'Atur harga',()=>{close();showQuickPrice(room);});
+   primary=unitAction(type.kind==='housing'?'setRent':'setPrice',type.kind==='housing'?'Atur sewa':'Atur harga',()=>{close();showQuickPrice(room);});
   }else if(facility(type)?.kind==='loading')primary=unitAction('dock','Pantau kiriman',openShipmentTracker);
   else if(facility(type)?.kind==='storage')primary=unitAction('warehouse','Lihat gudang',()=>{close();inventory.open('warehouses',key);});
  }
@@ -2996,7 +3001,7 @@ const ownUnitSections:UnitSection[]=[
  {icon:'settings',label:'Operasional'},
  {icon:'power',label:'Utilitas'},
  {icon:'business',label:'Pelayanan'},
- {icon:'stock',label:'Stok'},
+ {icon:'shelfStock',label:'Stok'},
  {icon:'ledger',label:'Ekonomi'},
 ];
 const publicUnitSections=ownUnitSections.filter(({label})=>label==='Operasional'||label==='Pelayanan');
@@ -3027,7 +3032,7 @@ function ownUnitSummary(room:Room):UnitSummary{
   });
   roster={title:'Penghuni',count:`${fmt(occupied)} / ${fmt(capacity)}`,people,
    empty:occupied?'Daftar penghuni belum tersedia.':'Belum ada penghuni.'};
-  stats.push(unitMetric('lease','Tarif sewa',localMoney(price(economy,management,room)),true),
+  stats.push(unitMetric('setRent','Tarif sewa',localMoney(price(economy,management,room)),true),
    unitMetric('relax','Kenyamanan',fmt(state.comfort)));
   if(report?.housing?.satisfaction)stats.push(unitMetric('relax','Kepuasan',fmt(report.housing.satisfaction)+'/100'));
  }else if(type.kind==='business'){
@@ -3048,11 +3053,11 @@ function ownUnitSummary(room:Room):UnitSummary{
   if(management.resources&&merchandise(room.type)){
    const onShelf=starterLeft(management,room)+(management.resources.shelf[key]??0);
    const reserve=reserveLeft(management,resourceLayout(b,management,snapshot).storage,room);
-   stats.push(unitMetric('stock','Stok & cadangan',fmt(onShelf+reserve)));
-  }else if(stock)stats.push(unitMetric('stock','Stok siap jual',fmt(stock.remaining)));
+   stats.push(unitMetric('shelfStock','Stok & cadangan',fmt(onShelf+reserve)));
+  }else if(stock)stats.push(unitMetric('shelfStock','Stok siap jual',fmt(stock.remaining)));
   if(queue)stats.push(unitMetric('operator','Antrean',`${fmt(queue.waiting)} / ${fmt(queue.queueLimit)}`));
   if(report)stats.push(unitMetric('business','Transaksi',fmt(report.sold)));
-  stats.push(unitMetric('money','Harga',localMoney(price(economy,management,room)),true));
+  stats.push(unitMetric('setPrice','Harga',localMoney(price(economy,management,room)),true));
  }else{
   const storage=facility(type);
   if(storage?.kind==='storage'){
@@ -3078,7 +3083,7 @@ function publicUnitSummary(room:VisitedUnit,tower:PublicTower):UnitSummary{
   if(room.customerQueue)stats.push(unitMetric('access','Antrean',`${fmt(room.customerQueue.waiting)} / ${fmt(room.customerQueue.queueLimit)}`));
  }
  if(room.price!==null)stats.push(unitMetric('money',type.kind==='housing'?'Tarif sewa':'Harga',formatCurrency(room.price,districtCurrency(tower.district)),true));
- if(stats.length<4&&room.stock)stats.push(unitMetric('stock','Stok siap jual',fmt(room.stock.remaining)));
+ if(stats.length<4&&room.stock)stats.push(unitMetric('shelfStock','Stok siap jual',fmt(room.stock.remaining)));
  if(stats.length<4)stats.push(unitMetric('items','Level',fmt(room.level)));
  return {...unitBase(room),...publicUnitStatus(room),metrics:stats,visitor:tower.identity.name,
   details:publicUnitSections.filter(section=>section.label!=='Pelayanan'||!!room.customerQueue)};
@@ -3519,7 +3524,9 @@ function openDailyRecap(){
  setMoneyText(net,localMoney(r.net));
  setMoneyText(cash,localMoney(game.local));
  cash.dataset.recapBalance='balance';
- operating.append(el('span',r.net<0?'Rugi operasional':'Laba operasional'),net);
+ const result=el('span',r.net<0?'Rugi operasi':r.net>0?'Laba operasi':'Impas','panel-icon-text');
+ result.prepend(gameIcon(r.net<0?'operatingLoss':r.net>0?'operatingProfit':'breakEven'));
+ operating.append(result,net);
  balance.append(el('span','Saldo saat ini'),cash);
  if(closed){
   const change=el('small');

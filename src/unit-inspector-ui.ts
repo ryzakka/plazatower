@@ -161,10 +161,11 @@ export function mountUnitInspector(dialog:HTMLDialogElement,body:HTMLElement,tit
      body.append(faces);
     }else body.append(node('p','unit-empty',roster.empty));
    }
-   const route={icon:'brand' as const,label:'Rincian',run:()=>navigate({pane:'details',page:0})};
    const actions=node('div','unit-summary-actions');
    if(summary.primary)actions.append(unitButton({...summary.primary,run:()=>summary.primary?.run()},'unit-primary'));
-   const details=unitButton(route);
+   const details=iconControl(node('button','unit-button'),'unitDetails','Rincian unit');
+   details.type='button';
+   details.onclick=()=>navigate({pane:'details',page:0});
    details.dataset.unitFocus='';
    actions.append(details);
    body.append(actions);

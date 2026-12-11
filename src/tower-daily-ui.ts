@@ -22,12 +22,12 @@ function text<K extends keyof HTMLElementTagNameMap>(tag:K,value:string,cls=''){
 
 const recapActions={
  visits:{label:'Lihat statistik kunjungan',icon:'overview'},
- stock:{label:'Diagnosis stok gerai',icon:'stock'},
- queue:{label:'Cek pelayanan gerai',icon:'business'},
+ stock:{label:'Cek stok',icon:'shelfStock'},
+ queue:{label:'Cek pelayanan',icon:'business'},
  residents:{label:'Lihat statistik penghuni',icon:'housing'},
- rent:{label:'Tinjau tarif sewa',icon:'housingRents'},
- maintenance:{label:'Buka perawatan',icon:'technician'},
- arrears:{label:'Cek aturan tunggakan',icon:'ledger'},
+ rent:{label:'Tinjau sewa',icon:'setRent'},
+ maintenance:{label:'Perawatan',icon:'repairQueue'},
+ arrears:{label:'Aturan tunggakan',icon:'rentArrears'},
 } as const;
 
 export function renderDailyRecapFindings(permit:BuildingPermit,economy:Economy,rooms:ReadonlySet<string>,openAction:(action:RecapAction)=>void){
@@ -76,14 +76,18 @@ export function renderTowerDaily(permit:BuildingPermit,economy:Economy,openActio
   const title=met?'Hunian sudah impas':target===null?'Belum impas pada kapasitas yang tercatat'
    :`Perkiraan impas · ${fmt(target)} penghuni`;
   const estimate=text('div','','recap-diagnosis');
-  estimate.append(text('strong',title),text('small',
-   `${fmt(occupants)} penghuni tercatat · Berdasarkan tarif unit dan biaya operasional terakhir.`));
+  const metric=text('strong',title,'panel-icon-text');
+  metric.prepend(gameIcon('breakEven'));
+  estimate.append(metric,text('small',
+   `${fmt(occupants)} penghuni · Tarif dan biaya H${day}`));
   card.append(estimate);
  }
  if(loss?.amount){
   const diagnosis=text('div','','recap-diagnosis');
   const cost=text('strong','');
   setMoneyText(cost,`Biaya terbesar · ${loss.label} ${localMoney(loss.amount)}`);
+  cost.classList.add('panel-icon-text');
+  cost.prepend(gameIcon('operatingLoss'));
   const detail=text('small','');
   setMoneyText(detail,`H${day} · Pendapatan ${localMoney(economy.report!.income)} dari ${fmt(data?.sales??0)} penjualan.`);
   diagnosis.append(cost,detail);
@@ -95,7 +99,9 @@ export function renderTowerDaily(permit:BuildingPermit,economy:Economy,openActio
  const action=text('button',current.action==='applications'&&context?.contracts?
   `Kontrak masuk · ${fmt(context.contracts)}`:actionLabels[current.action],'secondary');
  action.dataset.action=current.action;
- if(current.action==='applications')action.prepend(gameIcon('lease'));
+ const icons={housing:'housing',rent:'setRent',maintenance:'repairQueue',market:'market',stock:'shelfStock',staff:'assignStaff',campaign:'items',buyers:'access',agency:'policy',finance:'ledger',applications:'lease'} as const;
+ action.classList.add('labelled-action');
+ action.prepend(gameIcon(icons[current.action]));
  action.type='button';
  action.onclick=()=>openAction(current.action);
  if(current.action!=='stock'||!context?.hideStockAction)task.append(action);

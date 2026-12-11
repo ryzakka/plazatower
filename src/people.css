@@ -51,6 +51,7 @@
 .people-available, .people-vacancy { color: #455d40; font-weight: 700; }
 .people-available { flex: none; text-align: right; }
 .people-shops { display: grid; grid-template-columns: minmax(155px, 1fr) minmax(0, 2fr); align-items: start; gap: .65rem; }
+.people-shop-single { grid-template-columns: minmax(0, 1fr); }
 .people-shop-list { display: grid; gap: .35rem; }
 .people-shop-list button, .people-operations button { display: grid; text-align: left; gap: .12rem; }
 .people-shop-list [aria-pressed=true] { background: #e0e8ca; color: #254a32; border-color: #879375; }
@@ -233,6 +234,7 @@
  border-color:#ba9061;
  box-shadow:0 2px #aa7f542f;
 }
+#manage .people-contract-card :is(h4,p) {margin:0}
 #manage .people-contract-card .people-application-profile {
  align-items:center;
  background:#49374e;

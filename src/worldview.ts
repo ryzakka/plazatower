@@ -3,7 +3,7 @@ import {formatIndicativeCurrency,indicativeExchange,publishedDistrictRate} from 
 import {currencyIcon,setMoneyText} from './currency-ui';
 import {landmarkImage} from './district-projects-ui';
 import {describeDesign,projectDesign} from './district-projects';
-import {gameIcon,type GameIcon} from './building-ui';
+import {gameIcon,iconControl,type GameIcon} from './building-ui';
 import {transitWingRoom} from './facilities';
 import {focusDistrictFlows,mountDistrictTraffic} from './district-traffic';
 import {districtPlatform,mountDistrictTransit} from './district-transit';
@@ -707,6 +707,8 @@ function globe(root:HTMLElement,v:Projection|null){
    if(own){onOwnTower();changeScale('tower');}
    else inspect(tower);
   }),'globe-visit-player');
+  visit.classList.add('labelled-action');
+  visit.prepend(gameIcon(own?'housing':'visitTower'));
   const close=worldControl(button('×',()=>{
    globePlayer=undefined;
    playerCard.hidden=true;
@@ -820,12 +822,12 @@ function globe(root:HTMLElement,v:Projection|null){
  const bar=make('div',undefined,'rival-share-bar');const palette=['#d29d49','#6899bc','#80a56e','#a57eb8','#c88578','#83bcb0','#b9a06e','#7890bd','#b982a0','#98a66a'];for(const [j,m] of members.entries()){if(m.percent===null||m.percent<=0)continue;const part=make('span');part.style.width=`${m.percent}%`;part.style.background=palette[j%palette.length];part.title=`${m.player.name}: ${pct(m.percent)}`;bar.append(part);}if(bar.childElementCount){bar.setAttribute('aria-label','Distribusi kontribusi pemain');roster.append(bar);}
  const head=make('div',undefined,'rival-row rival-heading');head.append(make('span','Pemain'),make('span','Skor'),make('span','Kontrib.'));if(members.length||otherBuildings.length)roster.append(head);
  const appendRosterActions=(row:HTMLElement,label:string,tower?:ProfileTower)=>{
-  const locate=button('Temukan gedung',()=>openDistrict(i,label));
-  locate.className='world-find-building';locate.setAttribute('aria-label','Temukan gedung '+label);
+  const locate=button('',()=>openDistrict(i,label));
+  locate.className='world-find-building';iconControl(locate,'locate','Temukan gedung '+label);
   if(tower){
    locate.classList.add('globe-locate-with-visit');
-   const visit=button('Kunjungi',()=>inspect(tower));
-   visit.className='globe-sheet-visit';visit.setAttribute('aria-label','Kunjungi '+label);
+   const visit=button('',()=>inspect(tower));
+   visit.className='globe-sheet-visit';iconControl(visit,'visitTower','Kunjungi '+label);
    row.append(worldControl(visit,'visit-'+tower.id));
   }
   row.append(worldControl(locate,'find-'+label));
