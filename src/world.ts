@@ -17,7 +17,7 @@ import {PROJECTS,PROJECT_DESIGNS,PROJECT_VALUE_SCALE,PROJECT_VOTE_MS,projectDefi
 export {PROJECTS} from './district-projects';
 export type {Project} from './district-projects';
 import {initializePeople,PEOPLE_ACTIONS,peopleCommand,peopleView} from './people';
-import {advanceTutorial,dismissTutorial,observeTutorial} from './tutorial';
+import {advanceTutorial,advanceTutorialScene,dismissTutorial,newTutorialStory,observeTutorial} from './tutorial';
 import {advanceResources,enableResources,finishRepairs,merchandise,packRelocationStock,RESOURCE_ACTIONS,resourceCommand,startAutomaticHaul,startAutomaticRepairs,startManagerRestock,stockedProducts,stockPrize} from './resources';
 import {DEFAULT_MOBILITY,keepMobility,visibleMobility,summarizeNeighborRoutes,type MobilityPolicy,type MobilityDay} from './district-mobility';
 import {DEFAULT_POLICY,type EconomicPolicy} from './economic-policy';
@@ -483,6 +483,7 @@ function joinBuilding(w:World,id:string,op:Record<string,unknown>,now:number):Re
  const economy=newEconomy(now),game=newGame(),management=newManagement(),districtState=w.districts[d];
  economy.nextAt=districtState.nextAt;economy.dayLengthMs=districtState.dayLengthMs??LEGACY_DAY;economy.rate=districtState.rate;
  if(w.centralResources||relocation)enableResources(management,game.building);
+ if(!relocation&&isBuildingPermit(permit))management.tutorial=newTutorialStory();
  if(relocation){
   game.local=relocation.local;economy.global=relocation.global;
   management.facade=relocation.facade;management.exterior=relocation.exterior;management.managers=relocation.managers;management.effects=relocation.effects;
@@ -587,6 +588,13 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number,p
   return yes;
  }
  if(a==='tutorial'&&!e.bankrupt){
+  if(m.tutorial?.scene&&p.buildingPermit){
+   if(op.scene!==m.tutorial.scene)return no('Adegan tutorial sudah berubah.');
+   if(op.dismiss===true){dismissTutorial(m);return yes;}
+   return advanceTutorialScene({permit:p.buildingPermit,building:g.building,management:m,economy:e,
+    snapshot:simulate(g.building,m,e.activity,now),now},op.scene);
+  }
+  if(op.scene!==undefined)return no('Adegan tutorial sudah berubah.');
   observeTutorial(g.building,m);
   if(op.dismiss===true){dismissTutorial(m);return yes;}
   return advanceTutorial(m,op.stage,op.stage==='utilities'&&op.skip===true);

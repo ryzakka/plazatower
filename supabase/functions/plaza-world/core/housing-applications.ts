@@ -60,7 +60,8 @@ export function settleHousingApplications(owner:DistrictMember,type:RoomType,cou
   const id=`${owner.id??'local'}/${owner.joinedAt??0}/${people.next++}`;
   const welcome=!e.housingWelcomeOfferIssued&&!people.residents.length&&!Object.keys(e.housingApplications??{}).length;
   e.housingWelcomeOfferIssued=true;
-  offers.push({id,class:housingClass(type,`${id}/class`,terms.comfort),profile:residentProfile(type.id,personSeed(id)),
+  const firstTutorialApplicant=welcome&&owner.management.tutorial?.scene&&type.id==='home1';
+  offers.push({id,class:firstTutorialApplicant?0:housingClass(type,`${id}/class`,terms.comfort),profile:residentProfile(type.id,personSeed(id)),
    lease:terms.lease,expiresDay:day+APPLICATION_DAYS,...(welcome?{expiresAt:terms.now+FIRST_APPLICATION_MS}:undefined)});
  }
  if(offers.length)(e.housingApplications??={})[home]=offers;
