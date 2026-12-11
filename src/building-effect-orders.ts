@@ -1,9 +1,10 @@
 import type {MarketPricing} from './market-pricing';
-import {BUILDING_EFFECTS,FAST_REPAIR_RATE,MALL_EVENTS,effectDuration,effectStock,isBuildingEffect,isMallEvent,serviceGroup,type BuildingEffectId} from './building-effect-shop';
+import {BUILDING_EFFECTS,FAST_REPAIR_RATE,FEVER_SECONDS,FEVER_VISIT_LIMIT,FEVER_VISITS_PER_SHOP,MALL_EVENTS,effectDuration,effectStock,isBuildingEffect,isMallEvent,serviceGroup,type BuildingEffectId} from './building-effect-shop';
 import {roomType} from './catalog';
 import type {Result} from './building';
 import type {Game} from './construction';
-import type {Economy} from './economy';
+import {hasMallEntrance,type Economy} from './economy';
+import {buildingHoursAt,openingWindows,opensAt} from './building-hours';
 import {externalVisits,roomKey,type Management,type simulate} from './management';
 import {roomProfile} from './room-profile';
 import {repairOf} from './resources';
@@ -50,10 +51,33 @@ export function effectVisitEstimate(g:Game,s:Snapshot,e:Economy){
  return {known:true,arrivals:externalVisits(g.building,s,capacity),spare:rooms.reduce((sum,room)=>sum+Math.max(0,room.capacity-room.sold),0)};
 }
 
+export function feverReadiness(g:Game,m:Management,e:Economy,s:Snapshot,now:number){
+ const day=e.liveDay;
+ if(!day||now<day.start||now>=day.at)return {reason:'Tunggu hari operasional berikutnya.'};
+ if(day.fever)return now<day.fever.endsAt?{active:true}:{reason:'Fever sudah dipakai hari ini.'};
+ const endsAt=now+FEVER_SECONDS*1000;
+ if(endsAt>day.at)return {reason:`Perlu sisa ${FEVER_SECONDS} detik sebelum hari berakhir.`};
+ const hour=(now-day.start)*24/(day.at-day.start);
+ const publicHours=buildingHoursAt(m.buildingHours,e.day+1);
+ if(!hasMallEntrance(g.building,s.rooms)||!opensAt(openingWindows(publicHours),hour))
+  return {reason:'Perlu lobi aktif dan jam buka Mal.'};
+ const shops=g.building.rooms.flatMap(room=>{
+  const key=roomKey(room),sale=day.sales[key];
+  return sale?.queue&&!sale.cancelled&&s.rooms.get(key)?.active&&s.publicAccess.has(`${room.x}:${room.f}`)
+   &&opensAt(sale.windows??openingWindows(sale),hour)?[key]:[];
+ }).sort();
+ if(!shops.length)return {reason:'Perlu gerai buka yang bisa dijangkau pembeli.'};
+ const limit=Math.min(FEVER_VISIT_LIMIT,FEVER_VISITS_PER_SHOP*shops.length);
+ const visits=Object.fromEntries(shops.slice(0,limit).map((key,i)=>
+  [key,Math.floor(limit/shops.length)+(i<limit%shops.length?1:0)]));
+ return {window:{startsAt:now,endsAt,visits}};
+}
+
 const invalid=(reason:string):Result=>({ok:false,reason});
 export function buildingEffectCommand(g:Game,m:Management,e:Economy,s:Snapshot,op:Record<string,unknown>,now:number,prices?:MarketPricing['effects'],permit?:BuildingPermit):Result{
  const {action,id,target}=op;
  if(e.bankrupt||!isBuildingEffect(id))return invalid('Item efek tidak tersedia.');
+ if(id==='fever'&&permit!==undefined&&permit!=='mall')return invalid('Fever memerlukan izin Menara Mall.');
  if(isMallEvent(id)&&permit==='housing')return invalid('Acara ini memerlukan izin Menara Mall.');
  if(action==='buyBuildingEffect'){
   const price=prices?.[id]??BUILDING_EFFECTS[id].price,count=effectStock(m.effects,id);
@@ -72,6 +96,10 @@ export function buildingEffectCommand(g:Game,m:Management,e:Economy,s:Snapshot,o
   const job=kit&&m.resources?.repairs?.[kit.id];
   if(!kit||!job||kit.saving===undefined)return invalid('Pilih perbaikan aktif yang belum dipercepat.');
   job.ends-=kit.saving;job.quickened=true;
+ }else if(id==='fever'){
+  const ready=feverReadiness(g,m,e,s,now);
+  if(!ready.window||!e.liveDay)return invalid(ready.reason??'Fever Mal sedang aktif.');
+  e.liveDay.fever=ready.window;
  }else{
   const previous=state.campaigns[id];
   if(previous&&previous.fromDay+effectDuration(id)>e.day)return invalid('Efek ini sudah aktif atau terjadwal.');

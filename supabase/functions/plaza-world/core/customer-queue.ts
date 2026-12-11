@@ -52,7 +52,7 @@ function add(q:CustomerQueue,c:Customer,eligible:boolean,visitors?:VisitorQueue,
  }
  join(q,c,eligible,area);
 }
-export function advanceQueue(q:CustomerQueue,through:number,daySeconds:number,dueAt:(second:number)=>number|{local:number;external:number;advertised?:number},isOpen:(second:number)=>boolean,eligible:boolean,hasStock:()=>boolean,complete:(cls:CustomerClass,external:true|undefined,customer:Customer,second:number)=>boolean,visitor?:{queue:VisitorQueue;price:(external?:true)=>number},claim?:(cls:CustomerClass)=>ResidentPurchase|undefined,seating?:{area?:QueueSeating;release:(seat:WaitingSeat)=>void},outcome?:(customer:Customer,second:number,served:boolean)=>void,enter?:(second:number,outsideIndex?:number)=>VisitOrigin|undefined){
+export function advanceQueue(q:CustomerQueue,through:number,daySeconds:number,dueAt:(second:number)=>number|{local:number;external:number;advertised?:number;fever?:number},isOpen:(second:number)=>boolean,eligible:boolean,hasStock:()=>boolean,complete:(cls:CustomerClass,external:true|undefined,customer:Customer,second:number)=>boolean,visitor?:{queue:VisitorQueue;price:(external?:true)=>number},claim?:(cls:CustomerClass)=>ResidentPurchase|undefined,seating?:{area?:QueueSeating;release:(seat:WaitingSeat)=>void},outcome?:(customer:Customer,second:number,served:boolean)=>void,enter?:(second:number,outsideIndex?:number)=>VisitOrigin|undefined){
  const end=Math.min(daySeconds,Math.max(-1,Math.floor(through)));let changed=false;
  const area=seating?.area;
  const stand=(c:Customer)=>{
@@ -117,6 +117,11 @@ export function advanceQueue(q:CustomerQueue,through:number,daySeconds:number,du
    changed=true;
   }
   for(let i=0;i<external;i++){add(q,{since:s,cls:0,retry:false,external:true,mallVisit:enter?.(s,i),...(typeof due!=='number'&&i<(due.advertised??0)?{advertised:true as const}:undefined)},open&&hasStock(),visitor?.queue,visitor?.price(true),area);changed=true;}
+  const fever=typeof due==='number'?0:due.fever??0;
+  for(let i=0;i<fever;i++){
+   add(q,{since:s,cls:0,retry:false,external:true,mallVisit:enter?.(s)},open&&hasStock(),visitor?.queue,visitor?.price(true),area);
+   changed=true;
+  }
   while(open&&q.service.length<q.slots&&q.wait.length&&hasStock()){const c=q.wait.shift()!;stand(c);q.waitTotal+=s-c.since;q.started=(q.started??0)+1;q.service.push({...c,done:s+q.seconds});changed=true;}
   const overflow=Math.max(0,standingCustomers(q)-q.inside);if(overflow){q.peakOverflow=Math.max(q.peakOverflow,overflow);q.overflowSeconds++;changed=true;}
  }

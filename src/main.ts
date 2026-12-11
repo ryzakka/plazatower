@@ -18,7 +18,7 @@ import {mountBuildingActivity} from './building-activity-ui';
 import {serviceGroup,streetPromotion} from './building-effect-shop';
 import {diagnoseUnitAccess,hasAccessIssue} from './unit-access';
 import {mountUnitDiagnosis,mountUnitMarkers,UNIT_ISSUES,type UnitIssue} from './unit-diagnosis';
-import {buildingEffectCommand,effectTargets,effectVisitEstimate} from './building-effect-orders';
+import {buildingEffectCommand,effectTargets,effectVisitEstimate,feverReadiness} from './building-effect-orders';
 import {mountPackMarket} from './pack-market-ui';
 import {EXCLUSIVE_UNIT_ID} from './pack-catalog';
 import {FACILITY_CATEGORIES} from './facility-category';
@@ -3958,10 +3958,13 @@ const researchFilters:Record<'mall'|'housing'|'shared',ResearchFilters>={
 };
 function effectShopState(){
  const now=Date.now();
+ const permit=onlineView()?.me?.buildingPermit;
+ const mall=!onlineMode()||permit==='mall';
+ const fever=mall?feverReadiness(game,management,economy,snapshot,now):undefined;
  return {
   prices:onlineMode()?onlineView()?.marketPricing?.effects:undefined,balance:game.local,day:economy.day,effects:management.effects,
   enabled:!blocked&&!economy.bankrupt&&(!onlineMode()||onlineView()?.me?.status==='active'),
-  housing:onlineView()?.me?.buildingPermit==='housing',
+  housing:permit==='housing',mall,fever:{active:fever?.active,reason:fever?.reason},
   transit:b.rooms.some(room=>transitWingRoom(room)&&snapshot.rooms.get(roomKey(room))?.active),
   estimate:effectVisitEstimate(game,snapshot,economy),
   targets:{

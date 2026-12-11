@@ -1,19 +1,21 @@
 import type {MarketPricing} from './market-pricing';
 import {BUILDING_EFFECT_ICONS} from './activity-icons';
 import {floorName} from './building';
-import {BUILDING_EFFECTS,VISITOR_PROMO_RATE,effectDuration,effectStock,isMallEvent,type BuildingEffectId,type BuildingEffectState,type CampaignEffect} from './building-effect-shop';
+import {BUILDING_EFFECTS,FEVER_SECONDS,VISITOR_PROMO_RATE,effectDuration,effectStock,isMallEvent,type BuildingEffectId,type BuildingEffectState,type CampaignEffect} from './building-effect-shop';
 import {ownCurrency,setMoneyText} from './currency-ui';
 import {openStoreDetail,shopButton,shopNode,shopTile} from './storefront-ui';
 import './building-effect-ui.css';
 
 type Target={id:string;label:string;floor?:number;x?:number;saving?:number};
 type View={
- prices?:MarketPricing['effects'];balance:number;day:number;effects?:BuildingEffectState;enabled:boolean;transit:boolean;housing?:boolean;
+ prices?:MarketPricing['effects'];balance:number;day:number;effects?:BuildingEffectState;enabled:boolean;transit:boolean;housing?:boolean;mall:boolean;
+ fever:{active?:boolean;reason?:string};
  estimate:{known:boolean;arrivals:number;spare:number};
  targets:Partial<Record<BuildingEffectId,Target[]>>;
 };
 const format=(value:number)=>value.toLocaleString('id-ID');
 const price=(value:number)=>`${ownCurrency().code} ${format(value)}`;
+const unavailable=(id:BuildingEffectId,view:View)=>id==='fever'?!view.mall:!!view.housing&&isMallEvent(id);
 function targetLabel(option:Target){
  if(option.floor===undefined)return option.label;
  return option.x===undefined?floorName(option.floor):`${option.label} · ${floorName(option.floor)} · blok ${option.x+1}`;
@@ -28,7 +30,8 @@ export function mountBuildingEffectShop(root:HTMLElement,state:()=>View,submit:(
  let pending=false,signature='',updateDetail:(()=>void)|undefined;
 
  function showEffect(id:BuildingEffectId,trigger:HTMLElement,initialTarget?:string){
-  const effect=BUILDING_EFFECTS[id],instant=id==='truck'||id==='repair',needsTarget=id!=='double'&&id!=='truck'&&id!=='sale';
+  const effect=BUILDING_EFFECTS[id],fever=id==='fever',instant=id==='truck'||id==='repair'||fever;
+  const needsTarget=id!=='double'&&id!=='truck'&&id!=='sale'&&!fever;
   const detail=openStoreDetail(trigger,{name:effect.name,art:BUILDING_EFFECT_ICONS[id]});
   const count=shopNode('dd'),availability=shopNode('p'),estimate=shopNode('p');
   const target=shopNode('select');
@@ -37,7 +40,8 @@ export function mountBuildingEffectShop(root:HTMLElement,state:()=>View,submit:(
   targetField.append(target);
   const facts=shopNode('dl');
   facts.append(shopNode('dt','Jumlah tersimpan'),count);
-  if(!instant)facts.append(shopNode('dt','Durasi kampanye'),shopNode('dd',`${effectDuration(id)} hari virtual`));
+  if(fever)facts.append(shopNode('dt','Durasi'),shopNode('dd',`${FEVER_SECONDS} detik`));
+  else if(!instant)facts.append(shopNode('dt','Durasi kampanye'),shopNode('dd',`${effectDuration(id)} hari virtual`));
   detail.body.append(shopNode('p',effect.description),facts,availability,estimate,targetField);
 
   async function run(op:Record<string,unknown>,success:string){
@@ -49,10 +53,10 @@ export function mountBuildingEffectShop(root:HTMLElement,state:()=>View,submit:(
   let shownPrice:number=effect.price;
   const buy=shopButton('',()=>void run({action:'buyBuildingEffect',id,expectedCost:shownPrice},`${effect.name} masuk inventaris.`));
   buy.dataset.effectBuy=id;
-  const use=shopButton(id==='truck'?'Buka Katalog Pemasok':openShop?'Gunakan':id==='repair'?'Percepat perbaikan':'Jadwalkan',()=>{
+  const use=shopButton(fever?'Aktifkan Fever':id==='truck'?'Buka Katalog Pemasok':openShop?'Gunakan':id==='repair'?'Percepat perbaikan':'Jadwalkan',()=>{
    if(id==='truck'){detail.close(false);openSupplier();return;}
    void run({action:'activateBuildingEffect',id,target:needsTarget?target.value:undefined},
-    id==='repair'?'Waktu perbaikan dipangkas.':`${effect.name} dijadwalkan.`);
+    fever?'Fever Mal dimulai.':id==='repair'?'Waktu perbaikan dipangkas.':`${effect.name} dijadwalkan.`);
   });
   use.dataset.effectUse=id;
   if(!openShop)detail.actions.append(buy);
@@ -74,7 +78,9 @@ export function mountBuildingEffectShop(root:HTMLElement,state:()=>View,submit:(
    }
    const current=options.find(option=>option.id===target.value);
    const selection=campaign&&options.find(option=>option.id===campaign.target);
-   availability.textContent=scheduled
+   availability.textContent=fever
+    ?(latest.fever.active?'Fever sedang aktif.':latest.fever.reason??'Mulai saat diaktifkan.')
+    :scheduled
     ?`${campaign.fromDay>latest.day?'Terjadwal':'Aktif'} · Hari ${campaign.fromDay+1}–${campaign.fromDay+duration}${selection?' · '+targetLabel(selection):''}`
     :requiresTransit&&!latest.transit?'Perlu halte atau terminal aktif.'
     :id==='sale'&&!latest.targets.discount?.length?'Aktifkan setidaknya satu toko.'
@@ -87,10 +93,11 @@ export function mountBuildingEffectShop(root:HTMLElement,state:()=>View,submit:(
    count.textContent=format(quantity);
    shownPrice=latest.prices?.[id]??effect.price;
    setMoneyText(buy,`Beli · ${price(shownPrice)}`);
-   buy.disabled=pending||!latest.enabled||!!latest.housing&&isMallEvent(id)||latest.balance<shownPrice;
+   buy.disabled=pending||!latest.enabled||unavailable(id,latest)||latest.balance<shownPrice;
    targetField.hidden=!needsTarget||!options.length||!!scheduled;
    target.disabled=pending;
-   use.disabled=pending||!latest.enabled||!!latest.housing&&isMallEvent(id)||!quantity||!!scheduled
+   use.disabled=pending||!latest.enabled||unavailable(id,latest)||!quantity||!!scheduled
+    ||fever&&!!(latest.fever.active||latest.fever.reason)
     ||(requiresTransit&&!latest.transit)||(needsTarget&&!current)||id==='sale'&&!latest.targets.discount?.length;
   }
   target.onchange=update;
@@ -116,15 +123,16 @@ export function mountBuildingEffectShop(root:HTMLElement,state:()=>View,submit:(
    const quantity=effectStock(latest.effects,id);
    const campaign=latest.effects?.campaigns[id as CampaignEffect];
    const scheduled=campaign&&campaign.fromDay+effectDuration(id)>latest.day;
-   const mark=scheduled
+   const activeFever=id==='fever'&&latest.fever.active;
+   const mark=activeFever?'Aktif':scheduled
     ?(campaign.fromDay>latest.day?'Terjadwal':'Aktif')
     :quantity?`×${format(quantity)}`:undefined;
    if(openShop){
-    tile.root.hidden=!mark||!!latest.housing&&isMallEvent(id);
-    tile.setPrice(scheduled?`${format(quantity)} tersimpan`:undefined);
+    tile.root.hidden=!mark||unavailable(id,latest);
+    tile.setPrice(scheduled||activeFever?`${format(quantity)} tersimpan`:undefined);
    }
    else{
-    tile.root.hidden=!!latest.housing&&isMallEvent(id);
+    tile.root.hidden=unavailable(id,latest);
     tile.setPrice(price(latest.prices?.[id]??effect.price));
    }
    tile.setMark(mark);

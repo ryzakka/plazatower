@@ -2,7 +2,7 @@ import type {RetentionSample} from './building-reputation.ts';
 import type {QueueSeating} from './waiting-rooms.ts';
 import {buildingHoursAt,openingWindows,overlappingHours,hoursIn,opensAt,type OpeningWindow} from './building-hours.ts';
 import {mallOpening,mallPolicyAt,mallUnitPolicy,starterMallCounter,trackStockout,type StockoutShift} from './mall-policy.ts';
-import {campaignOn,FAST_SERVICE_RATE,FLOOR_VISIT_SHARE,MALL_EVENTS,serviceGroup,VISITOR_DISCOUNT,VISITOR_PROMO_RATE} from './building-effect-shop.ts';
+import {campaignOn,FAST_SERVICE_RATE,FEVER_SECONDS,FEVER_VISIT_LIMIT,FEVER_VISITS_PER_SHOP,FLOOR_VISIT_SHARE,MALL_EVENTS,feverArrivals,serviceGroup,VISITOR_DISCOUNT,VISITOR_PROMO_RATE,type FeverWindow} from './building-effect-shop.ts';
 import {BRAND_AD_SHARE,operatingPartnership,recordBrandSales} from './brand-licenses.ts';
 import {managerMultiplier} from './manager-catalog.ts';
 import {recordDailyFinance,type DayLedger} from './finance.ts';
@@ -695,8 +695,8 @@ export function settleDistrict(members:DistrictMember[],at:number,policy:Settlem
 // The daily allocation is calculated once; only completed, server-timed sales are paid.
 // Building changes affect tomorrow's allocation; closed/demolished outlets skip due sales.
 type ObservedSale={classes:Classes;hours?:MobilityHours};
-export type LiveSale={outsideStops?:OutsideStops;observedSales?:Record<string,ObservedSale>;windows?:OpeningWindow[];stockoutShift?:StockoutShift;queue?:CustomerQueue;purchases?:ResidentPurchase[][];planned:number;externalPlanned?:number;eventPlanned?:number;adPlanned?:number;externalSold?:number;externalUnit?:number;sold:number;attempted:number;unit:number;start:number;hours:number;group:Group;office:boolean;cancelled?:boolean;payroll?:number;fixed:number;variable:number;factor:number;operating:number};
-export type LiveDay={mallVisits?:{outside:Record<number,TrackedTrip>;walkIns:OutsideVisitPlan['unassigned'];through:number};deliveryThrough?:number;start:number;at:number;report:Report;sales:Record<string,LiveSale>;supply?:SupplyReport;credited:number;visitorMoves?:VisitorMovement[]};
+export type LiveSale={outsideStops?:OutsideStops;observedSales?:Record<string,ObservedSale>;windows?:OpeningWindow[];stockoutShift?:StockoutShift;queue?:CustomerQueue;purchases?:ResidentPurchase[][];planned:number;externalPlanned?:number;eventPlanned?:number;adPlanned?:number;externalSold?:number;externalUnit?:number;feverArrived?:number;sold:number;attempted:number;unit:number;start:number;hours:number;group:Group;office:boolean;cancelled?:boolean;payroll?:number;fixed:number;variable:number;factor:number;operating:number};
+export type LiveDay={fever?:FeverWindow;mallVisits?:{outside:Record<number,TrackedTrip>;walkIns:OutsideVisitPlan['unassigned'];through:number};deliveryThrough?:number;start:number;at:number;report:Report;sales:Record<string,LiveSale>;supply?:SupplyReport;credited:number;visitorMoves?:VisitorMovement[]};
 export function prepareLiveDistrict(members:DistrictMember[],start:number,at:number,policy:SettlementPolicy=DEFAULT_POLICY,supplyEnabled=true,customerExperience=false,finances=customerExperience,recordMobility=false){
  if(members.some(p=>p.economy.liveDay?.at===at))return;
  const copies=members.map(p=>{const c=structuredClone(p);delete c.economy.liveDay;return c;});
@@ -748,7 +748,7 @@ function openFraction(windows:readonly OpeningWindow[],hour:number,hours:number)
  return windows.reduce((total,[start,end])=>total+Math.max(0,Math.min(hour,end)-start),0)/hours;
 }
 
-function hasMallEntrance(building:Building,rooms:ReadonlyMap<string,RoomStatus>){
+export function hasMallEntrance(building:Building,rooms:ReadonlyMap<string,RoomStatus>){
  return building.rooms.some(room=>room.f===0&&roomType(room.type)?.kind==='entry'&&rooms.get(roomKey(room))?.active);
 }
 
@@ -783,7 +783,7 @@ function advanceLiveSalesThrough(p:DistrictMember,now:number,allow:boolean,deliv
  const seconds=Math.ceil((day.at-day.start)/1000),through=Math.min(seconds,Math.floor((now-day.start)/1000));
  const mallVisits=day.mallVisits,attendance=day.report.mallAttendance;
  const publicHours=buildingHoursAt(p.management.buildingHours,e.day+1);
- const entranceOpen=!!mallVisits&&allow&&hasMallEntrance(p.game.building,active);
+ const entranceOpen=(!!mallVisits||!!day.fever)&&allow&&hasMallEntrance(p.game.building,active);
  const entranceWindows=openingWindows(publicHours);
  const canEnter=(second:number)=>entranceOpen&&second<seconds&&opensAt(entranceWindows,second*24/seconds);
  if(mallVisits&&attendance&&through>mallVisits.through){
@@ -819,7 +819,7 @@ function advanceLiveSalesThrough(p:DistrictMember,now:number,allow:boolean,deliv
    ...(s.outsideStops&&arrived>prior?{trips:outsideTripBatch(s.outsideStops,prior,arrived,externalOpen)}:undefined)};
  };
  const stockLeft=()=>managed&&quota?(room?starterLeft(p.management,room)+reserveLeft(p.management,storage,room):0):quota?Math.max(0,quota.direct-s.sold)+Math.min(Math.max(0,quota.reserved-quota.used),available(quota.commodity)):Infinity;
- const book=(due:number,external=false,second?:number,purchase?:ResidentPurchase,advertised=false)=>{let count=Math.min(due,stockLeft());if(quota&&managed&&room){const refill=sellFromStock(p.management,storage,room,count).refill;quota.used+=refill;day.supply!.issued+=refill;}
+ const book=(due:number,external=false,second?:number,purchase?:ResidentPurchase,advertised=false)=>{const count=Math.min(due,stockLeft());if(quota&&managed&&room){const refill=sellFromStock(p.management,storage,room,count).refill;quota.used+=refill;day.supply!.issued+=refill;}
  else if(quota){let refill=Math.max(0,count-Math.max(0,quota.direct-s.sold));for(const [wk,v] of Object.entries(e.inventory??{})){if(!keys.has(wk)||!active.get(wk)?.active)continue;const n=Math.min(refill,v[quota.commodity]??0);if(!n)continue;v[quota.commodity]=(v[quota.commodity]??0)-n;refill-=n;quota.used+=n;const w=day.supply!.warehouses[wk];if(w){w.issued+=n;w.stock=structuredClone(v);}day.supply!.issued+=n;if(!refill)break;}}
  // Only record an hour when the simulation processed that sale at a specific tick.
  if(count&&!s.office&&second!==undefined){
@@ -836,7 +836,9 @@ function advanceLiveSalesThrough(p:DistrictMember,now:number,allow:boolean,deliv
   }
  }
  if(count&&room)recordBrandSales(p.management.brandLicenses,room,second===undefined?now:day.start+second*1000,count,0,advertised?count:0);
- s.sold+=count;if(external)s.externalSold=(s.externalSold??0)+count;const amount=count*(external?s.externalUnit??s.unit:s.unit);p.game.local+=amount;day.credited+=amount;return count;};
+ s.sold+=count;
+ if(external)s.externalSold=(s.externalSold??0)+count;
+ const amount=count*(external?s.externalUnit??s.unit:s.unit);p.game.local+=amount;day.credited+=amount;return count;};
  const windows=s.windows??openingWindows(s),hours=hoursIn(windows);
  const scheduled=(second:number)=>second<seconds&&opensAt(windows,second/seconds*24);
  const open=(second:number)=>{
@@ -847,21 +849,26 @@ function advanceLiveSalesThrough(p:DistrictMember,now:number,allow:boolean,deliv
  if(s.queue){const queue=s.queue;
  let arrivals:ReturnType<typeof arrivalSplit>|undefined;
  const area=room&&eligible?visitors?.waitingArea(room):undefined;
- // Small deterministic arrival batches make rushes visible, but do not invent extra demand.
+ const fever=day.fever,extraVisits=fever?.visits[k]??0;
+ const feverAccess=extraVisits>0&&room&&eligible&&simulation.publicAccess.has(`${room.x}:${room.f}`);
+ const canServe=()=>stockLeft()>0&&(!extraVisits||s.sold<day.report.rooms[k].capacity);
+ // Keep regular demand on its original schedule. Fever supplies its own arrivals.
  const dueAt=(second:number)=>{
-  if(second%4!==0&&second!==seconds)return 0;
+  const extra=fever&&feverAccess&&canEnter(second)&&scheduled(second)?feverArrivals(fever,extraVisits,day.start,second):0;
+  if(extra)s.feverArrived=(s.feverArrived??0)+extra;
+  if(second%4!==0&&second!==seconds)return extra?{local:0,external:0,fever:extra}:0;
   // Center Mall arrivals in their service intervals so the last buyer has time before closing.
   const offset=p.buildingPermit==='mall' ? .5 : 1e-9;
   const due=Math.max(0,Math.min(s.planned,Math.floor(pace*openFraction(windows,second/seconds*24,hours)+offset))-s.attempted);
   const visits=arrivals=arrivalSplit(due);
   if(visits.advertised&&room&&eligible&&open(second))recordBrandSales(p.management.brandLicenses,room,day.start+second*1000,0,visits.advertised);
-  return visits;
+  return extra?{...visits,fever:extra}:visits;
  };
  const travel=visitors&&(room&&!visitorFacility(room.type)?visitors.forShop(room)
   :queue.trips?.length?{begin:()=>undefined,advance:()=> 'leave' as const,cancel:visitors.cancel}:undefined);
  const run=(second:number)=>{
-  const changed=advanceQueue(queue,second,seconds,dueAt,open,eligible,()=>stockLeft()>0,(_,external,customer,second)=>{
-   if(customer?.purchase&&(stockLeft()<1||!payResidentPurchase(accounts,customer.purchase,s.unit)))return false;
+  const changed=advanceQueue(queue,second,seconds,dueAt,open,eligible,canServe,(_,external,customer,second)=>{
+   if(!canServe()||customer.purchase&&!payResidentPurchase(accounts,customer.purchase,s.unit))return false;
    const sold=book(1,external,second,customer.purchase,customer.advertised)===1;
    if(sold&&customer.mallVisit&&attendance&&mallVisits)markMallBuyer(attendance,mallVisits.outside,customer.mallVisit);
    return sold;
@@ -1007,9 +1014,11 @@ export function closeLiveDistrict(members:DistrictMember[],at:number,recordMobil
  for(const [k,s] of Object.entries(day.sales)){const d=r.rooms[k];const [f,x,...type]=k.split(':');const room={f:Number(f),x:Number(x),type:type.join(':')};if(s.queue){
   finishQueue(s.queue);
   for(const purchase of [...(s.queue.refunds??[]),...(s.queue.residentRedirects??[])])releaseResidentPurchase(accounts,purchase);
- }for(const purchase of s.purchases?.flat()??[])releaseResidentPurchase(accounts,purchase);const classes=s.queue?[...s.queue.classesSold] as Classes:splitVisits(s.sold-(s.externalSold??0),d.saleClasses??[s.planned-(s.externalPlanned??0),0,0],0) as Classes;if(s.queue)d.customerQueue=queueStats(s.queue);d.sold=s.sold;if(s.externalPlanned)d.externalSales=s.externalSold??0;delete d.adSales;delete d.eventSales;d.revenue=s.sold*s.unit-(s.externalSold??0)*(s.unit-(s.externalUnit??s.unit));const fixed=liveShopFixed(s,d.mall,day.at-day.start);
+ }for(const purchase of s.purchases?.flat()??[])releaseResidentPurchase(accounts,purchase);const classes=s.queue?[...s.queue.classesSold] as Classes:splitVisits(s.sold-(s.externalSold??0),d.saleClasses??[s.planned-(s.externalPlanned??0),0,0],0) as Classes;if(s.queue)d.customerQueue=queueStats(s.queue);d.sold=s.sold;if(s.externalPlanned||s.externalSold)d.externalSales=s.externalSold??0;delete d.adSales;delete d.eventSales;
+ d.revenue=s.sold*s.unit-(s.externalSold??0)*(s.unit-(s.externalUnit??s.unit));const fixed=liveShopFixed(s,d.mall,day.at-day.start);
  d.fixedExpense=Math.round(Math.round(fixed*s.factor)*s.operating)+(s.payroll??0);d.expense=Math.round(Math.round((fixed+(s.sold-(day.supply?.manual?(day.supply.stores[k]?.used??0):0))*s.unit*s.variable)*s.factor)*s.operating)+(s.payroll??0);d.activity=clamp(d.sold/Math.max(1,d.capacity),0,1);delete d.saleClasses;if(mobility&&origins)mobility.work(p.id!,room,d.staff,staffOrigins(origins,e.people?.staff[k]));
  if(!s.office){
+  market[s.group].demand+=s.feverArrived??0;
   market[s.group].sold+=s.sold;market[s.group].spent+=d.revenue;
   const part=r.participation?.[s.group];if(part)part.sold+=s.sold;
   const observed=emptyClasses();
@@ -1110,6 +1119,20 @@ export function upgradeEconomyRate(e:Economy){
 }
 
 export function exchange(g:Game,e:Economy,d:Direction,n:number,now:number):Result{if(e.bankrupt)return {ok:false,reason:'Gedung bangkrut.'};const output=exchangeQuote(e,d,n);if(!output||!Number.isSafeInteger(output))return {ok:false,reason:'Nominal terlalu kecil atau tidak valid.'};if(d==='LG'){if(g.local<n||!Number.isSafeInteger(e.global+output))return {ok:false,reason:'Saldo tidak cukup atau melebihi batas.'};g.local-=n;e.global+=output;}else{if(e.global<n||!Number.isSafeInteger(g.local+output))return {ok:false,reason:'Saldo tidak cukup atau melebihi batas.'};e.global-=n;g.local+=output;}updateDebt(g,e,now);return {ok:true};}
+function validLiveShopDay(day:LiveDay){
+ const fever=day.fever;
+ if(fever){
+  const visits=Object.values(fever.visits??{});
+  if(!Number.isSafeInteger(fever.startsAt)||fever.startsAt<day.start||fever.endsAt>day.at||
+   fever.endsAt-fever.startsAt!==FEVER_SECONDS*1000||
+   !visits.length||visits.some(n=>!Number.isSafeInteger(n)||n<1||n>FEVER_VISITS_PER_SHOP)||sum(visits)>FEVER_VISIT_LIMIT)return false;
+ }
+ return Object.entries(day.sales).every(([key,sale])=>{
+  const extra=sale.feverArrived??0;
+  return [sale.planned,sale.sold,sale.attempted,sale.unit,extra].every(n=>Number.isSafeInteger(n)&&n>=0)&&
+   extra<=(fever?.visits[key]??0)&&sale.sold<=sale.attempted+extra+(sale.queue?.incoming??0)&&sale.attempted<=sale.planned;
+ });
+}
 export function decodeEconomy(v:unknown):Economy{if(!v||typeof v!=='object')throw Error('Ekonomi tidak valid');const e=v as Economy;const ints=[e.global,e.day,e.nextAt,e.lastAt,e.totalTax,e.rate,e.skippedMs];if(e.version!==1||ints.some(n=>!Number.isSafeInteger(n)||n<0)||(!isLegacyRate(e.rate)&&!validExchangeRate(e.rate))||e.nextAt<=e.lastAt&&!e.bankrupt||typeof e.bankrupt!=='boolean'||(e.negativeSince!==null&&(!Number.isSafeInteger(e.negativeSince)||e.negativeSince>e.lastAt))||!e.residents||!e.prices||!e.activity||!Array.isArray(e.history)||e.history.length>30)throw Error('Format ekonomi tidak valid');for(const c of Object.values(e.residents))if(!Array.isArray(c)||c.length!==3||c.some(n=>!Number.isSafeInteger(n)||n<0||n>1000))throw Error('Populasi tidak valid');for(const n of Object.values(e.prices))if(!Number.isSafeInteger(n)||n<=0)throw Error('Harga tidak valid');for(const n of Object.values(e.activity))if(!Number.isFinite(n)||n<0||n>1)throw Error('Aktivitas tidak valid');if(e.report&&(!e.report.market||!e.report.rooms||!Array.isArray(e.report.classes)||e.report.classes.length!==3||GROUPS.some(k=>!e.report!.market[k])))throw Error('Laporan tidak valid');if(e.housingRents!==undefined){
  if(!e.housingRents||typeof e.housingRents!=='object'||Array.isArray(e.housingRents))throw Error('Tarif hunian tidak valid');
  for(const [id,value] of Object.entries(e.housingRents)){
@@ -1117,4 +1140,4 @@ export function decodeEconomy(v:unknown):Economy{if(!v||typeof v!=='object')thro
   if(type?.kind!=='housing'||!Number.isSafeInteger(value)||value<priceBounds(type,1).min||value>priceBounds(type,1).max)
    throw Error('Tarif hunian tidak valid');
  }
-}if(e.people!==undefined)e.people=readPeople(e.people);if(e.housingApplications!==undefined)e.housingApplications=readHousingApplications(e.housingApplications);if(e.inventory!==undefined)e.inventory=normalizeInventory(e.inventory);if(e.liveDay){const l=e.liveDay;if(!Number.isSafeInteger(l.at)||l.at!==e.nextAt||!Number.isSafeInteger(l.start)||l.start>=l.at||!l.report?.rooms||!l.sales||!Number.isSafeInteger(l.credited)||l.credited<0||Object.values(l.sales).some(s=>![s.planned,s.sold,s.attempted,s.unit].every(n=>Number.isSafeInteger(n)&&n>=0)||s.sold>s.attempted||s.attempted>s.planned))throw Error("Jurnal transaksi hari berjalan tidak valid");}upgradeEconomyRate(e);return e;}
+}if(e.people!==undefined)e.people=readPeople(e.people);if(e.housingApplications!==undefined)e.housingApplications=readHousingApplications(e.housingApplications);if(e.inventory!==undefined)e.inventory=normalizeInventory(e.inventory);if(e.liveDay){const l=e.liveDay;if(!Number.isSafeInteger(l.at)||l.at!==e.nextAt||!Number.isSafeInteger(l.start)||l.start>=l.at||!l.report?.rooms||!l.sales||!Number.isSafeInteger(l.credited)||l.credited<0||!validLiveShopDay(l))throw Error("Jurnal transaksi hari berjalan tidak valid");}upgradeEconomyRate(e);return e;}
