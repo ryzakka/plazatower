@@ -3761,6 +3761,7 @@ const inventory=initInventory($<HTMLDialogElement>('inventoryDialog'),{
   openLinkedPanel($<HTMLDialogElement>('inventoryDialog'),$<HTMLDialogElement>('shopDialog'),()=>shopHub.open('research'),'Cetak Biru')),
  renderStock:(root,page,watchProduct)=>renderInventoryStock(root,{
   building:b,management,snapshot,balance:game.local,dispatch:editResources,openSupplier,openStockOrder,openRoomSupplier,
+  counter:ownStarterCounter(),
   editable:!blocked&&!economy.bankrupt,
   openOrders:openShipmentTracker,latestWarehouses,liveStores:ownLiveDay()?.supply?.stores,
   openStockPolicies:mallStockPolicyShortcut(),

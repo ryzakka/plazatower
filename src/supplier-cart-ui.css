@@ -13,7 +13,7 @@
 .supplier-portion-note {margin:0 0 .5rem}
 .supplier-item-icon {width:48px;height:48px;object-fit:contain}
 .supplier-cart-limits,.supplier-feedback {font-size:.8rem}
-.supplier-cart {position:sticky;bottom:0;box-shadow:0 -2px 8px #503f3730}
+.supplier-cart {position:sticky;bottom:0;z-index:2;box-shadow:0 -2px 8px #503f3730}
 .supplier-cart > summary {padding:.35rem;cursor:pointer;font-weight:700}
 .supplier-cart-items {list-style:none;padding:0;margin:.35rem 0;max-height:30dvh;overflow:auto}
 .supplier-cart-line {display:grid;gap:.25rem;padding:.35rem 0;border-top:1px solid #d2b68d}

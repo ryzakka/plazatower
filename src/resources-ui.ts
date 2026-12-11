@@ -28,7 +28,7 @@ type View={
  liveStores?:Record<string,StoreSupply>;
  dispatch?:(op:Record<string,unknown>)=>Promise<boolean>;
  openStockOrder?:(sku:string)=>void;
- openRoomSupplier?:(r:Room)=>void;
+ openRoomSupplier?:(r:Room,recommend?:boolean)=>void;
  openOrders?:()=>void;
  openSupplier?:(items?:StockCartItem[])=>void;
  openStockPolicies?:()=>void;
@@ -57,6 +57,7 @@ type Controls=RoomControls&{
 };
 type StockControls=RoomControls&{
  openSupplier:(items?:StockCartItem[])=>void;
+ counter?:Room;
  legacyStock:(root:HTMLElement)=>void;
  stockSearch:{value:string};
  watchProduct:(update:()=>void)=>void;
@@ -573,6 +574,18 @@ function appendStockNeeds(body:HTMLElement,c:StockControls){
   body.append(panel);
   return;
  }
+ const {storage,docks}=resourceLayout(c.building,c.management,c.snapshot);
+ const counter=c.counter;
+ if(counter&&plan.empty.includes(counter)&&(!storage.length||!docks.length)){
+  const order=c.management.resources!.orders.find(order=>order.counter===resourceKey(counter));
+  panel.append(element('p',order?`${fmt(shipmentQuantity(order))} unit sedang dikirim ke rak kedai.`:'Kedai bisa menerima paket kecil langsung di rak.','manage-note'));
+  if(c.editable!==false){
+   if(order&&c.openOrders)panel.append(stockAction('Pantau kiriman','truck',c.openOrders));
+   if(!order&&c.openRoomSupplier)panel.append(stockAction('Pesan paket lobi','stock',()=>c.openRoomSupplier?.(counter,true)));
+  }
+  body.append(panel);
+  return;
+ }
  const requested=new Map<string,number>();
  for(const {sku,missing} of plan.needs)if(missing)requested.set(sku,(requested.get(sku)??0)+missing);
  if(requested.size){
@@ -607,7 +620,6 @@ function appendStockNeeds(body:HTMLElement,c:StockControls){
   use.dataset.focusKey='stock:fillCart';
   panel.append(use,element('small',`${fmt(plan.units)} unit · ${plan.trucks} truk bisa dimasukkan ke keranjang.`,'manage-note'));
  }else if(plan.needed&&c.editable!==false){
-  const {storage,docks}=resourceLayout(c.building,c.management,c.snapshot);
   const reason=!docks.length?'Aktifkan loading dock untuk menerima kiriman.'
    :!storage.length?'Aktifkan gudang untuk menyimpan barang.'
    :!plan.slots?'Tunggu slot truk kosong.':!plan.free?'Kosongkan ruang untuk kiriman baru.':'Saldo Lokal belum cukup untuk memesan.';
@@ -642,7 +654,8 @@ export function renderSupplierStore(body:HTMLElement,c:View&{
  const free=orderSpace(state,storage);
  const dock=docks.length?`${slots} slot truk kosong`:'Perlu loading dock aktif';
  const warehouse=storage.length?`${fmt(free)} unit ruang kiriman`:'Perlu gudang aktif';
- body.append(element('p',`Truk pemasok · ${dock} · ${warehouse}`,'manage-note'));
+ const defaultCounter=!!c.counter&&(!docks.length||!storage.length);
+ body.append(element('p',defaultCounter?'Paket lobi dikirim langsung ke rak kedai.':`Truk pemasok · ${dock} · ${warehouse}`,'manage-note'));
  const orderPanel=element('section',undefined,'resource-order-entry');
  const warehouses=inventoryWarehouses(c.building,c.management,c.snapshot);
  const stock=new Map(combinedInventory(warehouses).map(item=>[item.sku,item.active]));
@@ -653,7 +666,7 @@ export function renderSupplierStore(body:HTMLElement,c:View&{
   shops:[...new Set(c.building.rooms.filter(room=>merchandise(room.type)).map(room=>room.type))],
   stock,incoming:incomingStock(state.orders),shipmentWaiting:unloadingStatus(c,warehouses),
   room:room&&{type:room.type,label:roomLabel(room)},draft:c.draft,extraAvailable:effectStock(c.management.effects,'truck'),
-  counter:c.counter&&{default:!docks.length||!storage.length},
+  counter:c.counter&&{default:defaultCounter},
   quote:(items,useExtra,useCounter)=>quoteStockCart(c.building,c.management,c.snapshot,items,c.balance,useExtra,useCounter?c.counter:undefined),
   checkout:c.dispatch,track:c.openOrders,refresh:c.refreshCart,
  });
@@ -765,7 +778,9 @@ export function renderInventoryStock(body:HTMLElement,c:StockControls,stockPage:
  if(c.openStockPolicies)links.append(stockAction('Kebijakan stok','settings',c.openStockPolicies));
  body.append(links);
  const loading=rooms.filter(r=>r.type==='util_loading_dock');
- body.append(shipmentList(c,docks.length?undefined:loading.length?'Aktifkan loading dock untuk menerima barang.':'Bangun loading dock untuk menerima barang.'));
+ const emptyReason=c.counter?'Paket lobi yang dipesan akan muncul di sini.'
+  :docks.length?undefined:loading.length?'Aktifkan loading dock untuk menerima barang.':'Bangun loading dock untuk menerima barang.';
+ body.append(shipmentList(c,emptyReason));
  if(loading.length){
   const dockSection=element('section',undefined,'inventory-docks');
   dockSection.append(title('Loading dock','dock'));
