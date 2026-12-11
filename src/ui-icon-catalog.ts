@@ -85,5 +85,17 @@ export const GAME_ICONS={
  district:'paket_ui_apartemen_jilid4/ikon/distrik.png',
  globe:'paket_ui_apartemen_jilid4/ikon/globe.png',
  trophy:'paket_ui_apartemen_jilid4/ikon/piala.png',
+ unitDetails:actionArt+'rincian-unit.png',
+ remainingTime:actionArt+'sisa-waktu.png',
+ shipmentArrived:actionArt+'kiriman-tiba.png',
+ repairQueue:actionArt+'antrean-perbaikan.png',
+ autoRestock:actionArt+'pemesanan-otomatis.png',
+ breakEven:actionArt+'target-impas.png',
+ operatingProfit:actionArt+'laba-operasi.png',
+ operatingLoss:actionArt+'rugi-operasi.png',
+ rentArrears:actionArt+'tunggakan-sewa.png',
+ incomingJobApplication:actionArt+'lamaran-masuk.png',
+ vacantPosition:actionArt+'posisi-kosong.png',
+ leaseDeadline:actionArt+'tenggat-kontrak.png',
 };
 export type GameIcon=keyof typeof GAME_ICONS;
