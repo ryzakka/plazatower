@@ -69,6 +69,13 @@ function globeTowers(view:Projection|null,district:number):ProfileTower[]|undefi
 }
 const ownDistrict=()=>getView()?.me?.district??0;
 export const districtName=(id:number)=>DISTRICTS[id]?.name??'Distrik';
+export function districtEnvironment(){
+ const view=getView();
+ const {me,visitDistrict}=view??{};
+ const clock=me?.district===selectedDistrict?me.economy:
+  visitDistrict?.id===selectedDistrict?visitDistrict.towers.find(tower=>tower.publicHours)?.publicHours:undefined;
+ return {district:selectedDistrict,clock};
+}
 
 function updateScaleControls(){
  for(const control of document.querySelectorAll<HTMLButtonElement>('.world-nav button[data-scale]')){
@@ -527,7 +534,13 @@ function district(root:HTMLElement,v:Projection|null){
  plaza.append(platform,square);
  land.append(make('div',undefined,'district-frontage'));
  land.querySelector('[data-slot="4"]')!.after(plaza);
- const street=make('div',undefined,'district-street');scene.append(land,street);strip.append(scene);const updateSky=()=>{scene.style.setProperty('--sky-offset',strip.scrollLeft+'px');scene.style.setProperty('--sky-width',strip.clientWidth+'px');};strip.addEventListener('scroll',()=>{districtPanAt=performance.now();updateSky();},{passive:true});
+ const street=make('div',undefined,'district-street');
+ const weather=make('div',undefined,'district-weather');
+ weather.setAttribute('aria-hidden','true');
+ const roadLight=make('div',undefined,'district-road-light');
+ roadLight.setAttribute('aria-hidden','true');
+ street.append(roadLight);
+ scene.append(land,street,weather);strip.append(scene);const updateSky=()=>{scene.style.setProperty('--sky-offset',strip.scrollLeft+'px');scene.style.setProperty('--sky-width',strip.clientWidth+'px');};strip.addEventListener('scroll',()=>{districtPanAt=performance.now();updateSky();},{passive:true});
  requestAnimationFrame(()=>{if(!strip.isConnected)return;updateSky();});
  const roomPoint=(t:PublicTower,r:Room)=>{const plot=land.querySelector<HTMLElement>(`[data-slot="${t.slot}"]`),canvas=plot?.querySelector<HTMLCanvasElement>('canvas');if(!canvas)return null;const rect=canvas.getBoundingClientRect(),base=scene.getBoundingClientRect(),scale=districtZoom/SHELL_UNIT,sx=scene.offsetWidth/(base.width||1),sy=scene.offsetHeight/(base.height||1);return {x:(rect.left-base.left)*sx+Number(canvas.dataset.shellOffset??0)+(r.x+(roomType(r.type)?.width??1)/2-streetWingOffset(r)/SHELL_UNIT)*districtZoom,y:(rect.top-base.top)*sy+Math.ceil(SHELL_PADDING.top*scale)+Math.max(1,t.height)*districtZoom};};
  const door=(t:PublicTower)=>{const entry=t.rooms.find(r=>r.active&&r.f===0&&roomType(r.type)?.kind==='entry');return entry?roomPoint(t,entry):null;};

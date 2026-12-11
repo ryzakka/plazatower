@@ -7,6 +7,8 @@ import {roomType} from './catalog';
 import type {Building,Room} from './building';
 import {CITY_STOP,LARGE_TERMINAL,LEFT_TRANSIT_EDGE,TICKET_OFFICE,isBusTerminal,transitWingRoom} from './facilities';
 import {civilianNpc,npcFrame,NPC_TEXTURE} from './npc';
+import {streetLampPower,type Atmosphere} from './atmosphere';
+import {cameraBounds} from './tower-atmosphere';
 
 type Pose='left'|'right'|'front'|'back';
 export const streetFleet={
@@ -53,6 +55,8 @@ export function pavementWalker(stop:number,door:number,p:number,outbound=false){
 export class TowerFrontage {
  private paving:Phaser.GameObjects.Graphics;
  private glass:Phaser.GameObjects.Graphics;
+ private wetStreet:Phaser.GameObjects.Graphics;
+ private headlights:Phaser.GameObjects.Graphics;
  private vehicles:Phaser.GameObjects.Container;
  private insidePeople:Phaser.GameObjects.Container;
  private pedestrians:Phaser.GameObjects.Container;
@@ -62,8 +66,13 @@ export class TowerFrontage {
  private ticket?:{person:Phaser.GameObjects.Image;x:number;character:number};
  private door=0;
  private right=0;
+ private road={left:0,right:0};
+ private promenade=false;
+ private cityCars:Phaser.GameObjects.Image[]=[];
  constructor(private scene:Phaser.Scene,private cell:number,asset:(file:string)=>string){
   this.paving=scene.add.graphics().setDepth(.16);
+  this.wetStreet=scene.add.graphics().setDepth(.171);
+  this.headlights=scene.add.graphics().setDepth(.173);
   this.vehicles=scene.add.container().setDepth(4.92);
   this.glass=scene.add.graphics().setDepth(4.7);
   this.insidePeople=scene.add.container().setDepth(4.6);
@@ -105,28 +114,27 @@ export class TowerFrontage {
    return b.cells.filter(c=>c.f===0&&c.x>=start&&c.x<=end).length===end-start+1;
   }):undefined;
   const ramps=wings.filter(active);
-  const left=LEFT_TRANSIT_EDGE*cell-STREET_WING_OFFSET-30-8*cell,roadEnd=(b.land+8)*cell;
+  const left=(owner?LEFT_TRANSIT_EDGE:-1)*cell-STREET_WING_OFFSET-30-8*cell,roadEnd=(b.land+8)*cell;
+  this.road={left,right:roadEnd};
+  this.promenade=owner&&glassOn;
   this.paving.clear();
-  if(owner){
-   const roadStart=left;
-   this.paving.fillStyle(0xaa9480).fillRect(roadStart,0,roadEnd-roadStart,24);
-   this.paving.fillStyle(0xe2c5a1).fillRect(roadStart,2,roadEnd-roadStart,17);
-   for(let x=roadStart;x<roadEnd;x+=32)this.paving.lineStyle(1,0x8d7566,.48).lineBetween(x,2,x,18);
-   this.paving.lineStyle(2,0x796958).lineBetween(roadStart,21,roadEnd,21);
-   this.paving.fillStyle(0x494953).fillRect(roadStart,24,roadEnd-roadStart,112);
-   this.paving.lineStyle(2,0x67616a).lineBetween(roadStart,135,roadEnd,135);
-   for(let x=roadStart;x<roadEnd;x+=48)this.paving.fillStyle(0xe6d1a0,.7).fillRect(x,73,26,2);
-   if(wings.some(r=>r.type===CITY_STOP)){
-    for(const y of [99,113]){
-     this.paving.lineStyle(3,0xa5a0a1).lineBetween(roadStart,y,roadEnd,y);
-     this.paving.lineStyle(1,0x392e38).lineBetween(roadStart,y+2,roadEnd,y+2);
-    }
+  this.paving.fillStyle(0xaa9480).fillRect(left,0,roadEnd-left,24);
+  this.paving.fillStyle(0xe2c5a1).fillRect(left,2,roadEnd-left,17);
+  for(let x=left;x<roadEnd;x+=32)this.paving.lineStyle(1,0x8d7566,.48).lineBetween(x,2,x,18);
+  this.paving.lineStyle(2,0x796958).lineBetween(left,21,roadEnd,21);
+  this.paving.fillStyle(0x494953).fillRect(left,24,roadEnd-left,112);
+  this.paving.lineStyle(2,0x67616a).lineBetween(left,135,roadEnd,135);
+  for(let x=left;x<roadEnd;x+=48)this.paving.fillStyle(0xe6d1a0,.7).fillRect(x,73,26,2);
+  if(wings.some(r=>r.type===CITY_STOP)){
+   for(const y of [99,113]){
+    this.paving.lineStyle(3,0xa5a0a1).lineBetween(left,y,roadEnd,y);
+    this.paving.lineStyle(1,0x392e38).lineBetween(left,y+2,roadEnd,y+2);
    }
-   if(glassOn){
-    this.paving.fillStyle(0xb4a58f).fillRect(roadStart,136,roadEnd-roadStart,110);
-    this.paving.fillStyle(0x9d9f7c).fillRect(roadStart,246,roadEnd-roadStart,2500);
-    this.paving.lineStyle(2,0xe2c8a8).lineBetween(roadStart,140,roadEnd,140);
-   }
+  }
+  if(this.promenade){
+   this.paving.fillStyle(0xb4a58f).fillRect(left,136,roadEnd-left,110);
+   this.paving.fillStyle(0x9d9f7c).fillRect(left,246,roadEnd-left,2500);
+   this.paving.lineStyle(2,0xe2c8a8).lineBetween(left,140,roadEnd,140);
   }
   const state=JSON.stringify([owner,b.land,lobby,ticket,ramps]);
   if(state===this.signature)return;
@@ -171,6 +179,64 @@ export class TowerFrontage {
    this.ticket={person,x:center(ticket,cell),character};
   }
  }
+ light(ambient:Atmosphere,lamps:readonly number[],fever:number,entry:number|undefined){
+  const g=this.wetStreet.clear(),{left,right}=this.road;
+  const wet=ambient.weather.wetness,night=ambient.night;
+  const camera=this.scene.cameras.main,bounds=cameraBounds(camera);
+  const from=Math.max(left,bounds.x-80),to=Math.min(right,bounds.x+bounds.width+80);
+  this.exterior.light(ambient.light,fever);
+  if(from>=to||bounds.y+bounds.height<=1)return;
+  if(this.promenade&&bounds.y+bounds.height>136){
+   g.fillStyle(0x172b42,night*.68+wet*.11).fillRect(from,136,to-from,Math.min(2610,bounds.y+bounds.height-136));
+  }
+  if(bounds.y>=136)return;
+  g.fillStyle(0x18263b,night*.28+wet*.22).fillRect(from,24,to-from,112);
+  g.fillStyle(0x596f94,wet*.28).fillRect(from,19,to-from,5);
+  if(wet>.015){
+   for(let i=Math.floor(from/91);i<=Math.ceil(to/91);i++){
+    const shift=((i*17)%41+41)%41,x=i*91+shift;
+    g.fillStyle(0xa8bcd2,wet*.18).fillRect(x,41+shift,24+shift,2).fillRect(x+18,112-shift,32,2);
+    g.fillStyle(0x8ea6c4,wet*.1).fillRect(x-12,53+shift,70+shift,4);
+   }
+  }
+  for(const [i,x] of lamps.entries()){
+   if(x<from||x>to)continue;
+   const power=streetLampPower(ambient.light,i);
+   g.fillStyle(0xffd590,power*.19).fillEllipse(x,17,128,25);
+   g.fillStyle(0xffe5b3,power*.32).fillEllipse(x,17,60,12);
+   if(wet>.02)for(let j=0;j<11;j++){
+    const y=27+j*8;
+    g.fillStyle(0xffcf90,power*wet*(.31-j*.021)).fillRect(x-13+(j*7)%16,y,(15+j*3)%22+10,2+j%2);
+   }
+  }
+  if(entry!==undefined&&fever>.02)g.fillStyle(0xffbe73,fever*.33).fillEllipse(entry,12,155,22);
+ }
+ private streetTraffic(now:number,motion:boolean,ambient:Atmosphere){
+  const lights=this.headlights.clear(),camera=this.scene.cameras.main;
+  const bounds=cameraBounds(camera),{left,right}=this.road;
+  if(bounds.y>136||bounds.y+bounds.height<24||right<=left){for(const car of this.cityCars)car?.setVisible(false);return;}
+  const wet=ambient.weather.wetness,light=ambient.light;
+  const paint=(x:number,y:number,end:number,alpha:number)=>{
+   if(alpha<.015||x<bounds.x-140||x>bounds.x+bounds.width+140)return;
+   lights.fillStyle(0xffe8bd,alpha*.24).fillTriangle(x,y-14,x+end*70,y-8,x+end*70,y+8);
+   lights.fillStyle(0xffe2a5,alpha*.62).fillRect(x-3,y-14,6,3);
+   lights.fillStyle(0xf4c896,alpha*wet*.34).fillEllipse(x+end*30,y+6,60,5);
+  };
+  for(let i=0;i<3;i++){
+   const texture='im-car-'+i%2;
+   if(!this.scene.textures.exists(texture))continue;
+   const car=this.cityCars[i]??=this.scene.add.image(0,0,texture).setOrigin(.5,1).setDisplaySize(82,35).setDepth(4.9);
+   const direction=i===1?-1:1,period=31_000+i*6400;
+   const t=motion?((now+i*10_400)%period)/period:(i+1)/4;
+   const progress=phase(t/.87);
+   const alpha=Math.min(phase(progress*14),phase((1-progress)*14))*(i===2?phase((ambient.traffic-.40)*2.1):1);
+   const x=direction>0?between(left,right,progress):between(right,left,progress);
+   const y=i===1?124:55;
+   car.setPosition(x,y).setFlipX(direction<0).setTint(ambient.tint).setVisible(alpha>.02).setAlpha(alpha);
+   paint(x+direction*35,y,direction,alpha*light);
+  }
+  for(const {vehicle} of this.trips.values())if(vehicle.visible)paint(vehicle.x+vehicle.displayWidth*.40,vehicle.y,1,vehicle.alpha*light);
+ }
  private addTrip(key:string,mode:Mode,route:RoadTrip,lane:number,started:number,i:number){
   if(!this.scene.textures.exists('wing-'+mode)||!this.scene.textures.exists(NPC_TEXTURE))return;
   const {width,height}=streetFleet[mode],character=civilianNpc(i),person=this.person(character);
@@ -183,7 +249,7 @@ export class TowerFrontage {
   if(person.parentContainer!==layer)layer.add(person);
   person.setPosition(p.x,p.y).setFrame(npcFrame(character,p.pose,Math.floor(time/145))).setVisible(true);
  }
- update(now:number,motion:boolean){
+ update(now:number,motion:boolean,ambient:Atmosphere){
   this.exterior.update(now);
   for(const [key,trip] of this.trips){
    if(trip.retiring!==undefined&&(!motion||now>=trip.retiring)){
@@ -216,6 +282,7 @@ export class TowerFrontage {
    }else person.setVisible(false);
    if(t<15)person.setAlpha(1);
   }
+  this.streetTraffic(now,motion,ambient);
   if(this.ticket){
    const {person,x,character}=this.ticket,t=motion?(now%15500)/1000:1.2;
    if(t>=12){person.setVisible(false);return;}
