@@ -189,7 +189,7 @@
  .title-actions .title-start { min-height:46px; }
 }
 @media (max-height:650px) and (orientation:portrait) {
- .title-layout { padding-block-end:max(1.25rem,4dvh,env(safe-area-inset-bottom)); }
+ .title-layout { padding-block-end:max(1.25rem,11dvh,env(safe-area-inset-bottom)); }
  .title-logo { width:min(52vw,24dvh,10rem); }
  .title-actions { gap:.4rem; }
 }
