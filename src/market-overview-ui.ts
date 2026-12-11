@@ -3,8 +3,8 @@ import {gameIcon,type GameIcon} from './building-ui';
 import {GROUPS,LABELS,type Group,type Report} from './economy';
 
 const fmt=(n:number)=>n.toLocaleString('id-ID');
-const categoryIcons:Record<Group,GameIcon>={
- food:'stock',daily:'stock',health:'clean',services:'settings',leisure:'relax',shopping:'business',luxury:'money',
+export const categoryIcons:Record<Group,GameIcon>={
+ food:'stock',daily:'shelfStock',health:'clean',services:'settings',leisure:'relax',shopping:'business',luxury:'money',
 };
 function node<K extends keyof HTMLElementTagNameMap>(tag:K,cls?:string,text?:string){
  const el=document.createElement(tag);
@@ -52,9 +52,9 @@ export function renderMarketOverview(root:HTMLElement,report:Report,online:boole
   progress.max=Math.max(1,demand);
   progress.value=Math.min(sold,progress.max);
   progress.setAttribute('aria-label',`Permintaan ${LABELS[group]} yang terpenuhi`);
-  const button=node('button','secondary','Lihat persaingan');
+  const button=node('button','secondary','Rincian kategori');
   button.type='button';
-  button.setAttribute('aria-label',`Lihat persaingan ${LABELS[group]}`);
+  button.setAttribute('aria-label',`Rincian kategori ${LABELS[group]}`);
   button.onclick=()=>compare(group);
   card.append(head,values,progress,button);
   cards.append(card);

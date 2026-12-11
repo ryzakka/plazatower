@@ -244,11 +244,11 @@ export function renderDistrictStatistics(root:HTMLElement,v:Projection|null,dist
   else workforce.append(node('p','Belum ada gedung dengan data penduduk.','manage-note'));
  }
  const grid=node('div',undefined,'statistics-columns');grid.append(summary,workforce);
- const trade=section('Permintaan usaha','Hari virtual terakhir','market');
+ const trade=section('Pasar distrik','Hari virtual terakhir','market');
  trade.classList.add('statistics-market');
  if(market){
   renderDemandDigest(trade,market,openMarket);
-  trade.append(button('Lihat analisis pasar',()=>openMarket(),'overview'));
+  trade.append(button('Pangsa pasar & kapasitas',()=>openMarket(),'overview'));
  }else trade.append(node('p','Laporan pasar akan tampil setelah penutupan hari virtual.','manage-note'));
  root.replaceChildren(trade,grid);
  if(!canShowFlows)root.append(node('p',own?'Data arus perjalanan sedang tidak tersedia.':'Arus perjalanan tersedia untuk distrik tempat gedung Anda berada.','manage-note'));

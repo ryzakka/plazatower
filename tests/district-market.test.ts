@@ -6,6 +6,7 @@ import {newEconomy,settleDistrict,DAY,GROUPS,setPrice,priceBounds,profile} from 
 import {roomType} from '../src/catalog';
 import {createWorld,command,projection} from '../src/world';
 import {marketShare,marketOpportunity,publicDistrictMarket} from '../src/district-market';
+import {districtMarketBreakdown} from '../src/district-market-breakdown';
 const now=DAY*500;
 function ok(v:unknown,label:string){if(!v)throw Error(label);console.log('OK '+label);}
 function layout(types:string[]){const game=newGame(),management=newManagement(),economy=newEconomy(now);game.building.land=20;for(let x=0;x<20;x++)addStructure(game.building,x,0);for(const [type,x] of [['entry',0],['power',2],['water',4],['clean',6],['security',7]] as const){if(!addRoom(game.building,type,x,0).ok)throw Error(type);}let x=8;for(const type of types){if(!addRoom(game.building,type,x,0).ok)throw Error(type);x+=roomType(type)!.width;}return {game,management,economy};}
@@ -31,3 +32,17 @@ ok(foreign?.market.food?.sold===sourceReport.market.food.sold&&foreign?.sellers.
 ok(foreign?.trade?.food?.hourly===undefined,'Batch and older reports have no invented shopping hours');
 const buyers=mallReport.participation!.food.classSales.reduce((n,x)=>n+x,0);
 ok(foreign?.trade?.food?.buyers.reduce((n,x)=>n+x,0)===buyers&&buyers>0,'Public aggregate retains actual buyer segments');
+
+const seller=view.districtMarket!.sellers.find(p=>p.id==='rival')!;
+const tower=(id:string,outlets:number,capacity:number,sold:number)=>({
+ ...seller,id,groups:{...seller.groups,food:{...seller.groups.food,outlets,capacity,sold}},
+});
+const rivals=[tower('sold-out',1,0,0),tower('small',1,12,10),tower('large',2,40,30),tower('home',0,0,0)];
+const breakdown=districtMarketBreakdown(rivals,'food',{demand:100,capacity:65,sold:50,spent:0});
+ok(breakdown.buildings.map(row=>row.seller.id).join(',')==='large,small,sold-out',
+ 'Food ranks actual building sales and retains open outlets with zero capacity');
+ok(breakdown.buildings.map(row=>row.share).join(',')==='60,20,0'&&breakdown.other.sold===10&&
+ breakdown.other.capacity===13&&breakdown.other.share===20,'Incomplete rows preserve the district sales denominator and unlisted capacity');
+ok(districtMarketBreakdown(rivals,'shopping',{demand:30,capacity:0,sold:0,spent:0}).buildings.length===0&&
+ districtMarketBreakdown([rivals[0]],'food',{demand:20,capacity:0,sold:0,spent:0}).buildings[0].share===null,
+ 'A category has independent sellers and no market share before the first sale');
