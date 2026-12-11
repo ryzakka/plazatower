@@ -1,5 +1,5 @@
 /* The workbench and camera share the screen without covering the world canvas. */
-#app.building-open { --workbench-width: clamp(340px, 32vw, 510px); }
+#app.building-open { --workbench-width: clamp(340px, 28vw, 440px); }
 #app.building-open .tower-view-controls,
 #app.building-open #districtProjectShortcuts,
 #app.building-open #dailyRecap,

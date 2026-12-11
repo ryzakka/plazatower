@@ -59,7 +59,8 @@
 #app .view-tool-section h3 { margin:0; font-size:.8rem; color:#6e4f3c; grid-column:1/-1; }
 #app .view-tool-section :is(button,select) { min-width:0; min-height:44px; width:100%; max-width:none; padding:.25rem .4rem; font-size:.8rem; }
 #app .view-tool-section button[hidden] { display:none; }
-#app .view-tool-section :is(#facadeGlass,#inspectionMode,#visitorInspectOpen) { grid-column:1/-1; }
+#app .view-tool-section :is(#focusTower,#facadeGlass,#inspectionMode,#visitorInspectOpen) { grid-column:1/-1; }
+#app .view-tool-section #focusTower { display:flex;align-items:center;justify-content:center;gap:.35rem; }
 #app .view-tool-section #facadeGlass { justify-content:space-between; box-shadow:none; }
 #app .view-tool-section #facadeGlass small { display:block; }
 #app.building-open #layerTools { max-height:min(48dvh, 25rem); }
