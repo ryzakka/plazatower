@@ -1,7 +1,7 @@
 import type {RetentionSample} from './building-reputation.ts';
 import type {QueueSeating} from './waiting-rooms.ts';
 import {buildingHoursAt,openingWindows,overlappingHours,hoursIn,opensAt,type OpeningWindow} from './building-hours.ts';
-import {mallOpening,mallPolicyAt,mallUnitPolicy,trackStockout,type StockoutShift} from './mall-policy.ts';
+import {mallOpening,mallPolicyAt,mallUnitPolicy,starterMallCounter,trackStockout,type StockoutShift} from './mall-policy.ts';
 import {campaignOn,FAST_SERVICE_RATE,FLOOR_VISIT_SHARE,MALL_EVENTS,serviceGroup,VISITOR_DISCOUNT,VISITOR_PROMO_RATE} from './building-effect-shop.ts';
 import {BRAND_AD_SHARE,operatingPartnership,recordBrandSales} from './brand-licenses.ts';
 import {managerMultiplier} from './manager-catalog.ts';
@@ -281,13 +281,17 @@ export function settleDistrict(members:DistrictMember[],at:number,policy:Settlem
   profileDemand:!!assessHome,monitoring,terms,wifi,mallPolicy,publicHours,renewalPayments,departurePayments,turnover,outside,
   layout,promo,sale,venue};});
  for(const c of contexts)for(const s of c.st.rooms.values())s.qualityFactor*=1+c.projectBonus/100;
- const businesses=contexts.flatMap(c=>c.ordered.filter(r=>roomType(r.type)!.kind==='business'&&c.st.rooms.get(roomKey(r))!.active).map(r=>{
-  const key=roomKey(r),t=roomType(r.type)!,p=profile(t);
-  const rules=c.mallPolicy&&!p.office?mallUnitPolicy(c.mallPolicy,key,p.group):undefined;
-  const opening=mallOpening(rules?.shift??'standard',p),hours=hoursIn(overlappingHours(c.publicHours,opening));
-  return {c,r,t,s:c.st.rooms.get(key)!,d:c.rooms[key],p,cost:price(c.e,c.m,r),rules,opening,hours};
- }));
- for(const a of businesses)a.d.jobs=a.hours>0?shopJobs(a.r,a.s.capacityFactor):0;
+ const businesses=contexts.flatMap(c=>{
+  const counter=c.mallPolicy&&starterMallCounter(c.b);
+  return c.ordered.filter(r=>roomType(r.type)!.kind==='business'&&c.st.rooms.get(roomKey(r))!.active).map(r=>{
+   const key=roomKey(r),t=roomType(r.type)!,p=profile(t);
+   const rules=c.mallPolicy&&!p.office?mallUnitPolicy(c.mallPolicy,key,p.group):undefined;
+   const opening=mallOpening(rules?.shift??'standard',p),hours=hoursIn(overlappingHours(c.publicHours,opening));
+   const owner=!!(hours&&counter&&roomKey(counter)===key&&rules?.owner);
+   return {c,r,t,s:c.st.rooms.get(key)!,d:c.rooms[key],p,cost:price(c.e,c.m,r),rules,opening,hours,owner};
+  });
+ });
+ for(const a of businesses)a.d.jobs=a.hours>0&&!a.owner?shopJobs(a.r,a.s.capacityFactor):0;
  const population=sum(totalClasses);
  const assignments=settlePeople(members,businesses.map(({c,r,s,d})=>{
   const key=roomKey(r),job=members[c.index].jobStaff?.shops[key];
@@ -381,7 +385,7 @@ export function settleDistrict(members:DistrictMember[],at:number,policy:Settlem
  const origins=mobility?residentOrigins(members):undefined;
  if(mobility&&origins)
   for(const {c,r,d} of businesses)mobility.work(c.id!,r,d.staff,staffOrigins(origins,c.e.people?.staff[roomKey(r)]));
- for(const {r,t,p,s,d,cost,c,rules,opening,hours} of businesses){
+ for(const {r,t,p,s,d,cost,c,rules,opening,hours,owner} of businesses){
   if(c.layout&&!p.office){
    const unfilled=d.jobs-d.staff;
    const staffAgency=!(rules?.agency??!c.m.agencyOptOut)?0:Math.min(unfilled,Math.ceil(d.jobs*.25));
@@ -392,10 +396,11 @@ export function settleDistrict(members:DistrictMember[],at:number,policy:Settlem
    const relief=Math.round(Math.min(8,crowd)*(service?.security.coverage??0));
    const waste=(service?.waste??0)>=WASTE_ALERT_LOAD?4:0;
    d.mall={zoning:c.layout.foodCourt(r,t)?8:0,passing:c.layout.passBy(r,t)?10:0,staffAgency,
-    agencyCost:Math.round(staffAgency*Math.ceil(residentWage(t)*1.35)*hours/opening.hours),crowd:crowd-relief+waste,eventVisits:0,deliveryQueue:c.layout.deliveryQueue};
+    agencyCost:Math.round(staffAgency*Math.ceil(residentWage(t)*1.35)*hours/p.hours),
+    ...(owner?{owner:true}:undefined),crowd:crowd-relief+waste,eventVisits:0,deliveryQueue:c.layout.deliveryQueue};
   }
   const staff=d.staff+(d.mall?.staffAgency??0);
-  const labor=d.jobs===0?1:.35+.65*staff/d.jobs;
+  const labor=owner ? .85 : d.jobs===0?1:.35+.65*staff/d.jobs;
   const experience=1+((d.mall?.zoning??0)-Math.min(18,d.mall?.crowd??0))/100;
   const skilled=1+.1*(skill.get(d)??0)/Math.max(1,d.jobs);
   const efficiency=clamp(labor*(s.comfort+s.relax+s.synergy)/100*s.qualityFactor*experience*skilled,0,1.35);
@@ -504,8 +509,13 @@ export function settleDistrict(members:DistrictMember[],at:number,policy:Settlem
  }
 
  // Outside visits use a fixed individual budget and share stock and capacity with residents.
+ const ownerCounters=new Map(businesses.filter(shop=>shop.owner).map(shop=>[shop.c,shop]));
  for(const c of contexts){
-  const ordinary=externalVisits(c.b,c.st,serviceByTower.get(c)??0);
+  const service=serviceByTower.get(c)??0;
+  const counter=ownerCounters.get(c);
+  // The existing stop can concentrate its riders into the owner's shorter shift.
+  const transitCapacity=counter?service+counter.d.capacity*Math.max(0,counter.p.hours/counter.hours-1):service;
+  const ordinary=externalVisits(c.b,c.st,transitCapacity);
   const {promo,sale,venue}=c;
   const shopOnPromo=promo&&businesses.find(a=>a.c===c&&!a.p.office&&roomKey(a.r)===promo.target);
   const usual=ordinary+(shopOnPromo?Math.round(ordinary*VISITOR_PROMO_RATE):0);
@@ -715,7 +725,7 @@ export function prepareLiveDistrict(members:DistrictMember[],start:number,at:num
    }
    if(customerExperience&&!pr.office){
     const cls=d.saleClasses??[d.sold-(d.externalSales??0),0,0];
-    const queue=newQueue(pr.key,t.width,setting(p.management,r).level,d.staff+(d.mall?.staffAgency??0),d.jobs,cls,queueCorridor(p.game.building,r).length);
+    const queue=newQueue(pr.key,t.width,setting(p.management,r).level,d.staff+(d.mall?.staffAgency??0)+(d.mall?.owner?1:0),d.jobs,cls,queueCorridor(p.game.building,r).length);
     queue.seconds=Math.max(1,Math.round(queue.seconds/serviceSpeed(p.management,t,e.day)));
     sale.queue=queue;
     const purchases=result.purchases[i].get(k);
@@ -840,7 +850,9 @@ function advanceLiveSalesThrough(p:DistrictMember,now:number,allow:boolean,deliv
  // Small deterministic arrival batches make rushes visible, but do not invent extra demand.
  const dueAt=(second:number)=>{
   if(second%4!==0&&second!==seconds)return 0;
-  const due=Math.max(0,Math.min(s.planned,Math.floor(pace*openFraction(windows,second/seconds*24,hours)+1e-9))-s.attempted);
+  // Center Mall arrivals in their service intervals so the last buyer has time before closing.
+  const offset=p.buildingPermit==='mall' ? .5 : 1e-9;
+  const due=Math.max(0,Math.min(s.planned,Math.floor(pace*openFraction(windows,second/seconds*24,hours)+offset))-s.attempted);
   const visits=arrivals=arrivalSplit(due);
   if(visits.advertised&&room&&eligible&&open(second))recordBrandSales(p.management.brandLicenses,room,day.start+second*1000,0,visits.advertised);
   return visits;

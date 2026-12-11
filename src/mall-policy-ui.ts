@@ -4,10 +4,10 @@ import {roomType} from './catalog';
 import {localMoney,setMoneyText} from './currency-ui';
 import type {Economy} from './economy';
 import {disclosure,save,select} from './housing-policy-ui';
-import {MALL_GROUPS,MALL_RESTOCK_LEVELS,MALL_SHIFTS,STOCKOUT_MODES,mallPolicyAt,mallUnitPolicy,type MallPolicy} from './mall-policy';
+import {MALL_GROUPS,MALL_RESTOCK_LEVELS,MALL_SHIFTS,STOCKOUT_MODES,mallPolicyAt,mallUnitPolicy,starterMallCounter,type MallPolicy} from './mall-policy';
 import {roomKey,type Management} from './management';
 import {managerAutomation} from './manager-catalog';
-import {merchandise,orderSpace,resourceLayout,roomActive,stockOrderPlan,TRUCKS_PER_DOCK,type ResourceSnapshot} from './resources';
+import {merchandise,orderSpace,resourceLayout,roomActive,stockOrderPlan,TRUCKS_PER_DOCK,warehouseShipments,type ResourceSnapshot} from './resources';
 import {roomProfile,type MarketGroup} from './room-profile';
 import './mall-policy.css';
 
@@ -51,7 +51,7 @@ function shortcut(icon:GameIcon,label:string,status:string,open:()=>void){
 function stockLogistics(c:Controls){
  const state=c.management.resources;
  const {storage,docks}=resourceLayout(c.building,c.management,c.snapshot);
- const slots=Math.max(0,docks.length*TRUCKS_PER_DOCK-(state?.orders.length??0));
+ const slots=Math.max(0,docks.length*TRUCKS_PER_DOCK-(state?warehouseShipments(state).length:0));
  const free=state?orderSpace(state,storage):0;
  const dockStatus=!docks.length?'Perlu dock aktif':slots?`${slots} slot truk kosong`:'Slot truk penuh';
  const warehouseStatus=!storage.length?'Perlu gudang aktif':free?`${free.toLocaleString('id-ID')} unit untuk kiriman baru`:'Ruang kiriman habis';
@@ -160,13 +160,15 @@ export function renderMallPolicies(root:HTMLElement,c:Controls){
    shortcut('dock','Kiriman & dock',logistics.dockStatus,c.openOrders),
    shortcut('warehouse','Gudang',logistics.warehouseStatus,c.openWarehouses),
    shortcut('market','Stok toko',`${stockOutlets.length} toko memakai stok`,c.openShops));
-  supply.append(flow,text('p','Pesanan manual dan otomatis sama-sama dibongkar di loading dock. Barang masuk ke gudang, lalu tersedia untuk toko yang cocok.','housing-hint'));
+  supply.append(flow,text('p',starterMallCounter(c.building)
+   ?'Kedai tunggal bisa memesan paket lobi. Kiriman truk dibongkar di loading dock dan disimpan di gudang.'
+   :'Kiriman truk dibongkar di loading dock dan disimpan di gudang untuk toko yang cocok.','housing-hint'));
  }
 
  const agency=disclosure('mall:agency','operator','Pegawai agensi',active.agency==='all'?'Semua kategori':
   active.agency==='none'?'Tenaga kerja distrik':MALL_GROUPS[active.agency]);
  const category=select('Izin pegawai agensi',agencyOptions,next.agency,disabled);
- agency.body.append(category.field,text('p','Tenaga kerja distrik diprioritaskan. Jika diizinkan, agensi mengisi sebagian lowongan dengan biaya lebih tinggi.','housing-hint'),
+ agency.body.append(category.field,text('p','Tenaga kerja distrik diprioritaskan. Agensi mengisi sebagian lowongan dengan biaya sesuai lama jam buka.','housing-hint'),
   save('Simpan aturan agensi',()=>submit('agency',category.control.value),disabled));
  mark(agency.card,'agency');grid.append(agency.card);
 
@@ -215,6 +217,7 @@ function unitPolicies(outlets:Room[],next:Readonly<MallPolicy>,active:Readonly<M
  selectedRoom=roomKey(known??outlets.find(r=>roomKey(r)===selectedRoom)??outlets[0]);
  const chosen=select('Unit toko',roomOptions,selectedRoom);
  const editor=text('div','','mall-unit-rules');
+ const counter=starterMallCounter(c.building);
  function draw(){
   const room=outlets.find(r=>roomKey(r)===chosen.control.value)!;
   const key=roomKey(room),unit=next.units[key],rules=mallUnitPolicy(active,key,roomProfile(roomType(room.type)!).group);
@@ -222,16 +225,22 @@ function unitPolicies(outlets:Room[],next:Readonly<MallPolicy>,active:Readonly<M
   const restock=select('Pemesanan otomatis',[['inherit','Ikuti kebijakan gedung'],['no','Lewati toko ini']],unit?.restock===false?'no':'inherit',disabled);
   const agency=select('Pegawai agensi',[['inherit','Ikuti gedung'],['yes','Izinkan'],['no','Tenaga kerja distrik']],
    unit?.agency===undefined?'inherit':unit.agency?'yes':'no',disabled);
+  const owner=select('Petugas kedai',[['staff','Pakai pegawai'],['owner','Jaga sendiri']],unit?.owner?'owner':'staff',disabled);
+  const eligible=room===counter;
+  const updateAgency=()=>{agency.control.disabled=disabled||eligible&&owner.control.value==='owner';};
+  owner.control.onchange=updateAgency;updateAgency();
   const hours=select('Jadwal unit',[['inherit','Ikuti kategori'],...shifts],unit?.shift??'inherit',disabled);
   const hasStock=!!merchandise(room.type);
-  const effective=[MALL_SHIFTS[rules.shift],rules.agency?'Agensi diizinkan':'Tenaga kerja distrik'];
+  const effective=[MALL_SHIFTS[rules.shift],eligible&&rules.owner?'Dijaga sendiri':rules.agency?'Agensi diizinkan':'Tenaga kerja distrik'];
   if(hasStock)effective.push(STOCKOUT_MODES[rules.stockout],rules.restock?'Ikut pengadaan otomatis':'Dilewati manajer');
   editor.replaceChildren(text('p',`Berlaku · ${effective.join(' · ')}`,'housing-hint'));
   if(hasStock)editor.append(stock.field,restock.field,text('p','Toko yang dilewati masih bisa menerima stok dari pesanan manual.','housing-hint'));
+  if(eligible)editor.append(owner.field,text('small','Saat dijaga sendiri, pemilik melayani selama jam buka dengan satu loket dan kapasitas lebih kecil.','housing-hint'));
   editor.append(agency.field,hours.field,save('Simpan aturan unit',()=>submit('unit',{
    ...(hasStock&&stock.control.value!=='inherit'?{stockout:stock.control.value}:undefined),
    ...(hasStock&&restock.control.value==='no'?{restock:false}:undefined),
    ...(agency.control.value!=='inherit'?{agency:agency.control.value==='yes'}:undefined),
+   ...(eligible&&owner.control.value==='owner'?{owner:true}:undefined),
    ...(hours.control.value!=='inherit'?{shift:hours.control.value}:undefined),
   },{x:room.x,f:room.f,type:room.type}),disabled));
  }

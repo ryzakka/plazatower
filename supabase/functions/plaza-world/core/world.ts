@@ -1,5 +1,5 @@
 import {buildingHoursAt,readOperatingHours} from './building-hours.ts';
-import {mallAgency,mallGroup,mallPolicyAt,mallShift,mallUnitPolicy,queueMallPolicy,readMallOverride,readMallRestock,stockoutMode,type MallPolicy} from './mall-policy.ts';
+import {mallAgency,mallGroup,mallPolicyAt,mallShift,mallUnitPolicy,queueMallPolicy,readMallOverride,readMallRestock,starterMallCounter,stockoutMode,type MallPolicy} from './mall-policy.ts';
 import {housingPolicyAt} from './housing-policy.ts';
 import {respondHousingApplication} from './housing-applications.ts';
 import {jobCommand,jobMarketView,notifyRemovedWorkplace,plannedJobs,reconcileJobs,relocateEmployedResidents,type DistrictJobs} from './district-jobs.ts';
@@ -610,6 +610,8 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number,p
   reconcileJobs(w,p.district,now,notifyJob);
  };
  if(['trainResident','postJob','closeJob','applyJob','withdrawJob','decideJob','houseDisplacedResident'].includes(String(a))){
+  if(a==='postJob'&&r&&[e.day+1,e.day+2].some(day=>mallPolicyAt(m.mallPolicy,day,m.agencyOptOut).units[roomKey(r)]?.owner))
+   return no('Simpan aturan Pakai pegawai dan tunggu hingga berlaku sebelum membuka lowongan.');
   reconcileJobs(w,p.district,now,notifyJob);
   result=jobCommand(w,p,r,op,now,(first,second)=>blockedPair(w,first,second),notifyJob);
  }else if(PEOPLE_ACTIONS.includes(String(a))){
@@ -657,6 +659,10 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number,p
     ?stockoutMode(value)?{...saved.units[key],stockout:value}:undefined
     :readMallOverride(value);
    if(!unit)return no('Pengecualian unit tidak valid.');
+   if(section==='unit'&&unit.owner&&starterMallCounter(g.building)!==r)return no('Jaga sendiri tersedia saat hanya ada satu Kedai Minuman.');
+   if(section==='unit'&&unit.owner&&(w.districtJobs?.openings.some(job=>job.employer===p.id&&job.room===key)
+    ||w.districtJobs?.hires.some(job=>job.employer===p.id&&job.room===key)))
+    return no('Jaga sendiri tersedia untuk kedai tanpa lowongan atau kontrak kerja aktif.');
    if(!merchandise(r.type)&&(unit.stockout!==undefined||unit.restock!==undefined))
     return no('Toko ini tidak menggunakan persediaan.');
    const units={...saved.units};
@@ -670,7 +676,8 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number,p
  else if(BUILDING_EFFECT_ACTIONS.includes(String(a)))result=buildingEffectCommand(g,m,e,simulate(g.building,m,e.activity,now),op,now,pricing?.effects,p.buildingPermit);
  else if(FACADE_ACTIONS.includes(String(a)))result=e.bankrupt?no('Gedung tidak aktif.'):facadeCommand(g,m,op);
  else if(RESOURCE_ACTIONS.includes(String(a)))result=resourceCommand(g,m,simulate(g.building,m,e.activity,now),op,now,
-  p.buildingPermit?housingPolicyAt(m.housingPolicy,e.day+1).maintenance:undefined);
+  p.buildingPermit?housingPolicyAt(m.housingPolicy,e.day+1).maintenance:undefined,
+  p.buildingPermit==='mall'&&op.counter!==undefined?starterMallCounter(g.building):undefined);
  else if(a==='housingPolicy'||a==='housingRentType'||a==='housingRentUnit')
   result=changeHousingPolicy(p,r,op,w.districts[p.district].economicPolicy?.operatingCost??w.economicPolicy?.operatingCost,districtCurrency(p.district));
  else if(a==='housingApplication')result=respondHousingApplication(p,r,op,now);

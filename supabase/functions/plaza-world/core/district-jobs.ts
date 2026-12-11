@@ -4,6 +4,7 @@ import {DAY,LEGACY_DAY} from './day-clock.ts';
 import {price} from './economy.ts';
 import {housingPolicyAt,leaseOffer,wifiLevel,type HousingLease} from './housing-policy.ts';
 import {roomKey,simulate} from './management.ts';
+import {mallOwnerOperates,mallPolicyAt} from './mall-policy.ts';
 import {initializePeople,shopJobs,type Resident} from './people.ts';
 import {residentWage} from './resident-finances.ts';
 import {housingCapacity} from './room-profile.ts';
@@ -31,8 +32,10 @@ const resident=(p:Member|undefined,id:unknown)=>p?.economy.people?.residents.fin
 const activeRoom=(p:Member,room:Room,at:number)=>simulate(p.game.building,p.management,p.economy.activity,at).rooms.get(roomKey(room));
 
 function conditions(p:Member,room:Room,at:number,snapshot?:Snapshot){
- const state=snapshot?snapshot.rooms.get(roomKey(room)):activeRoom(p,room,at);
- return {active:!!state?.active,need:state?shopJobs(room,state.capacityFactor):0};
+ const key=roomKey(room),state=snapshot?snapshot.rooms.get(key):activeRoom(p,room,at);
+ const policy=mallPolicyAt(p.management.mallPolicy,p.economy.day+1,p.management.agencyOptOut);
+ const owner=mallOwnerOperates(p.game.building,key,policy);
+ return {active:!!state?.active,need:state&&!owner?shopJobs(room,state.capacityFactor):0};
 }
 function temporaryClosure(p:Member,room:Room,at:number,snapshot?:Snapshot){
  const day=p.economy.liveDay,key=roomKey(room);
