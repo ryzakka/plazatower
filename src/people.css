@@ -234,6 +234,7 @@
  border-color:#ba9061;
  box-shadow:0 2px #aa7f542f;
 }
+#manage .people-contract-card :is(h4,p) {margin:0}
 #manage .people-contract-card .people-application-profile {
  align-items:center;
  background:#49374e;

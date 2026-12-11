@@ -168,6 +168,24 @@
 #app .supplier-extra > .game-icon {width:20px;height:20px;flex:none}
 #app .shipment-eta > .game-icon {width:15px;height:15px}
 #app .activity-countdown > .game-icon {width:16px;height:16px}
+@media(max-width: 600px){
+ #app #manage .housing-resource-tabs {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: .25rem;
+  padding-inline: .35rem;
+ }
+ #app #manage .housing-resource-tabs button {
+  justify-content: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: .25rem .18rem;
+  gap: .18rem;
+  white-space: normal;
+  font-size: .76rem;
+ }
+ #app #manage .housing-resource-tabs button .game-icon {width:17px;height:17px}
+}
 #app .title-options .icon-control[aria-pressed=true],
 #app #layerTools .icon-control[aria-pressed=true] {
  box-shadow: inset 0 -3px #676b43;

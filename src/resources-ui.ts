@@ -1047,7 +1047,7 @@ export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon)
   });
   header.append(iconControl(back,'back','Kembali ke Operasional'));
  }
- const tabs=element('div',undefined,'resource-tabs');
+ const tabs=element('div',undefined,housing?'resource-tabs housing-resource-tabs':'resource-tabs');
  tabs.setAttribute('role','tablist');
  tabs.setAttribute('aria-label',housing?'Hunian':group?.label??'Operasional gedung');
  const panel=element('section',undefined,'resource-section-body');
