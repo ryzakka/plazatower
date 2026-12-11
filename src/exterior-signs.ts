@@ -22,6 +22,7 @@ type Billboard={blank:Phaser.GameObjects.Image;banner:Phaser.GameObjects.Image;f
 
 export class ExteriorSigns{
  private readonly beam:Phaser.GameObjects.Graphics;
+ private readonly glow:Phaser.GameObjects.Graphics;
  private readonly group:Phaser.GameObjects.Container;
  private readonly boards:Billboard[]=[];
  private readonly requested=new Set<string>();
@@ -31,7 +32,8 @@ export class ExteriorSigns{
  private readonly reduced=matchMedia('(prefers-reduced-motion: reduce)');
  constructor(private scene:Phaser.Scene,private asset:(file:string)=>string){
   this.beam=scene.add.graphics();
-  this.group=scene.add.container(0,0,[this.beam]).setDepth(4.96);
+  this.glow=scene.add.graphics();
+  this.group=scene.add.container(0,0,[this.beam,this.glow]).setDepth(4.96);
  }
  draw(layout:Layout){
   this.layout=layout;
@@ -46,6 +48,20 @@ export class ExteriorSigns{
    this.scene.load.image(key,this.asset(model[layer]));
   }
   if(!this.scene.load.isLoading())this.scene.load.start();
+ }
+ light(night:number,fever:number){
+  this.glow.clear();
+  if(!this.layout)return;
+  for(const [i,sign] of this.layout.signs.entries()){
+   if(!this.boards[i]?.blank.visible)continue;
+   const {x,y,width,height,role}=sign;
+   const pulse=role==='promotion'?fever:role==='brand'?fever*.48:0;
+   const brightness=night*.20+pulse*.55;
+   if(brightness<.025)continue;
+   const color=pulse>.05?0xffa65e:0xffd6a4;
+   this.glow.fillStyle(color,brightness*.20).fillEllipse(x+width/2,y+height*.55,width*1.52,height*1.18);
+   this.glow.fillStyle(color,brightness).fillRect(x+width*.26,y+height*.88,width*.48,2);
+  }
  }
  update(now:number){
   if(!this.layout||!this.group.visible)return;
