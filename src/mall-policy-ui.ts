@@ -122,7 +122,7 @@ export function renderMallPolicies(root:HTMLElement,c:Controls){
 
  const logistics=stockLogistics(c);
  const spent=logistics.state?.managerOrders?.day===day?logistics.state.managerOrders.spent:0;
- const order=disclosure('mall:restock','ledger','Pemesanan otomatis',orderStatus(c,active,stockOutlets,spent,logistics));
+ const order=disclosure('mall:restock','autoRestock','Pemesanan otomatis',orderStatus(c,active,stockOutlets,spent,logistics));
  const mode=select('Aturan pemesanan manajer',[['default','Saat cadangan gudang habis'],['custom','Ambang & anggaran khusus']],next.restock?'custom':'default',disabled);
  const defaultHint=text('p','Manajer memesan saat barang yang cocok di gudang aktif habis. Belanja mengikuti saldo Lokal.','housing-hint');
  const threshold=select('Pesan saat persediaan toko tersisa',MALL_RESTOCK_LEVELS.map(n=>[n,`${n} unit atau kurang`] as const),next.restock?.threshold??0,disabled);
@@ -156,10 +156,10 @@ export function renderMallPolicies(root:HTMLElement,c:Controls){
  if(logistics.state){
   const flow=text('div','','mall-stock-flow');
   flow.setAttribute('role','group');flow.setAttribute('aria-label','Alur pasokan stok');
-  flow.append(shortcut('stock',c.editable?'Pesan stok manual':'Katalog pemasok','Tanpa manajer',c.openSupplier),
+  flow.append(shortcut('orderStock',c.editable?'Pesan stok':'Katalog pemasok','Tanpa manajer',c.openSupplier),
    shortcut('dock','Kiriman & dock',logistics.dockStatus,c.openOrders),
    shortcut('warehouse','Gudang',logistics.warehouseStatus,c.openWarehouses),
-   shortcut('market','Stok toko',`${stockOutlets.length} toko memakai stok`,c.openShops));
+   shortcut('shelfStock','Stok toko',`${stockOutlets.length} toko memakai stok`,c.openShops));
   supply.append(flow,text('p',starterMallCounter(c.building)
    ?'Kedai tunggal bisa memesan paket lobi. Kiriman truk dibongkar di loading dock dan disimpan di gudang.'
    :'Kiriman truk dibongkar di loading dock dan disimpan di gudang untuk toko yang cocok.','housing-hint'));
@@ -172,7 +172,7 @@ export function renderMallPolicies(root:HTMLElement,c:Controls){
   save('Simpan aturan agensi',()=>submit('agency',category.control.value),disabled));
  mark(agency.card,'agency');grid.append(agency.card);
 
- const hours=disclosure('mall:shift','clock','Jadwal toko per kategori',Object.keys(active.shifts).length?
+ const hours=disclosure('mall:shift','operatingSchedule','Jadwal toko per kategori',Object.keys(active.shifts).length?
   `${Object.keys(active.shifts).length} kategori punya jadwal khusus`:'Jam bawaan tiap toko');
  const group=select('Kategori toko',groups,selectedGroup,disabled);
  const shift=select('Jadwal kategori',shifts,next.shifts[selectedGroup]??'standard',disabled);
@@ -205,7 +205,7 @@ export function renderMallPolicies(root:HTMLElement,c:Controls){
 function unitPolicies(outlets:Room[],next:Readonly<MallPolicy>,active:Readonly<MallPolicy>,c:Controls,
  submit:(section:string,value:unknown,extra?:Record<string,unknown>)=>Promise<boolean>,day:number){
  const count=Object.keys(active.units).length;
- const {card,body}=disclosure('mall:units','build','Aturan khusus per toko',count?`${count} toko punya aturan khusus`:'Semua toko mengikuti kebijakan gedung');
+ const {card,body}=disclosure('mall:units','policy','Aturan khusus per toko',count?`${count} toko punya aturan khusus`:'Semua toko mengikuti kebijakan gedung');
  if(JSON.stringify(active.units)!==JSON.stringify(next.units))pending(card,day+1);
  if(!outlets.length){
   body.append(text('p','Bangun toko untuk menetapkan pengecualian unit.','housing-hint'));
@@ -245,7 +245,7 @@ function unitPolicies(outlets:Room[],next:Readonly<MallPolicy>,active:Readonly<M
   },{x:room.x,f:room.f,type:room.type}),disabled));
  }
  chosen.control.onchange=()=>{selectedRoom=chosen.control.value;draw();};draw();
- body.append(text('p','Ubah jam, akses ke agensi, atau aturan stok untuk satu toko.','housing-hint'),chosen.field,editor);
+ body.append(chosen.field,editor);
  if(known){
   focusedRoom=undefined;
   card.open=true;card.dataset.housingFocused='true';

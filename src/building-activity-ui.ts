@@ -1,4 +1,6 @@
 import type {ActivityGroup,BuildingActivity} from './building-activities';
+import {GAME_ICONS} from './ui-icon-catalog';
+import {gameIcon} from './building-ui';
 import {shopButton,shopNode} from './storefront-ui';
 import './building-activity.css';
 
@@ -6,9 +8,9 @@ const groupNames={licenses:'Lisensi jenama',effects:'Efek gedung',research:'Rise
 const emptyLabels={licenses:'Belum ada lisensi yang berjalan.',effects:'Belum ada efek yang berjalan.',research:'Belum ada riset yang berjalan.'};
 const actionNames={license:'Lihat kontrak',effect:'Lihat efek',repair:'Lihat perbaikan',shipment:'Pantau kiriman',research:'Lihat riset'};
 const activityControlIcons={
- inspect:'paket_ui_apartemen_36/kontrol/panah_kanan.png',
+ inspect:GAME_ICONS.unitDetails,
  overdue:'paket_ui_apartemen_jilid5/ikon/peringatan.png',
- waiting:'paket_ui_apartemen_jilid2_HUD/ikon/jam.png',
+ waiting:GAME_ICONS.remainingTime,
 };
 const dateFormat=new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'short'});
 
@@ -73,7 +75,9 @@ export function mountBuildingActivity(root:HTMLElement,dialog:HTMLDialogElement,
   const body=shopNode('div',undefined,'activity-card-body');
   const status=shopNode('span',undefined,'activity-state');
   const detail=shopNode('small',undefined,'activity-secondary');
-  const time=shopNode('strong',undefined,'activity-countdown');
+  const countdown=shopNode('strong',undefined,'activity-countdown panel-icon-text');
+  const time=shopNode('span');
+  countdown.append(gameIcon('remainingTime'),time);
   const exact=shopNode('time',undefined,'activity-secondary');
   const meterRow=shopNode('div',undefined,'activity-meter');
   const meter=shopNode('progress'),meterCaption=shopNode('small');
@@ -92,7 +96,7 @@ export function mountBuildingActivity(root:HTMLElement,dialog:HTMLDialogElement,
   inspectIcon.alt='';
   icon(inspectIcon,activityControlIcons.inspect);
   inspect.append(inspectIcon);
-  body.append(name,status,detail,time,exact,meterRow);
+  body.append(name,status,detail,countdown,exact,meterRow);
   node.append(image,body,inspect);
   return {node,image,status,detail,time,exact,meterRow,meter,meterCaption,inspect};
  }

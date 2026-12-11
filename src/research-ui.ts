@@ -1,6 +1,6 @@
 import {RESEARCH_ACTIVITY_ICON} from './activity-icons';
 import {BUILDING_PERMITS} from './building-permits';
-import {gameImage,iconValue} from './building-ui';
+import {gameImage,iconField,iconValue} from './building-ui';
 import {RESEARCH_TIERS,type MarketPricing} from './market-pricing';
 import {setMoneyText} from './currency-ui';
 import {districtCurrency,formatCurrency} from './currency';
@@ -131,7 +131,7 @@ export function renderResearch(root:HTMLElement,p:ResearchMember,now:number,remo
   done.checked=selection.done;
  }
  const showDone=el('label');showDone.append(done,' Tampilkan unit yang sudah terbuka');
- filters.append(search,group,method,showDone);
+ filters.append(iconField(search,'search'),iconField(group,'filter'),iconField(method,'filter'),showDone);
  const count=el('p',undefined,'blueprint-result-count');count.setAttribute('role','status');
  const grid=el('div',undefined,'store-grid store-grid-wide');
  root.append(filters,count,grid);

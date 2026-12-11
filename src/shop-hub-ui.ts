@@ -1,4 +1,5 @@
-import {BUILDING_EFFECT_ICONS,RESEARCH_ACTIVITY_ICON,SHIPMENT_ICON} from './activity-icons';
+import {BUILDING_EFFECT_ICONS,RESEARCH_ACTIVITY_ICON} from './activity-icons';
+import {GAME_ICONS} from './ui-icon-catalog';
 import {avatar} from './player-identity-ui';
 import {shopNode,shopTile} from './storefront-ui';
 import {setInterfacePath} from './interface-navigation';
@@ -6,7 +7,7 @@ import './shop-hub-ui.css';
 
 const departments=[
  {name:'Pasokan & petugas',shops:[
-  {id:'supplier',name:'Katalog Pemasok',art:SHIPMENT_ICON,tone:'stock'},
+  {id:'supplier',name:'Katalog Pemasok',art:GAME_ICONS.orderStock,tone:'stock'},
   {id:'managers',name:'Bursa Manajer',art:()=>avatar({avatarId:'arsitek-lk',avatarBackgroundId:'01'},'large'),tone:'manager'},
  ]},
  {name:'Riset & lisensi',shops:[

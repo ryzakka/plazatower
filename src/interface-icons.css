@@ -61,6 +61,7 @@
 }
 #app .people-application-actions {
  display: flex;
+ flex-wrap: wrap;
  gap: .4rem;
  justify-content: flex-end;
 }
@@ -113,6 +114,60 @@
  clip-path: inset(50%);
  white-space: nowrap;
 }
+.game-icon-field {
+ position: relative;
+ display: block;
+ min-width: 0;
+}
+.game-icon-field > .game-icon {
+ position: absolute;
+ inset-inline-start: .55rem;
+ top: 50%;
+ width: 18px;
+ height: 18px;
+ transform: translateY(-50%);
+ pointer-events: none;
+ image-rendering: pixelated;
+}
+#app .game-icon-field > :is(input,select), .people-popup .game-icon-field > input {
+ box-sizing: border-box;
+ min-width: 0;
+ width: 100%;
+ min-height: 44px;
+ padding-inline-start: 2rem;
+}
+#app #inventoryBody .inventory-goods-toolbar .game-icon-field { flex: 1 1 10rem; }
+#app #inventoryBody .inventory-goods-toolbar .game-icon-field input { padding-inline-start: 2rem; }
+.panel-icon-text {
+ display: inline-flex;
+ align-items: center;
+ gap: .35rem;
+ min-width: 0;
+}
+.panel-icon-text > .game-icon {
+ width: 20px;
+ height: 20px;
+ flex: none;
+ object-fit: contain;
+ image-rendering: pixelated;
+}
+#app .labelled-action {
+ display: inline-flex;
+ align-items: center;
+ justify-content: center;
+ gap: .35rem;
+ min-height: 44px;
+}
+#app .labelled-action > .game-icon {
+ width: 20px;
+ height: 20px;
+ flex: none;
+}
+#app .people-shop-detail > .people-actions { justify-content: flex-start; gap: .25rem; }
+#app .people-shop-detail .shop-primary-action { margin-block: .35rem; }
+#app .supplier-extra > .game-icon {width:20px;height:20px;flex:none}
+#app .shipment-eta > .game-icon {width:15px;height:15px}
+#app .activity-countdown > .game-icon {width:16px;height:16px}
 #app .title-options .icon-control[aria-pressed=true],
 #app #layerTools .icon-control[aria-pressed=true] {
  box-shadow: inset 0 -3px #676b43;

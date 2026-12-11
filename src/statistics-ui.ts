@@ -142,7 +142,7 @@ const resourceDetail=(c:BuildingData)=>{
   card.append(pair('Stok gudang',`${fmt(used)} unit · ${fmt(active)} di gudang aktif`,'stock'),
    pair('Sampah dan daur ulang',`${fmt(management.resources.waste)} sampah · ${fmt(management.resources.recycled)} hasil daur ulang`,'waste'));
  }
- card.append(button('Kelola stok',c.openStock,'stock'));
+ card.append(button('Kelola stok',c.openStock,'shelfStock'));
  return card;
 };
 
@@ -191,14 +191,14 @@ export function renderBuildingStatistics(root:HTMLElement,c:BuildingData){
  }
  revenue.append(pair('Saldo sekarang',`${money(c.balance)} · G ${fmt(c.economy.global)}`,'money'));
  const shortage=c.building.rooms.filter(r=>c.snapshot.rooms.get(roomKey(r))?.active&&c.outOfStock(r));
- const stock=section('Stok toko','Saat ini','stock');
- stock.append(pair('Toko kehabisan stok',fmt(c.economy.bankrupt?0:shortage.length),'stock'));
+ const stock=section('Stok toko','Saat ini','shelfStock');
+ stock.append(pair('Toko kehabisan stok',fmt(c.economy.bankrupt?0:shortage.length),'shelfStock'));
  if(shortage.length&&!c.economy.bankrupt){
   const stores=detail('Lihat toko yang kehabisan stok');
   for(const r of shortage)stores.append(button(`${roomType(r.type)!.name} · ${location(r)}`,()=>c.inspect(r)));
   stock.append(stores);
  }
- stock.append(button('Kelola stok',c.openStock,'stock'));
+ stock.append(button('Kelola stok',c.openStock,'shelfStock'));
  const grid=node('div',undefined,'statistics-columns');
  grid.append(people,stock,revenue);
  root.replaceChildren(resourceDetail(c),grid);

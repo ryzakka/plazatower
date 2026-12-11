@@ -39,8 +39,9 @@ function card(title:string,subtitle:string,icon:GameIcon){
  section.append(heading,element('small',subtitle,'statistics-period'));
  return section;
 }
-function button(label:string,click:()=>void){
+function button(label:string,click:()=>void,icon?:GameIcon){
  const node=element('button',label,'secondary');
+ if(icon){node.classList.add('labelled-action');node.prepend(gameIcon(icon));}
  node.type='button';
  node.onclick=click;
  return node;
@@ -510,7 +511,7 @@ function financeDayCards(day:FinanceDay,c:ChartData){
 
 function mallFinanceReview(c:ChartData){
  const review=mallStockReview(c.economy.report);
- const section=card('Sebelum tambah stok',review?`H${review.day} · Laporan terakhir`:'Menunggu penutupan hari','stock');
+ const section=card('Sebelum tambah stok',review?`H${review.day}`:'Menunggu penutupan hari','shelfStock');
  section.classList.add('statistics-chart-wide');
  const salesToday=Object.values(c.economy.liveDay?.sales??{}).reduce((n,sale)=>n+sale.sold,0);
  if(review){
@@ -532,9 +533,10 @@ function mallFinanceReview(c:ChartData){
  }
  const {action,title,detail}=review.response;
  const labels={buyers:'Lihat akses pengunjung',agency:'Buka aturan agensi',finance:'Lihat rincian laba-rugi',stock:'Cek stok dan kiriman'} as const;
+ const icons={buyers:'access',agency:'policy',finance:'ledger',stock:'shelfStock'} as const;
  section.append(element('strong',title),element('p',detail,'manage-note'),action==='market'
-  ?button('Lihat statistik kunjungan',c.openVisits)
-  :button(labels[action],()=>c.openAction(action)));
+  ?button('Statistik kunjungan',c.openVisits,'overview')
+  :button(labels[action],()=>c.openAction(action),icons[action]));
  return section;
 }
 

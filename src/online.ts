@@ -1,3 +1,4 @@
+import {gameIcon} from './building-ui';
 import type {PremiumPackId,MarketPricing} from './market-pricing';
 import {localMoney,ownCurrency,setCurrencyDistrict,setMoneyText} from './currency-ui';
 import {renderDistrictProjects,renderProjectShortcuts,selectDistrictProject,updateProjectCountdowns} from './district-projects-ui';
@@ -177,6 +178,8 @@ function renderTransfer(root:HTMLElement,v:Projection,p:NonNullable<Projection['
  const amountLabel=node('label','Jumlah transfer');amountLabel.append(amount);
  const preview=node('div');preview.className='profile-recipient';
  const submit=node('button','Kirim Lokal');submit.type='submit';
+ submit.classList.add('labelled-action');
+ submit.prepend(gameIcon('localTransfer'));
  const updateRecipient=()=>{
   const target=targets.find(n=>n.id===to.value);
   preview.replaceChildren(...(target?[avatar(target.playerProfile),node('strong',target.identity.name)]:[]));

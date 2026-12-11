@@ -1,4 +1,4 @@
-import {RESEARCH_ACTIVITY_ICON,SHIPMENT_ICON} from './activity-icons';
+import {BUILDING_EFFECT_ICONS,LICENSE_STAGE_ICONS,RESEARCH_ACTIVITY_ICON,SHIPMENT_ICON} from './activity-icons';
 
 const hud='paket_ui_apartemen_jilid2_HUD/ikon/';
 const ui='paket_ui_apartemen_36/';
@@ -67,8 +67,8 @@ export const GAME_ICONS={
  technician:hud+'pemeliharaan.png',
  transport:'paket_ui_apartemen_jilid5/ikon/lift.png',
  housing:hud+'kapasitas_hunian.png',
- housingPolicy:ui+'navigasi/pengaturan.png',
- housingRents:'currency/finance/wallet.png',
+ housingPolicy:actionArt+'kebijakan.png',
+ housingRents:actionArt+'atur-sewa.png',
  business:hud+'pengunjung_toko.png',
  relax:hud+'hati.png',
  access:hud+'lalu_lalang.png',
@@ -109,5 +109,7 @@ export const GAME_ICONS={
  incomingJobApplication:actionArt+'lamaran-masuk.png',
  vacantPosition:actionArt+'posisi-kosong.png',
  leaseDeadline:actionArt+'tenggat-kontrak.png',
+ campaign:BUILDING_EFFECT_ICONS.sale,
+ brandLicense:LICENSE_STAGE_ICONS.signed,
 };
 export type GameIcon=keyof typeof GAME_ICONS;

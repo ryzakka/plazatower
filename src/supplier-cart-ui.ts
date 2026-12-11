@@ -1,6 +1,6 @@
 import {openStoreDetail,shopTile} from './storefront-ui';
 import {EXTRA_TRUCK_UNITS} from './building-effect-shop';
-import {gameImage} from './building-ui';
+import {gameIcon,gameImage,iconControl,iconField} from './building-ui';
 import {roomType} from './catalog';
 import {ownCurrency,setMoneyText} from './currency-ui';
 import {inventoryItemIcon} from './inventory-item-icons';
@@ -100,18 +100,20 @@ export function renderSupplierCart(root:HTMLElement,{products,shops,stock,incomi
  sections.append(seller,dishes);
  if(room){
   const scope=el('div',undefined,'supplier-room-filter');
-  const clear=control('Lihat semua',()=>{
+  const clear=iconControl(control('',()=>{
    const dialog=root.closest('dialog');
    delete draft.roomKey;
    draft.search=draft.filter=draft.country=draft.category='';
    refresh();
    dialog?.querySelector<HTMLElement>('[data-focus-key="supplier-search"]')?.focus({preventScroll:true});
-  });
+  }),'filter','Tampilkan semua barang');
   scope.append(el('strong',room.label),clear);
   catalog.append(scope);
   sections.hidden=true;
  }
- filters.append(search,filter,country,category);
+ const searchField=iconField(search,'search');
+ const shopFilter=iconField(filter,'filter'),countryFilter=iconField(country,'filter'),categoryFilter=iconField(category,'filter');
+ filters.append(searchField,shopFilter,countryFilter,categoryFilter);
  const grid=el('div',undefined,'supplier-grid store-grid');
  catalog.append(sections,filters,portionNote,grid);
 
@@ -127,12 +129,15 @@ export function renderSupplierCart(root:HTMLElement,{products,shops,stock,incomi
  const lobby=el('input');lobby.type='checkbox';lobby.checked=!!counter&&(draft.useCounter??counter.default);
  lobby.dataset.focusKey='supplier-delivery';
  lobby.onchange=()=>{draft.useCounter=lobby.checked;draft.message='';drawCart();};
- delivery.append(lobby,el('span',`Paket lobi · Hingga ${COUNTER_STOCK_LIMIT} unit langsung ke rak kedai`));
+ delivery.append(lobby,gameIcon('lobbyParcel'),el('span',`Paket lobi · Maks. ${COUNTER_STOCK_LIMIT} unit ke rak`));
  delivery.hidden=!counter;
  const checkoutButton=control('Konfirmasi pesanan',()=>void submit());
+ checkoutButton.classList.add('labelled-action');
+ checkoutButton.prepend(gameIcon('accept'));
  checkoutButton.dataset.focusKey='supplier-checkout';
  const trackButton=control('Pantau kiriman',track);
- trackButton.className='secondary';
+ trackButton.className='secondary labelled-action';
+ trackButton.prepend(gameIcon('truck'));
  trackButton.dataset.focusKey='supplier-track';
  trackButton.hidden=!incoming.size;
  const extra=el('label',undefined,'supplier-extra');
@@ -193,9 +198,9 @@ export function renderSupplierCart(root:HTMLElement,{products,shops,stock,incomi
   const showDishes=draft.section==='dishes';
   seller.setAttribute('aria-pressed',String(!showDishes));
   dishes.setAttribute('aria-pressed',String(showDishes));
-  filter.hidden=showDishes||!!room;
-  country.hidden=!showDishes||!!room;
-  category.hidden=portionNote.hidden=!showDishes;
+  shopFilter.hidden=showDishes||!!room;
+  countryFilter.hidden=!showDishes||!!room;
+  categoryFilter.hidden=portionNote.hidden=!showDishes;
   filters.classList.toggle('supplier-dish-filters',showDishes);
   search.placeholder=showDishes?'Cari hidangan':'Cari barang';
   const target=room?.type??(!showDishes?filter.value:'');
@@ -267,8 +272,8 @@ export function renderSupplierCart(root:HTMLElement,{products,shops,stock,incomi
    const up=control('+',()=>setQuantity(sku,quantity+1));
    up.setAttribute('aria-label',`Tambah jumlah ${name}`);
    up.dataset.focusKey='supplier-increase:'+sku;
-   const remove=control('Hapus',()=>setQuantity(sku,0));
-   remove.setAttribute('aria-label',`Hapus ${name}`);
+   const remove=iconControl(control('',()=>setQuantity(sku,0)),'waste',`Hapus ${name}`);
+   remove.dataset.focusKey='supplier-remove:'+sku;
    for(const node of [down,input,up,remove])node.disabled=draft.pending;
    actions.append(down,input,up,remove);item.append(nameAndCost,actions);list.append(item);
   }

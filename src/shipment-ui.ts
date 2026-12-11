@@ -1,3 +1,4 @@
+import {gameIcon,setGameIcon} from './building-ui';
 import {shipmentCargo,type Resources} from './resources';
 
 export type IncomingStock={quantity:number;arrives:number};
@@ -16,14 +17,19 @@ function updateEta(label:HTMLElement,now:number){
  const arrive=Number(label.dataset.shipmentEta);
  const seconds=Math.max(0,Math.ceil((arrive-now)/1000));
  const traveling=seconds>0;
- const text=traveling?(label.dataset.compact!==undefined?'Dalam perjalanan':`Tiba dalam ${seconds} dtk`):label.dataset.shipmentWaiting!;
- if(label.textContent!==text)label.textContent=text;
- if(label.dataset.traveling!==String(traveling))label.dataset.traveling=String(traveling);
+ const text=traveling?(label.dataset.compact!==undefined?'Dalam perjalanan':`Tiba ${seconds} dtk lagi`):label.dataset.shipmentWaiting!;
+ const caption=label.lastElementChild!;
+ if(caption.textContent!==text)caption.textContent=text;
+ if(label.dataset.traveling!==String(traveling)){
+  label.dataset.traveling=String(traveling);
+  setGameIcon(label,traveling?'remainingTime':'shipmentArrived');
+ }
 }
 
 export function shipmentEta(arrives:number,waiting='Menunggu bongkar',compact=false){
  const label=document.createElement('span');
- label.className='shipment-eta';
+ label.className='shipment-eta panel-icon-text';
+ label.append(gameIcon('remainingTime'),document.createElement('span'));
  label.dataset.shipmentEta=String(arrives);
  label.dataset.shipmentWaiting=waiting;
  if(compact)label.dataset.compact='';

@@ -33,9 +33,9 @@ const node=<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string,cls?:strin
 const roomName=(room:Room)=>roomType(room.type)?.name??'Unit usaha';
 const location=(room:Room)=>`${floorName(room.f)} · Blok ${room.x+1}`;
 const jobStatuses:Record<string,{label:string;icon:GameIcon;tone:string}>={
- working:{label:'Bekerja',icon:'operator',tone:'positive'},
- paused:{label:'Menunggu toko buka',icon:'clock',tone:'warning'},
- scheduled:{label:'Mulai hari virtual berikutnya',icon:'clock',tone:'neutral'},
+ working:{label:'Bekerja',icon:'assignStaff',tone:'positive'},
+ paused:{label:'Menunggu toko buka',icon:'operatingSchedule',tone:'warning'},
+ scheduled:{label:'Mulai hari berikutnya',icon:'remainingTime',tone:'neutral'},
 };
 
 function label(icon:GameIcon,text:string,tone?:string){
@@ -93,7 +93,7 @@ function offerMetrics(offer:Opening){
  const metrics=node('div',undefined,'job-metrics');
  const salary=node('strong',localMoney(offer.salary));
  salary.append(node('small',' / hari'));
- metrics.append(salary,label('operator',`${offer.slots} posisi`));
+ metrics.append(salary,label('vacantPosition',`${offer.slots} posisi kosong`));
  return metrics;
 }
 function hireCard(hire:Hire){
@@ -115,7 +115,7 @@ function renderPosting(root:HTMLElement,c:Board){
  if(!units.length)return;
  const sheet=node('details',undefined,'job-posting');
  sheet.open=!!c.selection.posting;
- const title=node('summary','Terbitkan lowongan');title.prepend(gameIcon('ledger'));
+ const title=node('summary','Terbitkan lowongan');title.prepend(gameIcon('openings'));
  title.dataset.jobFocus='post';
  const form=node('form',undefined,'job-form');
  const select=node('select');
@@ -164,15 +164,18 @@ function renderEmployer(root:HTMLElement,c:Board){
   if(!offer.active)content.append(label('clock','Toko tutup sementara','warning'));
   const applicants=node('section',undefined,'job-applicants');
   const applicantHeading=node('h5',offer.applications.length?`${offer.applications.length} pelamar`:'Belum ada pelamar');
+  applicantHeading.classList.add('panel-icon-text');
+  applicantHeading.prepend(gameIcon('incomingJobApplication'));
   applicants.append(applicantHeading);
   for(const app of offer.applications.slice().sort((a,b)=>Number(b.profession===profession)-Number(a.profession===profession))){
    const row=node('div',undefined,'job-applicant');
    row.append(residentLine(app.resident,`${app.origin} · ${PROFESSIONS[app.profession]}`));
    if(app.profession===profession)row.append(label('items','Bidang sesuai','positive'));
    const actions=node('div',undefined,'job-actions');
-   const accept=iconControl(button('',()=>c.submit({action:'decideJob',listing:offer.id,resident:app.resident,accept:true}),'primary',undefined,`accept:${offer.id}:${app.resident}`),'accept','Terima pelamar');
+   const accept=button('Terima',()=>c.submit({action:'decideJob',listing:offer.id,resident:app.resident,accept:true}),'primary','accept',`accept:${offer.id}:${app.resident}`);
+   accept.setAttribute('aria-label','Terima pelamar');
    accept.disabled=!offer.active||offer.slots<1;
-   const decline=iconControl(button('',()=>c.submit({action:'decideJob',listing:offer.id,resident:app.resident,accept:false}),'secondary',undefined,`decline:${offer.id}:${app.resident}`),'reject','Tolak');
+   const decline=button('Tolak',()=>c.submit({action:'decideJob',listing:offer.id,resident:app.resident,accept:false}),'secondary','reject',`decline:${offer.id}:${app.resident}`);
    actions.append(accept,decline);
    row.append(actions);applicants.append(row);
   }

@@ -3,6 +3,7 @@ import {openStoreDetail,shopButton,shopTile} from './storefront-ui';
 import {setMoneyText,globalMoney} from './currency-ui';
 import {avatar} from './player-identity-ui';
 import {MANAGER_CATALOG,MANAGER_FIELDS,managerEffectLabel,managerTargetPath,recruitmentPrice,type ManagerCandidate,type ManagerRoster} from './manager-catalog';
+import {iconField} from './building-ui';
 import './manager-catalog.css';
 
 function node<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string,cls?:string){
@@ -81,7 +82,7 @@ export function mountManagerCatalog(root:HTMLElement,options:CatalogOptions){
  for(const [control,label] of [[search,'Cari kandidat'],[field,'Bidang'],[rank,'Tingkat'],[sort,'Urutkan']] as const){
   const wrapper=node('label');
   control.setAttribute('aria-label',label);
-  wrapper.append(node('span',label),control);
+  wrapper.append(node('span',label),iconField(control,control===search?'search':'filter'));
   filters.append(wrapper);
  }
  const count=node('p',undefined,'manager-count');
