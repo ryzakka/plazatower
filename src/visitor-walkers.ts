@@ -5,14 +5,13 @@ import {doorMotion,journey,sampleJourney} from './tower-motion';
 import {key} from './building';
 import {VISITOR_REPLAY_SECONDS,type VisitorMovement} from './visitor-needs';
 import type {NpcBubbles} from './status-bubbles';
-import {bubbleWidth} from './status-bubble-assets';
-import {visitorBubbleIcon} from './visitor-bubble';
+import {notableVisitorIcon} from './visitor-bubble';
 
 export const visitingNpc=(id:string,resident?:string)=>resident?residentNpc(resident):civilianNpc(personSeed(id));
 const MAX_WALKERS=28;
 type Track={move:VisitorMovement;route:ReturnType<typeof journey>};
 
-type WalkingVisitor={move:VisitorMovement;second:number;x:number;y:number;hittable:boolean;iconY?:number};
+type WalkingVisitor={move:VisitorMovement;second:number;x:number;y:number;character:number;hittable:boolean};
 
 export class VisitorWalkers{
  private readonly layer:Phaser.GameObjects.Container;
@@ -78,11 +77,9 @@ export class VisitorWalkers{
    const pose=move.phase==='use'?'back':motion&&p.leg&&p.kind!=='lift'?(p.leg.b.x<p.leg.a.x?'left':'right'):'front';
    sprite.setPosition(x,y).setFrame(npcFrame(character,pose,Math.floor(now/150))).setVisible(!lift?.hidden).setAlpha(alpha);
    const zoom=this.scene.cameras.main.zoom;
-   const icon=visitorBubbleIcon(move,second,zoom>=.56);
-   const anchor=y-39;
-   if(icon&&!lift?.hidden)this.bubbles.add(icon,x,anchor,icon==='belanja'?1:5,alpha);
-   if(move.inspection)this.inspectable.set(move.id,{move,second,x,y:y-22,hittable:!lift?.hidden,
-    iconY:icon?anchor-(bubbleWidth(zoom)*38/36)/(2*zoom):undefined});
+   const icon=notableVisitorIcon(move,second,zoom>=.62);
+   if(icon&&!lift?.hidden)this.bubbles.add(icon,x,y-36,5,alpha);
+   this.inspectable.set(move.id,{move,second,x,y:y-19,character,hittable:!lift?.hidden});
 
   }
   for(const [id,sprite] of this.sprites){

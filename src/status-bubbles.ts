@@ -61,15 +61,15 @@ export class NpcBubbles{
   const centerX=camera.scrollX+camera.width/2,centerY=camera.scrollY+camera.height/2;
   const edgeX=camera.width/(2*zoom)+size/2,edgeY=camera.height/(2*zoom)+size/2;
   const shown:{x:number;y:number}[]=[];
-  const limit=camera.width<700?12:22;
+  const limit=camera.width<700?4:7;
   this.candidates.sort((a,b)=>b.priority-a.priority);
   for(const {icon,x,y,alpha} of this.candidates){
    if(shown.length>=limit)break;
    const event=isBubbleEvent(icon),frame=event?'event':'npc';
    const sx=camera.width/2+(x-centerX)*zoom,sy=camera.height/2+(y-centerY)*zoom-width*38/72;
    if(occupied.some(p=>Math.abs(p.x-sx)<(p.size+width)/2+1&&Math.abs(p.y-sy)<(p.size+width)/2+3))continue;
-   if(event&&zoom<.56||Math.abs(x-centerX)>edgeX||Math.abs(y-centerY)>edgeY
-    ||shown.some(p=>Math.abs(p.x-x)<size&&Math.abs(p.y-y)<38*scale))continue;
+   if(event&&zoom<.62||Math.abs(x-centerX)>edgeX||Math.abs(y-centerY)>edgeY
+    ||shown.some(p=>Math.abs(p.x-x)<size*1.45&&Math.abs(p.y-y)<46*scale))continue;
    const ik=iconKey(icon),fk=frameKey(frame);
    if(!this.scene.textures.exists(ik)||!this.scene.textures.exists(fk))continue;
    const n=shown.length;

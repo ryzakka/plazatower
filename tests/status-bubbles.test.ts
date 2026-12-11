@@ -1,6 +1,6 @@
 import {BUBBLE_FRAMES,BUBBLE_ICONS,bubbleWidth} from '../src/status-bubble-assets';
 import {unitBubbleIssues} from '../src/unit-bubble-status';
-import {queuedBubbleIcon,visitorBubbleIcon} from '../src/visitor-bubble';
+import {notableVisitorIcon,queuedBubbleIcon,visitorBubbleIcon} from '../src/visitor-bubble';
 import {recordVisitorCue,trimVisitorMoves,type VisitorMovement} from '../src/visitor-needs';
 import {advanceQueue,newQueue} from '../src/customer-queue';
 import {addRoom,addStructure,emptyBuilding} from '../src/building';
@@ -8,7 +8,7 @@ import {newManagement,roomKey,simulate} from '../src/management';
 
 function check(on:unknown,label:string){if(!on)throw Error(label);console.log('OK '+label);}
 check(new Set(BUBBLE_ICONS).size===33&&Object.keys(BUBBLE_FRAMES).length===3,'33 distinct status icons and 3 frames');
-check(bubbleWidth(.2)===22&&bubbleWidth(1.2)===32,'bubbles stay above the minimum size at far zoom');
+check(bubbleWidth(.2)===14&&bubbleWidth(1.2)===20,'only small activity icons are shown across camera zooms');
 
 const b=emptyBuilding(),m=newManagement();
 for(let x=0;x<5;x++)addStructure(b,x,0);
@@ -26,6 +26,9 @@ check(unitBubbleIssues({state:{...state,shortages:undefined,active:true},patrol:
 const moves:VisitorMovement[]=[];
 const walk:VisitorMovement={id:'unit/1',goal:'cash',phase:'walk',from:1,until:8,path:[{x:0,f:0},{x:1,f:0}],kinds:['walk'],cue:{icon:'uang-tunai-habis',until:2}};
 check(visitorBubbleIcon(walk,1.5,false)==='uang-tunai-habis'&&visitorBubbleIcon(walk,3,false)==='atm','low cash cue switches to ATM once the trip is underway');
+check(notableVisitorIcon(walk,1.5,false)==='uang-tunai-habis'&&notableVisitorIcon(walk,3,true)===undefined&&
+ notableVisitorIcon({...walk,goal:'shop',phase:'wait',cue:undefined},3,true)===undefined,
+ 'routine shopping, walking, and waiting have no overhead icon');
 check(visitorBubbleIcon({...walk,goal:'toilet',phase:'wait',waitingRoom:true},3,true)==='ruang-tunggu','assigned waiting room has its own cue');
 check(queuedBubbleIcon(false,false,9,12)==='tidak-sabar'&&queuedBubbleIcon(false,true,9,12)==='ruang-tunggu','queue impatience and seating follow different recorded states');
 

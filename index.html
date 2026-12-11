@@ -61,7 +61,7 @@
           <option value="occupancy">Keterisian / permintaan</option><option value="relax">Relaksasi</option><option value="synergy">Sinergi lantai</option>
         </optgroup>
       </select>
-      <button id="visitorInspectOpen" type="button" aria-haspopup="dialog">Arus pengunjung</button>
+      <button id="visitorInspectOpen" type="button" aria-haspopup="dialog" aria-controls="visitorInspection" data-game-icon="operator">Orang di gedung</button>
     </section>
   </section>
  </div>
@@ -325,9 +325,9 @@
  </section>
 </dialog><dialog id="visitorInspection" class="manage-dialog" aria-labelledby="visitorInspectionTitle">
  <header class="dialog-head">
-  <button type="button" data-inspection-back class="secondary icon-control" hidden data-game-icon="back" aria-label="Kembali ke daftar pengunjung" title="Kembali ke daftar pengunjung"></button>
-  <h2 id="visitorInspectionTitle" tabindex="-1">Pengunjung gedung</h2>
-  <button type="button" data-inspection-close aria-label="Tutup pengunjung" data-game-icon="close" class="icon-control" title="Tutup pengunjung"></button>
+  <button type="button" data-inspection-back class="secondary icon-control" hidden data-game-icon="back" aria-label="Kembali ke daftar orang" title="Kembali ke daftar orang"></button>
+  <h2 id="visitorInspectionTitle" tabindex="-1">Orang di gedung</h2>
+  <button type="button" data-inspection-close aria-label="Tutup rincian orang" data-game-icon="close" class="icon-control" title="Tutup rincian orang"></button>
  </header>
  <div class="visitor-inspect-body"></div>
 </dialog><dialog id="unitDiagnosis" class="manage-dialog" aria-labelledby="unitDiagnosisTitle">
