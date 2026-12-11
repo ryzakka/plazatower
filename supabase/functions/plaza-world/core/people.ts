@@ -2,6 +2,7 @@ import {readHousingLease,type HousingLease} from './housing-policy.ts';
 import type {Building,Result,Room} from './building.ts';
 import {roomType} from './catalog.ts';
 import {roomKey,simulate,type Management} from './management.ts';
+import {mallOwnerOperates,mallPolicyAt} from './mall-policy.ts';
 import {roomProfile} from './room-profile.ts';
 import {readResidentFinance,type ResidentFinance} from './resident-finances.ts';
 import {validCareer,type Career} from './resident-career.ts';
@@ -177,11 +178,13 @@ function districtRoster(members:PeopleMember[]){
   if(m.economy.bankrupt)return [];
   const active=simulate(m.game.building,m.management,m.economy.activity).rooms;
   const report=m.economy.liveDay?.report??m.economy.report;
+  const policy=mallPolicyAt(m.management.mallPolicy,(m.economy.day??0)+1,m.management.agencyOptOut);
   const {staff,manual}=sources[i].people;
   return m.game.building.rooms.flatMap(room=>{
    if(roomType(room.type)?.kind!=='business')return [];
    const key=roomKey(room),status=active.get(key)!;
-   return [{key,room,building:sources[i].building,active:status.active,reason:status.reason,need:shopJobs(room,status.capacityFactor),
+   const need=mallOwnerOperates(m.game.building,key,policy)?0:shopJobs(room,status.capacityFactor);
+   return [{key,room,building:sources[i].building,active:status.active,reason:status.reason,need,
     staff:staff[key]??[],manual:manual[key]??[],legacy:staff[key]===undefined?report?.rooms[key]?.staff??0:0}];
   });
  });
@@ -201,7 +204,7 @@ function districtRoster(members:PeopleMember[]){
   }
  }
  for(const shop of activeShops){
-  shop.manual=shop.manual.filter(id=>eligible.has(id)&&!reserved.has(id)&&(!jobs.has(id)||jobs.get(id)===shop));
+  shop.manual=shop.need?shop.manual.filter(id=>eligible.has(id)&&!reserved.has(id)&&(!jobs.has(id)||jobs.get(id)===shop)):[];
   for(const id of shop.manual)reserved.set(id,shop);
  }
  return {sources,residents,eligible,byId,shops,jobs,reserved};

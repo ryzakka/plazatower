@@ -24,6 +24,7 @@ export const REPAIR_WARNING=80;
 export const WORKSHOP_REPAIR_FACTOR=.75;
 export const TRUCK_CAPACITY=20;
 export const TRUCKS_PER_DOCK=4;
+export const COUNTER_STOCK_LIMIT=6;
 export const resourceKey=(r:Room)=>`${r.f}:${r.x}:${r.type}`;
 export const isPlant=(r:Room)=>r.type==='power'||r.type==='water';
 export function isMotorizedTransport(type:string){
@@ -38,9 +39,10 @@ type PlantCrew={operator:boolean};
 export type RepairJob={technicians:number;ends:number;started?:number;posts?:string[];quickened?:true};
 type Patrol={from:number;to:number};
 type Cargo={sku:string;quantity:number;cost:number};
-type Truck={id:number;arrives:number;extraUnits?:number}&(Cargo|{cargo:Cargo[]});
+type Truck={id:number;arrives:number;extraUnits?:number;counter?:string}&(Cargo|{cargo:Cargo[]});
 export const shipmentCargo=(truck:Truck):readonly Cargo[]=>'cargo' in truck?truck.cargo:[truck];
 export const shipmentQuantity=(truck:Truck)=>shipmentCargo(truck).reduce((n,line)=>n+line.quantity,0);
+export const warehouseShipments=(state:Resources)=>state.orders.filter(order=>!order.counter);
 const cargoCost=(cargo:readonly Cargo[])=>cargo.reduce((n,line)=>n+line.quantity*line.cost,0);
 export interface Resources {
  crew:Record<string,PlantCrew>;
@@ -253,10 +255,10 @@ export function reserveLeft(m:Management,storage:Storage,r:Room){
 }
 export function orderSpace(state:Resources,storage:Storage){
  const free=storage.reduce((sum,w)=>sum+Math.max(0,w.capacity-total(state.inventory[w.key]??{})),0);
- return Math.max(0,free-state.orders.reduce((sum,truck)=>sum+shipmentQuantity(truck),0));
+ return Math.max(0,free-warehouseShipments(state).reduce((sum,truck)=>sum+shipmentQuantity(truck),0));
 }
 export type StockCartItem={sku:string;quantity:number};
-export function quoteStockCart(b:Building,m:Management,s:ResourceSnapshot,items:readonly StockCartItem[],balance:number,useExtra=false){
+export function quoteStockCart(b:Building,m:Management,s:ResourceSnapshot,items:readonly StockCartItem[],balance:number,useExtra=false,counter?:Room){
  const state=m.resources;
  if(!state)return;
  const products=new Map(stockedProducts(b).map(product=>[product.id,product]));
@@ -268,18 +270,29 @@ export function quoteStockCart(b:Building,m:Management,s:ResourceSnapshot,items:
   seen.add(item.sku);
   cargo.push({sku:item.sku,quantity:item.quantity,cost:product.price});
  }
- const {storage,docks}=resourceLayout(b,m,s);
- const slots=Math.max(0,docks.length*TRUCKS_PER_DOCK-state.orders.length);
- const free=orderSpace(state,storage);
  const units=cargo.reduce((n,item)=>n+item.quantity,0),cost=cargoCost(cargo);
  if(!Number.isSafeInteger(units)||!Number.isSafeInteger(cost))return;
+ const target=counter&&resourceKey(counter);
+ if(counter&&target){
+  const slots=state.orders.some(order=>order.counter)?0:1;
+  const free=Math.max(0,COUNTER_STOCK_LIMIT-starterLeft(m,counter)-(state.shelf[target]??0));
+  const problem=!roomActive(s,counter)?'Aktifkan kedai untuk menerima paket.'
+   :useExtra?'Paket lobi memakai kapasitas rak kedai.'
+   :units&&!slots?'Tunggu paket sebelumnya tiba.'
+   :units>free?'Jumlah melebihi ruang kosong di rak kedai.'
+   :cost>balance?'Saldo Lokal belum cukup.':undefined;
+  return {cargo,units,cost,trucks:0,slots,free,problem,extra:0,counter:target};
+ }
+ const {storage,docks}=resourceLayout(b,m,s);
+ const slots=Math.max(0,docks.length*TRUCKS_PER_DOCK-warehouseShipments(state).length);
+ const free=orderSpace(state,storage);
  const extra=useExtra&&effectStock(m.effects,'truck')>0?EXTRA_TRUCK_UNITS:0;
  const trucks=units?Math.max(1,Math.ceil((units-extra)/TRUCK_CAPACITY)):0;
  const problem=useExtra&&!extra?'Pasokan Ekstra tidak tersedia.'
   :trucks>slots?'Slot truk aktif belum cukup.'
   :units>free?'Ruang gudang aktif belum cukup.'
   :cost>balance?'Saldo Lokal belum cukup.':undefined;
- return {cargo,units,cost,trucks,slots,free,problem,extra};
+ return {cargo,units,cost,trucks,slots,free,problem,extra,counter:undefined};
 }
 
 function storeStock(state:Resources,storage:Storage,sku:string,units:number){
@@ -307,7 +320,7 @@ export function stockOrderPlan(b:Building,m:Management,s:ResourceSnapshot,balanc
  const state=m.resources!;
  const {storage,docks}=resourceLayout(b,m,s);
  const inbound:Record<string,number>={};
- for(const truck of state.orders)for(const line of shipmentCargo(truck)){
+ for(const truck of warehouseShipments(state))for(const line of shipmentCargo(truck)){
   inbound[line.sku]=(inbound[line.sku]??0)+line.quantity;
  }
  const stock=(r:Room)=>starterLeft(m,r)+reserveLeft(m,storage,r);
@@ -338,7 +351,7 @@ export function stockOrderPlan(b:Building,m:Management,s:ResourceSnapshot,balanc
   requests.set(product.id,line);
   needed+=missing;
  }
- const slots=Math.max(0,docks.length*TRUCKS_PER_DOCK-state.orders.length);
+ const slots=Math.max(0,docks.length*TRUCKS_PER_DOCK-warehouseShipments(state).length);
  const free=orderSpace(state,storage);
  let space=Math.min(free,slots*TRUCK_CAPACITY), money=Math.max(0,balance);
  const cargo:Cargo[]=[];
@@ -688,9 +701,31 @@ export function advanceResources(g:Game,m:Management,s:ResourceSnapshot,now:numb
   }
   if(!Object.keys(state.relocationStock).length)delete state.relocationStock;
  }
+ for(const order of state.orders){
+  if(order.arrives>now||!order.counter)continue;
+  const room=g.building.rooms.find(candidate=>resourceKey(candidate)===order.counter);
+  if(room&&!roomActive(s,room))continue;
+  const cargo=shipmentCargo(order);
+  if(!room){
+   g.local+=cargoCost(cargo);
+   for(const line of cargo)line.quantity=0;
+   changed=true;
+   continue;
+  }
+  const shelf=state.shelf[order.counter]??0;
+  let free=Math.max(0,COUNTER_STOCK_LIMIT-starterLeft(m,room)-shelf);
+  for(const line of cargo){
+   const received=Math.min(free,line.quantity);
+   if(!received)continue;
+   line.quantity-=received;
+   free-=received;
+   state.shelf[order.counter]=(state.shelf[order.counter]??0)+received;
+   changed=true;
+  }
+ }
  if(docks.length){
   let unloaded=0;
-  for(const order of state.orders){
+  for(const order of warehouseShipments(state)){
    if(order.arrives>now)continue;
    for(const line of shipmentCargo(order)){
     const stored=storeStock(state,storage,line.sku,line.quantity);
@@ -703,10 +738,10 @@ export function advanceResources(g:Game,m:Management,s:ResourceSnapshot,now:numb
    state.lastUnload={dock,at:now,quantity:unloaded+(previous?.at===now&&previous.dock===dock?previous.quantity:0)};
   }
   if(changed){
-   state.orders=state.orders.filter(o=>shipmentQuantity(o)>0);
    for(const r of g.building.rooms)if(merchandise(r.type)&&roomActive(s,r))refillShelf(m,storage,r);
   }
  }
+ if(changed)state.orders=state.orders.filter(order=>shipmentQuantity(order)>0);
  if(state.haulAt!==undefined&&state.haulAt<=now&&wasteCapacity){
   state.lastHaul=Math.min(state.waste,wasteCapacity);
   state.waste-=state.lastHaul;
@@ -717,7 +752,7 @@ export function advanceResources(g:Game,m:Management,s:ResourceSnapshot,now:numb
 }
 
 const invalid=(reason:string):Result=>({ok:false,reason});
-export function resourceCommand(g:Game,m:Management,s:ResourceSnapshot,op:Record<string,unknown>,now:number,policy?:HousingPolicy['maintenance']):Result{
+export function resourceCommand(g:Game,m:Management,s:ResourceSnapshot,op:Record<string,unknown>,now:number,policy?:HousingPolicy['maintenance'],counter?:Room):Result{
  const state=m.resources;
  if(!state)return invalid('Manajemen sumber daya belum tersedia.');
  const b=g.building;
@@ -796,20 +831,22 @@ export function resourceCommand(g:Game,m:Management,s:ResourceSnapshot,op:Record
   const item=stockedProducts(b).find(p=>p.id===op.sku), n=op.quantity;
   if(!item||typeof n!=='number'||!Number.isSafeInteger(n)||n<1||n>100)return invalid('Pesanan barang tidak valid.');
   const trucks=Math.ceil(n/TRUCK_CAPACITY);
-  if(n>orderSpace(state,storage)||state.orders.length+trucks>docks.length*TRUCKS_PER_DOCK)return invalid('Periksa loading dock aktif, slot truk, dan ruang gudang.');
+  if(n>orderSpace(state,storage)||warehouseShipments(state).length+trucks>docks.length*TRUCKS_PER_DOCK)return invalid('Periksa loading dock aktif, slot truk, dan ruang gudang.');
   const cost=item.price*n;
   if(g.local<cost)return invalid('Saldo tidak cukup.');
   g.local-=cost;
   dispatchCargo(state,[{sku:item.id,quantity:n,cost:item.price}],now);
  }else if(op.action==='orderStockCart'){
   if(!Array.isArray(op.items))return invalid('Periksa isi keranjang.');
-  const quote=quoteStockCart(b,m,s,op.items,g.local,op.useExtra===true);
+  if(op.counter!==undefined&&(!counter||op.counter!==resourceKey(counter)))return invalid('Paket lobi tersedia untuk satu Kedai Minuman.');
+  const quote=quoteStockCart(b,m,s,op.items,g.local,op.useExtra===true,op.counter!==undefined?counter:undefined);
   if(!quote?.units)return invalid('Pilih barang dan jumlah yang valid.');
   if(quote.problem)return invalid(quote.problem);
   if(quote.cost!==op.expectedCost)return invalid('Harga pesanan berubah. Periksa kembali keranjang.');
   g.local-=quote.cost;
   if(quote.extra)m.effects!.items.truck=effectStock(m.effects,'truck')-1;
-  dispatchCargo(state,quote.cargo,now,quote.extra);
+  if(quote.counter)state.orders.push({id:state.nextOrder++,arrives:now+DELIVERY_MS,cargo:quote.cargo,counter:quote.counter});
+  else dispatchCargo(state,quote.cargo,now,quote.extra);
  }else if(op.action==='orderAllStock'){
   const plan=stockOrderPlan(b,m,s,g.local);
   if(!plan.units)return invalid('Belum ada stok habis yang dapat dipesan. Periksa pesanan berjalan, slot truk, gudang, dan saldo.');

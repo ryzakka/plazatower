@@ -10,7 +10,7 @@ import './tower-navigation.css';
 import {focusBuildingHours,renderBuildingHours} from './building-hours-ui';
 import {buildingHoursAt,buildingOpenAt,clockHour,hoursLabel,opensAt,overlappingHours,publicGateOpen,publicHourAt} from './building-hours';
 import {focusMallAgency,focusMallPolicy,focusMallStock,renderMallPolicies} from './mall-policy-ui';
-import {mallOpening,mallPolicyAt,mallUnitPolicy} from './mall-policy';
+import {mallOpening,mallPolicyAt,mallUnitPolicy,starterMallCounter} from './mall-policy';
 import {BUILDING_PERMITS,permitAllows,permitForUnit,type BuildingPermit} from './building-permits';
 import {mountBuildingEffectShop} from './building-effect-ui';
 import {buildingActivities} from './building-activities';
@@ -49,7 +49,7 @@ import {openStoreDetail,shopButton,shopTile} from './storefront-ui';
 import {confirmMoneyAction} from './money-confirm-ui';
 import {openGuide,roomEffect} from './player-guide';
 import './player-guide.css';
-import {DELIVERY_MS,stockOrderPlan,automaticRepairQueue,canRepair,conditionOf,crewCapacity,isPlant,REPAIR_WARNING,repairOf,repairQuote,repairReachable,techniciansBusy,enableResources,inventoryWarehouses,orderSpace,reserveLeft,merchandise,resourceLayout,shopStockDetail,starterLeft,resourceCommand,stockedProductName,type StockCartItem,DEPOT,incomingForRoom} from './resources';
+import {COUNTER_STOCK_LIMIT,DELIVERY_MS,stockOrderPlan,automaticRepairQueue,canRepair,conditionOf,crewCapacity,isPlant,REPAIR_WARNING,repairOf,repairQuote,repairReachable,techniciansBusy,enableResources,inventoryWarehouses,orderSpace,reserveLeft,merchandise,resourceLayout,shopStockDetail,starterLeft,resourceCommand,stockedProductName,warehouseShipments,type StockCartItem,DEPOT,incomingForRoom} from './resources';
 import {maintenanceStatus,operatorAction,renderPatrolDuty,renderResources,renderManagedStock,renderSupplierStore,renderInventoryStock} from './resources-ui';
 import {isPatrolPost,patrolAlerts,patrolStatus,type PatrolAlert} from './patrol-status';
 import {focusMaintenance,renderMaintenance} from './maintenance-ui';
@@ -1768,7 +1768,7 @@ if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;focusStructure=undefine
   const {b,management,snapshot:visualSnapshot,economy}=visualState();
   if(economy.bankrupt)return;
   const resources=management.resources, now=Date.now();
-  let trucks=resources?.orders.length??0;
+  let trucks=resources?warehouseShipments(resources).length:0;
   for(const room of b.rooms){
    if(!floorVisible(room.f))continue;
    const type=roomType(room.type)!;
@@ -2348,6 +2348,9 @@ function renderUnitDiagnosis(){
    }else if(unavailable){
     issue={kind:'stock',detail,note:`${fmt(unavailable)} unit cocok ada di gudang nonaktif.`,
      actions:[next('Periksa gudang','stock',()=>inventoryPage('warehouses'),true)]};
+   }else if(ownStarterCounter()===r&&(!stock.activeWarehouses||!docks)){
+    issue={kind:'stock',detail,note:'Kedai tunggal bisa menerima paket kecil melalui lobi.',
+     actions:[next('Pesan paket lobi','stock',room=>openRoomSupplier(room,true),true)]};
    }else if(!stock.activeWarehouses||!docks){
     const type=!stock.activeWarehouses?'toko1_gudang':'util_loading_dock';
     const label=!stock.activeWarehouses?'gudang':'loading dock';
@@ -2477,17 +2480,29 @@ function openRoomSupplier(room:Room,recommend=false){
  if(draft.pending)return;
  draft.roomKey=roomKey(room);
  if(recommend&&management.resources){
-  const plan=stockOrderPlan(b,management,snapshot,game.local,false,{allows:item=>roomKey(item)===roomKey(room)});
-  if(plan.units){
-   for(const {sku,quantity} of plan.cargo)draft.items.set(sku,Math.max(quantity,draft.items.get(sku)??0));
-   draft.open=true;
-   draft.message='Rekomendasi ditambahkan. Periksa jumlah sebelum konfirmasi.';
+  const {storage,docks}=resourceLayout(b,management,snapshot);
+  if(ownStarterCounter()===room&&(!storage.length||!docks.length)){
+   draft.useCounter=true;draft.open=true;
+   if(!draft.items.size){
+    const product=[...stock.products].sort((a,b)=>a.price-b.price)[0];
+    const free=COUNTER_STOCK_LIMIT-starterLeft(management,room)-(management.resources.shelf[roomKey(room)]??0);
+    const quantity=product?Math.min(free,Math.floor(game.local/product.price)):0;
+    if(product&&quantity>0)draft.items.set(product.id,quantity);
+   }
+  }else{
+   const plan=stockOrderPlan(b,management,snapshot,game.local,false,{allows:item=>roomKey(item)===roomKey(room)});
+   if(plan.units){
+    for(const {sku,quantity} of plan.cargo)draft.items.set(sku,Math.max(quantity,draft.items.get(sku)??0));
+    draft.open=true;
+    draft.message='Rekomendasi ditambahkan. Periksa jumlah sebelum konfirmasi.';
+   }
   }
  }
  draft.section=stock.dishMenu?'dishes':'general';
  draft.search=draft.filter=draft.country=draft.category='';
  openSupplierMarket();
 }
+function ownStarterCounter(){return onlineView()?.me?.buildingPermit==='mall'?starterMallCounter(b):undefined;}
 function openStockOrder(sku:string){
  const draft=currentSupplierDraft();
  delete draft.roomKey;
@@ -3001,9 +3016,10 @@ function ownUnitSummary(room:Room):UnitSummary{
    people.push({id:'agency/'+key+'/'+slot,name:'Pegawai agensi '+(slot+1),role:standby?'Agensi · siaga':'Agensi',facts:[],agency:true});
   }
   const assigned=(view?(shop?.staff.length??0):(report?.staff??0))+agency;
-  const jobs=report?.jobs??shop?.need;
+  const owner=report?.mall?.owner===true;
+  const jobs=owner?0:report?.jobs??shop?.need;
   roster={title:'Pekerja',count:jobs===undefined?fmt(assigned):`${fmt(assigned)} / ${fmt(jobs)}`,people,
-   empty:assigned?'Daftar pekerja belum tersedia.':'Belum ada pekerja.'};
+   empty:owner?'Kedai dijaga sendiri oleh pemilik.':assigned?'Daftar pekerja belum tersedia.':'Belum ada pekerja.'};
   const stock=liveStore(economy,key);
   if(management.resources&&merchandise(room.type)){
    const onShelf=starterLeft(management,room)+(management.resources.shelf[key]??0);
@@ -3745,6 +3761,7 @@ const inventory=initInventory($<HTMLDialogElement>('inventoryDialog'),{
   openLinkedPanel($<HTMLDialogElement>('inventoryDialog'),$<HTMLDialogElement>('shopDialog'),()=>shopHub.open('research'),'Cetak Biru')),
  renderStock:(root,page,watchProduct)=>renderInventoryStock(root,{
   building:b,management,snapshot,balance:game.local,dispatch:editResources,openSupplier,openStockOrder,openRoomSupplier,
+  counter:ownStarterCounter(),
   editable:!blocked&&!economy.bankrupt,
   openOrders:openShipmentTracker,latestWarehouses,liveStores:ownLiveDay()?.supply?.stores,
   openStockPolicies:mallStockPolicyShortcut(),
@@ -3841,6 +3858,7 @@ function mountShopPage(root:HTMLElement,page:ShopPage){
     return;
    }
    renderSupplierStore(root,{building:b,management,snapshot,balance:game.local,draft:currentSupplierDraft(),
+    counter:ownStarterCounter(),
     dispatch:editResources,refreshCart:()=>render(true),
     openOrders:openShipmentTracker,openStockPolicies:mallStockPolicyShortcut(),
    });

@@ -2,7 +2,7 @@ import {addRoom,addStructure} from '../src/building';
 import {advanceLiveSales,closeLiveDistrict,DAY,prepareLiveDistrict,settleDistrict} from '../src/economy';
 import {decodeManagement,roomKey,simulate} from '../src/management';
 import {mallPolicyAt,mallUnitPolicy,trackStockout,type StockoutShift} from '../src/mall-policy';
-import {enableResources,merchandise,startManagerRestock} from '../src/resources';
+import {advanceResources,COUNTER_STOCK_LIMIT,DELIVERY_MS,enableResources,merchandise,quoteStockCart,startManagerRestock,warehouseShipments} from '../src/resources';
 import {command,createWorld} from '../src/world';
 
 function check(value:unknown,label:string):asserts value{
@@ -48,11 +48,39 @@ check(edit('unitStockout','immediate',room).ok,'Quick standby schedules the sele
 rule=mallUnitPolicy(policy(2),key,'food');
 check(rule.stockout==='immediate'&&rule.shift==='allDay'&&!rule.agency&&mallUnitPolicy(policy(2),otherKey,'health').stockout==='hour',
  'Quick standby preserves pending staffing and hours overrides and other shops');
+check(!edit('unit',{owner:true,shift:'peak'},room).ok,'A multi-shop Mall cannot use owner staffing');
 check(edit('unit',{},room).ok,'Override can return to inherited settings');
 rule=mallUnitPolicy(policy(2),key,'food');
 check(rule.shift==='late'&&rule.agency,'Reset follows the category again');
 check(decodeManagement(JSON.parse(JSON.stringify(m))).mallPolicy?.pending?.policy.restock?.budget===sku.price*2,
  'Mall policy and its pending budget survive saved-state decoding');
+
+const single=structuredClone(w),starter=single.members[0],singleRoom=starter.game.building.rooms.find(r=>r.type==='drink')!;
+starter.game.building.rooms=starter.game.building.rooms.filter(r=>r.type!=='pharmacy'&&r.type!=='toko1_gudang'&&r.type!=='util_loading_dock');
+const singleManagement=starter.management,stock=singleManagement.resources!;
+stock.starter[key]=0;
+const singleEdit=(change:Record<string,unknown>)=>command(single,starter.id,op('unit',change,{...singleRoom}),now);
+check(singleEdit({owner:true,shift:'peak'}).ok&&!command(single,starter.id,{action:'postJob',...singleRoom,slots:1,salary:96},now).ok,
+ 'Owner staffing can be scheduled for a single counter, which cannot simultaneously advertise vacancies');
+const snapshot=()=>simulate(starter.game.building,singleManagement,starter.economy.activity,now);
+const items=[{sku:'teh',quantity:COUNTER_STOCK_LIMIT}];
+const quote=quoteStockCart(starter.game.building,singleManagement,snapshot(),items,starter.game.local,false,singleRoom)!;
+const parcel={action:'orderStockCart',items,counter:key,expectedCost:quote.cost};
+const originalBalance=starter.game.local;
+check(!quote.problem&&quote.counter===key&&!quote.trucks&&command(single,starter.id,parcel,now).ok,
+ 'A stocked Kedai Minuman can order a paid lobby parcel without a warehouse or dock');
+check(warehouseShipments(stock).length===0&&!command(single,starter.id,parcel,now).ok
+ &&starter.game.local===originalBalance-quote.cost,'Only one parcel is in transit and no truck slot is used');
+check(!advanceResources(starter.game,singleManagement,snapshot(),now+DELIVERY_MS-1)&&stock.shelf[key]===undefined,
+ 'The parcel is unavailable before arrival');
+check(advanceResources(starter.game,singleManagement,snapshot(),now+DELIVERY_MS)&&stock.shelf[key]===COUNTER_STOCK_LIMIT
+ &&stock.orders.length===0&&!advanceResources(starter.game,singleManagement,snapshot(),now+DELIVERY_MS),
+ 'Arrival fills only the selected shelf and cannot credit it twice');
+delete stock.shelf[key];
+check(command(single,starter.id,parcel,now+DELIVERY_MS).ok,'A consumed shelf can receive another parcel');
+starter.game.building.rooms=starter.game.building.rooms.filter(r=>r.type!=='drink');
+check(advanceResources(starter.game,singleManagement,snapshot(),now+2*DELIVERY_MS)&&stock.orders.length===0
+ &&starter.game.local===originalBalance-quote.cost,'Removing the counter refunds its undelivered parcel exactly once');
 
 const timer:StockoutShift={mode:'hour',openSeconds:0,cursor:-1};
 check(!trackStockout(timer,10,300,0,true)&&!trackStockout(timer,22,300,0,true)&&trackStockout(timer,23,300,0,true),

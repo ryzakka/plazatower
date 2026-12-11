@@ -31,7 +31,7 @@ const shared={
  classes:{actor:'leases',title:'Kelas penyewa dan kenyamanan',text:'Kelas Dasar mempertimbangkan tarif dan kebutuhan pokok. Kelas Menengah menimbang harga dan fasilitas. Kelas Premium biasanya mencari kenyamanan lebih tinggi. Ikon ❤️ di detail unit menunjukkan kenyamanan yang bisa ditingkatkan.'},
  contract:{actor:'leases',title:'Tinjau kontrak pertama',text:'Tawaran masuk pada pergantian hari. Saat ada yang cocok, buka Kontrak masuk untuk melihat penghuni, tarif, dan lama sewanya.'},
  stock:{actor:'seller',title:'Periksa stok siap jual',text:'Kedai sudah punya bekal awal. Buka tab Stok untuk melihat barang siap jual dan persediaan yang bisa mengisi rak kembali.'},
- supply:{actor:'courier',title:'Kenali alur penyetokan',text:'Pesanan pemasok datang lewat loading dock dan disimpan di gudang. Cek stok yang tersisa, permintaan, dan ongkosnya sebelum memesan. Kiriman yang berjalan bisa dilihat dari Inventaris.'},
+ supply:{actor:'courier',title:'Kenali alur penyetokan',text:'Satu Kedai Minuman bisa menerima paket kecil lewat lobi. Kiriman truk datang lewat loading dock dan disimpan di gudang. Cek permintaan sebelum memesan, lalu pantau barang di Inventaris.'},
  halte:{actor:'stop',title:'Kapan perlu Halte Kota?',text:'Halte Kota membantu mendatangkan pembeli dari luar distrik. Kalau kunjungan masih rendah, lihat arus pengunjung dulu, lalu timbang biaya membuka halte.'},
  terminal:{actor:'terminal',title:'Kapan perlu terminal?',text:'Terminal menyediakan lebih banyak akses saat arus penumpang tumbuh. Bandingkan kebutuhan akses dengan kapasitas dan biaya fasilitas sebelum menambahnya.'},
 } satisfies Partial<Record<TutorialScene,Line>>;
