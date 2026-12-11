@@ -1,3 +1,4 @@
+#app #manageTeam:not([hidden]) {display:flex;flex-direction:column;min-height:0}
 #app #managerCatalog {
  min-width:0;
  min-height:0;

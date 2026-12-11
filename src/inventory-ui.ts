@@ -11,6 +11,7 @@ type Options={
  renderBlueprints:(root:HTMLElement)=>()=>void;
  renderStock:(root:HTMLElement,page:StockPage,watch:(update:()=>void)=>void)=>void;
  hasStockPages:()=>boolean;
+ defaultStockPage:()=>Exclude<StockPage,'orders'>;
  stockSignature:(page:StockPage)=>string;
 };
 
@@ -23,7 +24,7 @@ export function initInventory(dialog:HTMLDialogElement,options:Options){
  const tabs=[...dialog.querySelectorAll<HTMLButtonElement>('[data-inventory]')];
  const stockNav=dialog.querySelector<HTMLElement>('#inventoryStockTabs')!;
  const stockTabs=[...stockNav.querySelectorAll<HTMLButtonElement>('[data-stock-page]')];
- let page:Page='items',stockPage:Exclude<StockPage,'orders'>='goods',visited=false;
+ let page:Page='items',stockPage:Exclude<StockPage,'orders'>|undefined,visited=false;
  let updateCollection:(()=>void)|undefined,updateProduct:(()=>void)|undefined;
  let previous='';
 
@@ -49,6 +50,7 @@ export function initInventory(dialog:HTMLDialogElement,options:Options){
   const selection=active instanceof HTMLInputElement&&active.type==='search'&&key?[active.selectionStart,active.selectionEnd] as const:undefined;
   root.replaceChildren();
   options.renderStock(root,page,next=>{updateProduct=next;});
+  focusCard()?.setAttribute('data-inventory-focus','');
   for(const detail of root.querySelectorAll<HTMLDetailsElement>('details[data-disclosure]'))detail.open=expanded.has(disclosure(detail));
   if(key){
    const next=root.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(key)}"]`);
@@ -59,7 +61,13 @@ export function initInventory(dialog:HTMLDialogElement,options:Options){
   updateProduct?.();
  }
 
- function select(next:Page){
+ function focusCard(){
+  const key=dialog.dataset.roomKey;
+  return key?root.querySelector<HTMLElement>(`[data-room-key="${CSS.escape(key)}"]`):undefined;
+ }
+ function select(next:Page,room?:string){
+  if(room)dialog.dataset.roomKey=room;
+  else if(page!==next)delete dialog.dataset.roomKey;
   if(page!==next){
    page=next;updateCollection=updateProduct=undefined;root.replaceChildren();
    root.scrollTop=0;feedback.hidden=true;
@@ -73,17 +81,18 @@ export function initInventory(dialog:HTMLDialogElement,options:Options){
   refresh(true);
  }
 
- function open(next?:Page,warehouse?:string){
-  next??=visited?page:options.hasStockPages()?'goods':'items';
+ function open(next?:Page,room?:string){
+  next??=visited?page:options.hasStockPages()?options.defaultStockPage():'items';
   visited=true;
   const wasOpen=dialog.open;
   const changeFromContents=page!==next&&root.contains(document.activeElement);
   if(!wasOpen)dialog.showModal();
-  select(next);
-  const card=warehouse&&root.querySelector<HTMLElement>(`[data-room-key="${CSS.escape(warehouse)}"]`);
+  select(next,room);
+  const card=room&&focusCard();
   if(card){
    const contents=card.querySelector<HTMLDetailsElement>('[data-disclosure="warehouse-items"]');
    if(contents){contents.open=true;contents.querySelector('summary')?.focus({preventScroll:true});}
+   else{card.tabIndex=-1;card.focus({preventScroll:true});}
    card.scrollIntoView({block:'nearest'});
   }else if(changeFromContents){
    const activeTab=[...stockTabs,...tabs].find(tab=>!tab.parentElement?.hidden&&tab.getAttribute('aria-pressed')==='true');
@@ -91,7 +100,7 @@ export function initInventory(dialog:HTMLDialogElement,options:Options){
   }else if(!wasOpen)title.focus({preventScroll:true});
  }
 
- for(const tab of tabs)tab.onclick=()=>select(tab.dataset.inventory==='stock'?stockPage:tab.dataset.inventory as Page);
+ for(const tab of tabs)tab.onclick=()=>select(tab.dataset.inventory==='stock'?stockPage??options.defaultStockPage():tab.dataset.inventory as Page);
  for(const tab of stockTabs)tab.onclick=()=>select(tab.dataset.stockPage as StockPage);
  dialog.querySelector<HTMLButtonElement>('#inventoryClose')!.onclick=()=>dialog.close();
  return {open,refresh,close:()=>dialog.close()};

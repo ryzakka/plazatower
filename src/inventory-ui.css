@@ -12,6 +12,7 @@
 #app #inventoryStockTabs button[aria-pressed=true] {background:#dbeadf;color:#295446;border-color:#759888}
 #app #inventoryBody {overflow:auto;overscroll-behavior:contain;padding:.65rem;min-height:0}
 #app #inventoryBody > * + * {margin-block-start:.55rem}
+#app #inventoryBody [data-inventory-focus] {border-color:#5d795c;box-shadow:inset 0 0 0 1px #5d795c}
 #app #inventoryBody [hidden] {display:none!important}
 #app #inventoryBody > .resource-metrics {grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr))}
 #app #inventoryBody .resource-metric {min-width:0;grid-template-columns:minmax(0,1fr)}
