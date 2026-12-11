@@ -34,7 +34,7 @@ export function initHome(startWorld:()=>void){
    :offline?'Mode uji lokal tersedia.'
    :checking?'Memeriksa sesi…'
    :session==='unknown'?'Sesi akun belum dapat diperiksa.'
-   :'Masuk untuk menyimpan progres dan bermain bersama.';
+   :'Masuk untuk menyimpan progres.';
  }
  async function refresh(){
   const id=++request;
