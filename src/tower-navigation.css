@@ -12,9 +12,6 @@
  justify-content:center;
  gap:.32rem;
 }
-#app #manageTabs:has(#managePolicies:not([hidden])) {
- grid-template-columns:repeat(4,minmax(0,1fr));
-}
 #app :is(#manageTabs,#economyTabs,#inventoryTabs,#serviceTabs) button[data-game-icon] { min-height:46px; }
 #app .manage-overview-hero {
  display:flex;
@@ -90,7 +87,6 @@
 .hud-closed { color:#ffdeb1;font-size:.7rem; }
 
 @media (max-width:600px) {
- #app #manageTabs:has(#managePolicies:not([hidden])) { grid-template-columns:repeat(2,minmax(0,1fr)); }
  #app :is(#economyTabs,#inventoryTabs,#serviceTabs) { grid-template-columns:repeat(auto-fit,minmax(85px,1fr)); }
  #app :is(#manageTabs,#economyTabs,#inventoryTabs,#serviceTabs,.build-pages) [data-game-icon] > .game-icon {
   width:17px;height:17px;

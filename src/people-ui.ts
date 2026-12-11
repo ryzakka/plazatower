@@ -1,6 +1,8 @@
 import {roomKey} from './management';
 import {floorName,type Room} from './building';
 import {roomType} from './catalog';
+import {merchandise} from './resources';
+import {roomProfile} from './room-profile';
 import type {HousingApplication} from './housing-applications';
 import {npcBackgroundPosition,NPC_ASSET,residentNpc} from './npc';
 import {residentName,type PeopleView,type Resident} from './people';
@@ -11,7 +13,7 @@ import type {JobMarketView} from './district-jobs';
 import {gameIcon,gameImage,iconControl,iconValue,type GameIcon} from './building-ui';
 import './people.css';
 
-const pages=[['residents','Penduduk','housing'],['applications','Kontrak masuk','lease'],['district','Tenaga kerja distrik','district'],['shops','Pegawai toko','operator']] as const;
+const pages=[['residents','Penghuni','housing'],['shops','Daftar gerai','business'],['district','Tenaga kerja distrik','district']] as const;
 type Page=typeof pages[number][0];
 type Person=PeopleView['shops'][number]['staff'][number];
 type Shop=PeopleView['shops'][number];
@@ -24,7 +26,11 @@ type Controls={
  openFlows?:()=>void;
  openAgencyPolicy?:()=>void;
  career?:{market:JobMarketView;monitoring:boolean;openResident:(id:string,source:HTMLDialogElement)=>void;openShop:(room:Room)=>void};
- applications?:HousingApplicationControls;
+ section?:'residents'|'shops';
+ openShopStock?:(r:Room)=>void;
+ openShopSchedule?:(r:Room)=>void;
+ openShopPrice?:(r:Room)=>void;
+ shopStatus?:(r:Room)=>string|undefined;
  operations:{label:string;status:string;room:Room}[];
 };
 let page:Page='residents',shopKey='',focusUnit='',scope='';
@@ -425,8 +431,10 @@ function renderShopDetail(root:HTMLElement,c:Controls,shop:Shop){
  const staff=new Set(shop.staff.map(p=>p.id));
  const manual=new Set(shop.manual.map(p=>p.id));
  const needed=Math.max(0,shop.need-shop.staff.length);
- root.append(node('h3',roomTitle(shop.room)),node('p',`${roomLocation(shop.room)} · ${shop.staff.length}/${shop.need} pegawai`,'manage-note'),
+ root.append(node('h3',roomTitle(shop.room)),node('p',roomLocation(shop.room),'manage-note'),
   node('p',!shop.active?shop.reason:needed?`${needed} posisi belum terisi`:'Semua posisi terisi',shop.active&&needed?'people-vacancy':'manage-note'));
+ const status=c.shopStatus?.(shop.room);
+ if(status)root.append(node('p',status,'manage-note'));
  for(const person of [...shop.staff,...shop.manual.filter(p=>!staff.has(p.id))]){
   const line=node('div',undefined,'people-staff');
   const pinned=manual.has(person.id);
@@ -438,6 +446,9 @@ function renderShopDetail(root:HTMLElement,c:Controls,shop:Shop){
  }
  const actions=node('div',undefined,'people-actions');
  actions.append(button('Lihat toko',()=>c.locate(c.viewer,shop.room)));
+ if(c.openShopStock&&merchandise(shop.room.type))actions.append(button('Stok gerai',()=>c.openShopStock?.(shop.room)));
+ if(c.editable&&c.openShopPrice)actions.append(button('Atur harga',()=>c.openShopPrice?.(shop.room)));
+ if(c.editable&&c.openShopSchedule&&!roomProfile(roomType(shop.room.type)!).office)actions.append(button('Jadwal gerai',()=>c.openShopSchedule?.(shop.room)));
  if(c.editable&&c.career?.market.units.some(unit=>roomKey(unit.room)===shop.key))
   actions.append(button('Buka lowongan',()=>c.career!.openShop(shop.room)));
  if(c.editable&&shop.active&&shop.manual.length<shop.need){
@@ -449,10 +460,7 @@ function renderShopDetail(root:HTMLElement,c:Controls,shop:Shop){
 }
 function renderShops(root:HTMLElement,c:Controls){
  const active=c.view.shops.filter(s=>s.active);
- root.append(node('h3','Kepegawaian toko'),
-  node('p','Sistem mengisi posisi secara otomatis. Pilihan manual diprioritaskan mulai hari virtual berikutnya.','manage-note'),
-  node('p',`${active.reduce((n,s)=>n+s.staff.length,0)} pegawai · ${active.reduce((n,s)=>n+s.need-s.staff.length,0)} posisi kosong di toko aktif`,'people-vacancy'));
- if(c.openAgencyPolicy)root.append(button('Kebijakan pegawai agensi',c.openAgencyPolicy));
+ if(c.view.shops.length>1)root.append(node('p',`${active.reduce((n,s)=>n+s.staff.length,0)} pegawai · ${active.reduce((n,s)=>n+s.need-s.staff.length,0)} posisi kosong di gerai aktif`,'people-vacancy'));
  const layout=node('div',undefined,'people-shops');
  const list=node('div',undefined,'people-shop-list');
  const detail=node('section',undefined,'people-card people-shop-detail');
@@ -478,6 +486,12 @@ function renderShops(root:HTMLElement,c:Controls){
  }
  if(selected){layout.append(list,detail);root.append(layout);select(selected);}
  else root.append(node('p','Daftar akan terisi saat toko pertama selesai dibangun.','resource-empty'));
+ if(c.openAgencyPolicy){
+  const agency=button('Kebijakan agensi',c.openAgencyPolicy);
+  agency.prepend(gameIcon('operator'));
+  root.append(agency);
+ }
+ if(c.section)return;
  const operations=node('details',undefined,'people-card people-operations');
  operations.dataset.disclosure='building-operations';
  operations.append(node('summary','Operasional gedung'),node('p','Pos dan tugas utilitas dikelola dari panel fasilitas masing-masing.','manage-note'));
@@ -497,7 +511,8 @@ export function openPeoplePage(viewer:string,tab:Page,room?:Room){
 export function renderPeople(root:HTMLElement,c:Controls){
  refreshResidentProfile?.(c);
  if(scope!==c.viewer){scope=c.viewer;page='residents';shopKey='';focusUnit='';}
- if(page==='applications'&&!c.applications)page='residents';
+ const available=pages.filter(([id])=>c.section==='residents'?id==='residents':c.section==='shops'?id!=='residents':true);
+ if(!available.some(([id])=>id===page))page=available[0][0];
  root.classList.add('people-panel');
  const nav=node('nav',undefined,'resource-subnav people-nav');
  nav.setAttribute('aria-label','Penduduk dan pegawai');
@@ -506,17 +521,15 @@ export function renderPeople(root:HTMLElement,c:Controls){
   for(const control of nav.querySelectorAll('button'))control.setAttribute('aria-pressed',String(control.dataset.page===page));
   content.replaceChildren();
   if(page==='residents')renderResidents(content,c);
-  else if(page==='applications'&&c.applications)renderHousingApplications(content,c.view.homes,c.applications,c.editable);
   else if(page==='district')renderDistrict(content,c);
   else renderShops(content,c);
  };
- for(const [id,label,icon] of pages){
-  if(id==='applications'&&!c.applications)continue;
-  const pending=id==='applications'?c.applications?.entries.filter(entry=>!entry.accepted).length:0;
-  const control=button(pending?`${label} · ${fmt(pending)}`:label,()=>{page=id;show();});
+ for(const [id,label,icon] of available){
+  const control=button(label,()=>{page=id;show();});
   control.prepend(gameIcon(icon));
   control.dataset.page=id;control.dataset.focusKey='people-tab:'+id;
   nav.append(control);
  }
- root.append(nav,content);show();
+ if(available.length>1)root.append(nav);
+ root.append(content);show();
 }

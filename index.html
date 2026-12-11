@@ -288,10 +288,10 @@
  <header class="resource-top"><h2 id="manageTitle">Kelola gedung</h2><button type="button" id="manageGuide" class="secondary icon-control" aria-label="Panduan kelola gedung" title="Panduan kelola gedung" data-game-icon="guide"></button><button type="button" id="manageClose" aria-label="Tutup kelola gedung" data-game-icon="close" class="icon-control" title="Tutup kelola gedung"></button></header>
  <nav id="manageTabs" class="page-tabs" aria-label="Halaman kelola gedung">
   <button id="manageSummary" data-game-icon="overview" type="button" aria-controls="manageOverview">Ringkasan</button>
-  <button id="manageOperations" data-game-icon="power" type="button" aria-controls="manageBody">Operasional</button>
+  <button id="manageOperations" data-game-icon="power" type="button" aria-controls="manageBody" aria-label="Operasional"><span class="manage-tab-wide">Operasional</span><span class="manage-tab-compact" aria-hidden="true">Operasi</span></button>
+  <button id="manageUse" data-game-icon="housing" type="button" aria-controls="manageBody" hidden><span id="manageUseLabel">Hunian</span></button>
   <button id="manageMaintenance" data-game-icon="technician" type="button" aria-controls="manageBody">Perawatan</button>
   <button id="managePolicies" data-game-icon="housingPolicy" type="button" aria-controls="manageBody" hidden>Kebijakan</button>
-  <button id="manageManagers" data-game-icon="operator" type="button" aria-controls="managerCatalog">Manajer</button>
  </nav>
  <section id="manageOverview" aria-label="Ringkasan gedung">
   <section class="manage-overview-hero">
@@ -318,7 +318,10 @@
   </div>
  </section>
  <p id="resourceFeedback" class="resource-feedback" role="status" hidden></p><div id="manageBody" hidden></div>
- <section id="managerCatalog" aria-label="Katalog manajer" hidden></section>
+ <section id="manageTeam" aria-label="Manajer" hidden>
+  <div class="resource-subpage"><button id="manageTeamBack" type="button" class="secondary icon-control" data-game-icon="back" aria-label="Kembali ke Operasional" title="Kembali ke Operasional"></button><h3>Manajer</h3></div>
+  <div id="managerCatalog"></div>
+ </section>
 </dialog><dialog id="visitorInspection" class="manage-dialog" aria-labelledby="visitorInspectionTitle">
  <header class="dialog-head">
   <button type="button" data-inspection-back class="secondary icon-control" hidden data-game-icon="back" aria-label="Kembali ke daftar pengunjung" title="Kembali ke daftar pengunjung"></button>
@@ -366,9 +369,9 @@
   <button type="button" data-inventory="blueprints" data-game-icon="blueprint">Cetak Biru</button>
  </nav>
  <nav id="inventoryStockTabs" class="page-tabs" aria-label="Kategori stok" hidden>
-  <button type="button" data-stock-page="goods" data-game-icon="stock">Barang</button>
-  <button type="button" data-stock-page="warehouses" data-game-icon="warehouse">Gudang</button>
   <button type="button" data-stock-page="shops" data-game-icon="market">Stok toko</button>
+  <button type="button" data-stock-page="warehouses" data-game-icon="warehouse">Gudang</button>
+  <button type="button" data-stock-page="goods" data-game-icon="stock">Barang</button>
  </nav>
  <div id="inventoryFeedback" class="resource-feedback" role="status" hidden></div>
  <div id="inventoryBody"></div>
@@ -498,11 +501,6 @@
   <button type="button" data-building-statistics="residents" data-game-icon="housing" aria-controls="statisticsBody">Penghuni</button>
  </nav>
  <div id="statisticsScroll"><div id="statisticsBody"></div><div id="statisticsFlows" hidden></div></div>
-</dialog>
-<dialog id="housingApplicationsDialog" class="manage-dialog housing-applications-dialog" aria-labelledby="housingApplicationsTitle">
-  <header class="dialog-head"><h2 id="housingApplicationsTitle">Kontrak masuk</h2><button id="housingApplicationsClose" type="button" aria-label="Tutup" title="Tutup" data-game-icon="close" class="icon-control"></button></header>
-  <div id="housingApplicationsBody" class="people-panel housing-applications-body"></div>
-  <p id="housingApplicationsFeedback" class="manage-note" role="status"></p>
 </dialog>
 <dialog id="noticeDialog" class="manage-dialog interface-notices"><header class="dialog-head"><h2>Notifikasi</h2><button id="noticeClose" aria-label="Tutup" data-game-icon="close" class="icon-control" title="Tutup"></button></header><div id="noticeEntryLinks" role="group" aria-label="Tindak lanjut gedung"><button type="button" id="noticeJobs" data-game-icon="openings" hidden>Bursa Kerja</button><button type="button" id="noticeDaily" data-game-icon="ledger" hidden>Rekap harian</button><button type="button" id="noticeMaintenance" data-game-icon="technician" hidden><span>Perbaikan</span></button></div><div id="noticeBody"></div><button id="noticeRead" class="secondary icon-control" data-game-icon="read" aria-label="Tandai semua dibaca" title="Tandai semua dibaca"></button></dialog>
 <button id="onlineOpen" hidden type="button">Akun online</button></main><script type="module" src="/src/main.ts"></script></body></html>

@@ -15,13 +15,13 @@
 #app .interface-underlay::backdrop {background:#261c2580}
 #app #quickNav > button {flex:0 1 104px}
 #app #quickNav > #shopOpen {font-weight:750}
-#app #shopDialog.interface-linked .shop-head {grid-template-columns:auto auto minmax(0,1fr) auto}
+#app #shopDialog.interface-linked .shop-head {grid-template-columns:auto minmax(0,1fr) auto}
 #app #shopDialog.interface-linked .shop-head .interface-linked-back {grid-column:1}
-#app #shopDialog.interface-linked .shop-head #shopBack {grid-column:2}
-#app #shopDialog.interface-linked .shop-head #shopTitle {grid-column:3}
-#app #shopDialog.interface-linked .shop-head #shopClose {grid-column:4}
+#app #shopDialog.interface-linked .shop-head #shopBack {display:none}
+#app #shopDialog.interface-linked .shop-head #shopTitle {grid-column:2}
+#app #shopDialog.interface-linked .shop-head #shopClose {grid-column:3}
 #app #shopDialog[open]:has(> .interface-path:not([hidden])) {grid-template-rows:auto auto minmax(0,1fr)}
-#app .interface-linked :is(#shopBack,#economyBack) {font-size:.78rem;min-width:44px}
+#app .interface-linked #economyBack {font-size:.78rem;min-width:44px}
 #app :is(#economyTabs,#serviceTabs,#statisticsTabs) {grid-template-columns:repeat(3,minmax(0,1fr))}
 #app :is(#economyTabs,#serviceTabs,#statisticsTabs,#manageTabs,#inventoryTabs,#inventoryStockTabs) button {min-width:0;min-height:44px;overflow-wrap:anywhere}
 #app :is(#economyTabs,#serviceTabs,#statisticsTabs,#inventoryTabs,#inventoryStockTabs) button[aria-current=page] {background:#4e6b54;color:#fff5df;border-color:#3d5543}
