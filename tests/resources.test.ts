@@ -86,7 +86,8 @@ const storage=resourceLayout(b,m,snapshot()).storage;
 const starter=starterLeft(m,store);
 check(sellFromStock(m,storage,store,starter+10).sold===starter,'starter stock is finite');
 settleDay(game,m,economy,now+DAY);
-check(starterLeft(m,store)===0,'day rollover does not reset starter stock');
+check(starterLeft(m,store)===starter,'day rollover replenishes daily shop stock');
+sellFromStock(m,storage,store,starter);
 
 const before=game.local;
 check(!edit({action:'orderStock',sku:'ponsel',quantity:5}).ok,'reject products from unbuilt store types');
@@ -97,7 +98,7 @@ check(edit({action:'orderStock',sku:'apel',quantity:9}).ok&&game.local===before-
 check(!advanceResources(game,m,snapshot(),now+DELIVERY_MS-1),'truck does not unload early');
 check(advanceResources(game,m,snapshot(),now+DELIVERY_MS),'truck delivers on schedule');
 check(state.lastUnload?.dock===roomKey(dock)&&state.lastUnload.at===now+DELIVERY_MS&&state.lastUnload.quantity===9,'unloading marker records only the cargo accepted at an active dock');
-check(!state.orders.length&&state.refills[roomKey(store)]>0&&reserveLeft(m,storage,store)===9,'delivery fills an empty shelf and conserves inventory');
+check(!state.orders.length&&!state.refills[roomKey(store)]&&reserveLeft(m,storage,store)===9,'delivery leaves paid goods in the warehouse until the shop sells them');
 check(!advanceResources(game,m,snapshot(),now+2*DELIVERY_MS),'delivery cannot execute again');
 check(sellFromStock(m,storage,store,12).sold===9&&reserveLeft(m,storage,store)===0,'shared inventory and shelf cannot oversell');
 check(edit({action:'orderStock',sku:'pisang',quantity:10}).ok,'reserve another shipment');

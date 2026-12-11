@@ -29,7 +29,7 @@ export type MallPolicy={
 export type MallPolicySchedule={current:MallPolicy;pending?:{day:number;policy:MallPolicy}};
 export type StockoutShift={mode:Exclude<StockoutMode,'open'>;emptySince?:number;standby?:boolean;openSeconds:number;cursor:number};
 
-const defaultPolicy:Readonly<MallPolicy>={stockout:'open',restock:null,agency:'all',shifts:{},units:{}};
+const defaultPolicy:Readonly<MallPolicy>={stockout:'immediate',restock:null,agency:'all',shifts:{},units:{}};
 const record=(value:unknown):Record<string,unknown>=>value&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:{};
 export const mallGroup=(value:unknown):value is MarketGroup=>typeof value==='string'&&Object.hasOwn(MALL_GROUPS,value);
 export const stockoutMode=(value:unknown):value is StockoutMode=>typeof value==='string'&&Object.hasOwn(STOCKOUT_MODES,value);
@@ -56,7 +56,7 @@ function readMallPolicy(value:unknown):MallPolicy{
   const unit=readMallOverride(raw);
   if(/^-?\d+:-?\d+:[\w-]+$/.test(key)&&unit&&Object.keys(unit).length)units[key]=unit;
  }
- return {stockout:stockoutMode(x.stockout)?x.stockout:'open',restock:readMallRestock(x.restock)??null,
+ return {stockout:stockoutMode(x.stockout)?x.stockout:'immediate',restock:readMallRestock(x.restock)??null,
   agency:mallAgency(x.agency)?x.agency:'all',shifts,units};
 }
 export function readMallPolicySchedule(value:unknown):MallPolicySchedule|undefined{
@@ -76,7 +76,7 @@ export function queueMallPolicy(schedule:MallPolicySchedule|undefined,day:number
 }
 export function mallUnitPolicy(policy:Readonly<MallPolicy>,key:string,group:MarketGroup){
  const unit=policy.units[key];
- return {stockout:unit?.stockout??policy.stockout,agency:unit?.agency??(policy.agency==='all'||policy.agency===group),
+ return {stockout:'immediate' as const,agency:unit?.agency??(policy.agency==='all'||policy.agency===group),
   shift:unit?.shift??policy.shifts[group]??'standard',restock:unit?.restock??true,owner:unit?.owner===true};
 }
 export function starterMallCounter(building:Building){

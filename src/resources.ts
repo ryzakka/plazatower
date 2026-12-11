@@ -24,7 +24,6 @@ export const REPAIR_WARNING=80;
 export const WORKSHOP_REPAIR_FACTOR=.75;
 export const TRUCK_CAPACITY=20;
 export const TRUCKS_PER_DOCK=4;
-export const COUNTER_STOCK_LIMIT=6;
 export const resourceKey=(r:Room)=>`${r.f}:${r.x}:${r.type}`;
 export const isPlant=(r:Room)=>r.type==='power'||r.type==='water';
 export function isMotorizedTransport(type:string){
@@ -134,9 +133,14 @@ export function stockedProducts(b:Building,source:'supplier'|'pack'='supplier'){
  }
  return [...products.values()];
 }
-function originalStock(r:Room){
+export function shopDailyCapacity(r:Room){
  const t=roomType(r.type)!;
  return dailyStock(Math.max(1,Math.floor(t.width*roomProfile(t).capacity*.35)));
+}
+export function restockDailyShops(b:Building,m:Management){
+ const state=m.resources;
+ if(!state)return;
+ for(const room of b.rooms)if(merchandise(room.type))state.starter[resourceKey(room)]=shopDailyCapacity(room);
 }
 export function enableResources(m:Management,b:Building,previous?:Inventory){
  if(m.resources)return;
@@ -168,7 +172,7 @@ export function pruneResources(state:Resources,b:Building){
  }
 }
 export function starterLeft(m:Management,r:Room){
- return m.resources!.starter[resourceKey(r)]??originalStock(r);
+ return m.resources!.starter[resourceKey(r)]??shopDailyCapacity(r);
 }
 
 export type ResourceSnapshot={rooms:Map<string,RoomStatus>;access?:ReadonlySet<string>};
@@ -246,7 +250,7 @@ export function shopStockDetail(b:Building,m:Management,s:ResourceSnapshot,r:Roo
  }));
  const starter=starterLeft(m,r),shelf=state.shelf[resourceKey(r)]??0;
  const available=items.reduce((n,item)=>n+item.available,0);
- const target=originalStock(r);
+ const target=shopDailyCapacity(r);
  return {items,starter,shelf,available,target,dishMenu:goods.dishMenu,shortage:Math.max(0,target-starter-shelf-available),activeWarehouses:storage.length,
   incompatible:inventoryCount(state,storage)-available};
 }
@@ -258,7 +262,7 @@ export function orderSpace(state:Resources,storage:Storage){
  return Math.max(0,free-warehouseShipments(state).reduce((sum,truck)=>sum+shipmentQuantity(truck),0));
 }
 export type StockCartItem={sku:string;quantity:number};
-export function quoteStockCart(b:Building,m:Management,s:ResourceSnapshot,items:readonly StockCartItem[],balance:number,useExtra=false,counter?:Room){
+export function quoteStockCart(b:Building,m:Management,s:ResourceSnapshot,items:readonly StockCartItem[],balance:number,useExtra=false){
  const state=m.resources;
  if(!state)return;
  const products=new Map(stockedProducts(b).map(product=>[product.id,product]));
@@ -272,17 +276,6 @@ export function quoteStockCart(b:Building,m:Management,s:ResourceSnapshot,items:
  }
  const units=cargo.reduce((n,item)=>n+item.quantity,0),cost=cargoCost(cargo);
  if(!Number.isSafeInteger(units)||!Number.isSafeInteger(cost))return;
- const target=counter&&resourceKey(counter);
- if(counter&&target){
-  const slots=state.orders.some(order=>order.counter)?0:1;
-  const free=Math.max(0,COUNTER_STOCK_LIMIT-starterLeft(m,counter)-(state.shelf[target]??0));
-  const problem=!roomActive(s,counter)?'Aktifkan kedai untuk menerima paket.'
-   :useExtra?'Paket lobi memakai kapasitas rak kedai.'
-   :units&&!slots?'Tunggu paket sebelumnya tiba.'
-   :units>free?'Jumlah melebihi ruang kosong di rak kedai.'
-   :cost>balance?'Saldo Lokal belum cukup.':undefined;
-  return {cargo,units,cost,trucks:0,slots,free,problem,extra:0,counter:target};
- }
  const {storage,docks}=resourceLayout(b,m,s);
  const slots=Math.max(0,docks.length*TRUCKS_PER_DOCK-warehouseShipments(state).length);
  const free=orderSpace(state,storage);
@@ -335,7 +328,7 @@ export function stockOrderPlan(b:Building,m:Management,s:ResourceSnapshot,balanc
  const needs:{room:Room;sku:string;target:number;incoming:number;missing:number}[]=[];
  for(const r of empty){
   const goods=merchandise(r.type)!,{products}=goods;
-  const target=threshold===undefined?originalStock(r):Math.max(originalStock(r),threshold+1);
+  const target=threshold===undefined?shopDailyCapacity(r):Math.max(shopDailyCapacity(r),threshold+1);
   const shortfall=threshold===undefined?target:Math.max(0,target-stock(r));
   let missing=shortfall;
   for(const sku of goods.dishMenu?compatibleSkus(goods):products.map(product=>product.id)){
@@ -401,40 +394,18 @@ function withdraw(state:Resources,storage:Storage,r:Room,wanted:number){
  }
  return wanted-left;
 }
-function refillShelf(m:Management,storage:Storage,r:Room){
- // Named portions stay in the warehouse by SKU until they are served.
- if(merchandise(r.type)?.dishMenu)return false;
- const state=m.resources!, key=resourceKey(r);
- if(starterLeft(m,r)||(state.shelf[key]??0)>0)return false;
- const loaded=withdraw(state,storage,r,Math.min(10,originalStock(r)));
- if(!loaded)return false;
- state.shelf[key]=loaded;
- state.refills[key]=(state.refills[key]??0)+loaded;
- return true;
-}
 export function sellFromStock(m:Management,storage:Storage,r:Room,wanted:number){
  if(!wanted)return {sold:0,refill:0};
- const state=m.resources!, key=resourceKey(r), opening=starterLeft(m,r);
+ const state=m.resources!,key=resourceKey(r),opening=starterLeft(m,r);
  const starter=Math.min(wanted,opening);
  state.starter[key]=opening-starter;
- let left=wanted-starter;
- if(merchandise(r.type)?.dishMenu){
-  const shelf=state.shelf[key]??0;
-  const fromShelf=Math.min(left,shelf);
-  if(fromShelf)state.shelf[key]=shelf-fromShelf;
-  const fromWarehouse=withdraw(state,storage,r,left-fromShelf);
-  if(fromWarehouse)state.refills[key]=(state.refills[key]??0)+fromWarehouse;
-  return {sold:starter+fromShelf+fromWarehouse,refill:fromShelf+fromWarehouse};
- }
- while(left){
-  refillShelf(m,storage,r);
-  const fromShelf=Math.min(left,state.shelf[key]??0);
-  if(!fromShelf)break;
-  state.shelf[key]-=fromShelf;
-  left-=fromShelf;
- }
- refillShelf(m,storage,r);
- return {sold:wanted-left,refill:wanted-starter-left};
+ // Already-paid units on old shelves are served before new withdrawals.
+ const shelf=state.shelf[key]??0;
+ const retained=Math.min(wanted-starter,shelf);
+ if(retained)state.shelf[key]=shelf-retained;
+ const withdrawn=withdraw(state,storage,r,wanted-starter-retained);
+ if(withdrawn)state.refills[key]=(state.refills[key]??0)+withdrawn;
+ return {sold:starter+retained+withdrawn,refill:retained+withdrawn};
 }
 export function crewCapacity(b:Building,m:Management,active:(r:Room)=>boolean){
  return {
@@ -712,16 +683,10 @@ export function advanceResources(g:Game,m:Management,s:ResourceSnapshot,now:numb
    changed=true;
    continue;
   }
-  const shelf=state.shelf[order.counter]??0;
-  let free=Math.max(0,COUNTER_STOCK_LIMIT-starterLeft(m,room)-shelf);
-  for(const line of cargo){
-   const received=Math.min(free,line.quantity);
-   if(!received)continue;
-   line.quantity-=received;
-   free-=received;
-   state.shelf[order.counter]=(state.shelf[order.counter]??0)+received;
-   changed=true;
-  }
+  // Deliver prepaid lobby packets from old saves as reserve even after a daily refill.
+  state.shelf[order.counter]=(state.shelf[order.counter]??0)+shipmentQuantity(order);
+  for(const line of cargo)line.quantity=0;
+  changed=true;
  }
  if(docks.length){
   let unloaded=0;
@@ -737,9 +702,6 @@ export function advanceResources(g:Game,m:Management,s:ResourceSnapshot,now:numb
    const previous=state.lastUnload;
    state.lastUnload={dock,at:now,quantity:unloaded+(previous?.at===now&&previous.dock===dock?previous.quantity:0)};
   }
-  if(changed){
-   for(const r of g.building.rooms)if(merchandise(r.type)&&roomActive(s,r))refillShelf(m,storage,r);
-  }
  }
  if(changed)state.orders=state.orders.filter(order=>shipmentQuantity(order)>0);
  if(state.haulAt!==undefined&&state.haulAt<=now&&wasteCapacity){
@@ -752,7 +714,7 @@ export function advanceResources(g:Game,m:Management,s:ResourceSnapshot,now:numb
 }
 
 const invalid=(reason:string):Result=>({ok:false,reason});
-export function resourceCommand(g:Game,m:Management,s:ResourceSnapshot,op:Record<string,unknown>,now:number,policy?:HousingPolicy['maintenance'],counter?:Room):Result{
+export function resourceCommand(g:Game,m:Management,s:ResourceSnapshot,op:Record<string,unknown>,now:number,policy?:HousingPolicy['maintenance']):Result{
  const state=m.resources;
  if(!state)return invalid('Manajemen sumber daya belum tersedia.');
  const b=g.building;
@@ -838,15 +800,14 @@ export function resourceCommand(g:Game,m:Management,s:ResourceSnapshot,op:Record
   dispatchCargo(state,[{sku:item.id,quantity:n,cost:item.price}],now);
  }else if(op.action==='orderStockCart'){
   if(!Array.isArray(op.items))return invalid('Periksa isi keranjang.');
-  if(op.counter!==undefined&&(!counter||op.counter!==resourceKey(counter)))return invalid('Paket lobi tersedia untuk satu Kedai Minuman.');
-  const quote=quoteStockCart(b,m,s,op.items,g.local,op.useExtra===true,op.counter!==undefined?counter:undefined);
+  if(op.counter!==undefined)return invalid('Pesanan manual dikirim ke gudang. Pilih kiriman lewat loading dock.');
+  const quote=quoteStockCart(b,m,s,op.items,g.local,op.useExtra===true);
   if(!quote?.units)return invalid('Pilih barang dan jumlah yang valid.');
   if(quote.problem)return invalid(quote.problem);
   if(quote.cost!==op.expectedCost)return invalid('Harga pesanan berubah. Periksa kembali keranjang.');
   g.local-=quote.cost;
   if(quote.extra)m.effects!.items.truck=effectStock(m.effects,'truck')-1;
-  if(quote.counter)state.orders.push({id:state.nextOrder++,arrives:now+DELIVERY_MS,cargo:quote.cargo,counter:quote.counter});
-  else dispatchCargo(state,quote.cargo,now,quote.extra);
+  dispatchCargo(state,quote.cargo,now,quote.extra);
  }else if(op.action==='orderAllStock'){
   const plan=stockOrderPlan(b,m,s,g.local);
   if(!plan.units)return invalid('Belum ada stok habis yang dapat dipesan. Periksa pesanan berjalan, slot truk, gudang, dan saldo.');

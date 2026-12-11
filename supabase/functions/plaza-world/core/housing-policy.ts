@@ -3,11 +3,15 @@ export const HAUL_THRESHOLDS=[0,50,75,90] as const;
 export const REPAIR_THRESHOLDS=[30,50,80] as const;
 export const WIFI_COST=[0,3,6] as const;
 export const AUTO_HAUL_COST=24;
+export const DEFAULT_HAUL_THRESHOLD=75;
+export function autoHaulThreshold(waste:HousingPolicy['waste']|undefined){
+ return waste&&(waste.auto??waste.haul>0)?waste.haul||DEFAULT_HAUL_THRESHOLD:0;
+}
 
 export type HousingPolicy={
  utilities:{power:number;water:number};
  wifi:{level:0|1|2|null;bill:boolean};
- waste:{floor:number|null;haul:number};
+ waste:{floor:number|null;haul:number;auto?:boolean};
  maintenance:{mode:'perUnit'|'manual'|'auto';threshold:number;priority:'condition'|'utilities'|'transport'};
  arrears:{grace:number;installments:boolean};
 };
@@ -39,7 +43,8 @@ export function readPolicySection<K extends keyof HousingPolicy>(key:K,value:unk
    if((x.level===null||integer(x.level,0,2))&&typeof x.bill==='boolean')section={level:x.level as HousingPolicy['wifi']['level'],bill:x.bill};
    break;
   case 'waste':
-   if((x.floor===null||integer(x.floor,-5,49))&&oneOf(x.haul,HAUL_THRESHOLDS))section={floor:x.floor,haul:Number(x.haul)};
+   if((x.floor===null||integer(x.floor,-5,49))&&oneOf(x.haul,HAUL_THRESHOLDS)&&(x.auto===undefined||typeof x.auto==='boolean'))
+    section={floor:x.floor,haul:Number(x.haul),...(x.auto===undefined?{}:{auto:x.auto})};
    break;
   case 'maintenance':
    if(oneOf(x.mode,['perUnit','manual','auto'])&&oneOf(x.priority,['condition','utilities','transport'])&&oneOf(x.threshold,REPAIR_THRESHOLDS))

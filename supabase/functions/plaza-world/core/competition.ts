@@ -14,6 +14,7 @@ import {playerIdentity,type PlayerIdentity} from './player-identity.ts';
 import type {World,Member} from './world.ts';
 import {roomType} from './catalog.ts';
 import {simulate,roomKey,setting} from './management.ts';
+import {merchandise,reserveLeft,resourceLayout,shopDailyCapacity,starterLeft} from './resources.ts';
 import {SAVANA_DISTRICT,savanaDimensions,savanaTower,savanaVacancies} from './savana-buildings.ts';
 export const SEASON_MS=7*86400000;
 export const METRICS=['height','population','economy','development','prestige','tax','research','contribution'] as const;
@@ -52,9 +53,17 @@ export function publicTower(p:Member,now=Date.now()){
  const publicHours={hours,nextAt:economy.nextAt,dayLengthMs:economy.dayLengthMs};
  const mall=buildingPermit==='mall'?mallPolicyAt(management.mallPolicy,day,management.agencyOptOut):undefined;
  const live=economy.liveDay?.at===economy.nextAt?economy.liveDay:undefined;
+ const storage=management.resources?resourceLayout(building,management,snap).storage:undefined;
  const rooms=building.rooms.map(r=>{
   const k=roomKey(r),type=roomType(r.type)!;
   const state=snap.rooms.get(k),last=economy.report?.rooms[k],sale=live?.sales[k];
+  const supply=sale?.cancelled?undefined:live?.supply?.stores[k];
+  const legacyShelf=management.resources?.shelf[k]??0;
+  const stock=storage&&merchandise(r.type)?{
+   remaining:starterLeft(management,r)+legacyShelf,direct:shopDailyCapacity(r)+legacyShelf,
+   reserve:reserveLeft(management,storage,r)-legacyShelf,
+  }:undefined;
+  const stockout=stock?stock.remaining+stock.reserve===0:supply?.outOfStock??(!live&&economy.report?.supply?.stores[k]?.outOfStock===true);
   let serviceHours:PublicServiceHours|undefined;
   if(type.kind==='business'){
    const base=profile(type),rules=mall&&!base.office?mallUnitPolicy(mall,k,base.group):undefined;
@@ -62,12 +71,11 @@ export function publicTower(p:Member,now=Date.now()){
    const windows=live
     ?sale&&!sale.cancelled?sale.windows??openingWindows(sale):[]
     :overlappingHours(hours,opening);
-   serviceHours={windows,...(sale?.stockoutShift?.standby?{standby:true}:{})};
+   serviceHours={windows,...((stock?stockout:sale?.stockoutShift?.standby)?{standby:true}:{})};
   }
-  const supply=economy.liveDay?.sales[k]?.cancelled?undefined:economy.liveDay?.supply?.stores[k];
   return {...r,licenseExpired:!!licensedStore(r.type)&&!hasBrandLicense(management.brandLicenses,r.type,now),serviceHours,customerQueue:liveQueue(economy,k),
-   stockout:supply?.outOfStock??(!economy.liveDay&&economy.report?.supply?.stores[k]?.outOfStock===true),
-   stockLive:!!economy.liveDay,stock:supply?{remaining:supply.remaining,direct:supply.direct,reserve:supply.availableReserve??0}:undefined,
+   stockout,stockLive:!!stock||!!live,
+   stock:stock??(supply?{remaining:supply.remaining,direct:supply.direct,reserve:supply.availableReserve??0}:undefined),
    active:!!state?.active&&!economy.bankrupt,level:setting(management,r).level,
    price:['business','housing'].includes(type.kind)?price(economy,management,r):null,
    capacity:last?.capacity??0,activity:last?.sold??0,staff:last?.staff??0,occupants:last?.occupants??0,productivity:last?.productivity??0};

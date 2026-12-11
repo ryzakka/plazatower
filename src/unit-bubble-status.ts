@@ -2,7 +2,7 @@ import type {RoomStatus} from './management';
 import {hasAccessIssue} from './unit-access';
 
 export type IssueKind='repair'|'access'|'stock'|'queue'|'power'|'water'|'hours'|'technician'|'operator'
- |'clean'|'security'|'waste'|'shipment'|'unload'|'renewed'|'departed'|'disabled'|'inactive';
+ |'clean'|'security'|'waste'|'shipment'|'unload'|'renewed'|'departed'|'contract'|'vacant'|'disabled'|'inactive';
 
 type Conditions={
  state?:RoomStatus;disabled?:boolean;stock?:boolean;queue?:boolean;closed?:boolean;

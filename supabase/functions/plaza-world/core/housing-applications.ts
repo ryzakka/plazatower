@@ -6,7 +6,7 @@ import {readHousingLease,type HousingLease} from './housing-policy.ts';
 import {roomKey,simulate} from './management.ts';
 import {personSeed} from './people.ts';
 import {housingCapacity,housingMix} from './room-profile.ts';
-import {LEASE_DAYS,RESIDENT_PROFILES,residentProfile,type ResidentLife,type ResidentProfile} from './tower-operations.ts';
+import {LEASE_DAYS,LEASE_TERM_MS,RESIDENT_PROFILES,residentProfile,type ResidentLife,type ResidentProfile} from './tower-operations.ts';
 
 const APPLICATION_DAYS=2;
 const FIRST_APPLICATION_MS=12*60*60*1000;
@@ -47,7 +47,7 @@ export function settleHousingApplications(owner:DistrictMember,type:RoomType,cou
    const people=e.people??={next:1,residents:[],staff:{},manual:{}};
    const outside=personSeed(entry.id+'/outside')%5===0?36:undefined;
    people.residents.push({id:entry.id,home,lease:entry.lease,...(outside?{career:{outside}}:undefined),life:{
-    class:entry.class,profile:entry.profile,renewal:day+LEASE_DAYS,satisfaction:75,complaints:0,
+    class:entry.class,profile:entry.profile,renewal:day+LEASE_DAYS,renewalAt:terms.now+LEASE_TERM_MS,satisfaction:75,complaints:0,
    }});
    counts[entry.class]++;vacancies--;arrivals++;
   }else if(entry.accepted||isOpen(entry,day,terms.now))pending.push(entry);

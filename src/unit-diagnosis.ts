@@ -22,6 +22,8 @@ export const UNIT_ISSUES={
  unload:{label:'Bongkar muatan',icon:'dock',sprite:'bongkar-muatan'},
  renewed:{label:'Sewa diperpanjang',icon:'lease',sprite:'sewa-diperpanjang'},
  departed:{label:'Penghuni pindah',icon:'relocation',sprite:'penghuni-pindah'},
+ contract:{label:'Kontrak masuk',icon:'lease',sprite:'kontrak-masuk'},
+ vacant:{label:'Belum ada penghuni',icon:'housing',sprite:'hunian-kosong'},
  disabled:{label:'Dinonaktifkan',icon:'settings',sprite:'dinonaktifkan'},
  inactive:{label:'Nonaktif',icon:'access',sprite:'nonaktif'},
 } as const satisfies Record<IssueKind,{label:string;icon:GameIcon;sprite:BubbleIcon}>;

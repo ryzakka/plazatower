@@ -271,6 +271,7 @@ export function readPeople(value:unknown):People{
   .every(ids=>Array.isArray(ids)&&ids.every(validId)&&new Set(ids).size===ids.length);
  const validLife=(life:ResidentLife)=>!!life&&Object.hasOwn(RESIDENT_PROFILES,life.profile)&&[0,1,2].includes(life.class)&&
   [life.renewal,life.satisfaction,life.complaints].every(n=>Number.isSafeInteger(n)&&n>=0)&&life.satisfaction<=100&&
+  (life.renewalAt===undefined||Number.isSafeInteger(life.renewalAt)&&life.renewalAt>0)&&
   (life.mainIssue===undefined||Object.hasOwn(HOUSING_ISSUES,life.mainIssue))&&
   (life.history===undefined||Array.isArray(life.history)&&life.history.length<=5&&life.history.every(h=>h&&Number.isSafeInteger(h.day)&&h.day>=0&&
    Number.isSafeInteger(h.satisfaction)&&h.satisfaction>=0&&h.satisfaction<=100&&(h.issue===undefined||Object.hasOwn(HOUSING_ISSUES,h.issue))));

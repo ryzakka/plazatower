@@ -4,7 +4,7 @@ import {roomType} from './catalog';
 import {localMoney,setMoneyText} from './currency-ui';
 import type {Economy} from './economy';
 import {disclosure,save,select} from './housing-policy-ui';
-import {MALL_GROUPS,MALL_RESTOCK_LEVELS,MALL_SHIFTS,STOCKOUT_MODES,mallPolicyAt,mallUnitPolicy,starterMallCounter,type MallPolicy} from './mall-policy';
+import {MALL_GROUPS,MALL_RESTOCK_LEVELS,MALL_SHIFTS,mallPolicyAt,mallUnitPolicy,starterMallCounter,type MallPolicy} from './mall-policy';
 import {roomKey,type Management} from './management';
 import {managerAutomation} from './manager-catalog';
 import {merchandise,orderSpace,resourceLayout,roomActive,stockOrderPlan,TRUCKS_PER_DOCK,warehouseShipments,type ResourceSnapshot} from './resources';
@@ -16,13 +16,8 @@ type Controls={building:Building;management:Management;economy:Economy;snapshot:
  openSupplier:()=>void;openOrders:()=>void;openWarehouses:()=>void;openShops:()=>void;openManagers:()=>void};
 const groups=Object.entries(MALL_GROUPS);
 const shifts=Object.entries(MALL_SHIFTS);
-const stockModes=Object.entries(STOCKOUT_MODES);
 const agencyOptions=[['all','Semua kategori'],['none','Tenaga kerja distrik'],...groups] as const;
-const stockEffects={
- open:'Toko tetap buka sesuai jadwal. Penjualan menunggu stok yang bisa dijual.',
- immediate:'Toko langsung masuk siaga saat stok habis.',
- hour:'Toko masuk siaga setelah kehabisan stok selama 1 jam virtual.',
-};
+
 let focusedRoom:string|undefined,selectedRoom:string|undefined,stockFocused=false,agencyFocused=false;
 let selectedGroup:MarketGroup='food';
 export function focusMallPolicy(room:Room){focusedRoom=roomKey(room);}
@@ -111,14 +106,9 @@ export function renderMallPolicies(root:HTMLElement,c:Controls){
   if(JSON.stringify(active[key])!==JSON.stringify(next[key]))pending(card,day+1,label);
  };
 
- const stock=disclosure('mall:stockout','standby','Respons saat stok habis',`${STOCKOUT_MODES[active.stockout]} · Tanpa manajer`);
- const stockMode=select('Tindakan untuk toko kehabisan stok',stockModes,next.stockout,disabled);
- const stockHint=text('p',stockEffects[next.stockout],'housing-hint');
- stockMode.control.onchange=()=>{stockHint.textContent=stockEffects[stockMode.control.value as keyof typeof stockEffects];};
- stock.body.append(text('p','Aturan toko ini tetap berlaku tanpa loading dock.','housing-hint'),stockMode.field,stockHint,
-  text('p','Saat siaga, antrean berhenti dan biaya agensi berkurang. Biaya tetap masih berjalan. Toko kembali buka jika stok tersedia dan jadwal mengizinkan.','housing-hint'),
-  save('Simpan aturan stok',()=>submit('stockout',stockMode.control.value),disabled));
- mark(stock.card,'stockout',STOCKOUT_MODES[next.stockout]);stockRules.append(stock.card);
+ const stock=disclosure('mall:stockout','standby','Stok harian & gudang','Tutup saat stok habis');
+ stock.body.append(text('p','Stok dasar terisi sampai kapasitas saat hari virtual berganti. Gudang aktif memasok cadangan setelah stok dasar habis. Gerai tutup saat keduanya kosong dan buka kembali jika stok serta jam bukanya memungkinkan.','housing-hint'));
+ stockRules.append(stock.card);
 
  const logistics=stockLogistics(c);
  const spent=logistics.state?.managerOrders?.day===day?logistics.state.managerOrders.spent:0;
@@ -160,9 +150,7 @@ export function renderMallPolicies(root:HTMLElement,c:Controls){
    shortcut('dock','Kiriman & dock',logistics.dockStatus,c.openOrders),
    shortcut('warehouse','Gudang',logistics.warehouseStatus,c.openWarehouses),
    shortcut('shelfStock','Stok toko',`${stockOutlets.length} toko memakai stok`,c.openShops));
-  supply.append(flow,text('p',starterMallCounter(c.building)
-   ?'Kedai tunggal bisa memesan paket lobi. Kiriman truk dibongkar di loading dock dan disimpan di gudang.'
-   :'Kiriman truk dibongkar di loading dock dan disimpan di gudang untuk toko yang cocok.','housing-hint'));
+  supply.append(flow,text('p','Pesanan stok dibongkar di loading dock dan masuk gudang. Gerai mengambil barang yang cocok dari gudang aktif saat stok harian habis.','housing-hint'));
  }
 
  const agency=disclosure('mall:agency','operator','Pegawai agensi',active.agency==='all'?'Semua kategori':
@@ -221,7 +209,6 @@ function unitPolicies(outlets:Room[],next:Readonly<MallPolicy>,active:Readonly<M
  function draw(){
   const room=outlets.find(r=>roomKey(r)===chosen.control.value)!;
   const key=roomKey(room),unit=next.units[key],rules=mallUnitPolicy(active,key,roomProfile(roomType(room.type)!).group);
-  const stock=select('Aturan saat stok habis',[['inherit','Ikuti gedung'],...stockModes],unit?.stockout??'inherit',disabled);
   const restock=select('Pemesanan otomatis',[['inherit','Ikuti kebijakan gedung'],['no','Lewati toko ini']],unit?.restock===false?'no':'inherit',disabled);
   const agency=select('Pegawai agensi',[['inherit','Ikuti gedung'],['yes','Izinkan'],['no','Tenaga kerja distrik']],
    unit?.agency===undefined?'inherit':unit.agency?'yes':'no',disabled);
@@ -232,12 +219,11 @@ function unitPolicies(outlets:Room[],next:Readonly<MallPolicy>,active:Readonly<M
   const hours=select('Jadwal unit',[['inherit','Ikuti kategori'],...shifts],unit?.shift??'inherit',disabled);
   const hasStock=!!merchandise(room.type);
   const effective=[MALL_SHIFTS[rules.shift],eligible&&rules.owner?'Dijaga sendiri':rules.agency?'Agensi diizinkan':'Tenaga kerja distrik'];
-  if(hasStock)effective.push(STOCKOUT_MODES[rules.stockout],rules.restock?'Ikut pengadaan otomatis':'Dilewati manajer');
+  if(hasStock)effective.push(rules.restock?'Ikut pengadaan otomatis':'Dilewati manajer');
   editor.replaceChildren(text('p',`Berlaku · ${effective.join(' · ')}`,'housing-hint'));
-  if(hasStock)editor.append(stock.field,restock.field,text('p','Toko yang dilewati masih bisa menerima stok dari pesanan manual.','housing-hint'));
+  if(hasStock)editor.append(restock.field,text('p','Toko yang dilewati masih bisa menerima stok dari pesanan manual.','housing-hint'));
   if(eligible)editor.append(owner.field,text('small','Saat dijaga sendiri, pemilik melayani selama jam buka dengan satu loket dan kapasitas lebih kecil.','housing-hint'));
   editor.append(agency.field,hours.field,save('Simpan aturan unit',()=>submit('unit',{
-   ...(hasStock&&stock.control.value!=='inherit'?{stockout:stock.control.value}:undefined),
    ...(hasStock&&restock.control.value==='no'?{restock:false}:undefined),
    ...(agency.control.value!=='inherit'?{agency:agency.control.value==='yes'}:undefined),
    ...(eligible&&owner.control.value==='owner'?{owner:true}:undefined),

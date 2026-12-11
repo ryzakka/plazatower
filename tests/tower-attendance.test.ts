@@ -91,7 +91,7 @@ for(const room of housing.game.building.rooms.filter(room=>room.type==='home2'))
 }
 settleDistrict([housing],end+DAY);
 check(housing.economy.history.at(-1)?.housingTurnover?.arrivals===2,'the settled day records accepted tenants moving in');
-for(const person of housing.economy.people!.residents)person.life!.renewal=housing.economy.day+1;
+for(const person of housing.economy.people!.residents)person.life!.renewalAt=end+DAY;
 prepareLiveDistrict([housing],end+DAY,end+2*DAY);
 const planned=housing.economy.liveDay!.report.housingTurnover!;
 check(planned.renewed>0&&planned.renewed===planned.due,'the next day records successful lease renewals');

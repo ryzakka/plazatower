@@ -3,7 +3,7 @@ import {gameIcon,iconValue,setGameIcon,type GameIcon} from './building-ui';
 import {CATALOG,roomType,type RoomType} from './catalog';
 import {setMoneyText,ownCurrency} from './currency-ui';
 import {price,priceBounds,type Economy} from './economy';
-import {AUTO_HAUL_COST,HAUL_THRESHOLDS,REPAIR_THRESHOLDS,SHARES,WIFI_COST,housingPolicyAt,housingShare,leaseOffer,wifiLevel,type HousingPolicy} from './housing-policy';
+import {AUTO_HAUL_COST,DEFAULT_HAUL_THRESHOLD,HAUL_THRESHOLDS,autoHaulThreshold,REPAIR_THRESHOLDS,SHARES,WIFI_COST,housingPolicyAt,housingShare,leaseOffer,wifiLevel,type HousingPolicy} from './housing-policy';
 import {roomKey,type Management} from './management';
 import './housing-policy.css';
 
@@ -112,13 +112,20 @@ export function renderHousingPolicy(root:HTMLElement,c:Controls,scope:'housing'|
 
 
  }else{
- const waste=section(grid,c,'waste','waste','Sampah & kebersihan',terms.waste.haul?`Angkut otomatis · ${terms.waste.haul}%`:'Pengangkutan manual');
+ const waste=section(grid,c,'waste','waste','Sampah & kebersihan',autoHaulThreshold(terms.waste)?`Angkut otomatis · ${autoHaulThreshold(terms.waste)}%`:'Pengangkutan manual');
  const floors:Option[]=[['all','Semua lantai merata'],...[...new Set(c.building.cells.map(p=>p.f))].sort((a,b)=>a-b).map(f=>[f,
   `${floorName(f)} · ${c.management.resources?.floorWaste[f]??0} sampah`] as const)];
  const floor=select('Lantai prioritas angkut',floors,waste.current.floor??'all',disabled);
- const haul=select('Ambang angkut',HAUL_THRESHOLDS.map(n=>[n,n?`Depo ${n}% penuh`:'Manual']),waste.current.haul,disabled);
- waste.body.append(floor.field,haul.field,el('small',`Depo ${c.management.resources?.waste??0} unit · ${money(AUTO_HAUL_COST)} per angkut otomatis`),
-  save('Simpan pengelolaan',()=>waste.commit({floor:floor.control.value==='all'?null:Number(floor.control.value),haul:Number(haul.control.value)}),disabled),
+ const toggle=el('input');
+ toggle.type='checkbox';toggle.setAttribute('role','switch');
+ toggle.dataset.focusKey='housing:auto-haul';
+ toggle.checked=!!autoHaulThreshold(waste.current);toggle.disabled=disabled;
+ const auto=el('label',undefined,'housing-toggle');
+ auto.append(toggle,el('span','Panggil truk sampah otomatis'));
+ const haul=select('Ambang angkut',HAUL_THRESHOLDS.filter(n=>n>0).map(n=>[n,`Depo ${n}% penuh`]),waste.current.haul||DEFAULT_HAUL_THRESHOLD,disabled||!toggle.checked);
+ toggle.onchange=()=>{haul.control.disabled=disabled||!toggle.checked;};
+ waste.body.append(floor.field,auto,haul.field,el('small',`Depo ${c.management.resources?.waste??0} unit · ${money(AUTO_HAUL_COST)} per angkut otomatis`),
+  save('Simpan pengelolaan',()=>waste.commit({floor:floor.control.value==='all'?null:Number(floor.control.value),haul:Number(haul.control.value),auto:toggle.checked}),disabled),
   button('Buka pengelolaan sampah',c.openWaste));
 
  const modeNames={perUnit:'Mengikuti unit',manual:'Manual',auto:'Otomatis'};

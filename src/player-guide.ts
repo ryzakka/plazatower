@@ -12,7 +12,7 @@ export const GUIDE_TOPICS = {
    'Bangun Kantor Operasional, genset, dan pompa. Buka Kelola, lalu tempatkan operator pada genset dan pompa.',
    'Bangun Bengkel Teknisi dari Bangun → Fasilitas → Operasional & utilitas untuk mengirim teknisi saat ada perbaikan.',
    'Bangun hunian untuk menarik penghuni. Tambahkan toko sesuai permintaan di Pasar, lalu cek hasil dan biaya setelah satu hari virtual.',
-   'Di Menara Hunian, buka Kelola → Kontrak masuk untuk meninjau calon penghuni. Kontrak yang diterima mulai saat pergantian hari virtual.',
+   'Ketuk amplop di unit hunian atau buka Notifikasi → Kontrak masuk. Penghuni masuk pada pergantian hari virtual. Setelah 4 hari nyata, kontrak dapat diperpanjang otomatis.',
    'Buka Layanan Distrik → Bursa Kerja. Menara Mall menerbitkan lowongan, dan Menara Hunian dapat mengajukan penghuni atau membantu mereka mengikuti pelatihan.',
   ],
  },
@@ -43,7 +43,7 @@ export const GUIDE_TOPICS = {
  stock: {
   title:'Mengisi stok toko yang habis',
   steps:[
-   'Buka Kelola → Kebijakan → Stok & pasokan. Respons saat stok habis menentukan kapan toko siaga. Aturan ini tetap berlaku tanpa manajer atau loading dock.',
+   'Stok harian gerai terisi otomatis saat hari virtual berganti. Saat habis, gerai mengambil cadangan yang cocok dari gudang aktif. Gerai tutup jika keduanya kosong.',
    'Pesan stok manual dari rincian toko atau Katalog Pemasok. Aktifkan loading dock di L1 dan cek slot truk serta ruang gudang. Satu truk reguler bisa mengangkut hingga 20 unit.',
    'Pemesanan otomatis memerlukan manajer dengan kemampuan pemesanan stok aktif. Atur ambang dan anggaran di Kebijakan. Pesanan otomatis memakai jalur kiriman yang sama dengan pesanan manual.',
    'Pantau truk di Inventaris → Kiriman atau rincian loading dock. Barang bisa dipakai toko yang cocok begitu dibongkar ke gudang aktif. Stok yang sudah tersimpan tetap bisa dipakai saat dock nonaktif.',
@@ -53,7 +53,7 @@ export const GUIDE_TOPICS = {
   title:'Mengumpulkan dan mengolah sampah',
   steps:[
    'Layanan dasar menangani beban sampah ringan. Untuk lantai yang lebih ramai, tugaskan petugas kebersihan dan sediakan depo aktif untuk menampung hasil pengumpulan.',
-   'Di Kelola → Operasional → Pengelolaan → Sampah, jadwalkan truk ketika depo berisi sampah. Insinerator dan pusat daur ulang mengolah sampah dari depo saat aktif.',
+   'Jadwalkan truk di Kelola → Operasional → Pengelolaan → Sampah atau nyalakan panggilan otomatis di Kelola → Kebijakan → Sampah & kebersihan. Insinerator dan pusat daur ulang mengolah sampah saat aktif.',
    'Jual hasil daur ulang dari depo. Hasil daur ulang juga bisa mengurangi biaya perbaikan saat depo aktif.',
   ],
  },

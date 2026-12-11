@@ -20,10 +20,14 @@ const image=(path:string)=>{const im=document.createElement('img');im.src=import
 const hud='paket_ui_apartemen_jilid2_HUD/ikon/';
 let options:Options|undefined,notices:Notice[]=[],scope='local';
 function currentNotices(){return options?.view()?.notices??notices;}
-let dailyUnread=false;
+let dailyUnread=false,applicationCount=0;
+export function setApplicationNotice(count:number){
+ if(applicationCount===count)return;
+ applicationCount=count;unread();
+}
 export function setDailyNotice(unseen:boolean){dailyUnread=unseen;unread();}
 function unread(){
- const count=currentNotices().filter(n=>!n.read).length+Number(dailyUnread);
+ const count=currentNotices().filter(n=>!n.read).length+Number(dailyUnread)+Number(applicationCount>0);
  const dot=$('menuNoticeDot');
  if(dot)dot.hidden=count===0;
  for(const id of ['noticeCount','playerNoticeTotal']){
@@ -33,7 +37,7 @@ function unread(){
   badge.textContent=String(count);
  }
 }
-export function refreshNoticeScope(next:string){if(next===scope)return;scope=next;notices=[];dailyUnread=false;unread();if(dialog('noticeDialog')?.open)renderNotices();}
+export function refreshNoticeScope(next:string){if(next===scope)return;scope=next;notices=[];dailyUnread=false;applicationCount=0;unread();if(dialog('noticeDialog')?.open)renderNotices();}
 export function refreshServerNotices(){unread();if(dialog('noticeDialog')?.open)renderNotices();}
 export function recordNotice(message:string,error=false){if(options?.view())return;if(!message||/^\s*(?:L\d+|B\d+) · Blok \d+ · (?:Struktur kosong|Belum dibangun)$/.test(message)||message==='Tidak ada tangga/eskalator pada posisi ini.'||message.startsWith('Pilih blok')||message.startsWith('Pilih lokasi')||message.startsWith('Pilih ruangan')||message.startsWith('Pilih objek'))return;const last=notices[0],now=Date.now();if(last?.message===message&&now-last.at<30000)return;notices.unshift({message,error,at:now,read:false});notices=notices.slice(0,40);unread();if(dialog('noticeDialog')?.open)renderNotices();}
 function renderNotices(){if(!options)return;const root=$('noticeBody');root.replaceChildren();const current=el('section',undefined,'notice-current');current.append(el('h3','Perlu perhatian'));const v=options.view();const warnings:Warning[]=v&&v.me?.status!=='active'?[{message:'Gedung tidak aktif atau belum dimiliki.'}]:options.warnings();if(!warnings.length)current.append(el('p','Tidak ada peringatan operasional saat ini.'));else for(const w of warnings){const line=el('div',undefined,'notice-line');line.append(w.icon?gameIcon(w.icon):image(hud+'peringatan.png'));

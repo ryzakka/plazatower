@@ -62,16 +62,17 @@ export type LeaseSummary={
  cost?:{label:string;amount:number};
  complaint?:string;
 };
-export function residentLeaseSummary(person:Resident,day:number):LeaseSummary|undefined{
+export function residentLeaseSummary(person:Resident):LeaseSummary|undefined{
  const {life,finance,lease}=person;
  if(!life)return;
- const days=life.renewal-day;
- const renewal=days>0?`H${life.renewal} · ${fmt(days)} hari lagi`
-  :days===0?`H${life.renewal} · Hari ini`:`H${life.renewal} · Menunggu perpanjangan`;
+ const now=Date.now();
+ const renewal=life.renewalAt===undefined?'Menunggu jadwal kontrak'
+  :life.renewalAt<=now?'Menunggu perpanjangan otomatis'
+  :new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'short'}).format(life.renewalAt);
  const rent=finance?.rentDue;
  const fees=finance?.feesDue;
  const cost=rent!==undefined&&fees!==undefined?{label:'Tagihan sewa + iuran terakhir',amount:rent+fees}
-  :lease?.rent!==undefined?{label:'Sewa per hari',amount:lease.rent}
+  :lease?.rent!==undefined?{label:'Sewa per hari virtual',amount:lease.rent}
   :rent!==undefined?{label:'Sewa terakhir',amount:rent}:undefined;
  const complaint=life.complaints?(life.mainIssue?HOUSING_ISSUES[life.mainIssue]:'Keluhan belum dirinci'):undefined;
  return {renewal,cost,complaint};
@@ -214,7 +215,7 @@ function profile(c:Controls,p:Person,shop?:Shop){
   refresh=controls=>{
    renderJob(controls);
    const person=controls.view.residents.find(resident=>resident.id===p.id);
-   const lease=person&&residentLeaseSummary(person,controls.day);
+   const lease=person&&residentLeaseSummary(person);
    const signatureLease=JSON.stringify(lease);
    if(signatureLease!==displayedLease){
     displayedLease=signatureLease??'';
@@ -305,11 +306,11 @@ export function updateHousingApplicationClocks(now:number,root:ParentNode=docume
   if(label.textContent!==text)label.textContent=text;
  }
 }
-export function renderHousingApplications(root:HTMLElement,rooms:Room[],applications:HousingApplicationControls,editable:boolean){
+export function renderHousingApplications(root:HTMLElement,rooms:Room[],applications:HousingApplicationControls,editable:boolean,preferredHome?:string){
  const {entries,deadline,active:unitActive,respond}=applications;
  const homes=new Map(rooms.map(room=>[roomKey(room),room]));
  const offers=entries.filter(entry=>homes.has(entry.lease.home))
-  .sort((a,b)=>Number(!!a.accepted)-Number(!!b.accepted)||Number(!!b.expiresAt)-Number(!!a.expiresAt)||deadline(a)-deadline(b));
+  .sort((a,b)=>Number(b.lease.home===preferredHome)-Number(a.lease.home===preferredHome)||Number(!!a.accepted)-Number(!!b.accepted)||Number(!!b.expiresAt)-Number(!!a.expiresAt)||deadline(a)-deadline(b));
  if(!offers.length){
   root.append(node('p',homes.size?'Belum ada penawaran kontrak.':'Bangun hunian aktif untuk menerima kontrak.','resource-empty'));
   return;
@@ -319,6 +320,7 @@ export function renderHousingApplications(root:HTMLElement,rooms:Room[],applicat
   const lease=entry.lease,room=homes.get(lease.home)!,active=unitActive(room);
   const card=node('article',undefined,'people-card people-contract-card');
   card.dataset.application=entry.id;
+  card.dataset.applicationHome=lease.home;
   card.dataset.state=entry.accepted?'accepted':'pending';
   const intro=node('header',undefined,'people-application-profile');
   const profile=node('div'),name=node('h4',residentName(entry.id));
@@ -326,7 +328,7 @@ export function renderHousingApplications(root:HTMLElement,rooms:Room[],applicat
   intro.append(personAvatar(entry.id),profile);
   card.append(intro,node('p',`${roomTitle(room)} · ${roomLocation(room)}`));
   const price=node('p',undefined,'people-application-rent');
-  setMoneyText(price,`${localMoney(lease.rent)} / hari`);
+  setMoneyText(price,`${localMoney(lease.rent)} / hari virtual`);
   const due=node('p',undefined,'people-application-due');
   if(entry.accepted)due.append(gameIcon('accept'),active?'Masuk hari berikutnya':'Menunggu unit aktif');
   else{
@@ -349,7 +351,7 @@ export function renderHousingApplications(root:HTMLElement,rooms:Room[],applicat
   const preferences=RESIDENT_PRIORITIES[entry.profile];
   fact('Preferensi',preferences.values.join(' · '));
   fact('Sensitif terhadap',preferences.sensitive);
-  fact('Durasi',`${LEASE_DAYS} hari virtual`);
+  fact('Durasi',`${LEASE_DAYS} hari nyata · perpanjangan otomatis`);
   fact('Iuran listrik',`${lease.power}% dari tagihan unit`);
   fact('Iuran air',`${lease.water}% dari tagihan unit`);
   fact('Iuran Wi-Fi',lease.wifi?`${localMoney(lease.wifi)} / hari, dibagi penghuni`:'Ditanggung gedung');
