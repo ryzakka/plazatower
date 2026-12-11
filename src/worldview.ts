@@ -659,7 +659,7 @@ function globe(root:HTMLElement,v:Projection|null){
  function status(i:number){
   const district=v?.districts.find(row=>row.id===i);
   const count=district?.plotCount??district?.count??0;
-  const text=!district?'Uji lokal':district.registrationOpen===false?'Ditutup':district.count>=10?'Penuh':'Terbuka';
+  const text=!district?'Uji lokal':count>=10?'Penuh':district.registrationOpen===false?'Ditutup':'Terbuka';
   return {count,text};
  }
  function renderPlayers(){

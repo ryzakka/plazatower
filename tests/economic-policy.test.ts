@@ -1,3 +1,4 @@
+import {joinDistrictFixture} from './district-fixture';
 import {DEFAULT_POLICY,readEconomicPolicy} from '../src/economic-policy';
 import {newGame,quote,planStructureBatch} from '../src/construction';
 import {addStructure,addRoom} from '../src/building';
@@ -17,7 +18,7 @@ function layout(){const game=newGame(),management=newManagement(),economy=newEco
 const a=layout(),b=layout();settleDistrict([a],now+DAY);settleDistrict([b],now+DAY,config);ok(b.economy.report!.population>=a.economy.report!.population,'faster arrival');let netA=0,netB=0;for(let i=2;i<=36;i++){settleDistrict([a],now+i*DAY);settleDistrict([b],now+i*DAY,config);netA+=a.economy.report!.net;netB+=b.economy.report!.net;const r=b.economy.report!;ok(r.expenses===Object.values(r.rooms).reduce((s,d)=>s+d.expense,0)+r.utility+r.relaxation&&r.net===r.income-r.expenses-r.tax,'ledger conservation '+i);}
 ok(netB>netA,`sample 35 days net ${netA} -> ${netB}`);console.log('SAMPLE',netA,netB);
 const many=createWorld(now);many.economicPolicy=config;
-for(let slot=0;slot<10;slot++)for(let d=0;d<5;d++){const id=`test-${d}-${slot}`;if(!command(many,id,{action:'join',district:d,slot,name:id,color:'#b57c78',emblem:'☀'},now).ok)throw Error('join');Object.assign(many.members.find(p=>p.id===id)!,layout());}
+for(let slot=0;slot<10;slot++)for(let d=0;d<5;d++){const id=`test-${d}-${slot}`;if(!joinDistrictFixture(many,id,{action:'join',district:d,slot,name:id,color:'#b57c78',emblem:'☀'},now).ok)throw Error('join');Object.assign(many.members.find(p=>p.id===id)!,layout());}
 for(let i=1;i<=144;i++)if(advanceWorld(many,now+i*DAY))throw Error('unexpected catch-up');
 ok(many.members.length===50&&many.members.every(p=>p.economy.report?.taxRate===config.taxRate&&Number.isSafeInteger(p.game.local)),'configured 50 player 144 day simulation');
 for(let d=0;d<5;d++){const m=many.members.filter(p=>p.district===d);const market=many.districts[d].market;for(const k of Object.keys(market))if(market[k].sold>market[k].capacity||market[k].sold>market[k].demand)throw Error('market conservation');ok(m.every(p=>p.economy.report!.net===p.economy.report!.income-p.economy.report!.expenses-p.economy.report!.tax),'district ledger '+d);}

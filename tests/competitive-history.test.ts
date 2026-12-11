@@ -1,10 +1,11 @@
+import {joinDistrictFixture} from './district-fixture';
 import {ensureCompetition} from '../src/competition';
-import {createWorld,command,projection,advanceWorld} from '../src/world';
+import {createWorld,projection,advanceWorld} from '../src/world';
 import {recordCompetition,publicHistory,mergeHistory,rankMovement,rivalryEvents,historySegments,historyValue,HISTORY_INTERVAL as H,HISTORY_LIMIT,type Observation} from '../src/competitive-history';
 import {addStructure} from '../src/building';
 const ok=(x:unknown,n:string)=>{if(!x)throw Error(n);console.log('OK competitive '+n);};
 const t=10*H,w=createWorld(t);
-for(let i=0;i<5;i++)ok(command(w,'p'+i,{action:'join',district:i,slot:0,name:'Tower '+i,color:'#b57c78',emblem:'☀'},t).ok,'join '+i);
+for(let i=0;i<5;i++)ok(joinDistrictFixture(w,'p'+i,{action:'join',district:i,slot:0,name:'Tower '+i,color:'#b57c78',emblem:'☀'},t).ok,'join '+i);
 addStructure(w.members[0].game.building,0,0);addStructure(w.members[0].game.building,0,1);addStructure(w.members[1].game.building,0,0);
 w.districts[0].rate=100;ensureCompetition(w,t);ok(recordCompetition(w,t),'first observation');ok(!recordCompetition(w,t+1000),'hourly throttle');ok(!recordCompetition(w,t+H,true),'pending not sampled');ok(!recordCompetition(w,t-1),'clock regression');
 for(let f=1;f<4;f++)addStructure(w.members[1].game.building,0,f);w.districts[1].rate=80;ok(recordCompetition(w,t+H),'second observation');const h=w.competitiveHistory!;ok(rivalryEvents(h).some(e=>e.winner===1&&e.loser===0),'real overtake');ok(rankMovement(h,1)?.delta===1,'rank movement');ok(historyValue(h[1].districts[1],'local')===1.25,'local purchasing value');ok(!JSON.stringify(h).includes('Tower')&&!JSON.stringify(h).includes('p0'),'no identities in history');ok(projection(w,'p0',t+H).competition?.history.length===2,'public member history');ok(projection(w,'visitor',t+H).competition===null,'no visitor history');

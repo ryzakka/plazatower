@@ -1,8 +1,9 @@
+import {joinDistrictFixture} from './district-fixture';
 import {createWorld,command,projection,advanceWorld,constructionQuote} from '../src/world';
 import {moderate,moderationQueue,migrateModeration,pushNotice,NOTICE_TTL,safeChatText} from '../src/release-social';
 import {DAY} from '../src/economy';
 let count=0;const ok=(v:unknown,label:string)=>{if(!v)throw Error(label);console.log('OK '+label);count++;};
-const now=100*DAY,w=createWorld(now);const join=(id:string,d:number,slot=0)=>command(w,id,{action:'join',district:d,slot,name:'Tower '+id,color:'#b57c78',emblem:'☀'},now);
+const now=100*DAY,w=createWorld(now);const join=(id:string,d:number,slot=0)=>joinDistrictFixture(w,id,{action:'join',district:d,slot,name:'Tower '+id,color:'#b57c78',emblem:'☀'},now);
 ok(join('alice',0).ok,'join');for(let i=1;i<5;i++)join('u'+i,i);ok(join('bob',0,1).ok,'district peer');const a=w.members[0],b=w.members.find(x=>x.id==='bob')!;
 const cmd=(id:string,op:Record<string,unknown>,at=now)=>command(w,id,op,at);
 const target={kind:'structure' as const,x:0,f:0},q=constructionQuote(w,a,target,now);ok(cmd('alice',{action:'start',target,expectedLocal:q.cost}).ok,'start');advanceWorld(w,now+60000);ok(projection(w,'alice',now+60000).notices.some(n=>n.message.includes('konstruksi selesai')),'construction notice');const n1=w.notices!.alice.length;advanceWorld(w,now+60000);ok(w.notices!.alice.length===n1,'no duplicate completion notice');

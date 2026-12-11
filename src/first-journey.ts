@@ -20,7 +20,7 @@ export function renderJourney(root:HTMLElement,getView:()=>Projection|null,join:
  const s=draft??={step:firstStep,speech:0,district:old?.district??-1,slot:-1,name:old?.identity.name??'',
   color:old?.identity.color??COLORS[0],emblem:old?.identity.emblem??EMBLEMS[0],profile:playerIdentity(v.playerProfile),tab:'portrait'};
  let saving=false;
- const eligibleDistrict=(d:Projection['districts'][number])=>relocation?d.id===old?.district&&d.count<10:d.joinable;
+ const eligibleDistrict=(d:Projection['districts'][number])=>relocation?d.id===old?.district&&d.count<10:d.joinable&&(d.plotCount??d.count)<10;
  const validDistrict=()=>getView()?.districts.find(d=>d.id===s.district&&eligibleDistrict(d));
  const validPlot=()=>{const d=validDistrict();return !!d&&s.slot>=0&&s.slot<10&&!d.slots.includes(s.slot);};
  const titles:Record<string,[string,string]>={
@@ -39,12 +39,33 @@ export function renderJourney(root:HTMLElement,getView:()=>Projection|null,join:
  root.append(title);
  const trail=el('ol','','journey-steps');trail.style.setProperty('--journey-step-count',String(steps.length-firstStep));steps.forEach((t,i)=>{if(i<firstStep)return;const n=el('li',`${i+1-firstStep}. ${t}`);if(i===s.step)n.setAttribute('aria-current','step');if(i<s.step)n.classList.add('done');trail.append(n);});root.append(trail);const content=el('section','','journey-content');root.append(content);let next:HTMLButtonElement;
  const update=()=>{if(next)next.disabled=saving||(current==='Distrik'?!validDistrict():current==='Izin Menara'?!s.permit:current==='Lahan'?!validPlot():!validPlot()||s.name.trim().length<3);};
- if(current==='Distrik'){const row=el('div','','journey-districts');for(const d of getView()!.districts){const b=button('',()=>{if(s.district!==d.id){s.district=d.id;s.slot=-1;s.permit=undefined;s.speech=0;}draw();},'journey-district',!d.joinable);b.dataset.district=String(d.id);b.setAttribute('aria-pressed',String(s.district===d.id));const status=d.joinable?'Tersedia':d.registrationOpen===false?'Pendaftaran ditutup':d.count>=10?'Penuh':'Belum tersedia';
- const currency=districtCurrency(d.id);
- b.setAttribute('aria-label',`${d.name}, ${d.count} dari 10 lahan terisi, ${currency.name}, ${status}`);
- const logo=districtImage('logo',d.id);logo.alt='';
- const coin=el('small','','journey-currency');coin.append(currencyIcon(currency),`${currency.name} · ${currency.code}`);
- b.append(logo,el('strong',d.name),coin,el('small',`${d.count}/10 lahan terisi`),el('small',status,'journey-district-status'));row.append(b);}content.append(row);if(!getView()!.districts.some(d=>d.joinable))content.append(el('p','Tidak ada distrik yang tersedia saat ini. Kembali nanti dan periksa ketersediaan.'));}
+ if(current==='Distrik'){
+  const row=el('div','','journey-districts');
+  const districts=getView()!.districts;
+  for(const district of districts){
+   const eligible=eligibleDistrict(district),occupied=district.plotCount??district.count;
+   const select=button('',()=>{
+    if(s.district!==district.id){
+     s.district=district.id;
+     s.slot=-1;
+     s.permit=undefined;
+     s.speech=0;
+    }
+    draw();
+   },'journey-district',!eligible);
+   select.dataset.district=String(district.id);
+   select.setAttribute('aria-pressed',String(s.district===district.id));
+   const status=occupied>=10?'Penuh':eligible?'Tersedia':district.registrationOpen===false?'Pendaftaran ditutup':'Belum tersedia';
+   const currency=districtCurrency(district.id);
+   select.setAttribute('aria-label',`${district.name}, ${occupied} dari 10 lahan terisi, ${currency.name}, ${status}`);
+   const logo=districtImage('logo',district.id);logo.alt='';
+   const coin=el('small','','journey-currency');coin.append(currencyIcon(currency),`${currency.name} · ${currency.code}`);
+   select.append(logo,el('strong',district.name),coin,el('small',`${occupied}/10 lahan terisi`),el('small',status,'journey-district-status'));
+   row.append(select);
+  }
+  content.append(row);
+  if(!districts.some(eligibleDistrict))content.append(el('p','Tidak ada distrik yang tersedia saat ini. Kembali nanti dan periksa ketersediaan.'));
+ }
  if(current==='Izin Menara'){
   const district=getView()?.districts.find(d=>d.id===s.district);
   const name=district?.name??'';

@@ -1,5 +1,6 @@
+import {joinDistrictFixture} from './district-fixture';
 import {BASE_EXCHANGE_RATE,validExchangeRate} from '../src/currency';
-import {createWorld,command,advanceWorld,projection} from '../src/world';
+import {createWorld,advanceWorld,projection} from '../src/world';
 import {DAY,closeLiveDistrict,advanceLiveSales,decodeEconomy,exchangeQuote,newEconomy,prepareLiveDistrict,settleDistrict} from '../src/economy';
 import {addRoom,addStructure} from '../src/building';
 import {newGame} from '../src/construction';
@@ -14,7 +15,7 @@ const now=DAY*1000,world=createWorld(now);
 world.openDistricts=[0,1,2,3,4];
 for(const district of world.openDistricts){
  const id='finance-'+district;
- check(command(world,id,{action:'join',district,slot:0,name:'Tower '+district,color:'#b57c78',emblem:'☀'},now).ok,'join '+district);
+ check(joinDistrictFixture(world,id,{action:'join',district,slot:0,name:'Tower '+district,color:'#b57c78',emblem:'☀'},now).ok,'join '+district);
  const view=projection(world,id,now);
  check(view.rate===BASE_EXCHANGE_RATE&&view.competition?.skyline.every(d=>d.rate===1500),'all districts start at 1,500');
  check(exchangeQuote(view.me!.economy,'GL',1)===1395,'global exchange with fee');
