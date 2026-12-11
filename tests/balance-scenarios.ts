@@ -1,3 +1,4 @@
+import {joinDistrictFixture} from './district-fixture';
 import {newGame,buyLand,start,settle,type Target} from '../src/construction';
 import {advanceLiveSales,closeLiveDistrict,newEconomy,prepareLiveDistrict,settleDistrict,DAY,GROUPS,type DistrictMember} from '../src/economy';
 import {newManagement,roomKey,simulate} from '../src/management';
@@ -93,7 +94,7 @@ function permittedDistrict(){
 }
 const permittedScenarios=permittedDistrict();
 const starterMall=runStarterMallScenarios();
-const w=createWorld(origin);for(let slot=0;slot<10;slot++)for(let d=0;d<5;d++){const id=`player-${d}-${slot}`;assert(command(w,id,{action:'join',district:d,slot,name:id,color:'#b57c78',emblem:'☀'},origin).ok,'50 player join');const p=w.members.find(x=>x.id===id)!;const fixture=layout(slot%2?'housing':'mixed');p.game=fixture.game;p.management=fixture.management;p.economy=fixture.economy;p.economy.nextAt=w.districts[d].nextAt;}
+const w=createWorld(origin);for(let slot=0;slot<10;slot++)for(let d=0;d<5;d++){const id=`player-${d}-${slot}`;assert(joinDistrictFixture(w,id,{action:'join',district:d,slot,name:id,color:'#b57c78',emblem:'☀'},origin).ok,'50 player fixture');const p=w.members.find(x=>x.id===id)!;const fixture=layout(slot%2?'housing':'mixed');p.game=fixture.game;p.management=fixture.management;p.economy=fixture.economy;p.economy.nextAt=w.districts[d].nextAt;}
 const startAt=performance.now();for(let i=1;i<=144;i++){assert(!advanceWorld(w,origin+i*DAY),'no backlog in sequential model');check(w.members.filter(p=>p.status==='active'));}const view=projection(w,w.members[0].id,origin+144*DAY);assert(view.competition?.districts.length===5&&view.competition.players.length===50,'rankings for all 50 players');assert(view.competition?.towers.length===10,'only local district interiors');
 const b=emptyBuilding();b.land=20;for(let f=-5;f<50;f++)for(let x=0;x<20;x++)b.cells.push({x,f});
 console.log(JSON.stringify({scenarios,permittedScenarios,starterMall,world:{players:w.members.length,districts:w.districts.length,days:144,ms:Math.round(performance.now()-startAt),population:w.members.reduce((n,p)=>n+(p.economy.report?.population??0),0),bankrupt:w.members.filter(p=>p.status==='bankrupt').length,bytes:BufferByteLength(JSON.stringify(w)),projectionBytes:BufferByteLength(JSON.stringify(view))}},null,2));

@@ -14,7 +14,7 @@ import {housingCapacity,roomProfile} from './room-profile.ts';
 import {stockCommodity} from './supply-chain.ts';
 
 export const SAVANA_DISTRICT=3;
-const plots=10;
+export const SAVANA_PLOT_COUNT=10;
 type Unit=[x:number,id:string];
 type Exterior=[x:number,f:number,id:FacadeId];
 type Design={
@@ -184,7 +184,7 @@ export function savanaBuildingSlot(id:unknown){
  return slot<0?undefined:slot;
 }
 export function savanaVacancies(used:ReadonlySet<number>){
- return Array.from({length:plots},(_,slot)=>slot).filter(slot=>!used.has(slot));
+ return Array.from({length:SAVANA_PLOT_COUNT},(_,slot)=>slot).filter(slot=>!used.has(slot));
 }
 export function savanaDimensions(slot:number){
  const {heights}=designs[slot];
@@ -218,7 +218,7 @@ export function savanaTower(slot:number,clock:{nextAt:number;dayLengthMs?:number
  return {
   id:idAt(slot),slot,district:SAVANA_DISTRICT,
   identity:{name:design.name,color:design.color,emblem:design.emblem},
-  playerProfile:{avatarId:PORTRAITS[slot],avatarBackgroundId:BACKGROUNDS[(slot*3)%plots]},
+  playerProfile:{avatarId:PORTRAITS[slot],avatarBackgroundId:BACKGROUNDS[(slot*3)%SAVANA_PLOT_COUNT]},
   buildingPermit:design.permit,land:layout.land,cells:layout.cells,rooms,facade:layout.facade,
   height:Math.max(...design.heights),population:rooms.reduce((n,r)=>n+r.occupants,0),reportDay:day,
   publicHours:{hours:design.hours??ALWAYS_OPEN,nextAt:clock.nextAt,dayLengthMs:duration},

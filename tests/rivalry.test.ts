@@ -1,8 +1,9 @@
+import {joinDistrictFixture} from './district-fixture';
 import {createWorld,command,projection} from '../src/world';
 import {moderate,moderationQueue} from '../src/release-social';
 const now=10000000,w=createWorld(now);const ok=(x:unknown,label:string)=>{if(!x)throw Error(label);console.log('OK rivalry '+label);};
 const cmd=(id:string,op:Record<string,unknown>,t=now)=>command(w,id,op,t);
-for(let i=0;i<5;i++)ok(cmd('p'+i,{action:'join',district:i,slot:0,name:'Tower '+i,color:'#b57c78',emblem:'☀'}).ok,'join '+i);
+for(let i=0;i<5;i++)ok(joinDistrictFixture(w,'p'+i,{action:'join',district:i,slot:0,name:'Tower '+i,color:'#b57c78',emblem:'☀'},now).ok,'join '+i);
 w.districts[1].rate=70;w.members[1].game.local=123456789;
 const c=projection(w,'p0',now).competition!;ok(c.skyline.length===5&&c.skyline[1].rate===70,'public rate');ok(c.players.filter(x=>x.district===1).length===1,'rival member');ok(c.players.every(x=>Number.isFinite(x.overall)&&Number.isFinite(x.seasonal)),'existing scores');ok(!JSON.stringify(c.players).includes('123456789')&&!JSON.stringify(c.players).includes('"id":"p1"'),'no rival balance or account id');ok(!projection(w,'visitor',now).competition,'no prejoin economic data');
 w.members[2].status='dormant';ok(!projection(w,'p0',now).competition!.players.some(x=>x.district===2),'dormant excluded');

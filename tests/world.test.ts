@@ -1,3 +1,4 @@
+import {joinDistrictFixture} from './district-fixture';
 import {createWorld,command,advanceWorld,projection,constructionQuote,PROJECTS,transferLimit} from '../src/world';
 import {newGame,landQuote} from '../src/construction';
 import {newManagement} from '../src/management';
@@ -5,7 +6,7 @@ import {newEconomy,settleDistrict,DAY,GROUPS,INSOLVENCY} from '../src/economy';
 import {addRoom,addStructure} from '../src/building';
 let count=0;function ok(v:unknown,label:string){if(!v)throw Error(label);count++;console.log('OK '+label);}
 const now=DAY*100;const w=createWorld(now);const join=(id:string,d:number,slot=0,name=id)=>command(w,id,{action:'join',district:d,slot,name,color:'#b57c78',emblem:'☀'},now);
-ok(join('alice',0).ok,'first join');ok(!join('bobby',1,0,'ALICE').ok,'global normalized unique name');for(let i=1;i<5;i++)ok(join('user'+i,i).ok,'balance district '+i);ok(!join('bobby',0,0).ok,'occupied slot');ok(join('bobby',0,1).ok,'join a busier open district');ok(!join('alice',1,1).ok,'one building per account');const a=w.members[0],b=w.members.find(p=>p.id==='bobby')!;ok(a.game.local===100000&&a.economy.global===0&&a.game.building.cells.length===0,'fresh server state');
+ok(join('alice',0).ok,'first join');ok(!join('bobby',1,0,'ALICE').ok,'global normalized unique name');for(let i=1;i<5;i++)ok(joinDistrictFixture(w,'user'+i,{action:'join',district:i,slot:0,name:'user'+i,color:'#b57c78',emblem:'☀'},now).ok,'balance district '+i);ok(!join('bobby',0,0).ok,'occupied slot');ok(join('bobby',0,1).ok,'join a busier open district');ok(!join('alice',1,1).ok,'one building per account');const a=w.members[0],b=w.members.find(p=>p.id==='bobby')!;ok(a.game.local===100000&&a.economy.global===0&&a.game.building.cells.length===0,'fresh server state');
 const t={kind:'structure' as const,x:0,f:0};
 const q=constructionQuote(w,a,t,now);
 ok(!command(w,'alice',{action:'start',target:t,expectedLocal:1},now).ok,'reject tampered quote');

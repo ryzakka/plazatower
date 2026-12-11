@@ -29,6 +29,13 @@
 #app .journey-district .journey-currency img { width:15px;height:15px;object-fit:contain; }
 #app .journey-district .journey-district-status { margin-top:.15rem;color:#e8d4b5; }
 #app .journey-district:not(:disabled) .journey-district-status { color:#bde1b4; }
+#app #onlineDialog .journey-screen .journey-district:disabled {
+ opacity:1;
+ background:#44394f;
+ border-color:#827588;
+ box-shadow:none;
+}
+#app #onlineDialog .journey-district:disabled .journey-district-status { color:#ffd99b; }
 @media(max-width:400px) {
  #app .journey-districts { grid-template-columns:repeat(2,minmax(0,1fr)); }
  #app .journey-district > img { height:45px; }

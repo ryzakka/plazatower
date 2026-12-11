@@ -1,3 +1,4 @@
+import {joinDistrictFixture} from './district-fixture';
 import {emptyBlueprints} from '../src/blueprints';
 import {CATALOG,roomType} from '../src/catalog';
 import {createWorld,command,researchRequirement,researchQuote,isUnitResearch,starter,unlocked,projection} from '../src/world';
@@ -11,7 +12,7 @@ for(const t of withPrereq){const q=researchRequirement(t);const parent=roomType(
 const target=withPrereq[0],req=researchRequirement(target);const levels={technology:5,economy:5};
 ok(researchQuote({research:levels},'room:'+target.id)===null,'room parent enforced despite technology levels');
 ok(!!researchQuote({research:{...levels,['room:'+req.room]:1}},'room:'+target.id),'prerequisite unlocks quote');
-const w=createWorld(1000);const join=(id:string,district:number,slot:number)=>command(w,id,{action:'join',district,slot,name:'Tower '+id,color:'#b57c78',emblem:'☀'},1000);
+const w=createWorld(1000);const join=(id:string,district:number,slot:number)=>joinDistrictFixture(w,id,{action:'join',district,slot,name:'Tower '+id,color:'#b57c78',emblem:'☀'},1000);
 ok(join('alpha',0,0).ok,'join owner');for(let i=1;i<5;i++)ok(join('user'+i,i,0).ok,'fill balanced district '+i);ok(join('beta',0,1).ok,'join neighbor');const a=w.members[0];const b=w.members.find(x=>x.id==='beta')!;
 a.research=levels;ok(!command(w,a.id,{action:'research',id:'room:'+target.id},1001).ok,'server rejects missing prerequisite');a.research['room:'+req.room]=1;
 const targetQuote=researchQuote(a,'room:'+target.id)!;

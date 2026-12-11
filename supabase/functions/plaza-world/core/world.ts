@@ -27,7 +27,7 @@ import {pushNotice,noticesFor,markNotices,pruneSocial,addContribution,contributo
 import {playerIdentity,validPlayerIdentity,type PlayerIdentity} from './player-identity.ts';
 import {observeAchievements,claimAchievement,type AchievementState} from './achievements.ts';
 import {ensureCompetition,publicCompetition,districtTowers,inactivePlots,SEASON_MS,type CompetitionState} from './competition.ts';
-import {SAVANA_DISTRICT,savanaBuildingSlot,savanaFootTraffic} from './savana-buildings.ts';
+import {SAVANA_DISTRICT,SAVANA_PLOT_COUNT,savanaBuildingSlot,savanaFootTraffic} from './savana-buildings.ts';
 import {demolish,unlockTransit,newGame,start,quote,planStructureBatch,commitStructureBatch,footprint,settle,cancel,buyLand,landQuote,type Target,type Game} from './construction.ts';
 import {roomAt,exactRoom,removeRoom,key,type Result,type Room} from './building.ts';
 import {setTransportRole,setWaitingRoom,newManagement,upgrade,toggle,canToggle,prune,PRIORITIES,roomKey,setting,simulate,type Management,type Priority} from './management.ts';
@@ -86,7 +86,7 @@ export function initializeBuildingPermits(w:World){
 
 export const createWorld=(now:number):World=>({version:1,members:[],districts:DISTRICTS.map(()=>({nextAt:Math.floor(now/DAY)*DAY+DAY,dayLengthMs:DAY,rate:BASE_EXCHANGE_RATE,market:{},projects:PROJECTS.map(p=>({id:p.id,funded:0,ends:null,complete:false}))})),chat:[],reports:[],mutes:{},blocks:{}});
 export const active=(w:World,d:number)=>w.members.filter(p=>p.district===d&&p.status==='active');
-// Server admission policy. Unset opens all districts.
+// Server admission policy. Unset enables registration in districts with space.
 // Invalid explicit configuration fails closed; existing members are unaffected.
 export function parseOpenDistricts(raw:string|undefined):number[]{
  const ids=DISTRICTS.map((_,i)=>i);if(raw===undefined)return ids;
@@ -95,8 +95,12 @@ export function parseOpenDistricts(raw:string|undefined):number[]{
  return found.some(i=>i<0)?[]:ids.filter(i=>found.includes(i));
 }
 export function districtAdmission(w:World){
- const counts=DISTRICTS.map((_,i)=>active(w,i).length),open=DISTRICTS.map((_,i)=>w.openDistricts===undefined||w.openDistricts.includes(i));
- return counts.map((count,i)=>({count,registrationOpen:open[i],joinable:open[i]&&count<10}));
+ return DISTRICTS.map((_,i)=>{
+  const count=active(w,i).length;
+  const registrationOpen=w.openDistricts===undefined||w.openDistricts.includes(i);
+  const plotCount=i===SAVANA_DISTRICT?SAVANA_PLOT_COUNT:undefined;
+  return {count,plotCount,registrationOpen,joinable:registrationOpen&&(plotCount??count)<10};
+ });
 }
 
 export function projectEffects(d:Pick<District,'projects'>){
@@ -476,8 +480,10 @@ function joinBuilding(w:World,id:string,op:Record<string,unknown>,now:number):Re
  if((w.permitRulesAt!==undefined||relocation)&&!isBuildingPermit(permit))return no('Pilih izin Menara Mall atau Menara Hunian.');
  if(relocation&&district!==relocation.archive.district)return no('Gunakan ganti rugi di distrik asal.');
  const d=Number(district),s=Number(slot),admission=districtAdmission(w)[d];
+ // Returning owners can reclaim a plot occupied by a sample tower.
+ const occupied=relocation?admission.count:admission.plotCount??admission.count;
+ if(occupied>=10)return no(relocation?'Distrik penuh. Pilih lahan saat tersedia.':'Distrik penuh. Pilih distrik lain.');
  if(!relocation&&!admission.registrationOpen)return no('Pendaftaran distrik ini ditutup sementara.');
- if(admission.count>=10)return no('Distrik penuh. Pilih lahan saat tersedia.');
  if(active(w,d).some(x=>x.slot===s))return no('Lahan sudah terisi.');
  if(w.members.some(x=>x.status!=='bankrupt'&&norm(x.identity.name)===norm(String(name))))return no('Nama gedung sudah digunakan.');
  const economy=newEconomy(now),game=newGame(),management=newManagement(),districtState=w.districts[d];
@@ -899,7 +905,7 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number,p
 export function projection(w:World,id:string,now:number,historyAfter?:number,browseDistrict?:unknown,pricing?:MarketPricing){const p=w.members.find(x=>x.id===id),admission=districtAdmission(w);const mobilityPolicy=w.mobilityPolicy??DEFAULT_MOBILITY;
  const districts=DISTRICTS.map((district,i)=>{
   const towers=active(w,i);
-  return {...district,id:i,...admission[i],plotCount:i===SAVANA_DISTRICT?10:undefined,
+  return {...district,id:i,...admission[i],
    slots:towers.map(tower=>tower.slot),population:towers.reduce((sum,tower)=>sum+(tower.economy.report?.population??0),0)};
  });
  const districtPolicy=p?w.districts[p.district]?.economicPolicy:undefined;
