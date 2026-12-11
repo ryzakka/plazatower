@@ -83,7 +83,8 @@ import {facadeCommand,facadeOnBuilding} from './facade-modules';
 import {mountFacadeEditor,mountFacadeShop} from './facade-ui';
 import {preloadFacade,TowerFacade} from './tower-facade';
 import {TowerDuty} from './tower-duty';
-import {advanceTutorial,basicUtilitiesDone,dismissTutorial,observeTutorial,readTutorial,startupUtilityTasks,tutorialStages} from './tutorial';
+import {advanceTutorial,basicUtilitiesDone,dismissTutorial,observeTutorial,readTutorial,readyTutorialScene,starterUnitType,startupUtilityTasks,storyUnit,tutorialLandWidth,tutorialStages,tutorialStory,type TutorialScene} from './tutorial';
+import {mountTutorialStory,tutorialLine,type StoryView} from './tutorial-story-ui';
 import {civilianNpc,dutyNpc,npcFrame,npcSeed,staffNpc,NPC_ASSET,NPC_FRAME_SIZE,NPC_TEXTURE} from './npc';
 import {IMMERSION_TEXTURES,repeatPositions,immersionPath} from './immersion';
 import {buildingShell,roofBanner,streetFacilityInset,streetWingOffset,STREET_WING_OFFSET} from './building-shell';
@@ -104,7 +105,7 @@ import {journey,sampleJourney,doorMotion,roomVisualEvents,type Journey} from './
 import {initWorldview,changeScale,viewScale,refreshWorld,openDistrictStation,openDistrictFlows,openDistrict,prepareDistrictFlows,renderWorldRanks,findVisitableTower,setMallLike,returnToDistrict,districtName} from './worldview';
 import {type PublicTower} from './competition';
 import type {Cell} from './building';
-import {initOnline,onlineMode,onlinePermitPending,onlineView,remote,openService,openDistrictJobs,readPremiumStorePrices} from './online';
+import {initOnline,onlineBusy,onlineMode,onlinePermitPending,onlineView,remote,openService,openDistrictJobs,readPremiumStorePrices} from './online';
 import {unlocked,type Projection} from './world';
 import {unitMilestone,unitMilestoneProgress} from './unit-progression';
 import {initExperience,playCue} from './experience';
@@ -207,6 +208,7 @@ function constructionDuration(seconds:number){
 function tick(){
  const now=Date.now();
  updateShipmentEtas(now);updateHousingApplicationClocks(now);updateTutorialClock(now);
+ rpgTutorial.sync();
  refreshActivity();
  refreshUnitClock();
  for(const status of document.querySelectorAll<HTMLElement>('[data-repair-ends]')){
@@ -278,6 +280,9 @@ const tutorialCopy={
  district:{title:'Jelajahi distrik',hint:'Lihat gedung tetangga dan Stasiun Induk di Distrik. Panduan bermain tersedia di Menu Pemain.'},
 } as const;
 let tutorialSignature='',tutorialPending=false,openedTutorialScope='';
+const rpgTutorial=mountTutorialStory($<HTMLDialogElement>('rpgTutorialDialog'),$('rpgTutorialDock'),
+ ()=>onlineMode()&&onlineView()?.me?.status==='active'&&!blocked&&!visitor&&!economy.bankrupt&&!onlineBusy()&&$('loadingScreen').hidden);
+let rpgTutorialScope:string|undefined;
 function showTutorialBuild(type?:string){
  if(visitor||blocked||economy.bankrupt)return;
  closeViewTools();
@@ -340,16 +345,74 @@ function updateTutorialClock(now=Date.now()){
  const label=seconds?`${constructionDuration(seconds)} lagi`:'menunggu sinkronisasi';
  if(clock.textContent!==label)clock.textContent=label;
 }
+function renderRpgTutorial(scene:TutorialScene,permit:BuildingPermit,scope:string){
+ const now=Date.now(),context={permit,building:b,management,economy,snapshot,now};
+ const ready=readyTutorialScene(scene,context);
+ const story=tutorialStory(permit);
+ const unit=storyUnit(context);
+ const width=tutorialLandWidth(permit);
+ const type=scene==='lobby'?'entry':scene==='office'?OPERATIONS_OFFICE:scene==='power'||scene==='water'?scene
+  :scene==='unit'||scene==='stock'?starterUnitType(permit):undefined;
+ const jobs=game.jobs.filter(job=>scene==='structure'?job.target.kind==='structure'&&job.target.f===0&&job.target.x<width
+  :!!type&&job.target.kind==='room'&&job.target.type===type);
+ const offers=scene==='contract'?visibleHousingApplications(economy,now).filter(offer=>snapshot.rooms.get(offer.lease.home)?.active):[];
+ const applicant=offers.find(offer=>!offer.accepted);
+ const view:StoryView={key:scope+'/'+scene,ready,step:`Tutorial · ${story.indexOf(scene)+1}/${story.length}`,
+  nextLabel:scene==='finish'?'Lihat sasaran':undefined,
+  line:tutorialLine(scene,permit,applicant?.class===0,!!applicant||ready),
+  advance:skip=>remote({action:'tutorial',scene,dismiss:skip})};
+ const work=(label:string,run:()=>void,detail?:string)=>{view.work={label,run};view.detail=detail;};
+ const detailRoom=(room:Room,section:string)=>{locatePeopleRoom(peopleViewer(),room);showRoom(room,section);};
+ if(jobs.length&&!ready){
+  work('Pantau proyek',()=>$('projectOpen').click(),`${jobs.length} proyek sedang dikerjakan.`);
+  view.waitUntil=Math.max(...jobs.map(job=>job.ends));
+ }else if(scene==='land'&&!ready)work(`Tambah ${width-b.land} blok`,()=>showLandOrder(width-b.land));
+ else if(scene==='structure'&&!ready)work('Bangun struktur L1',()=>{
+  showTutorialBuild();$<HTMLInputElement>('rangeBuild').checked=true;
+ },`Seret blok 1 sampai ${width} di lantai dasar.`);
+ else if(scene==='crew'&&!ready){
+  const power=b.rooms.some(room=>room.type==='power'&&snapshot.rooms.get(roomKey(room))?.active);
+  work('Tempatkan operator',()=>openManagement(power?'water':'power'),'Aktifkan genset dan pompa.');
+ }else if((scene==='unit'||scene==='stock')&&unit&&!ready){
+  work('Periksa unit',()=>detailRoom(unit,'Operasional'),'Penuhi kebutuhan unit agar bisa beroperasi.');
+ }else if(type&&!ready)work(`Bangun ${roomType(type)!.name}`,()=>showTutorialBuild(type),'Pilih petak yang terhubung ke lobi.');
+
+ if(scene==='contract'){
+  if(ready)view.inspect={label:'Tinjau kontrak',run:openHousingApplications};
+  else if(unit&&snapshot.rooms.get(roomKey(unit))?.active){
+   view.detail='Tawaran diperiksa pada awal hari berikutnya.';view.waitUntil=economy.nextAt;
+  }else if(unit)work('Periksa hunian',()=>detailRoom(unit,'Operasional'),'Tawaran memerlukan hunian aktif.');
+  else work('Bangun hunian',()=>showTutorialBuild(starterUnitType('housing')));
+ }
+ if(scene==='stock'&&unit&&ready)view.inspect={label:'Lihat stok gerai',run:()=>detailRoom(unit,'Stok')};
+ if(scene==='supply')view.peek={label:'Lihat kiriman',run:()=>inventory.open('orders')};
+ if(scene==='classes'&&unit)view.peek={label:'Lihat kenyamanan unit',run:()=>detailRoom(unit,'Operasional')};
+ if(scene==='halte')view.peek={label:'Lihat akses Halte Kota',run:()=>openMallBuyerAccess()};
+ if(scene==='terminal')view.peek={label:'Lihat Terminal',run:()=>{
+  const terminal=b.rooms.find(room=>room.type===BUS_TERMINAL||room.type===LARGE_TERMINAL);
+  if(terminal)detailRoom(terminal,'Operasional');else showTransitUnlock(BUS_TERMINAL);
+ }};
+ rpgTutorial.render(view);
+}
 function renderStarterChecklist(){
  const panel=$<HTMLDetailsElement>('starterChecklist');
  if(!onlineMode()&&!visitor&&!blocked)observeTutorial(b,management);
  const state=management.tutorial??readTutorial(undefined);
  const stage=state.stage;
- panel.hidden=stage==='done'||blocked||economy.bankrupt||!!visitor||(onlineMode()&&onlineView()?.me?.status!=='active');
- $('tutorialDock').hidden=panel.hidden;
- if(panel.hidden||stage==='done')return;
+ const hidden=stage==='done'||blocked||economy.bankrupt||!!visitor||(onlineMode()&&onlineView()?.me?.status!=='active');
  const me=onlineView()?.me,permit=me?.buildingPermit;
  const scope=me?`${me.id}:${me.joinedAt}`:'local';
+ $('tutorialDock').hidden=hidden;
+ panel.hidden=hidden||!!state.scene;
+ $('tutorialDismiss').hidden=panel.hidden;
+ if(!hidden&&state.scene&&permit){
+  rpgTutorialScope=scope;
+  renderRpgTutorial(state.scene,permit,scope);
+  return;
+ }
+ rpgTutorial.render();
+ if(hidden)return;
+ if(stage==='district'&&rpgTutorialScope===scope){panel.open=true;rpgTutorialScope=undefined;}
  if(stage==='welcome'&&openedTutorialScope!==scope){
   panel.open=true;
   openedTutorialScope=scope;
