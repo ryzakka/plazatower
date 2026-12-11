@@ -8,6 +8,19 @@ export const FAST_SERVICE_RATE=.20;
 export const FLOOR_VISIT_SHARE=.20;
 export const EXTRA_TRUCK_UNITS=5;
 export const FAST_REPAIR_RATE=.25;
+export const FEVER_SECONDS=60;
+export const FEVER_VISITS_PER_SHOP=6;
+export const FEVER_VISIT_LIMIT=24;
+
+export type FeverWindow={startsAt:number;endsAt:number;visits:Record<string,number>};
+
+export function feverArrivals(fever:FeverWindow,visits:number,dayStart:number,second:number){
+ const first=Math.floor((fever.startsAt-dayStart)/1000)+1;
+ const end=Math.ceil((fever.endsAt-dayStart)/1000);
+ if(second<first||second>=end)return 0;
+ const duration=end-first,elapsed=second-first;
+ return Math.ceil(visits*(elapsed+1)/duration)-Math.ceil(visits*elapsed/duration);
+}
 
 export const BUILDING_EFFECTS={
  discount:{name:'Voucher Diskon',price:60,icon:'building-effects/voucher_diskon.webp',description:'+20% pengunjung dari halte atau terminal aktif. Pengunjung luar mendapat diskon 10% di satu toko pilihan.'},
@@ -19,6 +32,7 @@ export const BUILDING_EFFECTS={
  expo:{name:'Pameran Musiman',price:180,icon:'inventory-items/umum/kotak_hadiah.webp',description:'Undang pengunjung luar ke ruang acara atau ruang serbaguna aktif di Mal. Kunjungan tambahan bergantung pada kapasitas toko, toilet, dan ruang duduk.'},
  concert:{name:'Konser Mini',price:240,icon:'paket_ruang_relaksasi_59/128x128/ruang_musik.png',description:'Undang lebih banyak pengunjung luar selama satu hari virtual. Gunakan ruang acara, ruang serbaguna, atau ruang musik aktif di Mal.'},
  sale:{name:'Obral Mal',price:150,icon:'building-effects/voucher_diskon.webp',description:'Diskon 20% untuk pengunjung luar di seluruh toko aktif selama dua hari virtual. Kunjungan tambahan berbagi stok dan kapasitas dengan pelanggan biasa.'},
+ fever:{name:'Fever Mal',price:100,icon:'paket_ui_apartemen_jilid2_HUD/ikon/pengunjung_toko.png',description:`Datangkan hingga ${FEVER_VISITS_PER_SHOP} pembeli tambahan per gerai, maksimal ${FEVER_VISIT_LIMIT} per Mal. Pendapatan bergantung pada stok dan layanan. Bisa dipakai sekali per hari virtual.`},
 } as const;
 export type BuildingEffectId=keyof typeof BUILDING_EFFECTS;
 export const isBuildingEffect=(value:unknown):value is BuildingEffectId=>typeof value==='string'&&Object.hasOwn(BUILDING_EFFECTS,value);

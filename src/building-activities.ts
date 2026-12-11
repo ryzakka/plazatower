@@ -49,8 +49,14 @@ export function buildingActivities(game:Game,management:Management,economy:Econo
  const {day,nextAt,dayLengthMs,liveDay}=economy;
  const rooms=game.building.rooms;
  const dayStart=liveDay?.at===nextAt?liveDay.start:nextAt-dayLength(dayLengthMs);
+ const fever=liveDay?.fever;
+ if(fever&&now>=fever.startsAt&&now<fever.endsAt){
+  items.push({id:'fever',group:'effects',name:BUILDING_EFFECTS.fever.name,icon:BUILDING_EFFECT_ICONS.fever,status:'Aktif',urgent:true,
+   deadline:{at:fever.endsAt,label:'Berakhir',reached:'Selesai'},
+   progress:{value:elapsed(now,fever.startsAt,fever.endsAt),max:1,label:'Durasi terpakai'},destination:{kind:'effect',id:'fever'}});
+ }
  for(const id of Object.keys(BUILDING_EFFECTS) as BuildingEffectId[]){
-  if(id==='truck'||id==='repair')continue;
+  if(id==='truck'||id==='repair'||id==='fever')continue;
   const effect=management.effects?.campaigns[id],duration=effectDuration(id);
   if(!effect||effect.fromDay+duration<=day)continue;
   const {fromDay,target}=effect;

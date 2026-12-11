@@ -679,7 +679,9 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number,p
   m.mallPolicy=queueMallPolicy(m.mallPolicy,e.day+1,!!m.agencyOptOut,change);
   result=yes;
  }
- else if(BUILDING_EFFECT_ACTIONS.includes(String(a)))result=buildingEffectCommand(g,m,e,simulate(g.building,m,e.activity,now),op,now,pricing?.effects,p.buildingPermit);
+ else if(BUILDING_EFFECT_ACTIONS.includes(String(a)))result=op.id==='fever'&&p.buildingPermit!=='mall'
+  ?no('Fever memerlukan izin Menara Mall.')
+  :buildingEffectCommand(g,m,e,simulate(g.building,m,e.activity,now),op,now,pricing?.effects,p.buildingPermit);
  else if(FACADE_ACTIONS.includes(String(a)))result=e.bankrupt?no('Gedung tidak aktif.'):facadeCommand(g,m,op);
  else if(RESOURCE_ACTIONS.includes(String(a)))result=resourceCommand(g,m,simulate(g.building,m,e.activity,now),op,now,
   p.buildingPermit?housingPolicyAt(m.housingPolicy,e.day+1).maintenance:undefined,
