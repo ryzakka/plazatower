@@ -1,6 +1,6 @@
 import {buildingHoursAt,readOperatingHours} from './building-hours.ts';
 import {mallAgency,mallGroup,mallPolicyAt,mallShift,mallUnitPolicy,queueMallPolicy,readMallOverride,readMallRestock,starterMallCounter,stockoutMode,type MallPolicy} from './mall-policy.ts';
-import {housingPolicyAt} from './housing-policy.ts';
+import {autoHaulThreshold,housingPolicyAt} from './housing-policy.ts';
 import {respondHousingApplication} from './housing-applications.ts';
 import {jobCommand,jobMarketView,notifyRemovedWorkplace,plannedJobs,reconcileJobs,relocateEmployedResidents,type DistrictJobs} from './district-jobs.ts';
 import {BUILDING_PERMITS,classifyBuilding,isBuildingPermit,permitAllows,permitCompensation,permitForUnit,type BuildingPermit,type PermitCompensation} from './building-permits.ts';
@@ -152,7 +152,7 @@ function scheduleMaintenance(p:Member,at:number){
  const policy=p.buildingPermit?housingPolicyAt(p.management.housingPolicy,p.economy.day+1):undefined;
  const repair=policy?.maintenance.mode!=='manual'&&(policy?.maintenance.mode==='auto'||managerAutomation(managers,'repair')||Object.keys(resources.autoRepair??{}).length>0);
  const restock=managerAutomation(managers,'restock');
- const haul=policy?.waste.haul??0;
+ const haul=autoHaulThreshold(policy?.waste);
  if(!repair&&!restock&&!haul)return;
  const snapshot=simulate(p.game.building,p.management,p.economy.activity,at);
  if(repair)startAutomaticRepairs(p.game,p.management,snapshot,at,policy?.maintenance);
@@ -684,8 +684,7 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number,p
   :buildingEffectCommand(g,m,e,simulate(g.building,m,e.activity,now),op,now,pricing?.effects,p.buildingPermit);
  else if(FACADE_ACTIONS.includes(String(a)))result=e.bankrupt?no('Gedung tidak aktif.'):facadeCommand(g,m,op);
  else if(RESOURCE_ACTIONS.includes(String(a)))result=resourceCommand(g,m,simulate(g.building,m,e.activity,now),op,now,
-  p.buildingPermit?housingPolicyAt(m.housingPolicy,e.day+1).maintenance:undefined,
-  p.buildingPermit==='mall'&&op.counter!==undefined?starterMallCounter(g.building):undefined);
+  p.buildingPermit?housingPolicyAt(m.housingPolicy,e.day+1).maintenance:undefined);
  else if(a==='housingPolicy'||a==='housingRentType'||a==='housingRentUnit')
   result=changeHousingPolicy(p,r,op,w.districts[p.district].economicPolicy?.operatingCost??w.economicPolicy?.operatingCost,districtCurrency(p.district));
  else if(a==='housingApplication')result=respondHousingApplication(p,r,op,now);

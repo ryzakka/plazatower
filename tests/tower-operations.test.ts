@@ -84,7 +84,7 @@ check(outage.economy.report!.rooms[homeKey].housing?.issues.includes('water')
  &&outage.economy.report!.rooms[homeKey].occupants===4&&outage.economy.report!.rooms[homeKey].revenue===0,
  'water outage raises a complaint without immediate eviction or rent charges');
 const stay=outage.economy.people!.residents.find(p=>p.home===homeKey)!;
-stay.life={...stay.life!,complaints:1,renewal:2};
+stay.life={...stay.life!,complaints:1,renewalAt:now+2*DAY-1};
 settleDistrict([outage],now+2*DAY,undefined,false,false);
 check(!outage.economy.people!.residents.some(p=>p.id===stay.id)&&outage.economy.report!.rooms[homeKey].housing!.departures>0,
  'a tenant who declines renewal departs permanently instead of silently moving to an open unit');

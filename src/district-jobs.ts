@@ -9,7 +9,7 @@ import {initializePeople,shopJobs,type Resident} from './people';
 import {residentWage} from './resident-finances';
 import {housingCapacity} from './room-profile';
 import {isProfession,jobProfession,professionOf,trainingCost} from './resident-career';
-import {LEASE_DAYS} from './tower-operations';
+import {LEASE_DAYS,LEASE_TERM_MS} from './tower-operations';
 import type {Member,World} from './world';
 
 type Employer={employer:string;room:string;district:number;salary:number};
@@ -170,7 +170,10 @@ export function reconcileJobs(w:World,district:number,at:number,notify:Notice){
   if(placement&&placement.startsAt<=at){
    const target=member(w,placement.owner),room=roomAtKey(target,placement.lease.home);
    if(target&&room&&housingSpace(target,room,at)>0){
-    if(entry.person.life)entry.person.life.renewal=target.economy.day+1+LEASE_DAYS;
+    if(entry.person.life){
+     entry.person.life.renewal=target.economy.day+1+LEASE_DAYS;
+     entry.person.life.renewalAt=at+LEASE_TERM_MS;
+    }
     moveResident(target,entry.person,room,placement.lease);
     for(const hire of state.hires)if(hire.resident===entry.person.id)hire.origin=target.id;
     notify(target.id,'Penghuni relokasi telah pindah dan mempertahankan pekerjaannya.');

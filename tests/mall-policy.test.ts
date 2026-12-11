@@ -2,7 +2,7 @@ import {addRoom,addStructure} from '../src/building';
 import {advanceLiveSales,closeLiveDistrict,DAY,prepareLiveDistrict,settleDistrict} from '../src/economy';
 import {decodeManagement,roomKey,simulate} from '../src/management';
 import {mallPolicyAt,mallUnitPolicy,trackStockout,type StockoutShift} from '../src/mall-policy';
-import {advanceResources,COUNTER_STOCK_LIMIT,DELIVERY_MS,enableResources,merchandise,quoteStockCart,startManagerRestock,warehouseShipments} from '../src/resources';
+import {advanceResources,DELIVERY_MS,enableResources,merchandise,quoteStockCart,reserveLeft,resourceLayout,sellFromStock,startManagerRestock,starterLeft,warehouseShipments} from '../src/resources';
 import {command,createWorld} from '../src/world';
 
 function check(value:unknown,label:string):asserts value{
@@ -38,7 +38,7 @@ check(edit('stockout','hour').ok&&edit('agency','food').ok&&edit('shift','late',
  &&edit('restock',{threshold:5,budget:sku.price*2}).ok&&edit('unit',{shift:'allDay',agency:false},room).ok,
  'Edits to Mall defaults, category and unit share one effective day');
 const policy=(day:number)=>mallPolicyAt(m.mallPolicy,day,m.agencyOptOut);
-check(policy(1).agency==='all'&&policy(1).stockout==='open','Current day retains existing rules');
+check(policy(1).agency==='all'&&policy(1).stockout==='immediate','Current day retains existing rules');
 check(policy(2).agency==='food'&&policy(2).stockout==='hour'&&policy(2).shifts.food==='late','Mall policy activates on the next virtual day');
 let rule=mallUnitPolicy(policy(2),key,'food');
 check(rule.shift==='allDay'&&!rule.agency&&!mallUnitPolicy(policy(2),otherKey,'health').agency,'Per-unit settings override category defaults');
@@ -46,8 +46,8 @@ check(!edit('unitStockout','unexpected',room).ok
  &&!command(w,home.id,op('unitStockout','immediate',room),now).ok,'Quick standby validates the mode and building permit');
 check(edit('unitStockout','immediate',room).ok,'Quick standby schedules the selected shop only');
 rule=mallUnitPolicy(policy(2),key,'food');
-check(rule.stockout==='immediate'&&rule.shift==='allDay'&&!rule.agency&&mallUnitPolicy(policy(2),otherKey,'health').stockout==='hour',
- 'Quick standby preserves pending staffing and hours overrides and other shops');
+check(rule.stockout==='immediate'&&rule.shift==='allDay'&&!rule.agency&&mallUnitPolicy(policy(2),otherKey,'health').stockout==='immediate',
+ 'Immediate stockout closure preserves pending staffing and hours overrides for both shops');
 check(!edit('unit',{owner:true,shift:'peak'},room).ok,'A multi-shop Mall cannot use owner staffing');
 check(edit('unit',{},room).ok,'Override can return to inherited settings');
 rule=mallUnitPolicy(policy(2),key,'food');
@@ -63,24 +63,21 @@ const singleEdit=(change:Record<string,unknown>)=>command(single,starter.id,op('
 check(singleEdit({owner:true,shift:'peak'}).ok&&!command(single,starter.id,{action:'postJob',...singleRoom,slots:1,salary:96},now).ok,
  'Owner staffing can be scheduled for a single counter, which cannot simultaneously advertise vacancies');
 const snapshot=()=>simulate(starter.game.building,singleManagement,starter.economy.activity,now);
-const items=[{sku:'teh',quantity:COUNTER_STOCK_LIMIT}];
-const quote=quoteStockCart(starter.game.building,singleManagement,snapshot(),items,starter.game.local,false,singleRoom)!;
-const parcel={action:'orderStockCart',items,counter:key,expectedCost:quote.cost};
+const items=[{sku:'teh',quantity:6}];
 const originalBalance=starter.game.local;
-check(!quote.problem&&quote.counter===key&&!quote.trucks&&command(single,starter.id,parcel,now).ok,
- 'A stocked Kedai Minuman can order a paid lobby parcel without a warehouse or dock');
-check(warehouseShipments(stock).length===0&&!command(single,starter.id,parcel,now).ok
- &&starter.game.local===originalBalance-quote.cost,'Only one parcel is in transit and no truck slot is used');
+const quote=quoteStockCart(starter.game.building,singleManagement,snapshot(),items,originalBalance)!;
+check(quote.problem&&!command(single,starter.id,{action:'orderStockCart',items,expectedCost:quote.cost},now).ok
+ &&!command(single,starter.id,{action:'orderStockCart',items,counter:key,expectedCost:quote.cost},now).ok
+ &&starter.game.local===originalBalance,
+ 'New stock orders require an active dock and warehouse and cannot be sent to the lobby');
+stock.orders.push({id:1,counter:key,arrives:now+DELIVERY_MS,sku:'teh',quantity:6,cost:sku.price});
 check(!advanceResources(starter.game,singleManagement,snapshot(),now+DELIVERY_MS-1)&&stock.shelf[key]===undefined,
- 'The parcel is unavailable before arrival');
-check(advanceResources(starter.game,singleManagement,snapshot(),now+DELIVERY_MS)&&stock.shelf[key]===COUNTER_STOCK_LIMIT
- &&stock.orders.length===0&&!advanceResources(starter.game,singleManagement,snapshot(),now+DELIVERY_MS),
- 'Arrival fills only the selected shelf and cannot credit it twice');
-delete stock.shelf[key];
-check(command(single,starter.id,parcel,now+DELIVERY_MS).ok,'A consumed shelf can receive another parcel');
-starter.game.building.rooms=starter.game.building.rooms.filter(r=>r.type!=='drink');
-check(advanceResources(starter.game,singleManagement,snapshot(),now+2*DELIVERY_MS)&&stock.orders.length===0
- &&starter.game.local===originalBalance-quote.cost,'Removing the counter refunds its undelivered parcel exactly once');
+ 'A pending legacy parcel stays in transit until arrival');
+check(advanceResources(starter.game,singleManagement,snapshot(),now+DELIVERY_MS)&&stock.shelf[key]===6
+ &&!warehouseShipments(stock).length&&!advanceResources(starter.game,singleManagement,snapshot(),now+DELIVERY_MS),
+ 'Already-paid legacy parcels still fill their shelf once');
+settleDistrict([starter],now+DAY);
+check(starterLeft(singleManagement,singleRoom)>0,'An empty starter outlet refills at the next virtual day without any warehouse');
 
 const timer:StockoutShift={mode:'hour',openSeconds:0,cursor:-1};
 check(!trackStockout(timer,10,300,0,true)&&!trackStockout(timer,22,300,0,true)&&trackStockout(timer,23,300,0,true),
@@ -125,11 +122,11 @@ for(const queues of [false,true]){
  const end=now+DAY;
  prepareLiveDistrict([run],now,end,undefined,true,queues,false);
  const day=run.economy.liveDay!,sale=day.sales[key],fullAgency=day.report.rooms[key].mall!.agencyCost;
- check(sale.start===12&&sale.hours===12&&sale.stockoutShift?.mode==='hour','Live plan uses category shift and delayed standby');
+ check(sale.start===12&&sale.hours===12&&sale.stockoutShift?.mode==='immediate','Live plan uses category hours with immediate closure');
  advanceLiveSales(run,now+DAY*0.53);
- check(!sale.stockoutShift?.standby,'Shop has not entered standby before the grace period');
+ check(sale.stockoutShift?.standby,'An empty shop has already closed at the start of its scheduled shift');
  advanceLiveSales(run,now+DAY*0.56);
- check(sale.stockoutShift?.standby,'Empty scheduled shop enters standby after the delay');
+ check(sale.stockoutShift?.standby,'The shop stays closed while the supply is empty');
  const cursor=sale.stockoutShift!.openSeconds;
  advanceLiveSales(run,now+DAY*0.56);
  check(sale.stockoutShift!.openSeconds===cursor,'Repeated snapshot does not add paid agency time');
@@ -141,6 +138,22 @@ for(const queues of [false,true]){
  const report=run.economy.report!.rooms[key];
  check(report.mall!.agencyCost<fullAgency&&report.fixedExpense!>0,'Standby discounts agency time while retaining fixed shop expenses');
 }
+
+const daily=structuredClone(mall),dailyStock=daily.management.resources!;
+const full=starterLeft(daily.management,shop);
+const dailyStorage=resourceLayout(daily.game.building,daily.management,simulate(daily.game.building,daily.management)).storage;
+dailyStock.starter[key]=full-1;
+dailyStock.inventory[warehouse]={[sku.id]:3};
+check(sellFromStock(daily.management,dailyStorage,shop,1).refill===0&&reserveLeft(daily.management,dailyStorage,shop)===3,
+ 'Daily stock sells first while the compatible warehouse stock remains in storage');
+const sold=sellFromStock(daily.management,dailyStorage,shop,full+3);
+check(sold.sold===full-2+3&&sold.refill===3&&reserveLeft(daily.management,dailyStorage,shop)===0,
+ 'The shop withdraws only compatible units once daily stock is exhausted');
+prepareLiveDistrict([daily],now,now+DAY,undefined,true,true);
+check(starterLeft(daily.management,shop)===0,'Preparing the active day does not refill a closed shop');
+closeLiveDistrict([daily],now+DAY);
+check(starterLeft(daily.management,shop)===full&&reserveLeft(daily.management,dailyStorage,shop)===0,
+ 'Live close tops up the full shelf for tomorrow without adding paid reserve');
 
 const catchup=structuredClone(mall);
 catchup.management.resources!.starter[key]=0;

@@ -15,9 +15,13 @@ export const RESIDENT_PROFILES={
 } as const;
 export type ResidentProfile=keyof typeof RESIDENT_PROFILES;
 export const RESIDENT_CLASSES=['Dasar','Menengah','Premium'] as const;
-export type ResidentLife={profile:ResidentProfile;class:0|1|2;renewal:number;satisfaction:number;complaints:number;mainIssue?:HousingIssue;
+export type ResidentLife={profile:ResidentProfile;class:0|1|2;renewal:number;renewalAt?:number;satisfaction:number;complaints:number;mainIssue?:HousingIssue;
  history?:{day:number;satisfaction:number;issue?:HousingIssue}[]};
 export const LEASE_DAYS=4;
+export const LEASE_TERM_MS=LEASE_DAYS*24*60*60*1000;
+export function leaseRenewalDue(life:ResidentLife,today:number,now?:number){
+ return now===undefined?today>=life.renewal:life.renewalAt!==undefined&&now>=life.renewalAt;
+}
 export function residentProfile(type:string,seed:number):ResidentProfile{
  const choices:readonly ResidentProfile[]=type==='home1'||/kos|kapsul/.test(type)
   ?['student','student','worker','family']
@@ -118,7 +122,7 @@ export function residentAmenityComfort(b:Building,snapshot:Snapshot){
   family:matches(/taman|keluarga|ibu_dan_anak/),privacy:matches(/meditasi|merenung|ruang_view|jepang/),
  };
 }
-export function assessResident(life:ResidentLife,issues:Issues,comfort:number,interest:number,today:number,monitoring:boolean){
+export function assessResident(life:ResidentLife,issues:Issues,comfort:number,interest:number,today:number,monitoring:boolean,now?:number){
  let cost=0,largest=0,mainIssue:HousingIssue|undefined;
  for(const [issue,value] of Object.entries(issues) as [HousingIssue,number][]){
   const impact=value*(priorities[life.profile][issue]??1);
@@ -127,13 +131,15 @@ export function assessResident(life:ResidentLife,issues:Issues,comfort:number,in
  }
  const satisfaction=Math.round(within(78+(comfort-85)*.34+interest*.33-cost,0,100));
  const complaints=satisfaction<58?life.complaints+1:0;
- const renewal=today>=life.renewal;
+ const renewal=leaseRenewalDue(life,today,now);
  const leaving=renewal&&complaints>=(monitoring?3:2);
  const history=life.history??[];
  const last=history.at(-1);
  const timeline=!last||last.issue!==mainIssue||Math.abs(last.satisfaction-satisfaction)>=8?
   [...history.filter(entry=>entry.day!==today),{day:today,satisfaction,issue:mainIssue}].slice(-5):history;
- return {life:{...life,satisfaction,complaints,mainIssue,history:timeline,renewal:renewal?today+LEASE_DAYS:life.renewal},leaving};
+ const renewalAt=now!==undefined&&(renewal||life.renewalAt===undefined)?now+LEASE_TERM_MS:life.renewalAt;
+ return {life:{...life,satisfaction,complaints,mainIssue,history:timeline,renewal:renewal?today+LEASE_DAYS:life.renewal,
+  ...(renewalAt===undefined?{}:{renewalAt})},leaving};
 }
 
 export function mallLayout(b:Building,m:Management,s:Snapshot,at:number){

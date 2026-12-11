@@ -1,12 +1,13 @@
 import {addRoom,addStructure} from '../src/building';
 import {DAY,price,priceBounds,prepareLiveDistrict,closeLiveDistrict,settleDistrict} from '../src/economy';
-import {housingPolicyAt,allocateHousingFees,leaseOffer,DEFAULT_HOUSING_POLICY,AUTO_HAUL_COST} from '../src/housing-policy';
+import {autoHaulThreshold,housingPolicyAt,allocateHousingFees,leaseOffer,DEFAULT_HOUSING_POLICY,AUTO_HAUL_COST} from '../src/housing-policy';
 import {roomType} from '../src/catalog';
 import {decodeManagement,roomKey,simulate} from '../src/management';
 import {initializePeople,readPeople} from '../src/people';
+import {LEASE_TERM_MS} from '../src/tower-operations';
 import {openResidentPeriod} from '../src/resident-finances';
 import {advanceResources,enableResources,repairOf,settleResources,startAutomaticHaul,startAutomaticRepairs} from '../src/resources';
-import {command,createWorld} from '../src/world';
+import {advanceWorld,command,createWorld} from '../src/world';
 
 function check(value:unknown,message:string):asserts value{
  if(!value)throw new Error(message);
@@ -32,7 +33,7 @@ const oneKey=roomKey(one),twoKey=roomKey(two),kind=roomType('home2')!,base=price
 economy.residents[oneKey]=[3,2,1];
 economy.residents[twoKey]=[2,2,1];
 initializePeople(home);
-for(const resident of economy.people!.residents)resident.life!.renewal=3;
+for(const resident of economy.people!.residents)resident.life!.renewalAt=now+3*DAY-1;
 const billingFixture=structuredClone(home);
 const id=economy.people!.residents.find(p=>p.home===oneKey)!.id;
 const tenant=()=>economy.people!.residents.find(p=>p.id===id)!;
@@ -68,6 +69,18 @@ check(economy.report!.rooms[oneKey].revenue===after.rentPaid+after.feesPaid+afte
  'actual resident payments are credited once to the owner');
 check(readPeople(JSON.parse(JSON.stringify(economy.people))).residents.some(p=>p.id===id&&p.lease?.power===25)
  &&decodeManagement(JSON.parse(JSON.stringify(management))).housingPolicy?.pending?.day===2,'leases and scheduled policies survive save decoding');
+check(tenant().life?.renewalAt===now+3*DAY-1+LEASE_TERM_MS,'a renewed contract automatically gains four real days');
+const legacy=structuredClone(billingFixture);
+for(const resident of legacy.economy.people!.residents){
+ delete resident.life!.renewalAt;
+ resident.life!.renewal=1;
+}
+for(let day=1;day<=7;day++){
+ settleDistrict([legacy],now+day*DAY);
+ check(!legacy.economy.report!.housingTurnover?.due,'legacy residents do not renew after a few virtual days');
+}
+check(legacy.economy.people!.residents.every(resident=>resident.life?.renewalAt===now+DAY-1+LEASE_TERM_MS),
+ 'old saves get a real deadline once, with residents and existing contracts retained');
 const beforeLive=tenant().finance!.period;
 prepareLiveDistrict([home],now+3*DAY,now+4*DAY,undefined,true,true);
 const firstBill=tenant().finance!.rentPaid;
@@ -104,6 +117,25 @@ check(startAutomaticHaul(game,management,active(),now,75)&&!startAutomaticHaul(g
  &&game.local===cash-AUTO_HAUL_COST,'automatic depot haul orders once and debits only once');
 check(advanceResources(game,management,active(),now+60_000)&&Number(resources.waste)===0,'scheduled haul empties the active depot');
 
+const autoWorld=structuredClone(world);
+const autoOwner=autoWorld.members[0],autoResources=autoOwner.management.resources!;
+delete autoResources.haulAt;
+autoResources.waste=60;
+const autoPolicy=(auto:boolean,at:number)=>command(autoWorld,autoOwner.id,{action:'housingPolicy',section:'waste',value:{floor:null,haul:75,auto}},at);
+check(autoHaulThreshold({floor:null,haul:75})===75&&autoHaulThreshold({floor:null,haul:75,auto:false})===0
+ &&autoHaulThreshold({floor:null,haul:0,auto:true})===75,'the switch supports legacy thresholds and remembers the threshold when paused');
+const autoAt=autoWorld.districts[0].nextAt;
+check(autoPolicy(false,autoAt-1).ok,'save automatic haul off');
+advanceWorld(autoWorld,autoAt);
+advanceWorld(autoWorld,autoAt+DAY);
+check(autoResources.haulAt===undefined,'a full depot does not dispatch while automatic haul is off');
+check(autoPolicy(true,autoAt+DAY).ok,'save automatic haul on');
+autoResources.waste=60;
+advanceWorld(autoWorld,autoAt+2*DAY);
+const firstDispatch=autoResources.haulAt,afterDispatch=autoOwner.game.local;
+advanceWorld(autoWorld,autoAt+2*DAY);
+check(firstDispatch!==undefined&&autoResources.haulAt===firstDispatch&&autoOwner.game.local===afterDispatch,
+ 'enabling the switch dispatches one truck when the depot crosses its threshold');
 const lift=b.rooms.find(r=>r.type==='escalator_kanan')!,generator=b.rooms.find(r=>r.type==='power')!;
 resources.condition[roomKey(lift)]=65;resources.condition[roomKey(generator)]=60;
 resources.autoRepair={[roomKey(generator)]:true};
@@ -119,7 +151,7 @@ function renewalFixture(bank:number,installments=true,arrearsPaid=0){
  delete e.people;
  initializePeople(tower);
  const person=e.people!.residents[0];
- person.life={...person.life!,renewal:1,profile:'student',complaints:0,satisfaction:85};
+ person.life={...person.life!,renewal:1,renewalAt:now,profile:'student',complaints:0,satisfaction:85};
  person.lease=leaseOffer(oneKey,base,{...DEFAULT_HOUSING_POLICY,arrears:{grace:3,installments}},0);
  person.finance={bank,cash:0,salary:0,rentPaid:0,period:now,bankHeld:0,cashHeld:0,arrears:15,arrearsDays:4,arrearsPaid};
  return {tower,person};

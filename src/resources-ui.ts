@@ -33,7 +33,6 @@ type View={
  openOrders?:()=>void;
  openSupplier?:(items?:StockCartItem[])=>void;
  openStockPolicies?:()=>void;
- counter?:Room;
  editable?:boolean;
  latestWarehouses?:()=>InventoryWarehouse[];
 };
@@ -586,16 +585,6 @@ function appendStockNeeds(body:HTMLElement,c:StockControls){
   return;
  }
  const {storage,docks}=resourceLayout(c.building,c.management,c.snapshot);
- const counter=c.counter;
- if(counter&&plan.empty.includes(counter)&&(!storage.length||!docks.length)){
-  const order=c.management.resources!.orders.find(order=>order.counter===resourceKey(counter));
-  panel.append(element('p',order?`${fmt(shipmentQuantity(order))} unit sedang dikirim ke rak kedai.`:'Kedai bisa menerima paket kecil langsung di rak.','manage-note'));
-  if(c.editable!==false){
-   if(order&&c.openOrders)panel.append(stockAction('Pantau kiriman','truck',c.openOrders));
-  }
-  body.append(panel);
-  return;
- }
  const requested=new Map<string,number>();
  for(const {sku,missing} of plan.needs)if(missing)requested.set(sku,(requested.get(sku)??0)+missing);
  if(requested.size){
@@ -663,8 +652,7 @@ export function renderSupplierStore(body:HTMLElement,c:View&{
  const free=orderSpace(state,storage);
  const dock=docks.length?`${slots} slot truk kosong`:'Perlu loading dock aktif';
  const warehouse=storage.length?`${fmt(free)} unit ruang kiriman`:'Perlu gudang aktif';
- const defaultCounter=!!c.counter&&(!docks.length||!storage.length);
- body.append(element('p',defaultCounter?'Paket lobi dikirim langsung ke rak kedai.':`Truk pemasok · ${dock} · ${warehouse}`,'manage-note'));
+ body.append(element('p',`Truk pemasok · ${dock} · ${warehouse}`,'manage-note'));
  const orderPanel=element('section',undefined,'resource-order-entry');
  const warehouses=inventoryWarehouses(c.building,c.management,c.snapshot);
  const stock=new Map(combinedInventory(warehouses).map(item=>[item.sku,item.active]));
@@ -675,8 +663,7 @@ export function renderSupplierStore(body:HTMLElement,c:View&{
   shops:[...new Set(c.building.rooms.filter(room=>merchandise(room.type)).map(room=>room.type))],
   stock,incoming:incomingStock(state.orders),shipmentWaiting:unloadingStatus(c,warehouses),
   room:room&&{type:room.type,label:roomLabel(room)},draft:c.draft,extraAvailable:effectStock(c.management.effects,'truck'),
-  counter:c.counter&&{default:defaultCounter},
-  quote:(items,useExtra,useCounter)=>quoteStockCart(c.building,c.management,c.snapshot,items,c.balance,useExtra,useCounter?c.counter:undefined),
+  quote:(items,useExtra)=>quoteStockCart(c.building,c.management,c.snapshot,items,c.balance,useExtra),
   checkout:c.dispatch,track:c.openOrders,refresh:c.refreshCart,
  });
  body.append(orderPanel);
@@ -788,8 +775,7 @@ export function renderInventoryStock(body:HTMLElement,c:StockControls,stockPage:
  if(c.openStockPolicies)links.append(stockAction('Kebijakan stok','policy',c.openStockPolicies,true));
  body.append(links);
  const loading=rooms.filter(r=>r.type==='util_loading_dock');
- const emptyReason=c.counter?'Paket lobi yang dipesan akan muncul di sini.'
-  :docks.length?undefined:loading.length?'Aktifkan loading dock untuk menerima barang.':'Bangun loading dock untuk menerima barang.';
+ const emptyReason=docks.length?undefined:loading.length?'Aktifkan loading dock untuk menerima barang.':'Bangun loading dock untuk menerima barang.';
  body.append(shipmentList(c,emptyReason));
  if(loading.length){
   const dockSection=element('section',undefined,'inventory-docks');
@@ -853,7 +839,8 @@ export function renderManagedStock(root:HTMLElement,r:Room,c:View){
  const incoming=items.reduce((sum,item)=>sum+item.incoming,0);
  const inaccessible=items.reduce((sum,item)=>sum+item.unavailable,0);
  block.append(element('h4','Persediaan toko'),
-  line('Stok siap jual',`${fmt(starter+shelf)} unit · ${fmt(starter)} stok awal + ${fmt(shelf)} di rak`),
+  line('Stok harian',`${fmt(starter)} / ${fmt(target)} unit`),
+  ...(shelf?[line('Sisa stok pesanan di rak',`${fmt(shelf)} unit`)]:[]),
   line('Cadangan di gudang aktif',`${fmt(available)} unit`),line('Barang dalam kiriman',`${fmt(incoming)} unit`));
  if(incoming){
   const skus=new Set(items.filter(item=>item.incoming>0).map(item=>item.sku));
@@ -866,10 +853,9 @@ export function renderManagedStock(root:HTMLElement,r:Room,c:View){
   }
  }
  const open=c.editable===false?undefined:c.openRoomSupplier,track=c.openOrders;
- const lobby=c.counter===r&&(!stock.activeWarehouses||!resourceLayout(c.building,c.management,c.snapshot).docks.length);
  if(open||incoming&&track){
   const actions=element('div',undefined,'resource-actions stock-supply-actions');
-  if(open)actions.append(stockAction(lobby?'Pesan paket lobi':'Pesan stok',lobby?'lobbyParcel':'orderStock',()=>open(r,empty)));
+  if(open)actions.append(stockAction('Pesan stok','orderStock',()=>open(r,empty)));
   if(incoming&&track)actions.append(stockAction('Pantau kiriman','truck',track,true));
   block.append(actions);
  }
@@ -877,11 +863,11 @@ export function renderManagedStock(root:HTMLElement,r:Room,c:View){
  const service=c.liveStores?.[resourceKey(r)];
  if(service?.serviceLimitReached)block.append(element('p','Batas pelayanan hari ini sudah tercapai.','manage-note'));
  if(empty){
-  block.append(element('p','Stok habis · belum ada barang yang bisa dijual.','debt-notice'));
+  block.append(element('p','Gerai tutup karena stok habis. Stok harian terisi saat hari virtual berganti.','debt-notice'));
   if(inaccessible)block.append(element('p',`${fmt(inaccessible)} unit barang cocok tersimpan di gudang nonaktif. Aktifkan gudangnya untuk memakai stok.`,'manage-note'));
-  else if(!stock.activeWarehouses&&!lobby)block.append(element('p','Gudang aktif diperlukan untuk menerima kiriman truk.','manage-note'));
+  else if(!stock.activeWarehouses)block.append(element('p','Gudang aktif diperlukan untuk menerima kiriman truk.','manage-note'));
   if(stock.incompatible)block.append(element('p',`${fmt(stock.incompatible)} unit di gudang aktif adalah barang untuk toko lain.`,'manage-note'));
- }else if(!starter&&!shelf&&!stock.dishMenu)block.append(element('p','Rak bisa diisi ulang otomatis dari gudang aktif.','manage-note'));
+ }else if(!starter&&!shelf&&!stock.dishMenu)block.append(element('p','Gerai mengambil stok cadangan dari gudang aktif.','manage-note'));
  if(shortage)block.append(line(`Kurang dari target ${fmt(target)} unit`,`${fmt(shortage)} unit`));
 
  const list=element('ul',undefined,'inventory-items stock-compatibility');
@@ -992,7 +978,7 @@ export function renderResources(root:HTMLElement,c:Controls,requested?:GameIcon)
    ]}]),
    {label:'Pasokan',entries:[
     {id:'shelfStock' as const,label:'Stok toko',note:'Rak, barang, dan gudang',open:c.openInventory},
-    {id:'truck' as const,label:'Kiriman',note:'Paket lobi, truk, dan loading dock',open:c.openShipments},
+    {id:'truck' as const,label:'Kiriman',note:'Truk pemasok dan loading dock',open:c.openShipments},
    ]},
   ];
   for(const group of sections){

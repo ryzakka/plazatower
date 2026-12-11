@@ -9,7 +9,7 @@ import {recordDailyFinance,type DayLedger} from './finance.ts';
 import {BASE_EXCHANGE_RATE,LOCAL_CURRENCY,formatCurrency,indexedExchangeRate,isLegacyRate,normalizeExchangeRate,validExchangeRate,type Currency} from './currency.ts';
 import {initializePeople,readPeople,settlePeople,shopJobs,type People,type Resident} from './people.ts';
 import {openResidentPeriod,payResidentPurchase,releaseResidentPurchase,reserveResidentPurchase,residentAccounts,residentAvailable,residentWage,settleRenewalArrears,withdrawResidentPurchase,type ResidentAccounts,type ResidentPurchase} from './resident-finances.ts';
-import {advanceResources,enableResources,finishRepairs,reserveLeft,inventoryCount,merchandise,resourceLayout,sellFromStock,settleResources,startAutomaticRepairs,starterLeft,takeHaulExpense} from './resources.ts';
+import {advanceResources,enableResources,finishRepairs,reserveLeft,inventoryCount,merchandise,resourceLayout,restockDailyShops,sellFromStock,settleResources,startAutomaticRepairs,starterLeft,takeHaulExpense} from './resources.ts';
 import {newQueue,advanceQueue,queueStats,queueCorridor,regularQueueHasSpace,receiveRedirect,finishQueue,type CustomerQueue,type QueueStats,type CustomerClass} from './customer-queue.ts';
 import {recordVisitorCue,trimVisitorMoves,visitorFacility,visitorId,visitorNeeds,type VisitorMovement} from './visitor-needs.ts';
 import {DAY,LEGACY_DAY,nextDay} from './day-clock.ts';
@@ -25,7 +25,7 @@ import {roomType,type RoomType} from './catalog.ts';
 import {type Game,settle} from './construction.ts';
 import {externalVisits,type Management,type RoomStatus,type Utility,simulate,roomKey,setting,prune,BALANCE,UTILITIES,source,theme} from './management.ts';
 import type {BuildingPermit} from './building-permits.ts';
-import {assessResident,commercialCoverage,housingServices,mallLayout,residentAmenityComfort,RESIDENT_PROFILES,type HousingDay,type HousingDepartureReason,type MallDay,type HousingIssue,type ResidentProfile} from './tower-operations.ts';
+import {assessResident,leaseRenewalDue,commercialCoverage,housingServices,mallLayout,residentAmenityComfort,RESIDENT_PROFILES,type HousingDay,type HousingDepartureReason,type MallDay,type HousingIssue,type ResidentProfile} from './tower-operations.ts';
 import {jobProfession,professionOf} from './resident-career.ts';
 import {allocateHousingFees,housingPolicyAt,housingShare,leaseOffer,queueHousingPolicy,readPolicySection,wifiLevel,WIFI_COST,type HousingLease,type HousingMeter} from './housing-policy.ts';
 import {housingClass,readHousingApplications,settleHousingApplications,type HousingApplications} from './housing-applications.ts';
@@ -209,12 +209,12 @@ export function settleDistrict(members:DistrictMember[],at:number,policy:Settlem
    const departuresByReason:Partial<Record<HousingDepartureReason,number>>={};
    for(const person of households.get(k)??[]){
     if(!person.life)continue;
-    const renewal=e.day+1>=person.life.renewal;
+    const renewal=leaseRenewalDue(person.life,e.day+1,operatingAt);
     const existing=person.lease?.home===k?person.lease:offer;
     const payment=renewal?settleRenewalArrears(person,at,existing):undefined;
     const contract=renewal?offer:existing;
     const totalCost=contract.rent+housingShare(meter,contract,sum(c));
-    const assessment=assessResident(person.life,assessHome(r,s,totalCost/base),comfort+(amenities?.[person.life.profile]??0),housingInterest,e.day+1,monitoring);
+    const assessment=assessResident(person.life,assessHome(r,s,totalCost/base),comfort+(amenities?.[person.life.profile]??0),housingInterest,e.day+1,monitoring,operatingAt);
     retention.assessed++;
     if(assessment.life.complaints>=2)retention.recurring++;
     if(renewal)retention.due++;
@@ -610,11 +610,10 @@ export function settleDistrict(members:DistrictMember[],at:number,policy:Settlem
   store.availableReserve=reserveLeft(c.m,storage,r);
   store.outOfStock=store.remaining+store.availableReserve===0;
   store.serviceLimitReached=store.target>0&&store.sold>=store.target;
-  if(d.mall&&rules&&rules.stockout!=='open'&&store.outOfStock){
+  if(d.mall&&store.outOfStock){
    // A catch-up day has only totals. Estimate how much of the shift had stock.
    const stocked=store.target?Math.min(1,store.sold/store.target):0;
-   const grace=rules.stockout==='hour'&&hours>0?1/hours:0;
-   const activeShare=Math.min(1,stocked+grace);
+   const activeShare=stocked;
    d.mall.agencyCost=Math.round(d.mall.agencyCost*activeShare);
    d.mall.standby=activeShare<1;
   }
@@ -686,7 +685,7 @@ export function settleDistrict(members:DistrictMember[],at:number,policy:Settlem
  // The truck debits cash on dispatch. Closing the day records the expense once.
  g.local+=net+haulExpense;
  e.taxGlobal=(e.taxGlobal??e.totalTax/(e.rate||BASE_EXCHANGE_RATE))+tax/(e.rate||BASE_EXCHANGE_RATE);e.totalTax+=tax;e.day++;e.activity=Object.fromEntries(Object.entries(rooms).map(([k,d])=>[k,d.activity]));
- e.report={housingTurnover:c.turnover,residentProfiles:profileCounts[c.index],supply:manual??supply?.report,taxRate:policy.taxRate,participation:c.participation,day:e.day,at,population,classes,jobs,employed,housingCapacity,satisfaction,income,expenses,utility,utilityCosts,relaxation,...(haulExpense?{haulExpense}:undefined),tax,net,market,rooms,rate:e.rate,districtConsumption:{classes:[...totalClasses],spent:[...spentByClass],remaining:[...budgets] as Classes,primaryRequested:[...primaryRequested],primaryFulfillment:primaryRequested.map((n,i)=>n?Math.round(100*primarySold[i]/n):0) as Classes}};recordRoomHistory(e,rooms);recordDailyFinance(e,e.report,g.local);updateDebt(g,e,at);}
+ e.report={housingTurnover:c.turnover,residentProfiles:profileCounts[c.index],supply:manual??supply?.report,taxRate:policy.taxRate,participation:c.participation,day:e.day,at,population,classes,jobs,employed,housingCapacity,satisfaction,income,expenses,utility,utilityCosts,relaxation,...(haulExpense?{haulExpense}:undefined),tax,net,market,rooms,rate:e.rate,districtConsumption:{classes:[...totalClasses],spent:[...spentByClass],remaining:[...budgets] as Classes,primaryRequested:[...primaryRequested],primaryFulfillment:primaryRequested.map((n,i)=>n?Math.round(100*primarySold[i]/n):0) as Classes}};recordRoomHistory(e,rooms);recordDailyFinance(e,e.report,g.local);if(!capture)restockDailyShops(b,m);updateDebt(g,e,at);}
  const productivity=businesses.length?sum(businesses.map(a=>a.d.productivity))/businesses.length/100:0;
  const count=sum(contexts.map(c=>c.ordered.length));const stability=contexts.length?contexts.filter(c=>c.e.report!.net>=0).length/contexts.length:0;
  const strength=clamp(.35*productivity+.25*fulfilled+.20*Math.min(1,count/100)+.15*stability+.05*Math.min(1,population/500),0,1);
@@ -720,8 +719,8 @@ export function prepareLiveDistrict(members:DistrictMember[],start:number,at:num
    if(publicHours.hours!==24)sale.windows=overlappingHours(publicHours,opening);
    sales[k]=sale;
    if(outside?.stops[k])sale.outsideStops=outside.stops[k];
-   if(rules&&rules.stockout!=='open'&&report.supply?.manual&&report.supply.stores[k]){
-    sale.stockoutShift={mode:rules.stockout,openSeconds:0,cursor:-1};
+   if(report.supply?.manual&&report.supply.stores[k]){
+    sale.stockoutShift={mode:'immediate',openSeconds:0,cursor:-1};
    }
    if(customerExperience&&!pr.office){
     const cls=d.saleClasses??[d.sold-(d.externalSales??0),0,0];
@@ -840,6 +839,16 @@ function advanceLiveSalesThrough(p:DistrictMember,now:number,allow:boolean,deliv
  if(external)s.externalSold=(s.externalSold??0)+count;
  const amount=count*(external?s.externalUnit??s.unit:s.unit);p.game.local+=amount;day.credited+=amount;return count;};
  const windows=s.windows??openingWindows(s),hours=hoursIn(windows);
+ if(managed&&quota){
+  if(s.stockoutShift)s.stockoutShift.mode='immediate';
+  else {
+   // Keep the elapsed portion of a shift when loading an older in-progress day.
+   const cursor=s.queue?.cursor??-1;
+   const elapsed=cursor<0?0:(cursor+1)*24/seconds;
+   const openSeconds=Math.round(openFraction(windows,elapsed,hours)*hours*seconds/24);
+   s.stockoutShift={mode:'immediate',cursor,openSeconds};
+  }
+ }
  const scheduled=(second:number)=>second<seconds&&opensAt(windows,second/seconds*24);
  const open=(second:number)=>{
   const duringShift=scheduled(second);
@@ -935,6 +944,10 @@ function advanceLiveSalesThrough(p:DistrictMember,now:number,allow:boolean,deliv
   if(store.sold!==s.sold||store.remaining!==remaining||store.availableReserve!==reserve)changed=true;
   store.sold=s.sold;store.remaining=remaining;store.availableReserve=reserve;
   store.outOfStock=remaining+reserve===0;store.serviceLimitReached=store.target>0&&s.sold>=store.target;
+  if(s.stockoutShift&&s.stockoutShift.standby!==store.outOfStock){
+   s.stockoutShift.standby=store.outOfStock;
+   changed=true;
+  }
  }
  day.supply.stock=inventoryCount(resources!,storage);
  }else if(day.supply){for(const [k,store] of Object.entries(day.supply.stores)){const s=day.sales[k];if(!s)continue;const prev=JSON.stringify(store);store.sold=s.sold;store.remaining=Math.max(0,store.direct-s.sold);store.availableReserve=Math.min(Math.max(0,store.reserved-store.used),available(store.commodity));store.serviceLimitReached=store.target>0&&s.sold>=store.target;store.outOfStock=store.target>0&&store.remaining===0&&store.availableReserve===0;if(prev!==JSON.stringify(store))changed=true;}day.supply.stock=Object.values(e.inventory??{}).reduce((n,v)=>n+stockTotalForRoom(v),0);for(const [k,w] of Object.entries(day.supply.warehouses))w.stock=structuredClone(e.inventory?.[k]??{});}
@@ -1049,7 +1062,7 @@ export function closeLiveDistrict(members:DistrictMember[],at:number,recordMobil
  r.tax=Math.floor(Math.max(0,r.income-r.expenses)*(r.taxRate??.1));
  r.net=r.income-r.expenses-r.tax;
  p.game.local+=r.net-day.credited+haulExpense;
- e.taxGlobal=(e.taxGlobal??e.totalTax/(e.rate||BASE_EXCHANGE_RATE))+r.tax/(e.rate||BASE_EXCHANGE_RATE);e.totalTax+=r.tax;e.day++;r.day=e.day;r.at=at;e.activity=Object.fromEntries(Object.entries(r.rooms).map(([k,d])=>[k,d.activity]));e.report=r;recordRoomHistory(e,r.rooms);recordDailyFinance(e,r,p.game.local);delete e.liveDay;pruneEconomy(e,p.game.building);updateDebt(p.game,e,at);}
+ e.taxGlobal=(e.taxGlobal??e.totalTax/(e.rate||BASE_EXCHANGE_RATE))+r.tax/(e.rate||BASE_EXCHANGE_RATE);e.totalTax+=r.tax;e.day++;r.day=e.day;r.at=at;e.activity=Object.fromEntries(Object.entries(r.rooms).map(([k,d])=>[k,d.activity]));e.report=r;recordRoomHistory(e,r.rooms);recordDailyFinance(e,r,p.game.local);delete e.liveDay;pruneEconomy(e,p.game.building);restockDailyShops(p.game.building,p.management);updateDebt(p.game,e,at);}
  for(const p of planned){const r=p.economy.report!;r.market=structuredClone(market);const c=r.districtConsumption;if(c){const old=[...c.spent];c.spent=[...spent];c.remaining=c.remaining.map((v,i)=>Math.max(0,v+old[i]-spent[i])) as Classes;c.primaryFulfillment=c.classes.map((n,i)=>{const demand=c.primaryRequested?.[i]??GROUPS.filter(k=>TIER[k]===0).reduce((a,k)=>a+Math.round(n*FREQUENCY[k]),0);return demand?Math.round(100*primaryActual[i]/demand):0;}) as Classes;}}
  return {market,rate:first.report.rate,population:planned.reduce((n,p)=>n+(p.economy.report?.population??0),0),mobility:mobility?.finish()};
 }

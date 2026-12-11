@@ -7,7 +7,8 @@ import {addRoom,addStructure,emptyBuilding} from '../src/building';
 import {newManagement,roomKey,simulate} from '../src/management';
 
 function check(on:unknown,label:string){if(!on)throw Error(label);console.log('OK '+label);}
-check(new Set(BUBBLE_ICONS).size===33&&Object.keys(BUBBLE_FRAMES).length===3,'33 distinct status icons and 3 frames');
+check(new Set(BUBBLE_ICONS).size===35&&BUBBLE_ICONS.includes('kontrak-masuk')&&BUBBLE_ICONS.includes('hunian-kosong')
+ &&Object.keys(BUBBLE_FRAMES).length===3,'35 distinct status icons include both housing markers and retain 3 frames');
 check(bubbleWidth(.2)===14&&bubbleWidth(1.2)===20,'only small activity icons are shown across camera zooms');
 
 const b=emptyBuilding(),m=newManagement();
