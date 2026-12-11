@@ -18,6 +18,7 @@ export class VisitorWalkers{
  private readonly layer:Phaser.GameObjects.Container;
  private readonly sprites=new Map<string,Phaser.GameObjects.Image>();
  private readonly visible=new Set<string>();
+ readonly residents=new Set<string>();
  readonly inspectable=new Map<string,WalkingVisitor>();
  private tracks:Track[]=[];
  private dayStart=0;
@@ -46,6 +47,7 @@ export class VisitorWalkers{
   const second=Math.max(this.lastSecond,(effective-this.dayStart)/1000);
   this.lastSecond=second;
   this.visible.clear();
+  this.residents.clear();
   this.inspectable.clear();
   for(let i=this.tracks.length-1;i>=0&&this.visible.size<MAX_WALKERS;i--){
    const {move,route}=this.tracks[i];
@@ -62,7 +64,9 @@ export class VisitorWalkers{
     }
    }
    this.visible.add(move.id);
-   const character=visitingNpc(move.id,move.inspection?.resident??move.resident);
+   const resident=move.inspection?.resident??move.resident;
+   if(resident)this.residents.add(resident);
+   const character=visitingNpc(move.id,resident);
    let sprite=this.sprites.get(move.id);
    if(!sprite){
     sprite=this.scene.add.image(0,0,NPC_TEXTURE,npcFrame(character,'front')).setOrigin(.5,1).setDisplaySize(46,46);
