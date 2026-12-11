@@ -89,3 +89,15 @@ check(cash()===before+900&&contract.bonusPaidAt===now+2,'target completion pays 
 advance(now+3);
 advance(period.endsAt);
 check(cash()===before+900&&global()===67&&member.brandOutcomes?.[lenovo]?.bonus===900,'contract expiry refunds the deposit without paying the bonus twice');
+
+member.buildingPermit='mall';
+const feverSeed={...prices,effects:{...prices.effects,fever:100}};
+const feverChanged={...feverSeed,effects:{...feverSeed.effects,fever:135}};
+const buyFever={action:'buyBuildingEffect',id:'fever'};
+const feverBalance=cash();
+check(view(feverSeed).marketPricing?.effects?.fever===100&&view(feverChanged).marketPricing?.effects?.fever===135,
+ 'the shop receives the seeded Fever price and subsequent admin edits through market pricing');
+check(!act({...buyFever,expectedCost:100},feverChanged).ok&&cash()===feverBalance&&!member.management.effects?.items.fever,
+ 'a stale Fever quote cannot debit the player or add an item');
+check(act({...buyFever,expectedCost:135},feverChanged).ok&&cash()===feverBalance-135&&member.management.effects?.items.fever===1,
+ 'buying Fever uses the configured Supabase price');
