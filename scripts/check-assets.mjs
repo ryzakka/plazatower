@@ -11,7 +11,7 @@ const references=new Set();const add=p=>references.add(p.replace(/^\/?assets\//,
 try{
  const tsc=join(root,'node_modules/typescript/bin/tsc');
  if(!existsSync(tsc))throw Error('TypeScript belum terpasang. Jalankan npm install terlebih dahulu.');
- execFileSync(process.execPath,[tsc,'--strict','--target','ES2022','--module','commonjs','--skipLibCheck','--outDir',dir,'src/catalog.ts','src/transport-style.ts','src/resources.ts','src/inventory-item-icons.ts','src/pack-catalog.ts','src/activity-icons.ts','src/exterior-layout.ts','src/facade-catalog.ts','src/status-bubble-assets.ts','src/ui-icon-catalog.ts'],{stdio:'inherit'});
+ execFileSync(process.execPath,[tsc,'--strict','--target','ES2022','--module','commonjs','--skipLibCheck','--outDir',dir,'src/catalog.ts','src/transport-style.ts','src/resources.ts','src/inventory-item-icons.ts','src/pack-catalog.ts','src/activity-icons.ts','src/exterior-layout.ts','src/facade-catalog.ts','src/status-bubble-assets.ts','src/ui-icon-catalog.ts','src/tower-shutters.ts'],{stdio:'inherit'});
  writeFileSync(join(dir,'package.json'),'{"type":"commonjs"}');const require=createRequire(import.meta.url);
  const {CATALOG,STRUCTURE_ASSET}=require(join(dir,'catalog.js'));const {TRANSPORT_TEXTURES}=require(join(dir,'transport-style.js'));
  for(const room of CATALOG)add(room.asset);add(STRUCTURE_ASSET);for(const p of Object.values(TRANSPORT_TEXTURES))add(p);
@@ -48,6 +48,13 @@ try{
   if(png.readUInt32BE(16)!==128*module.width||png.readUInt32BE(20)!==128*module.height)
    throw Error('Ukuran gambar fasad tidak sesuai: '+module.id);
   add(module.asset);
+ }
+ const {SHUTTER_SHEETS,SHUTTER_COLUMNS,SHUTTER_ROWS,SHUTTER_FRAME_HEIGHT}=require(join(dir,'tower-shutters.js'));
+ for(const {path,frameWidth} of SHUTTER_SHEETS){
+  const png=readFileSync(join(root,'public/assets',path));
+  if(png.readUInt32BE(16)!==frameWidth*SHUTTER_COLUMNS||png.readUInt32BE(20)!==SHUTTER_FRAME_HEIGHT*SHUTTER_ROWS)
+   throw Error('Ukuran spritesheet pintu gulung tidak sesuai: '+path);
+  add(path);
  }
  const {INVENTORY_ICON_GROUPS}=require(join(dir,'inventory-icon-catalog.js'));
  const {INVENTORY_ICON_PATHS,inventoryItemIcon}=require(join(dir,'inventory-item-icons.js'));
