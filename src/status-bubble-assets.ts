@@ -10,4 +10,4 @@ export const BUBBLE_FRAMES={unit:'plakat-unit',npc:'gelembung-pikiran-npc',event
 export type BubbleFrame=keyof typeof BUBBLE_FRAMES;
 const eventIcons=new Set<BubbleIcon>(['senang','kecewa','segar-kembali','sewa-diperpanjang','penghuni-pindah']);
 export const isBubbleEvent=(icon:BubbleIcon)=>eventIcons.has(icon);
-export const bubbleWidth=(zoom:number)=>Math.max(22,Math.min(32,Math.round(zoom*36)));
+export const bubbleWidth=(zoom:number)=>Math.max(14,Math.min(20,Math.round(zoom*23)));

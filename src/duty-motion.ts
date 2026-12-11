@@ -89,7 +89,8 @@ export function sampleDuty(round:DutyRound,elapsed:number){
  if('journey' in step){
   const next=round.steps[index+1];
   const litterAt=next&&'action' in next&&next.action==='pickup'?next.at:undefined;
-  return {...sampleJourney(step.journey,time-start),action:'walk' as const,carrying:step.carrying,progress,litterAt};
+  return {...sampleJourney(step.journey,time-start),action:'walk' as const,carrying:step.carrying,progress,litterAt,
+   destination:step.journey.route.at(-1)};
  }
- return {...step.at,kind:'walk' as const,leg:undefined,p:0,action:step.action,carrying:false,progress,litterAt:undefined};
+ return {...step.at,kind:'walk' as const,leg:undefined,p:0,action:step.action,carrying:false,progress,litterAt:undefined,destination:undefined};
 }

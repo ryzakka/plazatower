@@ -9,7 +9,7 @@ import type {FloorService} from './floor-services';
 
 type DutyWorker={
  round:DutyRound; started:number; signature:string; character:number;
- sprite:Phaser.GameObjects.Image; bag?:Phaser.GameObjects.Graphics;
+ sprite:Phaser.GameObjects.Image; bag?:Phaser.GameObjects.Graphics;sample?:ReturnType<typeof sampleDuty>;
 };
 
 export class TowerDuty {
@@ -20,6 +20,8 @@ export class TowerDuty {
  constructor(private scene:Phaser.Scene,private cell:number){
   this.layer=scene.add.container().setDepth(4.65);
  }
+
+ people(){return this.workers.entries();}
 
  sync(building:Building,resources:Resources|undefined,active:(room:Room)=>boolean,canCollect:boolean,scope:string,day:number,floorServices:ReadonlyMap<number,FloorService>){
   const relevant=building.rooms.filter(room=>isDutyPost(room)||room.type===DEPOT||room.type==='lift'||roomType(room.type)?.height===2);
@@ -69,8 +71,10 @@ export class TowerDuty {
  }
 
  update(now:number,motion:boolean,floorVisible:(floor:number)=>boolean,doors:Map<string,number>,floorAlpha:(floor:number)=>number){
-  for(const {round,started,character,sprite,bag} of this.workers.values()){
+  for(const worker of this.workers.values()){
+   const {round,started,character,sprite,bag}=worker;
    const p=sampleDuty(round,motion?now-started:0);
+   worker.sample=p;
    const direction=p.leg?p.leg.b.x-p.leg.a.x:0;
    const lift=p.kind==='lift'&&p.leg?doorMotion(p.p):undefined;
    if(lift&&p.leg){

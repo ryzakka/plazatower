@@ -10,6 +10,9 @@ export function visitorBubbleIcon(move:VisitorMovement,second:number,close:boole
  if(move.phase==='wait')return 'mengantre';
  return destinations[move.goal];
 }
+export function notableVisitorIcon(move:VisitorMovement,second:number,close:boolean){
+ return move.event||move.cue&&second<move.cue.until?visitorBubbleIcon(move,second,close):undefined;
+}
 export function queuedBubbleIcon(serving:boolean,seated:boolean,wait:number,patience:number):BubbleIcon{
  if(serving)return 'belanja';
  if(seated)return 'ruang-tunggu';

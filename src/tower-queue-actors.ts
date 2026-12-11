@@ -58,7 +58,7 @@ export class TowerQueueActors{
    const x=moving?from+(p.x-from)*progress:p.x,y=p.y-(p.seated&&!moving?10:0);
    const pose=moving?(from<p.x?'right':'left'):p.seated?'front':'back';
    image.setVisible(true).setAlpha(alpha).setPosition(x,y).setFrame(npcFrame(p.character,pose,Math.floor(now/130)));
-   if(!moving)this.bubbles.add(p.icon,x,y-37,p.icon==='tidak-sabar'?4:2,alpha);
+   if(!moving&&p.icon==='tidak-sabar')this.bubbles.add(p.icon,x,y-34,4,alpha);
   }
  }
 }
