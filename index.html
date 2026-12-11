@@ -397,19 +397,22 @@
  <footer id="permitNoticeDefer" hidden><button id="permitNoticeViewOnly" type="button">Lihat gedung saja</button></footer>
 </dialog>
 <dialog id="onlineDialog" class="manage-dialog online-dialog"><header class="dialog-head"><h2>Plaza Tower Online</h2><button id="onlineClose" aria-label="Tutup" data-game-icon="close" class="icon-control" title="Tutup"></button></header><p id="onlineStatus" role="status"></p><div id="onlineBody"></div><button id="localMode" class="secondary">Kembali ke mode uji lokal</button></dialog><dialog id="homeDialog" class="home-dialog title-screen" aria-labelledby="titleName">
- <div class="title-landscape" aria-hidden="true"></div>
+ <picture class="title-landscape" aria-hidden="true">
+  <source media="(orientation: portrait)" srcset="/assets/home/distrik-senja-ponsel.webp" width="992" height="1586">
+  <img src="/assets/home/distrik-senja-desktop.webp" width="1672" height="941" alt="" fetchpriority="high">
+ </picture>
  <div class="title-layout">
   <section class="title-brand">
-   <h1 id="titleName" tabindex="-1"><img src="/assets/icon/icon-textvertical.png" alt="Plaza Tower" class="title-logo"></h1>
-   <p>Bangun gedung, kelola usaha, dan kembangkan distrik bersama pemain lain.</p>
+   <h1 id="titleName" tabindex="-1"><img src="/assets/icon/icon-textvertical.png" width="1254" height="1254" alt="Plaza Tower" class="title-logo"></h1>
+   <p>Bangun menara dan kembangkan distrik bersama.</p>
   </section>
   <div class="title-actions">
-   <p id="homeSession" role="status">Memeriksa sesi…</p>
    <nav class="title-entry" aria-label="Mulai permainan">
     <button id="homeResume" class="title-start" type="button" hidden>Kembali ke permainan</button>
     <button id="homeStartOnline" class="title-start" type="button" hidden>Main online</button>
     <button id="homeLocalPlay" type="button">Main lokal</button>
    </nav>
+   <p id="homeSession" role="status">Memeriksa sesi…</p>
    <nav id="homeAuth" class="title-auth" aria-label="Akun Plaza Tower" hidden>
     <button id="homeSignup" type="button" hidden>Daftar akun</button>
     <button id="homeForgot" type="button" hidden>Lupa sandi</button>
