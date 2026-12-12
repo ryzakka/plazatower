@@ -148,6 +148,11 @@
 .title-options section+section { border-top:1px solid #b99b71;padding-top:.65rem; }
 .title-options h3 { margin:0 0 .45rem; }
 .title-option-actions { display:flex;flex-wrap:wrap;gap:.45rem; }
+.title-unit-art { display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.35rem .65rem; }
+#app .title-unit-art select {
+ min-height:44px;max-width:100%;padding:.35rem .7rem;
+ background:#fff6e3;color:#483527;border:1px solid #a48766;border-radius:5px;
+}
 #app :is(#homeOptionsDialog,#homeAboutDialog) { max-height:calc(100dvh - 1rem);overscroll-behavior:contain; }
 #app :is(#homeOptionsDialog,#homeAboutDialog) button { min-height:44px; }
 .title-about p { line-height:1.45; }

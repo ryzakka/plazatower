@@ -1,3 +1,4 @@
+import {unitArt,unitArtStyle} from './unit-art';
 import {showBrandStory} from './brand-story';
 import {BRAND_BUILD_HOURS,BRAND_CONTRACT_DAYS,BRAND_MISSED_BUILD_G,type BrandLicenseView} from './brand-licenses';
 import {ownCurrency,setMoneyText} from './currency-ui';
@@ -37,7 +38,7 @@ export function mountBrandLicenses(
  let pending=false,signature='',updateDetail:(()=>void)|undefined;
 
  function showContract(store:typeof LICENSED_STORES[number],trigger:HTMLElement){
-  const detail=openStoreDetail(trigger,{name:store.brand,art:store.asset,wide:true,tone:'license'});
+  const detail=openStoreDetail(trigger,{name:store.brand,art:unitArt(store.asset),wide:true,tone:'license'});
   const facts=shopNode('div',undefined,'brand-contract-facts');
   const help=shopNode('details',undefined,'store-detail-section');
   help.append(shopNode('summary','Cara kerja kemitraan'),
@@ -113,7 +114,7 @@ export function mountBrandLicenses(
  }
 
  function render(force=false){
-  const latest=state(),next=JSON.stringify([latest,filter.value]);
+  const latest=state(),next=JSON.stringify([latest,filter.value,unitArtStyle()]);
   if(!force&&signature===next)return;
   signature=next;
   setMoneyText(district,latest.district?
@@ -122,7 +123,7 @@ export function mountBrandLicenses(
   grid.replaceChildren();
   for(const store of LICENSED_STORES.filter(store=>store.line===filter.value)){
    const offer=latest.offers?.find(offer=>offer.room===store.id);
-   const tile=shopTile({id:'license-'+store.id,name:store.brand,art:store.asset,wide:true,tone:'license',
+   const tile=shopTile({id:'license-'+store.id,name:store.brand,art:unitArt(store.asset),wide:true,tone:'license',
     price:offer?.terms?`Jaminan G ${offer.terms.deposit}`:undefined,mark:offer?statusLabels[offer.status]:'Pratinjau'});
    tile.root.dataset.brandStore=store.id;
    tile.trigger.onclick=()=>showContract(store,tile.trigger);

@@ -47,9 +47,46 @@
  opacity: var(--atm-night,0);
 }
 #app [data-facade="street"] :is(.district-rail-line,.district-rail-supports) {
- opacity: .78;
- filter: brightness(.9) saturate(.8);
+ opacity: .48;
+ filter: brightness(.95) saturate(.67);
 }
+#app .district-scene [data-facade="street"] .district-land {
+ --district-frontage-height: clamp(42px,calc(41px * var(--district-scale)),68px);
+}
+#app .district-scene [data-facade="street"] .district-land::before {
+ background-image: url('/assets/exterior/district/arunika-skyline.webp');
+ background-size: auto clamp(275px,calc(290px * var(--district-scale)),435px);
+ background-position: left bottom var(--district-frontage-height);
+}
+#app [data-facade="street"] .district-frontage {
+ background: #bdb19e url('/assets/exterior/district/arunika-paving.webp') left bottom / 216px 65px repeat;
+ border-top: 2px solid #958675;
+}
+#app [data-facade="street"] .district-street {
+ background: url('/assets/exterior/district/arunika-paving.webp') left top / 216px 65px repeat-x,
+  url('/assets/immersion/road.png') left bottom / 256px 54px repeat-x,#686269;
+ border-top: 2px solid #8e8273;
+}
+#app .district-scene [data-facade="street"] .has-entry .tower-art-button::after { display: none; }
+.district-street-building { position: relative; }
+#app .district-scene .district-street-building .district-plaque {
+ bottom: var(--district-plaque-y);
+ left: var(--district-plaque-x);
+ width: var(--district-plaque-width);
+ transform: translate(-50%,50%);
+}
+#app .district-plaque .district-nameplate {
+ min-height: clamp(24px,calc(21px * var(--district-scale)),34px);
+ padding: 2px 6px 2px 3px;
+ border-color: #f1dcc66b;
+ background: #302824ef;
+ box-shadow: 0 2px 2px #30241e50;
+}
+#app .district-plaque .player-avatar {
+ width: clamp(20px,calc(19px * var(--district-scale)),27px);
+ height: clamp(20px,calc(19px * var(--district-scale)),27px);
+}
+#app .district-plot-actions { justify-content: end; }
 #app .district-map-tools {
  position: absolute;
  z-index: 6;

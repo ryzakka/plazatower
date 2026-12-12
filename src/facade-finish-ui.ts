@@ -1,13 +1,15 @@
 import type {Result} from './building';
-import {loadArunikaFacade,paintDistrictFacade} from './district-facade';
+import {roomType} from './catalog';
+import {loadArunikaFacade,loadArunikaInteriors,paintDistrictFacade,type FacadeRoom} from './district-facade';
 import {DEFAULT_FACADE_FINISH,FACADE_FINISHES,readFacadeFinish,type FacadeFinish} from './facade-finish';
 
-const sampleCells=[0,1].flatMap(f=>[0,1,2,3].map(x=>({x,f})));
-const sampleRooms=[
+const sampleCells=[0,1,2].flatMap(f=>[0,1,2,3].map(x=>({x,f})));
+const sampleRooms:FacadeRoom[]=[
  {x:0,f:0,type:'entry',active:true},
- {x:2,f:0,type:'drink',active:true},
- {x:0,f:1,type:'home2',active:true},
- {x:3,f:1,type:'home1',active:true},
+ {x:2,f:0,type:'restaurant',active:true},
+ {x:0,f:1,type:'home2',active:true,occupants:1},
+ {x:2,f:1,type:'home2_tradisional',active:true,occupants:1},
+ {x:0,f:2,type:'home3',active:true,occupants:1},
 ];
 
 export function mountFacadeFinish(
@@ -26,6 +28,9 @@ export function mountFacadeFinish(
  };
  const parts=['wall','frame','roof'] as const;
  let pending=false,image:HTMLImageElement|null=null;
+ let loadInteriors:Promise<FacadeRoom[]>|undefined;
+ let interiors=sampleRooms;
+ let illustrations:HTMLImageElement|undefined;
  for(const part of parts){
   selects[part].append(...Object.entries(FACADE_FINISHES[part]).map(([id,label])=>new Option(label,id)));
   selects[part].onchange=()=>{status.textContent='';paint();refresh();};
@@ -37,7 +42,7 @@ export function mountFacadeFinish(
   if(!ctx)return;
   ctx.clearRect(0,0,canvas.width,canvas.height);
   ctx.imageSmoothingEnabled=false;
-  paintDistrictFacade(ctx,null,image,sampleCells,sampleRooms,34,16,105,draft());
+  paintDistrictFacade(ctx,null,image,sampleCells,interiors,34,16,149,draft(),{illustrations});
  }
  function refresh(){
   const {available,editable,finish}=state();
@@ -58,8 +63,18 @@ export function mountFacadeFinish(
   status.textContent='';
   dialog.showModal();
   refresh();
-  void loadArunikaFacade(asset).then(atlas=>{
+  loadInteriors??=Promise.all(sampleRooms.map(async room=>{
+   const type=roomType(room.type);
+   if(!type)return room;
+   const interior=new Image();
+   interior.src=asset(type.asset);
+   try{await interior.decode();return {...room,interior};}
+   catch{return room;}
+  }));
+  void Promise.all([loadArunikaFacade(asset),loadInteriors,loadArunikaInteriors(asset)]).then(([atlas,rooms,art])=>{
    image=atlas;
+   interiors=rooms;
+   illustrations=art??undefined;
    if(atlas)paint();
    else caption.textContent='Pratinjau gagal dimuat.';
   });

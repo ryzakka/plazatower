@@ -8,10 +8,26 @@ import {createRequire} from 'node:module';
 import {execFileSync} from 'node:child_process';
 const root=process.cwd(), dir=mkdtempSync(join(tmpdir(),'plaza-asset-check-'));
 const references=new Set();const add=p=>references.add(p.replace(/^\/?assets\//,''));
+function imageSize(image,webp){
+ if(!webp){
+  return image.length>=24&&image.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))
+   ?[image.readUInt32BE(16),image.readUInt32BE(20)]:[];
+ }
+ if(image.length<30||image.toString('ascii',0,4)!=='RIFF'||image.toString('ascii',8,12)!=='WEBP')return [];
+ const chunk=image.toString('ascii',12,16);
+ if(chunk==='VP8X')return [image.readUIntLE(24,3)+1,image.readUIntLE(27,3)+1];
+ if(chunk==='VP8L'&&image[20]===0x2f){
+  const bits=image.readUInt32LE(21);
+  return [(bits&0x3fff)+1,((bits>>>14)&0x3fff)+1];
+ }
+ if(chunk==='VP8 '&&image.readUIntLE(23,3)===0x2a019d)
+  return [image.readUInt16LE(26)&0x3fff,image.readUInt16LE(28)&0x3fff];
+ return [];
+}
 try{
  const tsc=join(root,'node_modules/typescript/bin/tsc');
  if(!existsSync(tsc))throw Error('TypeScript belum terpasang. Jalankan npm install terlebih dahulu.');
- execFileSync(process.execPath,[tsc,'--strict','--target','ES2022','--module','commonjs','--skipLibCheck','--outDir',dir,'src/catalog.ts','src/transport-style.ts','src/resources.ts','src/inventory-item-icons.ts','src/pack-catalog.ts','src/activity-icons.ts','src/exterior-layout.ts','src/facade-catalog.ts','src/status-bubble-assets.ts','src/ui-icon-catalog.ts','src/tower-shutters.ts','src/district-facade.ts'],{stdio:'inherit'});
+ execFileSync(process.execPath,[tsc,'--strict','--target','ES2022','--module','commonjs','--skipLibCheck','--outDir',dir,'src/catalog.ts','src/transport-style.ts','src/resources.ts','src/inventory-item-icons.ts','src/pack-catalog.ts','src/activity-icons.ts','src/exterior-layout.ts','src/facade-catalog.ts','src/status-bubble-assets.ts','src/ui-icon-catalog.ts','src/tower-shutters.ts','src/district-facade.ts','src/unit-art.ts'],{stdio:'inherit'});
  writeFileSync(join(dir,'package.json'),'{"type":"commonjs"}');const require=createRequire(import.meta.url);
  const {CATALOG,STRUCTURE_ASSET}=require(join(dir,'catalog.js'));const {TRANSPORT_TEXTURES}=require(join(dir,'transport-style.js'));
  for(const room of CATALOG)add(room.asset);add(STRUCTURE_ASSET);for(const p of Object.values(TRANSPORT_TEXTURES))add(p);
@@ -22,7 +38,26 @@ try{
  for(const path of [...Object.values(BUILDING_EFFECT_ICONS),...Object.values(LICENSE_STAGE_ICONS),RESEARCH_ACTIVITY_ICON,SHIPMENT_ICON])add(path);
  const {GAME_ICONS}=require(join(dir,'ui-icon-catalog.js'));
  const {ARUNIKA_FACADE_ASSET}=require(join(dir,'district-facade.js'));
+ const {ARUNIKA_INTERIOR_ASSET,PAINTED_STOREFRONTS}=require(join(dir,'district-interiors.js'));
+ const {classicUnitArt}=require(join(dir,'unit-art.js'));
  add(ARUNIKA_FACADE_ASSET);
+ add(ARUNIKA_INTERIOR_ASSET);
+ for(const id of PAINTED_STOREFRONTS){
+  const room=CATALOG.find(room=>room.id===id);
+  if(!room||room.kind!=='business')throw Error(`Aset ilustrasi toko tidak terhubung ke unit usaha: ${id}`);
+  const classic=classicUnitArt(room.asset);
+  if(!classic)throw Error(`Ilustrasi lawas belum terdaftar untuk ${id}`);
+  add(classic);
+  for(const artwork of [room.asset,classic]){
+   const path=join(root,'public/assets',artwork);
+   if(!existsSync(path))continue;
+   const webp=artwork.endsWith('.webp');
+   const [width,height]=imageSize(readFileSync(path),webp);
+   const cellSize=webp?256:128;
+   if(width!==cellSize*room.width||height!==cellSize*(room.height??1))
+    throw Error(`Ukuran ilustrasi toko tidak sesuai petak: ${artwork}`);
+  }
+ }
  for(const path of Object.values(GAME_ICONS))add(path);
  for(const [,key] of readFileSync('index.html','utf8').matchAll(/\bdata-game-icon="([\w-]+)"/g)){
   if(!Object.hasOwn(GAME_ICONS,key))throw Error('Ikon antarmuka tidak terdaftar: '+key);

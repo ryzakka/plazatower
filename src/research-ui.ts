@@ -1,3 +1,4 @@
+import {unitArt} from './unit-art';
 import {RESEARCH_ACTIVITY_ICON} from './activity-icons';
 import {BUILDING_PERMITS} from './building-permits';
 import {gameImage,iconField,iconValue} from './building-ui';
@@ -153,14 +154,14 @@ export function renderResearch(root:HTMLElement,p:ResearchMember,now:number,remo
    const affordable=blueprint?blueprintsEnabled&&canUseBlueprints(p.blueprints,blueprint):!!quote&&p.game.local>=quote.cost;
    const label=complete?'Dibuka':!quote?'Prasyarat belum lengkap':blueprint&&!blueprintsEnabled?'Menunggu server':!affordable?(blueprint?'Cetak biru kurang':'Saldo kurang'):p.researchJob?'Riset sedang berjalan':`Mulai · ${quote.seconds} dtk`;
    const tile=shopTile({
-    id,name:t.name,art:t.asset,wide:true,tone:'research',
+    id,name:t.name,art:unitArt(t.asset),wide:true,tone:'research',
     price:complete?undefined:priceText(offer),
     mark:complete?'Dibuka':RESEARCH_TIERS[tier],
    });
    tile.root.dataset.researchRoom=t.id;
    tile.trigger.querySelector('.store-name')?.after(el('small',`${t.width} blok`,'store-price'));
    tile.trigger.onclick=()=>{
-    const detail=openStoreDetail(tile.trigger,{name:t.name,art:t.asset,wide:true,tone:'research'});
+    const detail=openStoreDetail(tile.trigger,{name:t.name,art:unitArt(t.asset),wide:true,tone:'research'});
     detail.modal.classList.add('research-unit-detail');
     detail.body.append(el('p',path.join(' › ')));
     const facts=el('dl'),payment=el('dd',priceText(offer)),rank=el('dd',RESEARCH_TIERS[tier]);
