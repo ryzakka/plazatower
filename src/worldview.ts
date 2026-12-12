@@ -21,7 +21,7 @@ import {DISTRICT_SHEET_MEDIA,mountDistrictSheet,type DistrictSheetState} from '.
 import {immersionPath,regionKey} from './immersion';
 import {districtImage} from './immersion-ui';
 import {streetFacilityInset,streetWingOffset,STREET_WING_OFFSET,paintBuildingShell,SHELL_PADDING,SHELL_UNIT,roofBanner} from './building-shell';
-import {loadArunikaFacade,paintDistrictFacade} from './district-facade';
+import {ARUNIKA_ROOF_CLEARANCE,loadArunikaFacade,paintDistrictFacade,type FacadeRoom} from './district-facade';
 import {facadeLayers} from './facade-view';
 import {DISTRICTS,PROJECTS,districtCapacity,type Projection} from './world';
 import {SAVANA_DISTRICT,savanaBuildingSlot} from './savana-buildings';
@@ -213,7 +213,7 @@ function visualTower(t:ProfileTower,streetFacade:boolean){
  const block=districtZoom,scale=block/SHELL_UNIT;
  const padL=Math.ceil(SHELL_PADDING.left*scale)+Math.max(0,...t.rooms.filter(transitWingRoom).map(r=>-r.x*block+STREET_WING_OFFSET*scale));
  const padR=Math.ceil(SHELL_PADDING.right*scale),padB=Math.ceil(SHELL_PADDING.bottom*scale);
- const padT=streetFacade?Math.ceil(block*.87):Math.ceil(SHELL_PADDING.top*scale);
+ const padT=streetFacade?Math.ceil(block*ARUNIKA_ROOF_CLEARANCE):Math.ceil(SHELL_PADDING.top*scale);
  const ground=padT+Math.max(1,t.height)*block;
  const grid=document.createElement('canvas');
  grid.className='district-building';
@@ -246,7 +246,7 @@ function visualTower(t:ProfileTower,streetFacade:boolean){
   facade.append(grid,glow);
   art=facade;
  }
- const tiles:{x:number;f:number;w:number;h:number;path:string;dim?:boolean}[]=
+ const tiles:{x:number;f:number;w:number;h:number;path:string;dim?:boolean;room?:FacadeRoom}[]=
   cells.map(c=>({...c,w:1,h:1,path:STRUCTURE_ASSET}));
  const rooms=t.rooms.filter(r=>r.f>=0)
   .sort((a,b)=>Number(roomType(a.type)?.height===2)-Number(roomType(b.type)?.height===2)||a.f-b.f);
@@ -254,7 +254,7 @@ function visualTower(t:ProfileTower,streetFacade:boolean){
   const type=roomType(room.type);
   if(!type)continue;
   const inset=streetFacilityInset(room);
-  tiles.push({...room,x:room.x+(inset.x-streetWingOffset(room))/SHELL_UNIT,w:type.width-2*inset.x/SHELL_UNIT,
+  tiles.push({room,x:room.x+(inset.x-streetWingOffset(room))/SHELL_UNIT,f:room.f,w:type.width-2*inset.x/SHELL_UNIT,
    h:(type.height??1)-inset.y/SHELL_UNIT,path:transportAsset(type,transportRole(room)),dim:!room.active});
  }
  const custom=facadeLayers(t.facade??[]).map(({placement,module})=>
@@ -268,14 +268,20 @@ function visualTower(t:ProfileTower,streetFacade:boolean){
  void Promise.all([Promise.all(tiles.map(tile=>imageFor(tile.path))),Promise.all(custom.map(tile=>imageFor(tile.path))),atlas,flagIcon])
   .then(([images,customImages,facade,icon])=>{
    if(!grid.isConnected)return;
+   if(facade)ctx.clearRect(0,0,grid.width,grid.height);
+   const interiors:FacadeRoom[]=[];
    tiles.forEach((tile,i)=>{
     const image=images[i];
+    if(facade&&(!tile.room||!transitWingRoom(tile.room))){
+     if(tile.room)interiors.push({...tile.room,interior:image});
+     return;
+    }
     if(!image)return;
     ctx.filter=tile.dim?'brightness(55%)':'none';
     stamp(ctx,tile,image);
    });
    ctx.filter='none';
-   if(facade)paintDistrictFacade(ctx,lights,facade,cells,rooms,block,padL,ground,t.facadeFinish);
+   if(facade)paintDistrictFacade(ctx,lights,facade,cells,interiors,block,padL,ground,t.facadeFinish);
    custom.forEach((tile,i)=>{
     const image=customImages[i];
     if(!image)return;
@@ -286,7 +292,7 @@ function visualTower(t:ProfileTower,streetFacade:boolean){
     }
    });
    if(lights)lights.globalCompositeOperation='source-over';
-   if(icon&&flag){
+   if(!facade&&icon&&flag){
     const size=20*scale;
     ctx.drawImage(icon,padL+(flag.x+16)*scale-size/2,ground+(flag.y+10)*scale-size/2,size,size);
    }
