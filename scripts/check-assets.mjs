@@ -29,8 +29,10 @@ try{
  if(!existsSync(tsc))throw Error('TypeScript belum terpasang. Jalankan npm install terlebih dahulu.');
  execFileSync(process.execPath,[tsc,'--strict','--target','ES2022','--module','commonjs','--skipLibCheck','--outDir',dir,'src/catalog.ts','src/transport-style.ts','src/resources.ts','src/inventory-item-icons.ts','src/pack-catalog.ts','src/activity-icons.ts','src/exterior-layout.ts','src/facade-catalog.ts','src/status-bubble-assets.ts','src/ui-icon-catalog.ts','src/tower-shutters.ts','src/district-facade.ts','src/unit-art.ts'],{stdio:'inherit'});
  writeFileSync(join(dir,'package.json'),'{"type":"commonjs"}');const require=createRequire(import.meta.url);
- const {CATALOG,STRUCTURE_ASSET}=require(join(dir,'catalog.js'));const {TRANSPORT_TEXTURES}=require(join(dir,'transport-style.js'));
- for(const room of CATALOG)add(room.asset);add(STRUCTURE_ASSET);for(const p of Object.values(TRANSPORT_TEXTURES))add(p);
+ const {CATALOG,STRUCTURE_ASSET}=require(join(dir,'catalog.js'));
+ const {PUBLIC_LIFT_TEXTURES,TRANSPORT_TEXTURES}=require(join(dir,'transport-style.js'));
+ const transportVariants=[...Object.values(TRANSPORT_TEXTURES),...Object.values(PUBLIC_LIFT_TEXTURES)];
+ for(const room of CATALOG)add(room.asset);add(STRUCTURE_ASSET);for(const p of transportVariants)add(p);
  const {PACK_OFFERS,GOLD_PACK_ART}=require(join(dir,'pack-catalog.js'));
  for(const pack of Object.values(PACK_OFFERS))add(pack.asset);
  add(GOLD_PACK_ART);
@@ -38,13 +40,14 @@ try{
  for(const path of [...Object.values(BUILDING_EFFECT_ICONS),...Object.values(LICENSE_STAGE_ICONS),RESEARCH_ACTIVITY_ICON,SHIPMENT_ICON])add(path);
  const {GAME_ICONS}=require(join(dir,'ui-icon-catalog.js'));
  const {ARUNIKA_FACADE_ASSET}=require(join(dir,'district-facade.js'));
- const {ARUNIKA_INTERIOR_ASSET,PAINTED_STOREFRONTS}=require(join(dir,'district-interiors.js'));
+ const {ARUNIKA_INTERIOR_ASSET,PAINTED_OTHER_UNITS,PAINTED_STOREFRONTS}=require(join(dir,'district-interiors.js'));
  const {classicUnitArt}=require(join(dir,'unit-art.js'));
  add(ARUNIKA_FACADE_ASSET);
  add(ARUNIKA_INTERIOR_ASSET);
- for(const id of PAINTED_STOREFRONTS){
+ const paintedStores=new Set(PAINTED_STOREFRONTS);
+ for(const id of [...paintedStores,...PAINTED_OTHER_UNITS]){
   const room=CATALOG.find(room=>room.id===id);
-  if(!room||room.kind!=='business')throw Error(`Aset ilustrasi toko tidak terhubung ke unit usaha: ${id}`);
+  if(!room||(room.kind==='business')!==paintedStores.has(id))throw Error(`Aset ilustrasi tidak terhubung ke jenis unit yang sesuai: ${id}`);
   const classic=classicUnitArt(room.asset);
   if(!classic)throw Error(`Ilustrasi lawas belum terdaftar untuk ${id}`);
   add(classic);
@@ -55,8 +58,18 @@ try{
    const [width,height]=imageSize(readFileSync(path),webp);
    const cellSize=webp?256:128;
    if(width!==cellSize*room.width||height!==cellSize*(room.height??1))
-    throw Error(`Ukuran ilustrasi toko tidak sesuai petak: ${artwork}`);
+    throw Error(`Ukuran ilustrasi unit tidak sesuai petak: ${artwork}`);
   }
+ }
+ for(const path of transportVariants){
+  const classic=classicUnitArt(path);
+  if(!classic)throw Error(`Varian transportasi lawas belum terdaftar: ${path}`);
+  add(classic);
+  const files=[path,classic].map(artwork=>join(root,'public/assets',artwork));
+  if(!files.every(existsSync))continue;
+  const [[width,height],[classicWidth,classicHeight]]=files.map(file=>imageSize(readFileSync(file),false));
+  if(!width||!height||width!==classicWidth||height!==classicHeight)
+   throw Error(`Ukuran varian transportasi berbeda dari aset lawas: ${path}`);
  }
  for(const path of Object.values(GAME_ICONS))add(path);
  for(const [,key] of readFileSync('index.html','utf8').matchAll(/\bdata-game-icon="([\w-]+)"/g)){

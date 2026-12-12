@@ -1,6 +1,7 @@
 import {roomKey} from './management';
 import {floorName,type Room} from './building';
 import {roomType} from './catalog';
+import {unitArt} from './unit-art';
 import {merchandise} from './resources';
 import {roomProfile} from './room-profile';
 import type {HousingApplication} from './housing-applications';
@@ -151,7 +152,7 @@ function profile(c:Controls,p:Person,shop?:Shop){
   home.append(title('housing','Tempat tinggal'),node('p',origin(c,p)));
   if(homeUnit){
    const type=roomType(homeUnit.type);
-   if(type)home.append(gameImage(type.asset,'resident-home-sprite'));
+   if(type)home.append(gameImage(unitArt(type.asset),'resident-home-sprite'));
   }
   if(p.building===c.viewer)home.append(iconControl(button('',()=>{close();c.locate(p.building,p.home);}),'locate','Lihat unit hunian'));
   const job=node('section',undefined,'resident-sheet resident-work');
