@@ -76,7 +76,15 @@ export const PAINTED_STOREFRONTS=[
  'license_under_armour','restoran_spesialis_indonesia_besar','restoran_spesialis_jepang_besar',
  'restoran_spesialis_prancis_besar','restoran_spesialis_thailand_besar','restoran_spesialis_tiongkok_besar',
 ] as const;
-const paintedAssets=new Set(PAINTED_STOREFRONTS.map(id=>roomType(id)?.asset));
+export const PAINTED_OTHER_UNITS=[
+ 'entry','toko3_lobi_apartemen','toko4_lobi_apartemen',
+ 'home1','home_kos','home_kapsul','home_menengah',
+ 'home2','home2_ringkas','home2_feminin','home2_maskulin','home2_tradisional','home2_gothic','home2_pasangan',
+ 'home3','home3_mewah','home3_privat','home3_kos','home3_kapsul',
+ 'home4_eksklusif','home4_bangsawan','home4_kos_privat','home4_jepang','home4_tiongkok',
+ 'home4_indonesia','home4_thailand','home4_arab','toko4_apartemen_keluarga',
+] as const;
+const paintedAssets=new Set([...PAINTED_STOREFRONTS,...PAINTED_OTHER_UNITS].map(id=>roomType(id)?.asset));
 const width=320,height=144;
 const panels={
  office:[0,0],shop:[1,0],home:[0,1],cafe:[1,1],lobby:[0,2],utility:[1,2],

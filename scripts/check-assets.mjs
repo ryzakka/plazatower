@@ -38,13 +38,14 @@ try{
  for(const path of [...Object.values(BUILDING_EFFECT_ICONS),...Object.values(LICENSE_STAGE_ICONS),RESEARCH_ACTIVITY_ICON,SHIPMENT_ICON])add(path);
  const {GAME_ICONS}=require(join(dir,'ui-icon-catalog.js'));
  const {ARUNIKA_FACADE_ASSET}=require(join(dir,'district-facade.js'));
- const {ARUNIKA_INTERIOR_ASSET,PAINTED_STOREFRONTS}=require(join(dir,'district-interiors.js'));
+ const {ARUNIKA_INTERIOR_ASSET,PAINTED_OTHER_UNITS,PAINTED_STOREFRONTS}=require(join(dir,'district-interiors.js'));
  const {classicUnitArt}=require(join(dir,'unit-art.js'));
  add(ARUNIKA_FACADE_ASSET);
  add(ARUNIKA_INTERIOR_ASSET);
- for(const id of PAINTED_STOREFRONTS){
+ const paintedStores=new Set(PAINTED_STOREFRONTS);
+ for(const id of [...paintedStores,...PAINTED_OTHER_UNITS]){
   const room=CATALOG.find(room=>room.id===id);
-  if(!room||room.kind!=='business')throw Error(`Aset ilustrasi toko tidak terhubung ke unit usaha: ${id}`);
+  if(!room||(room.kind==='business')!==paintedStores.has(id))throw Error(`Aset ilustrasi tidak terhubung ke jenis unit yang sesuai: ${id}`);
   const classic=classicUnitArt(room.asset);
   if(!classic)throw Error(`Ilustrasi lawas belum terdaftar untuk ${id}`);
   add(classic);
@@ -55,7 +56,7 @@ try{
    const [width,height]=imageSize(readFileSync(path),webp);
    const cellSize=webp?256:128;
    if(width!==cellSize*room.width||height!==cellSize*(room.height??1))
-    throw Error(`Ukuran ilustrasi toko tidak sesuai petak: ${artwork}`);
+    throw Error(`Ukuran ilustrasi unit tidak sesuai petak: ${artwork}`);
   }
  }
  for(const path of Object.values(GAME_ICONS))add(path);

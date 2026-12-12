@@ -1,5 +1,5 @@
 import {roomType} from './catalog';
-import {PAINTED_STOREFRONTS} from './district-interiors';
+import {PAINTED_OTHER_UNITS,PAINTED_STOREFRONTS} from './district-interiors';
 
 const storageKey='plaza-unit-art';
 export type UnitArtStyle='modern'|'classic';
@@ -8,7 +8,7 @@ let style:UnitArtStyle='modern';
 try{style=readStyle(localStorage.getItem(storageKey));}catch{}
 
 const classicAssets=new Map<string,string>();
-for(const id of PAINTED_STOREFRONTS){
+for(const id of [...PAINTED_STOREFRONTS,...PAINTED_OTHER_UNITS]){
  const room=roomType(id);
  const original=id==='paket_kedai_tengah_malam'?roomType('toko2_kedai_kopi'):room;
  if(room&&original)classicAssets.set(room.asset,'classic-stores/'+original.asset);
