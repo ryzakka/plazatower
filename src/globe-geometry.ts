@@ -20,7 +20,8 @@ export function clampGlobeZoom(zoom:number){return Math.min(3.5,Math.max(1,zoom)
 // Slots use the same district coordinates every time, including after a change of visitor.
 export function plotPoint(district:GlobePoint,slot:number):GlobePoint{
  const east=(slot%5-2)*9*degree;
- const north=(slot<5?5:-5)*degree;
+ // Keep the original two rows in place and add one row on each side.
+ const north=[5,-5,15,-15][Math.floor(slot/5)]*degree;
  const latitude=district.latitude*degree;
  const x=Math.cos(north)*Math.sin(east);
  const y=Math.sin(north);

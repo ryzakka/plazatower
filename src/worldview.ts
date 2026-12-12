@@ -22,7 +22,7 @@ import {immersionPath,regionKey} from './immersion';
 import {districtImage} from './immersion-ui';
 import {streetFacilityInset,streetWingOffset,STREET_WING_OFFSET,paintBuildingShell,SHELL_PADDING,SHELL_UNIT,roofBanner} from './building-shell';
 import {facadeLayers} from './facade-view';
-import {DISTRICTS,PROJECTS,type Projection} from './world';
+import {DISTRICTS,PROJECTS,districtCapacity,type Projection} from './world';
 import {SAVANA_DISTRICT,savanaBuildingSlot} from './savana-buildings';
 import {WORLD_REGIONS,cosmeticStage,drawStreetProp,drawLandmark,drawSkyline} from './world-art';
 import {METRICS,type Metric,type RankRow,type PublicTower} from './competition';
@@ -297,6 +297,7 @@ function centerDistrictSquare(strip:HTMLElement){
 }
 function district(root:HTMLElement,v:Projection|null){
  const online=!!v?.me,competition=v?.competition,local=getLocal(),region=DISTRICTS[selectedDistrict],s=competition?.skyline.find(x=>x.district===selectedDistrict);
+ const capacity=districtCapacity(selectedDistrict);
  const home=!online||selectedDistrict===v?.me?.district;
  const visit=!home&&v?.visitDistrict?.id===selectedDistrict?v.visitDistrict:undefined;
  const districtView=home?competition:visit;
@@ -309,7 +310,7 @@ function district(root:HTMLElement,v:Projection|null){
  identity.append(name);
  if(home||visit){
   const meta=make('small',undefined,'district-identity-stats');
-  const buildings=make('span',`${towers.length}/10 gedung`);
+  const buildings=make('span',`${towers.length}/${capacity} gedung`);
   buildings.prepend(gameIcon('district'));
   const residents=make('span',`${fmt(pop)} jiwa`);
   residents.prepend(gameIcon('operator'));
@@ -443,7 +444,7 @@ function district(root:HTMLElement,v:Projection|null){
  map.append(strip,mapTools);
  root.append(map);
  const scene=make('div',undefined,'district-scene-inner');scene.dataset.region=regionKey(selectedDistrict);scene.style.setProperty('--district-scale',String(districtZoom/36));const land=make('div',undefined,'district-land');
- for(let i=0;i<10;i++){
+ for(let i=0;i<capacity;i++){
   const tower=towers.find(t=>t.slot===i);
   const plot=make('div',undefined,'district-plot');
   plot.dataset.slot=String(i);
@@ -672,8 +673,9 @@ function globe(root:HTMLElement,v:Projection|null){
  function status(i:number){
   const district=v?.districts.find(row=>row.id===i);
   const count=district?.plotCount??district?.count??0;
-  const text=!district?'Uji lokal':count>=10?'Penuh':district.registrationOpen===false?'Ditutup':'Terbuka';
-  return {count,text};
+  const capacity=districtCapacity(i);
+  const text=!district?'Uji lokal':count>=capacity?'Penuh':district.registrationOpen===false?'Ditutup':'Terbuka';
+  return {count,text,capacity};
  }
  function renderPlayers(){
   const markers:typeof mapMarkers=mapMarkers.map((marker,i)=>({...marker,hideWhenNear:i===globeFocus}));
@@ -762,8 +764,8 @@ function globe(root:HTMLElement,v:Projection|null){
   const header=make('header',undefined,'rival-detail-title');
   const heading=make('div'),name=worldControl(make('h3',d.name),'world-district-heading');
   name.id='worldDistrictHeading';name.tabIndex=-1;
-  const {text,count}=status(i);
-  heading.append(name,make('small',`${count}/10 lahan terisi · ${text}${rank?` · Peringkat #${rank.rank}`:''}`));
+  const {text,count,capacity}=status(i);
+  heading.append(name,make('small',`${count}/${capacity} lahan terisi · ${text}${rank?` · Peringkat #${rank.rank}`:''}`));
   header.append(districtImage('icon',i),heading);
   if(districtWon(comp?.lastAward,i)){
    const trophy=emblemImage(ICON_ROOT+'piala.png');trophy.title='Pemenang musim terakhir';header.append(trophy);
@@ -805,7 +807,7 @@ function globe(root:HTMLElement,v:Projection|null){
   return;
  }
  const r=rank.row,stats=make('div',undefined,'rival-stat-grid');
- for(const [label,value] of [['Skor distrik',fmt(r.overall)],['Skor musim',signed(r.seasonal)],['Lahan terisi',`${count}/10`],['Peringkat musim',`#${seasonal.find(x=>x.row.district===i)?.rank??'—'}`]]){
+ for(const [label,value] of [['Skor distrik',fmt(r.overall)],['Skor musim',signed(r.seasonal)],['Lahan terisi',`${count}/${capacity}`],['Peringkat musim',`#${seasonal.find(x=>x.row.district===i)?.rank??'—'}`]]){
   const box=make('div');box.append(make('small',label),make('strong',value));stats.append(box);
  }
  sections.summary.append(stats);
@@ -830,7 +832,7 @@ function globe(root:HTMLElement,v:Projection|null){
  for(const other of others){const delta=r.overall-other.row.overall,b=button('',()=>{focusIsland(other.row.district);focusWorldControl('world-district-heading');});b.className='rival-compare-row';const desc=make('span');desc.append(make('strong',DISTRICTS[other.row.district].name),make('small',`#${other.rank} · ${fmt(other.row.overall)} poin${other.row.district===v?.me?.district?' · Anda':''}`));const gap=make('span',Math.abs(delta)<1e-8?'Setara':`${delta>0?'Unggul':'Tertinggal'} ${fmt(Math.abs(delta))}`);gap.className=delta>0?'rival-positive':delta<0?'rival-negative':'';b.append(districtImage('icon',other.row.district),desc,gap);rival.append(b);}
  const roster=make('section',undefined,'rival-roster'),members=players(i);
  const otherBuildings=(globeTowers(v,i)??[]).filter(t=>savanaBuildingSlot(t.id)!==undefined);
- roster.append(make('h4',`Pemain aktif · ${members.length+otherBuildings.length}/10`));
+ roster.append(make('h4',`Pemain aktif · ${members.length+otherBuildings.length}/${capacity}`));
  if(members.length)roster.append(make('p','Persentase menunjukkan bagian skor yang dihasilkan pemain. Prestise proyek distrik dihitung terpisah.','rival-explain'));
  const bar=make('div',undefined,'rival-share-bar');const palette=['#d29d49','#6899bc','#80a56e','#a57eb8','#c88578','#83bcb0','#b9a06e','#7890bd','#b982a0','#98a66a'];for(const [j,m] of members.entries()){if(m.percent===null||m.percent<=0)continue;const part=make('span');part.style.width=`${m.percent}%`;part.style.background=palette[j%palette.length];part.title=`${m.player.name}: ${pct(m.percent)}`;bar.append(part);}if(bar.childElementCount){bar.setAttribute('aria-label','Distribusi kontribusi pemain');roster.append(bar);}
  const head=make('div',undefined,'rival-row rival-heading');head.append(make('span','Pemain'),make('span','Skor'),make('span','Kontrib.'));if(members.length||otherBuildings.length)roster.append(head);
@@ -874,14 +876,14 @@ function globe(root:HTMLElement,v:Projection|null){
  const details=make('details',undefined,'rival-more');details.append(make('summary','Statistik & landmark'),artCanvas(280,126,c=>drawSkyline(c,s.buildings,i,s.completed),'public-skyline'));const stats2=make('div',undefined,'rival-stat-grid');for(const [l,val] of [['Penduduk',fmt(visiblePopulation)],['Tinggi total',`${fmt(visibleHeight)} lt.`],['Transaksi harian',fmt(visibleSales)],['Prestise',`${s.completed.length}/3`]]){const box=make('div');box.append(make('small',l),make('strong',val));stats2.append(box);}details.append(stats2);const projects=make('div',undefined,'planet-projects');for(const def of PROJECTS)if(s.completed.includes(def.id)){const item=make('span',undefined,'globe-landmark');item.append(artCanvas(160,100,c=>drawLandmark(c,def.id,'complete',i),'landmark-scene'),make('small',def.name));projects.append(item);}if(!projects.childElementCount)projects.append(make('span','Belum ada landmark selesai'));details.append(projects);sections.summary.append(details);
  }
  for(const [i,d] of DISTRICTS.entries()){
-  const {count,text}=status(i);
-  const label=`${d.name}, ${count} dari 10 lahan terisi, ${text}`;
+  const {count,text,capacity}=status(i);
+  const label=`${d.name}, ${count} dari ${capacity} lahan terisi, ${text}`;
   const marker=worldControl(button(d.name,()=>focusIsland(i)),'island-'+i);
   marker.className='globe-district-marker';
   marker.dataset.district=String(i);
   marker.style.setProperty('--island-color',d.color);
   marker.setAttribute('aria-label',label);
-  marker.append(make('small',`${count}/10`));
+  marker.append(make('small',`${count}/${capacity}`));
   districtButtons.push(marker);
   islandsLayer.append(marker);
   mapMarkers.push({point:DISTRICT_POINTS[i],element:marker});

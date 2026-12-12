@@ -1,4 +1,19 @@
-#app #quickNav #servicesOpen { position:relative; }
+#app #chatOpen {
+ position:absolute;
+ z-index:11;
+ inset:auto max(12px,env(safe-area-inset-right)) calc(var(--open-bottom) + 60px) auto;
+ display:grid;
+ place-items:center;
+ width:48px;
+ height:48px;
+ padding:0;
+ border:1px solid var(--game-edge);
+ border-radius:50%;
+ box-shadow:0 3px 10px #211b2c60;
+}
+#app.building-open #chatOpen { bottom:calc(var(--open-bottom) + var(--build-height,180px) + 60px); }
+#app #chatOpen:hover { background:var(--game-raised); }
+#chatOpen img { width:27px;height:27px;object-fit:contain; }
 #chatUnread,.chat-channel-count {
  display:inline-grid;
  place-items:center;
@@ -14,8 +29,8 @@
  font-weight:800;
  font-variant-numeric:tabular-nums;
 }
-#chatUnread { position:absolute;top:1px;left:calc(50% + 7px); }
-#chatUnread[hidden],.chat-panel [hidden] { display:none!important; }
+#chatUnread { position:absolute;top:-4px;right:-4px; }
+#app #chatOpen[hidden],#chatUnread[hidden],#serviceDialog[data-page=chat] #serviceTabs,.chat-panel [hidden] { display:none!important; }
 #app #serviceDialog[data-page=chat] { width:min(600px,calc(100vw - 12px)); }
 #serviceDialog[data-page=chat] .service-toolbar { margin-block:3px; }
 .chat-panel { display:grid;gap:7px;min-width:0; }
@@ -28,6 +43,13 @@
 .chat-feed { height:min(44dvh,420px);min-height:120px;padding:0 6px;overscroll-behavior:contain; }
 .chat-feed .release-chat-line>div { flex:1;min-width:0; }
 .chat-feed .release-chat-line header { display:flex;gap:8px;align-items:baseline;flex-wrap:wrap; }
+.chat-origin {
+ display:inline-flex;align-items:center;gap:4px;
+ padding:1px 6px;border:1px solid #a98d72;border-radius:10px;
+ color:#513c32;background:#f6e6cc;font-weight:700;
+}
+.chat-origin.other-district { background:#e9e1f0;border-color:var(--chat-district-color);color:#42304d; }
+.chat-origin img { width:14px;height:14px;object-fit:contain; }
 .chat-feed .release-chat-line p { white-space:pre-wrap;overflow-wrap:anywhere; }
 .chat-feed .release-chat-line details[open] { display:flex;gap:4px;flex-wrap:wrap;align-items:center; }
 .chat-feed .release-chat-line details button { min-height:32px; }
@@ -37,5 +59,4 @@
 .chat-latest { justify-self:center;min-height:34px; }
 @media(max-width:700px),(orientation:portrait) {
  #app #quickNav button { flex:1 1 0; }
- #app #quickNav #chatUnread { top:0; }
 }

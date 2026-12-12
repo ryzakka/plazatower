@@ -18,4 +18,13 @@ ok(!cmd('alice',{action:'chat',scope:'district',text:'Halo'}).ok,'chat disabled 
 ok(cmd('alice',{action:'chat',scope:'global',text:'Halo semua'},now+16000).ok,'global queued');const gid=w.pendingChat![0].id;ok(moderate(w,{action:'approveChat',id:gid},now+16000).ok,'global approved');ok(projection(w,'u1',now+16000).chat.length===1,'global visible');ok(cmd('u1',{action:'block',to:'alice'},now+17000).ok&&!projection(w,'u1',now+17000).chat.length,'global block enforced');
 for(let i=0;i<70;i++)pushNotice(w,'bob','test',now);ok(projection(w,'bob',now).notices.length===60,'notice cap');ok(!projection(w,'bob',now+NOTICE_TTL+60000).notices.length,'notice retention');ok(cmd('alice',{action:'resign'}).ok&&projection(w,'alice',now).notices.length>0,'account notices survive reset');ok(projection(w,'bob',now).projects[0].contributors[0].localAmount===2500,'contribution history survives reset');
 const old=createWorld(now);old.chat.push({id:'legacy',sender:'alice',name:'Tower',district:null,text:'Hello',at:now});migrateModeration(old);ok(!old.chat.length&&old.pendingChat?.length===1,'legacy chat requires review');migrateModeration(old);ok(old.pendingChat?.length===1,'migration idempotent');
+const published=w.chat.find(message=>message.id===gid);
+ok(published?.district===null&&published.senderDistrict===0,'moderation retains global message origin');
+w.chatMode='direct';
+ok(cmd('u2',{action:'chat',scope:'global',text:'Halo dari distrik saya',senderDistrict:4},now+32000).ok,'send directly to global chat');
+const global=projection(w,'bob',now+32000).chat.find(message=>message.sender==='u2');
+ok(global?.district===null&&global.senderDistrict===2,'global projection uses the authenticated sender’s district');
+ok(cmd('u2',{action:'resign'},now+33000).ok&&join('u2',4,1).ok,'sender can rejoin a different district');
+ok(projection(w,'bob',now+33000).chat.find(message=>message.id===global?.id)?.senderDistrict===2,
+ 'message retains the district where it was sent after the sender moves');
 console.log(count+' final release checks');

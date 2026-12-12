@@ -1,5 +1,5 @@
 import {DISTRICT_POINTS,HOME_CAMERA,PLOT_ZOOM,clampGlobeZoom,plotPoint,projectGlobe,wrapLongitude} from '../src/globe-geometry';
-import {DISTRICTS} from '../src/world';
+import {DISTRICTS,districtCapacity} from '../src/world';
 
 function ok(condition:unknown,label:string){
  if(!condition)throw Error(label);
@@ -14,9 +14,10 @@ for(const [index,position] of DISTRICT_POINTS.entries()){
  ok(Math.abs(center.x)<1e-8&&Math.abs(center.y)<1e-8&&center.depth>.999,
   'centering '+DISTRICTS[index].name);
  ok(reverse.depth<-.999,'hidden far hemisphere for '+DISTRICTS[index].name);
- const plots=Array.from({length:10},(_,slot)=>projectGlobe(plotPoint(position,slot),camera));
- ok(new Set(plots.map(p=>p.x+':'+p.y)).size===10&&plots.every(p=>p.depth>.94),
-  'ten distinct visible player plots in '+DISTRICTS[index].name);
+ const capacity=districtCapacity(index);
+ const plots=Array.from({length:capacity},(_,slot)=>projectGlobe(plotPoint(position,slot),camera));
+ ok(new Set(plots.map(p=>p.x+':'+p.y)).size===capacity&&plots.every(p=>p.depth>.91),
+  'each player plot has a distinct visible position in '+DISTRICTS[index].name);
 }
 ok(DISTRICT_POINTS.every(p=>projectGlobe(p,HOME_CAMERA).depth>.16),'all districts start in view');
 ok(wrapLongitude(365)===5&&wrapLongitude(-185)===175,'rotation wraps the longitude seam');
