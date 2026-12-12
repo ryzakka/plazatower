@@ -14,7 +14,7 @@ import './rivalry-globe.css';
 import {presenceBadge} from './player-presence-ui';
 import {avatar,showPublicProfile} from './player-identity-ui';
 import {setOnlineBrowseDistrict,remote,openDistrictProject} from './online';
-import {reputationBadge,buildingSign,buildingSignKind,buildingSignLabel,buildingTypeBadge,loveBoard} from './building-sign';
+import {reputationBadge,districtNameplate,buildingSignKind,buildingSignLabel,buildingTypeBadge,loveBoard} from './building-sign';
 import {DISTRICT_POINTS,HOME_CAMERA,PLOT_ZOOM,plotPoint,type GlobePoint} from './globe-geometry';
 import {mountGlobe,type GlobeMotion} from './globe-surface';
 import {DISTRICT_SHEET_MEDIA,mountDistrictSheet,type DistrictSheetState} from './globe-district-sheet';
@@ -457,7 +457,7 @@ function district(root:HTMLElement,v:Projection|null){
     const x=Math.ceil(SHELL_PADDING.left*districtZoom/SHELL_UNIT)+Math.max(0,...tower.rooms.filter(transitWingRoom).map(r=>-r.x*districtZoom+STREET_WING_OFFSET*districtZoom/SHELL_UNIT))+(entry.x+(roomType(entry.type)?.width??1)/2)*districtZoom;
     plot.style.setProperty('--district-door-x',x+'px');
    }
-   plot.style.minWidth=`${Math.max(tower.reputation?214:172,tower.land*districtZoom)}px`;
+   plot.style.minWidth=`${Math.max(tower.reputation?254:216,tower.land*districtZoom)}px`;
    const artButton=make('div',undefined,'tower-art-button');
    artButton.setAttribute('aria-hidden','true');
    artButton.onclick=visit;
@@ -474,12 +474,11 @@ function district(root:HTMLElement,v:Projection|null){
    signButton.title=tower.identity.name+' · '+towerStats;
    signButton.dataset.worldBuilding=tower.identity.name;
    signButton.setAttribute('aria-label',own?`Buka ${tower.identity.name}`:`Kunjungi ${tower.identity.name}`);
-   signButton.setAttribute('aria-description',buildingSignLabel(tower)+' · Lahan '+(i+1)+' · '+towerStats);
-   signButton.append(buildingSign(tower));
+   const signDetails=`district-nameplate-details-${i}`;
+   signButton.setAttribute('aria-describedby',signDetails);
+   signButton.append(districtNameplate(tower,signDetails,buildingSignLabel(tower)+' · Lahan '+(i+1)+' · '+towerStats));
    plot.append(artButton);
    const signs=make('div',undefined,'district-plot-signs');
-   signs.dataset.kind=buildingSignKind(tower);
-   signs.style.setProperty('--building-sign-color',tower.identity.color);
    signs.append(signButton);
    const reputation=reputationBadge(tower);
    if(reputation)signs.append(worldControl(reputation,'tower-reputation-'+tower.id));

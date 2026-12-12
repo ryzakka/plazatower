@@ -1,14 +1,13 @@
 .building-sign,
-.building-type,
-.district-plot-signs {
+.building-type {
  --tower-tone: #d2b896;
  --tower-plate: #463d48;
 }
-:is(.building-sign,.building-type,.district-plot-signs)[data-kind="mall"] {
+:is(.building-sign,.building-type)[data-kind="mall"] {
  --tower-tone: #ffce84;
  --tower-plate: #4d3140;
 }
-:is(.building-sign,.building-type,.district-plot-signs)[data-kind="housing"] {
+:is(.building-sign,.building-type)[data-kind="housing"] {
  --tower-tone: #a9dfd2;
  --tower-plate: #23474d;
 }
@@ -90,7 +89,8 @@
  box-sizing: border-box;
  font-variant-numeric: tabular-nums;
 }
-#app .mall-love span:first-child { font-size: 1.45em; line-height: 1; }
+#app .mall-love .game-icon { width: 16px; height: 16px; flex: none; }
+#app .mall-love:not([aria-pressed="true"]) .game-icon { filter: saturate(.45); }
 #app button.mall-love:hover { background: #fff0db; }
 #app .mall-love[aria-pressed="true"] { background: #932f54; color: #fff0df; border-color: #e9bda6; }
 #visitorLove:empty { display: none; }

@@ -133,7 +133,7 @@ import './tower-renaissance.css';
 import './home-screen.css';
 import './first-journey.css';
 import './open-tower-visit.css';
-import {reputationBadge,buildingSign,loveBoard} from './building-sign';
+import {reputationBadge,visitorBuildingSign,loveBoard} from './building-sign';
 import {publicHoursBadge,updatePublicHoursBadge} from './public-hours-ui';
 import {basementAlpha,facadeModes,readFacadeMode,type FacadeMode} from './facade-view';
 import './build-market-ux.css';
@@ -598,7 +598,7 @@ function displayBuilding(){return visitorData?.b??b;}
 function displayBrandAds(){
  return visitor?visitor.brandAds??[]:economy.bankrupt?[]:brandAds(management.brandLicenses,Date.now());
 }
-function refreshVisitor(t:PublicTower){const sig=JSON.stringify(t);visitor=t;if(sig===visitorSignature)return false;visitorSignature=sig;visitorData=visitorModel(t);$('visitorBuilding').replaceChildren(buildingSign(t,true));
+function refreshVisitor(t:PublicTower){const sig=JSON.stringify(t);visitor=t;if(sig===visitorSignature)return false;visitorSignature=sig;visitorData=visitorModel(t);$('visitorBuilding').replaceChildren(visitorBuildingSign(t));
  const hoursBadge=publicHoursBadge();
  hoursBadge.id='visitorHours';
  hoursBadge.setAttribute('role','status');
