@@ -107,6 +107,8 @@ import {ACHIEVEMENTS,observeAchievements,claimAchievement,decodeAchievements,typ
 import {initPolish,renderAchievements} from './polish';
 import {hourAt,phase,openAt as defaultOpenAt,routeFinder,routeLegKind} from './life';
 import {journey,sampleJourney,doorMotion,roomVisualEvents,type Journey} from './tower-motion';
+import {towerEventChanges} from './tower-event-effects';
+import {GAME_ICONS} from './ui-icon-catalog';
 import {initWorldview,changeScale,viewScale,refreshWorld,districtEnvironment,openDistrictStation,openDistrictFlows,openDistrict,prepareDistrictFlows,renderWorldRanks,findVisitableTower,setMallLike,returnToDistrict,districtName} from './worldview';
 import {type PublicTower} from './competition';
 import type {Cell} from './building';
@@ -1422,13 +1424,68 @@ class Tower extends Phaser.Scene {
  private transportMotion!:Phaser.GameObjects.Graphics;
  private glow!:Phaser.GameObjects.Graphics;
  private escalators:Room[]=[];
- private eventScope='';
+ private eventScope?:string|object;
+ private previousEvents?:ReturnType<typeof towerEventChanges>['state'];
  private previousRefills?:Record<string,number>;
  private previousLevels?:Record<string,number>;
  private previousReportDay?:number;
- private bursts:{image:Phaser.GameObjects.Image;start:number;frames:number;text?:Phaser.GameObjects.Text;y:number}[]=[];
+ private bursts:{image:Phaser.GameObjects.Image;start:number;frames:number;text?:Phaser.GameObjects.Text;y:number;floor:number;rise:number;textOffset:number}[]=[];
  private burstLayer!:Phaser.GameObjects.Container;
- private addBurst(x:number,y:number,kind:string,frames:number,label?:string,delay=0){if(!this.motion||this.bursts.length>=24||this.failed.has('fx-'+kind))return;const image=this.add.image(x,y,'fx-'+kind,0).setDisplaySize(44,44).setVisible(delay===0);const text=label?this.add.text(x,y-18,label,{fontFamily:'system-ui',fontSize:'14px',fontStyle:'bold',color:'#fff1b0',stroke:'#5b4734',strokeThickness:3}).setOrigin(.5).setVisible(delay===0):undefined;this.burstLayer.add(text?[image,text]:[image]);this.bursts.push({image,text,start:Date.now()+delay,frames,y});}
+ private addBurst(x:number,y:number,kind:string,frames:number,options:{label?:string;delay?:number;size?:number;rise?:number;floor?:number}={}){
+  if(!this.motion||this.bursts.length>=24||this.failed.has('fx-'+kind))return;
+  const {label,delay=0,size=44,rise=35,floor=fAt(y)}=options;
+  const image=this.add.image(x,y,'fx-'+kind,frames?0:undefined).setDisplaySize(size,size).setVisible(delay===0);
+  const textOffset=size/2+9;
+  const text=label?this.add.text(x,y-textOffset,label,{fontFamily:'system-ui',fontSize:'14px',fontStyle:'bold',color:'#fff1b0',stroke:'#5b4734',strokeThickness:3}).setOrigin(.5).setVisible(false):undefined;
+  this.burstLayer.add(text?[image,text]:[image]);
+  this.bursts.push({image,text,start:Date.now()+delay,frames,y,floor,rise,textOffset});
+ }
+ private syncTowerEvents(visibleRooms:Room[],newRooms:string[]){
+  if(visitor)return;
+  const {state,events}=towerEventChanges(this.previousEvents,b,economy,management.resources,newRooms,environmentNow(Date.now()));
+  this.previousEvents=state;
+  if(!this.motion||economy.bankrupt||blocked||document.hidden||viewScale()!=='tower')return;
+  let shown=0,feverShown=0;
+  for(const event of events){
+   let floor:number,position:number;
+   if(event.kind==='structure'){
+    floor=event.floor;
+    position=event.x*CELL;
+   }else{
+    const room=visibleRooms.find(r=>roomKey(r)===event.room);
+    if(!room||!transportVisible&&isFrontTransport(room.type))continue;
+    floor=room.f;
+    position=(room.x+roomType(room.type)!.width*(event.kind==='moveIn'?.35:.5))*CELL-streetWingOffset(room);
+   }
+   if(!floorVisible(floor))continue;
+   const y=yFor(floor)+(event.kind==='moveIn'?.68:.48)*CELL;
+   if(!this.cameras.main.worldView.contains(position,y))continue;
+   if(event.kind==='fever'&&feverShown>=3)continue;
+   const delay=shown++*180,options={delay,floor};
+   switch(event.kind){
+    case 'structure':
+    case 'room': {
+     const label=event.kind==='structure'&&event.count>1?`${fmt(event.count)} blok selesai`:'Konstruksi selesai';
+     this.addBurst(position,yFor(floor)+CELL*.72,'debu_konstruksi',8,{...options,size:66,rise:-8});
+     this.addBurst(position,y,'bintang_kilap',5,{...options,delay:delay+220,size:52,label});
+     break;
+    }
+    case 'delivery':
+     this.addBurst(position,y,'kiriman-tiba',0,{...options,size:46,label:`Kiriman +${fmt(event.count)} unit`});
+     break;
+    case 'moveIn':
+     this.addBurst(position,y,'hati_kepuasan',8,{...options,size:50,label:`${fmt(event.count)} penghuni masuk`});
+     break;
+    case 'repair':
+     this.addBurst(position,y,'indikator_pemulihan',5,{...options,size:48,label:'Perbaikan selesai'});
+     break;
+    case 'fever':
+     this.addBurst(position,y,'bintang_kilap',5,{...options,size:50,label:feverShown++===0?'Mall Fever':undefined});
+     break;
+   }
+   if(shown>=6)break;
+  }
+ }
 
  private effects:{image:Phaser.GameObjects.Image;frames:number;phase:number;kind:string;room?:Room}[]=[];
  private overlay!:Phaser.GameObjects.Container;
@@ -1450,7 +1507,9 @@ class Tower extends Phaser.Scene {
  for(const [kind,frame] of Object.entries(streetFleet))this.load.spritesheet('wing-'+kind,asset('district-transit/'+kind+'.webp'),frame);for(const t of IMMERSION_TEXTURES)this.load.image(t.key,asset(t.path));for(let i=0;i<5;i++)this.load.image('im-icon-'+i,asset(immersionPath('icon',i)));this.load.on('progress',(v:number)=>{($('loadProgress') as HTMLProgressElement).value=v;$('loadPercent').textContent=Math.round(v*100)+'%';});this.load.on('loaderror',(file:Phaser.Loader.File)=>this.failed.add(file.key));this.load.image('structure',asset(STRUCTURE_ASSET));this.load.spritesheet(NPC_TEXTURE,asset(NPC_ASSET),{frameWidth:NPC_FRAME_SIZE,frameHeight:NPC_FRAME_SIZE});for(let i=0;i<6;i++)this.load.image('lift05-'+i,asset('paket_transportasi_vertikal/standar/lift/biasa/frame/pintu_0'+i+'.png'));for(const t of CATALOG)this.load.image(t.id,asset(t.asset));for(const [name,path] of Object.entries(TRANSPORT_TEXTURES))this.load.image(name,asset(path));
  for(const n of ['kerangka_perancah','konstruksi_papan','konstruksi_terpal','kosong_jendela_kota','kosong_ubin_abu'])this.load.image('floor-'+n,asset('paket_dasar_lantai_1_blok_22/128x128/'+n+'.png'));
  for(const n of ['dipilih','valid','tidak_valid'])this.load.image('marker-'+n,asset('paket_ui_apartemen_jilid5/penanda/'+n+'.png'));
- for(const n of ['debu_konstruksi','kilau_pendapatan','hati_kepuasan','percikan_air','bintang_kilap','koin_lokal','level_up','pop_interaksi','uap'])this.load.spritesheet('fx-'+n,asset('paket_partikel_apartemen_vol1/spritesheet_64/'+n+'.png'),{frameWidth:64,frameHeight:64});for(const n of ['peringatan'])this.load.image('thought-'+n,asset('paket_ui_apartemen_jilid2_HUD/ikon/'+n+'.png'));}
+ for(const n of ['debu_konstruksi','kilau_pendapatan','hati_kepuasan','percikan_air','bintang_kilap','koin_lokal','level_up','pop_interaksi','indikator_pemulihan','uap'])this.load.spritesheet('fx-'+n,asset('paket_partikel_apartemen_vol1/spritesheet_64/'+n+'.png'),{frameWidth:64,frameHeight:64});
+ this.load.image('fx-kiriman-tiba',asset(GAME_ICONS.shipmentArrived));
+ for(const n of ['peringatan'])this.load.image('thought-'+n,asset('paket_ui_apartemen_jilid2_HUD/ikon/'+n+'.png'));}
 
  create(){world=this;this.modularFacade=new TowerFacade(this,CELL,yFor);this.unitMarkers=mountUnitMarkers($('unitMarkers'),openUnitDiagnosis);this.cameras.main.setBackgroundColor('#c7e2e5');this.environment=new TowerAtmosphere(this);this.scenery=this.add.graphics();this.grid=this.add.graphics().setDepth(1);this.landMarker=this.add.text(0,0,'',{align:'center',fontFamily:'system-ui',fontSize:'17px',fontStyle:'bold',color:'#fff1bd',backgroundColor:'#674b28',padding:{left:26,right:5,top:3,bottom:3}}).setOrigin(.5).setDepth(6).setVisible(false);this.landCoin=this.add.image(0,0,'coin-L').setDepth(6.1).setVisible(false);this.shell=this.add.graphics().setDepth(1.5);this.layer=this.add.container(0,0).setDepth(2);this.shutters=new TowerShutters(this,CELL,yFor);this.front=this.add.container(0,0).setDepth(3);this.transportMotion=this.add.graphics();this.front.add(this.transportMotion);this.glow=this.add.graphics().setDepth(3.2);this.people=this.add.container(0,0).setDepth(4);this.outsideWalkers=this.add.container().setDepth(4.89);this.frontage=new TowerFrontage(this,CELL,asset);this.duty=new TowerDuty(this,CELL);this.npcBubbles=new NpcBubbles(this);this.visitorWalkers=new VisitorWalkers(this,CELL,yFor,this.npcBubbles);this.queueLayer=this.add.container(0,0).setDepth(4.5);this.selectedOutline=this.add.graphics().setDepth(5);this.highlight=this.add.graphics().setDepth(6);this.overlay=this.add.container(0,0).setDepth(7);this.burstLayer=this.add.container(0,0).setDepth(9);this.hoverImage=this.add.image(0,0,'marker-valid').setOrigin(0).setDepth(8).setVisible(false);this.ghost=this.add.image(0,0,'structure').setOrigin(0).setDepth(5.6).setAlpha(.62).setVisible(false);this.inspectLayer=this.add.container(0,0).setDepth(8.5);this.input.addPointer(1);this.input.mouse?.disableContextMenu();this.focusTower();this.draw();stats();if(!blocked)save();setMode('view');if(this.failed.size){const notice=$('loadErrors');notice.textContent=`${this.failed.size} aset gagal dimuat: ${[...this.failed].slice(0,8).join(', ')}. Periksa public/assets.`;notice.hidden=false;$('loadDismiss').hidden=false;$('loadHeading').textContent='Aset belum lengkap';message(`Gagal memuat ${this.failed.size} aset. Periksa folder public/assets.`,true);}else {$('loadingScreen').hidden=true;if(saveWarning)message(saveWarning,true);}
   // Pointer capture keeps drag coherent when the pointer leaves the canvas.
@@ -1807,8 +1866,41 @@ if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;focusStructure=undefine
  if(!visitor&&focusStructure&&floorVisible(focusStructure.f))
   this.brackets(this.selectedOutline,focusStructure.x*CELL,yFor(focusStructure.f),CELL,CELL,0xfce7ad);
  for(const r of visibleRooms){const st=snapshot.rooms.get(roomKey(r)),d=economy.report?.rooms[roomKey(r)],t=roomType(r.type)!;if(!st?.active||economy.bankrupt)continue;const x=(r.x+t.width*.5)*CELL,y=yFor(r.f)+CELL*.32;if(source(t)==='water')this.addEffect(x,y,'percikan_air',8,r);else if(t.kind==='relaxation')this.addEffect(x,y,'bintang_kilap',5,r);else if(t.kind==='business'&&d?.sold&&profile(t).group==='food')this.addEffect(x,y,'uap',8,r);}
- const scope=visitor?'visitor:'+visitor.id:onlineMode()?(onlineView()?.me?.id??'online-pending'):'local';if(scope!==this.eventScope){this.eventScope=scope;this.previousLevels=undefined;this.previousRefills=undefined;this.previousReportDay=undefined;this.previousQueueSales={};this.queueSaleDay=undefined;this.burstLayer.removeAll(true);this.bursts=[];}
- const levels=Object.fromEntries(b.rooms.map(r=>[roomKey(r),setting(management,r).level]));const day=economy.report?.day??-1;const ev=roomVisualEvents(this.previousLevels,levels,this.previousReportDay,day);if(!visitor&&!economy.bankrupt){let incomeEffects=0;for(const r of visibleRooms){const k=roomKey(r),t=roomType(r.type)!,x=(r.x+t.width*.5)*CELL,y=yFor(r.f)+CELL*.32;const refilled=(management.resources?.refills[k]??0)-(this.previousRefills?.[k]??0);if(this.previousRefills&&refilled>0)this.addBurst(x,y,'pop_interaksi',5,'Isi ulang stok');else if(ev.upgrades.includes(k))this.addBurst(x,y,'level_up',5,'★ '+levels[k]);else if(ev.newRooms.includes(k))this.addBurst(x,y,'pop_interaksi',5,'Selesai');else if(ev.settlement&&!ownLiveDay()&&incomeEffects<6&&(economy.report?.rooms[k]?.revenue??0)>0){this.addBurst(x,y,'koin_lokal',8,'+'+localMoney(economy.report?.rooms[k]?.revenue??0)+' bruto',incomeEffects*280);incomeEffects++;}}}this.previousLevels=levels;this.previousRefills={...management.resources?.refills};this.previousReportDay=day;
+ const member=onlineView()?.me;
+ const scope=visitor?'visitor:'+visitor.id:onlineMode()?`online:${member?.id}:${member?.joinedAt}`:'local';
+ const eventScope=scope==='local'?game:scope;
+ if(eventScope!==this.eventScope){
+  this.eventScope=eventScope;
+  this.previousEvents=undefined;
+  this.previousLevels=undefined;
+  this.previousRefills=undefined;
+  this.previousReportDay=undefined;
+  this.previousQueueSales={};
+  this.queueSaleDay=undefined;
+  this.burstLayer.removeAll(true);
+  this.bursts=[];
+ }
+ const levels=Object.fromEntries(b.rooms.map(r=>[roomKey(r),setting(management,r).level]));
+ const day=economy.report?.day??-1;
+ const ev=roomVisualEvents(this.previousLevels,levels,this.previousReportDay,day);
+ this.syncTowerEvents(visibleRooms,ev.newRooms);
+ if(!visitor&&!economy.bankrupt){
+  let incomeEffects=0;
+  for(const r of visibleRooms){
+   const k=roomKey(r),t=roomType(r.type)!;
+   const x=(r.x+t.width*.5)*CELL,y=yFor(r.f)+CELL*.32;
+   const refilled=(management.resources?.refills[k]??0)-(this.previousRefills?.[k]??0);
+   if(this.previousRefills&&refilled>0)this.addBurst(x,y,'pop_interaksi',5,{label:'Isi ulang stok'});
+   else if(ev.upgrades.includes(k))this.addBurst(x,y,'level_up',5,{label:'Level '+levels[k]});
+   else if(ev.settlement&&!ownLiveDay()&&incomeEffects<6&&(economy.report?.rooms[k]?.revenue??0)>0){
+    this.addBurst(x,y,'koin_lokal',8,{label:'+'+localMoney(economy.report?.rooms[k]?.revenue??0)+' bruto',delay:incomeEffects*280});
+    incomeEffects++;
+   }
+  }
+ }
+ this.previousLevels=levels;
+ this.previousRefills={...management.resources?.refills};
+ this.previousReportDay=day;
  const hour=hourAt(economy.nextAt,Date.now(),economy.dayLengthMs??LEGACY_DAY);
  this.shutters.sync(scope,visibleRooms,performance.now(),room=>active(room)&&openAt(room,hour),floorAlpha);
  this.drawDutyWorkers();this.syncDutyRounds();this.drawQueues();this.syncRoomLife();this.planWalkers();this.drawInspection();
@@ -1961,7 +2053,7 @@ if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;focusStructure=undefine
    }
    if(!visitor&&qday!==undefined&&qday===this.queueSaleDay&&this.previousQueueSales[key]!==undefined&&q.served>this.previousQueueSales[key]&&bursts<6){
     const amount=(q.served-this.previousQueueSales[key])*(sale?.unit??0);
-    if(amount>0){this.addBurst(x+width*.75,yFor(room.f)+CELL-54,'koin_lokal',8,'+L '+fmt(amount),bursts*120);bursts++;}
+    if(amount>0){this.addBurst(x+width*.75,yFor(room.f)+CELL-54,'koin_lokal',8,{label:'+L '+fmt(amount),delay:bursts*120});bursts++;}
    }
   }
   this.queueActors.sync(`${visitor?.id??onlineView()?.me?.id??'local'}/${qday??state.economy.nextAt}`,positions,now);
@@ -2255,8 +2347,33 @@ if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;focusStructure=undefine
   this.landCoin.setPosition(this.landMarker.x-this.landMarker.displayWidth/2+16*size,this.landMarker.y+7*size)
    .setDisplaySize(20*size,20*size);
  }
- for(const fx of this.effects){const cycle=(now+fx.phase)%4800;fx.image.setVisible(cycle<fx.frames*110&&(!fx.room||this.shutters.openFront(fx.room)&&openAt(fx.room,h))).setFrame(Math.min(fx.frames-1,Math.floor(cycle/110)));}
- this.bursts=this.bursts.filter(fx=>{const elapsed=now-fx.start;if(elapsed<0)return true;fx.image.setVisible(floorVisible(fAt(fx.y)));fx.text?.setVisible(floorVisible(fAt(fx.y)));if(elapsed>=1400){fx.image.destroy();fx.text?.destroy();return false;}fx.image.setFrame(Math.min(fx.frames-1,Math.floor(elapsed/130))).setY(fx.y-elapsed*.025).setAlpha(Math.min(1,(1400-elapsed)/350));fx.text?.setY(fx.y-18-elapsed*.035).setAlpha(Math.min(1,(1400-elapsed)/350));return true;});
+ for(const fx of this.effects){
+  const cycle=(now+fx.phase)%4800;
+  fx.image.setVisible(this.motion&&cycle<fx.frames*110&&(!fx.room||this.shutters.openFront(fx.room)&&openAt(fx.room,h)))
+   .setFrame(Math.min(fx.frames-1,Math.floor(cycle/110)));
+ }
+ const burstLabels:{x:number;y:number;width:number;height:number}[]=[];
+ const labelScale=Math.min(1.75,Math.max(1,.74/this.cameras.main.zoom));
+ this.bursts=this.bursts.filter(fx=>{
+  const elapsed=now-fx.start;
+  if(!this.motion||elapsed>=1400){
+   fx.image.destroy();
+   fx.text?.destroy();
+   return false;
+  }
+  if(elapsed<0)return true;
+  const visible=floorVisible(fx.floor),alpha=Math.min(1,(1400-elapsed)/350),progress=elapsed/1400;
+  if(fx.frames)fx.image.setFrame(Math.min(fx.frames-1,Math.floor(elapsed/130)));
+  fx.image.setVisible(visible).setY(fx.y-fx.rise*progress).setAlpha(alpha);
+  if(fx.text){
+   const y=fx.y-fx.textOffset-49*progress;
+   const bounds={x:fx.text.x,y,width:fx.text.width*labelScale+6,height:fx.text.height*labelScale};
+   const clear=!burstLabels.some(other=>Math.abs(other.x-bounds.x)<(other.width+bounds.width)/2&&Math.abs(other.y-y)<(other.height+bounds.height)/2);
+   fx.text.setScale(labelScale).setVisible(visible&&clear).setY(y).setAlpha(alpha);
+   if(visible&&clear)burstLabels.push(bounds);
+  }
+  return true;
+ });
  if(hr!==this.lastHour){this.lastHour=hr;this.syncRoomLife();this.planWalkers();}
  const g=this.transportMotion;g.clear();if(this.motion&&transportVisible){for(const r of this.escalators){const t=roomType(r.type)!,left=t.direction===-1;for(let i=0;i<8;i++){const p=(i/8+now/2100)%1;const xx=(left?1-(.23+.49*p):.23+.49*p)*t.width*CELL+r.x*CELL;const yy=yFor(r.f+1)+(0.82-.42*p)*CELL*2;g.lineStyle(2,0xd5f4f2,.55).lineBetween(xx-3,yy,xx+3,yy);}}}
  for(const v of this.buildVisuals){const j=game.jobs.find(j=>j.id===v.id);if(!j)continue;const p=Math.max(0,Math.min(1,(now-j.started)/Math.max(1,j.ends-j.started)));v.text.setText(`${Math.floor(p*100)}% · ${Math.max(0,Math.ceil((j.ends-now)/1000))} dtk`);if(j.target.kind==='room'){const stage=p<.5?'floor-konstruksi_papan':'floor-konstruksi_terpal';if(!this.failed.has(stage))for(const img of v.image)if(img.texture.key!==stage)img.setTexture(stage);}if(v.worker){
