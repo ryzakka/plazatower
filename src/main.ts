@@ -1517,7 +1517,7 @@ class Tower extends Phaser.Scene {
  preloadDutyEffects(this,asset);
  for(const currency of [LOCAL_CURRENCY,...Array.from({length:5},(_,i)=>districtCurrency(i))])
   this.load.image('coin-'+currency.code,asset(currencyArt(currency)));
- for(const [kind,frame] of Object.entries(streetFleet))this.load.spritesheet('wing-'+kind,asset('district-transit/'+kind+'.webp'),frame);for(const t of IMMERSION_TEXTURES)this.load.image(t.key,asset(t.path));for(let i=0;i<5;i++)this.load.image('im-icon-'+i,asset(immersionPath('icon',i)));this.load.on('progress',(v:number)=>{($('loadProgress') as HTMLProgressElement).value=v;$('loadPercent').textContent=Math.round(v*100)+'%';});this.load.on('loaderror',(file:Phaser.Loader.File)=>this.failed.add(file.key));this.load.image('structure',asset(STRUCTURE_ASSET));this.load.spritesheet(NPC_TEXTURE,asset(NPC_ASSET),{frameWidth:NPC_FRAME_SIZE,frameHeight:NPC_FRAME_SIZE});for(let i=0;i<6;i++)this.load.image('lift05-'+i,asset('paket_transportasi_vertikal/standar/lift/biasa/frame/pintu_0'+i+'.png'));for(const t of CATALOG)this.load.image(t.id,asset(t.asset));for(const [name,path] of Object.entries(TRANSPORT_TEXTURES))this.load.image(name,asset(path));
+ for(const [kind,frame] of Object.entries(streetFleet))this.load.spritesheet('wing-'+kind,asset('district-transit/'+kind+'.webp'),frame);for(const t of IMMERSION_TEXTURES)this.load.image(t.key,asset(t.path));for(let i=0;i<5;i++)this.load.image('im-icon-'+i,asset(immersionPath('icon',i)));this.load.on('progress',(v:number)=>{($('loadProgress') as HTMLProgressElement).value=v;$('loadPercent').textContent=Math.round(v*100)+'%';});this.load.on('loaderror',(file:Phaser.Loader.File)=>this.failed.add(file.key));this.load.image('structure',asset(STRUCTURE_ASSET));this.load.spritesheet(NPC_TEXTURE,asset(NPC_ASSET),{frameWidth:NPC_FRAME_SIZE,frameHeight:NPC_FRAME_SIZE});for(const t of CATALOG)this.load.image(t.id,asset(t.asset));for(const [name,path] of Object.entries(TRANSPORT_TEXTURES))this.load.image(name,asset(path));
  for(const n of ['kerangka_perancah','konstruksi_papan','konstruksi_terpal','kosong_jendela_kota','kosong_ubin_abu'])this.load.image('floor-'+n,asset('paket_dasar_lantai_1_blok_22/128x128/'+n+'.png'));
  for(const n of ['dipilih','valid','tidak_valid'])this.load.image('marker-'+n,asset('paket_ui_apartemen_jilid5/penanda/'+n+'.png'));
  for(const n of ['debu_konstruksi','kilau_pendapatan','hati_kepuasan','percikan_air','bintang_kilap','koin_lokal','level_up','pop_interaksi','indikator_pemulihan','uap'])this.load.spritesheet('fx-'+n,asset('paket_partikel_apartemen_vol1/spritesheet_64/'+n+'.png'),{frameWidth:64,frameHeight:64});
@@ -1782,9 +1782,9 @@ class Tower extends Phaser.Scene {
  const slot=v.x<0?transitWingSlotAt(wingX,f):undefined;
  return {x:Math.floor(v.x/CELL),f,wingX,slot};}
  clearPreview(){this.highlight?.clear();this.hoverImage?.setVisible(false);this.ghost?.setVisible(false);if($('placementHint'))$('placementHint').hidden=true;}
- private roomArtworkTexture(type:RoomType,role:TransportRole){
-  const normal=transportTexture(type,role);
-  const path=unitArtStyle()==='classic'&&classicUnitArt(type.asset);
+ private roomArtworkTexture(type:RoomType,role:TransportRole,frame=0){
+  const normal=transportTexture(type,role,frame);
+  const path=unitArtStyle()==='classic'&&classicUnitArt(transportAsset(type,role,frame));
   if(!path)return normal;
   const key='unit-classic:'+path;
   if(this.textures.exists(key))return key;
@@ -1800,14 +1800,12 @@ class Tower extends Phaser.Scene {
      this.refreshUnitArtwork();
     });
    };
-   image.onerror=()=>this.classicArtRequests.delete(key);
    image.src=asset(path);
   }
   return normal;
  }
  refreshUnitArtwork(){
   const update=(image:Phaser.GameObjects.Image,type:RoomType,role:TransportRole)=>{
-   if(!classicUnitArt(type.asset))return;
    const next=this.roomArtworkTexture(type,role);
    if(image.texture.key===next||!this.textures.exists(next))return;
    const {displayWidth,displayHeight}=image;
@@ -1815,7 +1813,7 @@ class Tower extends Phaser.Scene {
   };
   for(const {room,image} of this.roomImages){
    const type=roomType(room.type);
-   if(type)update(image,type,transportRole(room));
+   if(type&&(type.kind!=='lift'||!this.liftImages.has(key(room.x,room.f))))update(image,type,transportRole(room));
   }
   const preview=mode==='room'&&this.ghost?.visible?roomType(selected):undefined;
   if(preview)update(this.ghost,preview,'public');
@@ -2479,7 +2477,15 @@ if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;focusStructure=undefine
  visitorInspection.update();
  if(mode!=='view')this.npcBubbles.begin();
  this.npcBubbles.render(this.unitMarkers.occupied());
- for(const [k,{image:img,role}] of this.liftImages){const frame=doors.get(k)??0;const requested=transportTexture(roomType('lift')!,role,frame);const texture=this.failed.has(requested)?(frame&&!this.failed.has('lift05-'+frame)?'lift05-'+frame:'lift'):requested;if(img.texture.key!==texture)img.setTexture(texture);}
+ const lift=roomType('lift')!;
+ for(const [k,{image,role}] of this.liftImages){
+  const frame=doors.get(k)??0;
+  const requested=this.roomArtworkTexture(lift,role,frame);
+  let texture=requested;
+  if(this.failed.has(texture))texture=this.roomArtworkTexture(lift,'public',frame);
+  if(this.failed.has(texture))texture='lift';
+  if(image.texture.key!==texture)image.setTexture(texture);
+ }
  }
 
 }

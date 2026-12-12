@@ -59,6 +59,16 @@ try{
     throw Error(`Ukuran ilustrasi unit tidak sesuai petak: ${artwork}`);
   }
  }
+ for(const path of Object.values(TRANSPORT_TEXTURES)){
+  const classic=classicUnitArt(path);
+  if(!classic)throw Error(`Varian transportasi lawas belum terdaftar: ${path}`);
+  add(classic);
+  const files=[path,classic].map(artwork=>join(root,'public/assets',artwork));
+  if(!files.every(existsSync))continue;
+  const [[width,height],[classicWidth,classicHeight]]=files.map(file=>imageSize(readFileSync(file),false));
+  if(!width||!height||width!==classicWidth||height!==classicHeight)
+   throw Error(`Ukuran varian transportasi berbeda dari aset lawas: ${path}`);
+ }
  for(const path of Object.values(GAME_ICONS))add(path);
  for(const [,key] of readFileSync('index.html','utf8').matchAll(/\bdata-game-icon="([\w-]+)"/g)){
   if(!Object.hasOwn(GAME_ICONS,key))throw Error('Ikon antarmuka tidak terdaftar: '+key);

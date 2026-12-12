@@ -83,6 +83,7 @@ export const PAINTED_OTHER_UNITS=[
  'home3','home3_mewah','home3_privat','home3_kos','home3_kapsul',
  'home4_eksklusif','home4_bangsawan','home4_kos_privat','home4_jepang','home4_tiongkok',
  'home4_indonesia','home4_thailand','home4_arab','toko4_apartemen_keluarga',
+ 'lift','stairs_kanan','stairs_kiri','escalator_kanan','escalator_kiri',
 ] as const;
 const paintedAssets=new Set([...PAINTED_STOREFRONTS,...PAINTED_OTHER_UNITS].map(id=>roomType(id)?.asset));
 const width=320,height=144;

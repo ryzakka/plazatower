@@ -7,7 +7,10 @@ for(const direction of ['kanan','kiri']){
  TRANSPORT_TEXTURES[`stairs-prioritas-${direction}`]=ROOT+`tangga/prioritas_${direction}.png`;
  TRANSPORT_TEXTURES[`escalator-prioritas-${direction}`]=ROOT+`eskalator/prioritas_${direction}.png`;
 }
-for(let i=0;i<6;i++)TRANSPORT_TEXTURES[`lift-prioritas-${i}`]=ROOT+`lift/prioritas/frame/pintu_0${i}.png`;
+for(let i=0;i<6;i++){
+ TRANSPORT_TEXTURES[`lift-prioritas-${i}`]=ROOT+`lift/prioritas/frame/pintu_0${i}.png`;
+ if(i>0)TRANSPORT_TEXTURES[`lift05-${i}`]=ROOT+`lift/biasa/frame/pintu_0${i}.png`;
+}
 
 export function transportTexture(t:RoomType,role:TransportRole,frame=0){
  const direction=t.direction===-1?'kiri':'kanan';
@@ -16,4 +19,4 @@ export function transportTexture(t:RoomType,role:TransportRole,frame=0){
  if(t.kind==='lift')return role==='service'?`lift-prioritas-${frame}`:frame?`lift05-${frame}`:t.id;
  return t.id;
 }
-export const transportAsset=(t:RoomType,role:TransportRole)=>TRANSPORT_TEXTURES[transportTexture(t,role)]??t.asset;
+export const transportAsset=(t:RoomType,role:TransportRole,frame=0)=>TRANSPORT_TEXTURES[transportTexture(t,role,frame)]??t.asset;
