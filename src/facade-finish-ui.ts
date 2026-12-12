@@ -1,7 +1,7 @@
 import type {Result} from './building';
 import {roomType} from './catalog';
-import {loadArunikaFacade,loadArunikaInteriors,paintDistrictFacade,type FacadeRoom} from './district-facade';
-import {DEFAULT_FACADE_FINISH,FACADE_FINISHES,readFacadeFinish,type FacadeFinish} from './facade-finish';
+import {loadArunikaFacade,loadArunikaInteriors,loadArunikaMaterials,paintDistrictFacade,type FacadeRoom} from './district-facade';
+import {facadeFinishOptions,FACADE_FINISHES,readFacadeFinish,type FacadeFinish} from './facade-finish';
 
 const sampleCells=[0,1,2].flatMap(f=>[0,1,2,3].map(x=>({x,f})));
 const sampleRooms:FacadeRoom[]=[
@@ -25,24 +25,28 @@ export function mountFacadeFinish(
   wall:$<HTMLSelectElement>('facadeFinishWall'),
   frame:$<HTMLSelectElement>('facadeFinishFrame'),
   roof:$<HTMLSelectElement>('facadeFinishRoof'),
+  roofModel:$<HTMLSelectElement>('facadeFinishRoofModel'),
+  wallMaterial:$<HTMLSelectElement>('facadeFinishWallMaterial'),
+  detail:$<HTMLSelectElement>('facadeFinishDetail'),
  };
- const parts=['wall','frame','roof'] as const;
+ const parts=['wall','frame','roof','roofModel','wallMaterial','detail'] as const;
  let pending=false,image:HTMLImageElement|null=null;
  let loadInteriors:Promise<FacadeRoom[]>|undefined;
  let interiors=sampleRooms;
  let illustrations:HTMLImageElement|undefined;
+ let materials:HTMLImageElement|undefined;
  for(const part of parts){
   selects[part].append(...Object.entries(FACADE_FINISHES[part]).map(([id,label])=>new Option(label,id)));
   selects[part].onchange=()=>{status.textContent='';paint();refresh();};
  }
- const draft=()=>readFacadeFinish({wall:selects.wall.value,frame:selects.frame.value,roof:selects.roof.value});
+ const draft=()=>readFacadeFinish(Object.fromEntries(parts.map(part=>[part,selects[part].value])));
  function paint(){
   if(!image||!dialog.open)return;
   const ctx=canvas.getContext('2d');
   if(!ctx)return;
   ctx.clearRect(0,0,canvas.width,canvas.height);
   ctx.imageSmoothingEnabled=false;
-  paintDistrictFacade(ctx,null,image,sampleCells,interiors,34,16,149,draft(),{illustrations});
+  paintDistrictFacade(ctx,null,image,sampleCells,interiors,40,22,174,draft(),{illustrations,materials});
  }
  function refresh(){
   const {available,editable,finish}=state();
@@ -51,14 +55,14 @@ export function mountFacadeFinish(
   if(!dialog.open)return;
   if(!available){dialog.close();return;}
   for(const part of parts)selects[part].disabled=!editable||pending;
-  const current=draft();
-  const saved=readFacadeFinish(finish)??DEFAULT_FACADE_FINISH;
-  save.disabled=!editable||pending||!current||parts.every(part=>current[part]===saved[part]);
+  const current=draft(),choices=facadeFinishOptions(current);
+  const saved=facadeFinishOptions(readFacadeFinish(finish));
+  save.disabled=!editable||pending||!current||parts.every(part=>choices[part]===saved[part]);
  }
  open.onclick=()=>{
   const {available,editable,finish}=state();
   if(!available||!editable||pending)return;
-  const saved=readFacadeFinish(finish)??DEFAULT_FACADE_FINISH;
+  const saved=facadeFinishOptions(readFacadeFinish(finish));
   for(const part of parts)selects[part].value=saved[part];
   status.textContent='';
   dialog.showModal();
@@ -71,10 +75,12 @@ export function mountFacadeFinish(
    try{await interior.decode();return {...room,interior};}
    catch{return room;}
   }));
-  void Promise.all([loadArunikaFacade(asset),loadInteriors,loadArunikaInteriors(asset)]).then(([atlas,rooms,art])=>{
+  void Promise.all([loadArunikaFacade(asset),loadInteriors,loadArunikaInteriors(asset),loadArunikaMaterials(asset)])
+   .then(([atlas,rooms,art,surfaces])=>{
    image=atlas;
    interiors=rooms;
    illustrations=art??undefined;
+   materials=surfaces??undefined;
    if(atlas)paint();
    else caption.textContent='Pratinjau gagal dimuat.';
   });
@@ -88,7 +94,10 @@ export function mountFacadeFinish(
   refresh();
   try{
    const result=await submit({action:'setFacadeFinish',finish});
-   status.textContent=result.ok?'Warna fasad tersimpan.':result.reason;
+   const submitted=facadeFinishOptions(finish);
+   const saved=facadeFinishOptions(readFacadeFinish(state().finish));
+   status.textContent=!result.ok?result.reason:parts.every(part=>submitted[part]===saved[part])
+    ?'Fasad tersimpan.':'Sebagian pilihan fasad belum tersimpan. Coba lagi setelah server diperbarui.';
   }finally{
    pending=false;
    refresh();

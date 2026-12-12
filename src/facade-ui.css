@@ -34,9 +34,9 @@
 .facade-finish-preview figcaption {
  background:#ece0c7;color:#594432;padding:4px;font-size:.78rem
 }
-.facade-finish-controls {display:grid;gap:5px}
+.facade-finish-controls {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}
 .facade-finish-controls label {
- display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);align-items:center;gap:8px;
+ display:grid;grid-template-columns:minmax(0,1fr);gap:4px;
  font-size:.84rem;font-weight:700
 }
 .facade-finish-controls select {

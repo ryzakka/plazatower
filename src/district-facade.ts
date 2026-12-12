@@ -1,13 +1,15 @@
 import {isFrontTransport,key,type Cell,type Room} from './building';
 import {roomType} from './catalog';
 import {transitWingRoom} from './facilities';
-import {DEFAULT_FACADE_FINISH,readFacadeFinish,type FacadeFinish} from './facade-finish';
+import {DEFAULT_FACADE_FINISH,facadeFinishOptions,readFacadeFinish,type FacadeFinish} from './facade-finish';
 import {ARUNIKA_INTERIOR_ASSET,paintIllustratedInterior} from './district-interiors';
 
 export const ARUNIKA_FACADE_ASSET='exterior/district/arunika-facade.png';
+export const ARUNIKA_MATERIALS_ASSET='exterior/district/arunika-walls.webp';
 export const ARUNIKA_ROOF_CLEARANCE=1.23;
+export const ARUNIKA_SIDE_DEPTH=.255;
 const tileSize=128;
-const tiles={wall:0,side:1,roof:2,awning:3,planter:4,pendant:5,door:6,occupant:7};
+const tiles={wall:0,roof:2,awning:3,planter:4,pendant:5,door:6,occupant:7};
 const arunikaImages=new Map<string,Promise<HTMLImageElement|null>>();
 function loadArunikaImage(asset:(path:string)=>string,path:string){
  const url=asset(path);
@@ -25,6 +27,7 @@ function loadArunikaImage(asset:(path:string)=>string,path:string){
 }
 export const loadArunikaFacade=(asset:(path:string)=>string)=>loadArunikaImage(asset,ARUNIKA_FACADE_ASSET);
 export const loadArunikaInteriors=(asset:(path:string)=>string)=>loadArunikaImage(asset,ARUNIKA_INTERIOR_ASSET);
+export const loadArunikaMaterials=(asset:(path:string)=>string)=>loadArunikaImage(asset,ARUNIKA_MATERIALS_ASSET);
 
 type ColorShift=readonly [number,number,number];
 const wallShifts:Record<FacadeFinish['wall'],ColorShift>={ivory:[0,0,0],sage:[-59,-18,-13],sand:[-10,-38,-64]};
@@ -41,6 +44,27 @@ const roofs={
 } satisfies Record<FacadeFinish['roof'],RoofStyle>;
 
 const recoloredAtlases=new Map<string,HTMLCanvasElement>();
+const recoloredWalls=new Map<FacadeFinish['wall'],HTMLCanvasElement>();
+function wallAtlas(image:HTMLImageElement,wall:FacadeFinish['wall']){
+ if(wall===DEFAULT_FACADE_FINISH.wall)return image;
+ const cached=recoloredWalls.get(wall);
+ if(cached)return cached;
+ const canvas=document.createElement('canvas');
+ canvas.width=image.naturalWidth;
+ canvas.height=image.naturalHeight;
+ const ctx=canvas.getContext('2d');
+ if(!ctx)return image;
+ ctx.drawImage(image,0,0);
+ const data=ctx.getImageData(0,0,canvas.width,canvas.height);
+ const shift=wallShifts[wall];
+ for(let i=0;i<data.data.length;i+=4){
+  const strength=i/4%canvas.width>=tileSize*2?.55:1;
+  for(let c=0;c<3;c++)data.data[i+c]+=shift[c]*strength;
+ }
+ ctx.putImageData(data,0,0);
+ recoloredWalls.set(wall,canvas);
+ return canvas;
+}
 function facadeAtlas(image:HTMLImageElement,finish:Readonly<FacadeFinish>){
  const {wall,roof}=finish,defaults=DEFAULT_FACADE_FINISH;
  if(wall===defaults.wall&&roof===defaults.roof)return image;
@@ -86,6 +110,7 @@ export function districtRoofSpans(cells:readonly Cell[]){
 export type FacadeRoom=Room&{active:boolean;interior?:HTMLImageElement|null;occupants?:number;staff?:number};
 const masonry=[0xeee0c6,0xf5ead6,0xe3cfaf,0xd1b695,0xbea080,0x9b7d61,0x886d58,0x695449];
 type DrawTile=(id:number,x:number,y:number,width:number,height:number)=>void;
+type DrawWall=(x:number,y:number,width:number,height:number)=>void;
 type Stone={light:string;face:string;edge:string;side:string;shade:string;deep:string};
 type Timber={shadow:string;face:string;light:string};
 
@@ -125,6 +150,11 @@ function stoneColor(color:number,shift:ColorShift){
 
 function paintPier(ctx:CanvasRenderingContext2D,x:number,y:number,w:number,h:number,block:number,stone:Stone){
  const cap=block*.10;
+ const cast=ctx.createLinearGradient(x+w,y,x+w+block*.09,y);
+ cast.addColorStop(0,'#30221c55');
+ cast.addColorStop(1,'#30221c00');
+ ctx.fillStyle=cast;
+ ctx.fillRect(Math.round(x+w),Math.round(y+cap),Math.round(block*.09),Math.round(h-2*cap));
  fill(ctx,stone.deep,x,y,w,h);
  fill(ctx,stone.edge,x,y,w*.70,h);
  fill(ctx,stone.face,x+w*.13,y+cap,w*.51,h-2*cap);
@@ -141,10 +171,30 @@ function paintPier(ctx:CanvasRenderingContext2D,x:number,y:number,w:number,h:num
   fill(ctx,stone.light,x-w*.14,top,w*1.26,cap*.30);
   fill(ctx,stone.side,x-w*.04,top+cap*.42,w*1.12,cap*.23);
  }
+ fill(ctx,'#fff4dc37',x+w*.29,y+cap*1.7,w*.07,h-cap*3.4);
+ fill(ctx,'#493a2d45',x+w*.81,y+cap,w*.13,h-cap*2);
+}
+
+function paintSideWall(ctx:CanvasRenderingContext2D,wall:DrawWall,x:number,y:number,w:number,h:number,block:number,stone:Stone){
+ const rise=Math.round(block*.065);
+ facet(ctx,stone.side,[[x,y],[x+w,y-rise],[x+w,y+h-rise],[x,y+h]]);
+ ctx.save();
+ ctx.clip();
+ wall(x,y-rise,w,h+rise);
+ const shade=ctx.createLinearGradient(x,y,x+w,y);
+ shade.addColorStop(0,'#553b352c');
+ shade.addColorStop(1,'#3d302c82');
+ ctx.fillStyle=shade;
+ ctx.fillRect(Math.round(x),Math.round(y-rise),Math.round(w),Math.round(h+rise));
+ fill(ctx,stone.deep,x+w-block*.025,y-rise,block*.025,h);
+ for(let row=y+block*.25;row<y+h-block*.09;row+=block*.24){
+  facet(ctx,'#41302851',[[x,row],[x+w,row-rise],[x+w,row-rise+1],[x,row+1]]);
+ }
+ ctx.restore();
 }
 
 function paintFacadeBay(ctx:CanvasRenderingContext2D,tile:DrawTile,room:FacadeRoom,
- x:number,y:number,w:number,h:number,block:number,timber:Timber,illustrations:HTMLImageElement|undefined){
+ x:number,y:number,w:number,h:number,block:number,timber:Timber,illustrations:HTMLImageElement|undefined,detail:NonNullable<FacadeFinish['detail']>){
  const type=roomType(room.type)!;
  const entry=type.kind==='entry';
  const ground=room.f===0;
@@ -188,6 +238,23 @@ function paintFacadeBay(ctx:CanvasRenderingContext2D,tile:DrawTile,room:FacadeRo
   if(w>=block*1.9&&room.f%2===0){
    facet(ctx,'#dae1d02a',[[left+width*.24,innerY],[left+width*.58,innerY],[left+width*.41,innerY+innerH],[left+width*.24,innerY+innerH]]);
   }
+  if(room.f>0&&(type.kind==='housing'||type.kind==='business'||type.kind==='relaxation')){
+   if(detail==='awning'){
+    fill(ctx,'#3425204a',left-block*.02,top+block*.10,width+block*.04,block*.22);
+    tile(tiles.awning,left-block*.04,top-block*.04,width+block*.08,block*.22);
+   }
+   if(detail==='balcony'){
+    const railY=y+h-block*.27;
+    fill(ctx,timber.shadow,left,railY,width,block*.036);
+    fill(ctx,timber.light,left,railY-block*.015,width,block*.023);
+    for(let post=left+block*.055;post<left+width;post+=block*.145)
+     fill(ctx,timber.shadow,post,railY,block*.024,block*.175);
+    fill(ctx,timber.face,left-block*.035,railY+block*.155,width+block*.07,block*.065);
+    const planter=Math.min(width*.42,block*.37);
+    tile(tiles.planter,left+block*.07,railY-block*.15,planter,block*.27);
+    if(w>=block*1.9)tile(tiles.planter,left+width-planter-block*.07,railY-block*.15,planter,block*.27);
+   }
+  }
   return;
  }
  const doorWidth=Math.min(innerW*.55,block*.97),doorX=left+(width-doorWidth)/2;
@@ -210,16 +277,16 @@ function paintFacadeBay(ctx:CanvasRenderingContext2D,tile:DrawTile,room:FacadeRo
 }
 
 function paintRoofTier(ctx:CanvasRenderingContext2D,tile:DrawTile,
- left:number,right:number,base:number,rise:number,slopeLeft:number,slopeRight:number,block:number,style:RoofStyle){
+ left:number,right:number,base:number,rise:number,slopeLeft:number,slopeRight:number,block:number,style:RoofStyle,curved=true){
  const top=base-rise;
  const shoulderLeft=left+slopeLeft,shoulderRight=right-slopeRight;
- const curl=Math.max(1,Math.round(block*.115));
- const profile=[
+ const curl=curved?Math.max(1,Math.round(block*.115)):0;
+ const profile=curved?[
   [left,base-curl],[left+slopeLeft*.18,base-curl*.48],[left+slopeLeft*.48,base-rise*.30],
   [left+slopeLeft*.75,base-rise*.64],[shoulderLeft,top],
   [shoulderRight,top],[right-slopeRight*.75,base-rise*.64],[right-slopeRight*.48,base-rise*.30],
   [right-slopeRight*.18,base-curl*.48],[right,base-curl],[right,base],[left,base],
- ] as const;
+ ] as const:[[left,base],[shoulderLeft,top],[shoulderRight,top],[right,base]] as const;
  facet(ctx,style.ridge,profile);
  ctx.save();
  ctx.clip();
@@ -235,16 +302,112 @@ function paintRoofTier(ctx:CanvasRenderingContext2D,tile:DrawTile,
  fill(ctx,style.eave,left,base,right-left,block*.12);
  fill(ctx,style.ridge,left,base,right-left,block*.06);
  fill(ctx,style.finial,left+1,base-1,right-left-2,1);
- if(slopeLeft)facet(ctx,style.ridge,[[left,base-curl-1],[left+curl*.70,base-curl*.46],[left+curl*1.6,base-1],[left,base-1]]);
- if(slopeRight)facet(ctx,style.ridge,[[right,base-curl-1],[right-curl*.70,base-curl*.46],[right-curl*1.6,base-1],[right,base-1]]);
+ if(curved&&slopeLeft)facet(ctx,style.ridge,[[left,base-curl-1],[left+curl*.70,base-curl*.46],[left+curl*1.6,base-1],[left,base-1]]);
+ if(curved&&slopeRight)facet(ctx,style.ridge,[[right,base-curl-1],[right-curl*.70,base-curl*.46],[right-curl*1.6,base-1],[right,base-1]]);
+}
+
+function paintTimberGable(ctx:CanvasRenderingContext2D,mid:number,base:number,half:number,block:number,style:RoofStyle,timber:Timber){
+ const top=base-block*.67;
+ const triangle=[[mid-half,base],[mid,top],[mid+half,base]] as const;
+ facet(ctx,style.ridge,triangle);
+ ctx.save();
+ ctx.clip();
+ fill(ctx,timber.shadow,mid-half,top,half*2,base-top);
+ for(let slat=mid-half;slat<mid+half;slat+=block*.10)
+  fill(ctx,timber.face,slat,top,block*.058,base-top);
+ for(let beam=top+block*.29;beam<base;beam+=block*.155)
+  fill(ctx,timber.light,mid-half,beam,half*2,block*.027);
+ ctx.restore();
+ ctx.beginPath();
+ ctx.moveTo(mid-half,base);
+ ctx.lineTo(mid,top);
+ ctx.lineTo(mid+half,base);
+ ctx.strokeStyle=style.ridge;
+ ctx.lineWidth=Math.max(2,block*.10);
+ ctx.stroke();
+ ctx.strokeStyle=style.finial;
+ ctx.lineWidth=Math.max(1,block*.032);
+ ctx.stroke();
+ fill(ctx,style.eave,mid-half,base-block*.03,half*2,block*.075);
+}
+
+function paintCurvedGable(ctx:CanvasRenderingContext2D,tile:DrawTile,wall:DrawWall,left:number,right:number,base:number,
+ block:number,stone:Stone,timber:Timber,planted:boolean){
+ const width=right-left,top=base-block*.96;
+ const outline=[
+  [0,0],[0,.47],[.10,.47],[.10,.55],[.21,.55],[.21,.63],[.31,.63],[.31,.73],
+  [.36,.73],[.38,.84],[.42,.94],[.46,.99],[.50,1],[.54,.99],[.58,.94],[.62,.84],
+  [.64,.73],[.69,.73],[.69,.63],[.79,.63],[.79,.55],[.90,.55],[.90,.47],[1,.47],[1,0],
+ ] as const;
+ facet(ctx,stone.face,outline.map(([x,y])=>[left+x*width,base-y*(base-top)] as const));
+ ctx.save();
+ ctx.clip();
+ wall(left,top,width,base-top);
+ ctx.strokeStyle=stone.shade;
+ ctx.lineWidth=Math.max(2,block*.10);
+ ctx.stroke();
+ ctx.strokeStyle=stone.light;
+ ctx.lineWidth=Math.max(1,block*.046);
+ ctx.stroke();
+ const centers=width>=block*1.8?[.24,.5,.76]:[.5];
+ for(const center of centers){
+  const x=left+width*center,w=Math.min(width*.29,block*.43),bottom=base-block*.08;
+  const h=block*(center===.5?.53:.37),spring=bottom-h+w/2;
+  ctx.beginPath();
+  ctx.moveTo(x-w/2,bottom);
+  ctx.lineTo(x-w/2,spring);
+  ctx.arc(x,spring,w/2,Math.PI,0);
+  ctx.lineTo(x+w/2,bottom);
+  ctx.closePath();
+  ctx.fillStyle='#a47950';
+  ctx.fill();
+  ctx.lineWidth=Math.max(1,block*.078);
+  ctx.strokeStyle=stone.edge;
+  ctx.stroke();
+  ctx.lineWidth=Math.max(1,block*.032);
+  ctx.strokeStyle=timber.shadow;
+  ctx.stroke();
+  fill(ctx,timber.shadow,x-block*.014,spring-w*.44,block*.028,bottom-spring+w*.44);
+  fill(ctx,timber.face,x-w/2,spring+block*.036,w,block*.029);
+  fill(ctx,stone.light,x-w*.61,bottom,w*1.22,block*.055);
+  if(planted)tile(tiles.planter,x-w*.62,bottom-block*.05,w*1.24,block*.16);
+ }
+ ctx.restore();
+ fill(ctx,stone.shade,left,base-block*.05,width,block*.15);
+ fill(ctx,stone.light,left-block*.02,base-block*.042,width+block*.04,block*.054);
+ fill(ctx,stone.edge,left,base+block*.027,width,block*.04);
 }
 
 function paintFacadeRoof(ctx:CanvasRenderingContext2D,tile:DrawTile,roof:ReturnType<typeof districtRoofSpans>[number],
- block:number,offsetX:number,ground:number,style:RoofStyle,side:number){
+ block:number,offsetX:number,ground:number,style:RoofStyle,side:number,wall:DrawWall,stone:Stone,timber:Timber,
+ model:NonNullable<FacadeFinish['roofModel']>,planted:boolean){
  const exposed=roof.leftEdge&&roof.rightEdge;
  const left=offsetX+roof.x*block-(roof.leftEdge?block*.11:0);
  const right=offsetX+roof.end*block+(roof.rightEdge?side:0);
  const width=right-left,base=ground-(roof.f+1)*block+block*.025;
+ if(model==='teras'){
+  fill(ctx,style.eave,left,base-block*.22,width,block*.32);
+  wall(left,base-block*.20,width,block*.25);
+  fill(ctx,style.ridge,left,base-block*.23,width,block*.065);
+  fill(ctx,style.finial,left,base-block*.235,width,block*.027);
+  for(let post=left+block*.12;post<right-block*.14;post+=block*.27)
+   fill(ctx,stone.shade,post,base-block*.16,block*.035,block*.15);
+  fill(ctx,stone.light,left,base-block*.015,width,block*.044);
+  if(planted)for(let x=left+block*.32;x+block*.25<right;x+=block*.83)
+   tile(tiles.planter,x,base-block*.34,block*.25,block*.16);
+  return;
+ }
+ if(exposed&&model==='lengkung'){
+  paintRoofTier(ctx,tile,left,right,base,block*.52,Math.min(block*.72,width*.33),Math.min(block*.72,width*.33),block,style,false);
+  paintCurvedGable(ctx,tile,wall,left+block*.095,right-block*.095,base,block,stone,timber,planted);
+  return;
+ }
+ if(model==='limasan'||model==='pelana'){
+  const slope=Math.min(block*(model==='limasan'?1.20:.77),width*.43);
+  paintRoofTier(ctx,tile,left,right,base,block*(exposed?.67:.36),roof.leftEdge?slope:0,roof.rightEdge?slope:0,block,style,false);
+  if(exposed&&model==='pelana')paintTimberGable(ctx,(left+right)/2,base-block*.18,Math.min(width*.36,block*.93),block,style,timber);
+  return;
+ }
  const tiered=exposed&&roof.end-roof.x>=2;
  const rise=block*(tiered ? .60 : exposed ? .59 : .37);
  const slope=Math.min(block*1.03,width*.36);
@@ -260,32 +423,40 @@ function paintFacadeRoof(ctx:CanvasRenderingContext2D,tile:DrawTile,roof:ReturnT
  }
 }
 
-export type FacadePresentation={illustrations?:HTMLImageElement;signBand?:number};
+export type FacadePresentation={illustrations?:HTMLImageElement;materials?:HTMLImageElement;signBand?:number};
 export function paintDistrictFacade(ctx:CanvasRenderingContext2D,lights:CanvasRenderingContext2D|null,image:HTMLImageElement,
  cells:readonly Cell[],rooms:readonly FacadeRoom[],block:number,offsetX:number,ground:number,finish?:Readonly<FacadeFinish>,
- {illustrations,signBand=0}:FacadePresentation={}){
- const materials=readFacadeFinish(finish)??DEFAULT_FACADE_FINISH;
- const atlas=facadeAtlas(image,materials),roofStyle=roofs[materials.roof],timber=frames[materials.frame];
- const wall=wallShifts[materials.wall];
- const [face,light,edge,side,shade,deep]=[0,1,2,3,5,7].map(i=>stoneColor(masonry[i],wall));
+ {illustrations,materials,signBand=0}:FacadePresentation={}){
+ const options=facadeFinishOptions(readFacadeFinish(finish));
+ const atlas=facadeAtlas(image,options),roofStyle=roofs[options.roof],timber=frames[options.frame];
+ const wallSource=materials&&wallAtlas(materials,options.wall);
+ const wallIndex={plaster:0,stone:1,brick:2}[options.wallMaterial];
+ const [face,light,edge,side,shade,deep]=[0,1,2,3,5,7].map(i=>stoneColor(masonry[i],wallShifts[options.wall]));
  const stone={face,light,edge,side,shade,deep};
  const roomsAt=facadeRooms(rooms),above=cells.filter(c=>c.f>=0);
  const present=new Set(above.map(c=>key(c.x,c.f)));
  const floorTop=(f:number)=>ground-(f+1)*block-(f>0?signBand:0);
- const sideWidth=Math.max(1,Math.round(block*.15));
+ const sideWidth=Math.max(1,Math.floor(block*ARUNIKA_SIDE_DEPTH));
  const tile:DrawTile=(id,x,y,width,height)=>{
   const dx=Math.round(x),dy=Math.round(y);
   ctx.drawImage(atlas,id%4*tileSize,Math.floor(id/4)*tileSize,tileSize,tileSize,dx,dy,
    Math.max(1,Math.round(x+width)-dx),Math.max(1,Math.round(y+height)-dy));
  };
+ const wall:DrawWall=(x,y,w,h)=>{
+  if(!wallSource){tile(tiles.wall,x,y,w,h);return;}
+  const dx=Math.round(x),dy=Math.round(y);
+  ctx.drawImage(wallSource,wallIndex*tileSize,0,tileSize,tileSize,dx,dy,
+   Math.max(1,Math.round(x+w)-dx),Math.max(1,Math.round(y+h)-dy));
+ };
  const openings=new Map<FacadeRoom,Cell[]>();
  for(const cell of above){
   const {x,f}=cell,left=offsetX+x*block,top=floorTop(f);
-  if(!present.has(key(x+1,f)))tile(tiles.side,left+block,top,sideWidth,block);
-  tile(tiles.wall,left,top,block,block);
+  const rightEdge=!present.has(key(x+1,f));
+  if(rightEdge)paintSideWall(ctx,wall,left+block,top,sideWidth,block,block,stone);
+  wall(left,top,block,block);
   if(f===0&&signBand){
-   tile(tiles.wall,left,top-signBand,block,signBand);
-   if(!present.has(key(x+1,f)))tile(tiles.side,left+block,top-signBand,sideWidth,signBand);
+   wall(left,top-signBand,block,signBand);
+   if(rightEdge)paintSideWall(ctx,wall,left+block,top-signBand,sideWidth,signBand,block,stone);
    fill(ctx,stone.light,left,top-signBand,block,block*.055);
    fill(ctx,stone.shade,left,top-block*.045,block,block*.045);
   }
@@ -303,7 +474,7 @@ export function paintDistrictFacade(ctx:CanvasRenderingContext2D,lights:CanvasRe
   ctx.beginPath();
   for(const cell of surface)ctx.rect(offsetX+cell.x*block,floorTop(cell.f),block,block);
   ctx.clip();
-  paintFacadeBay(ctx,tile,room,x,y,w,h,block,timber,illustrations);
+  paintFacadeBay(ctx,tile,room,x,y,w,h,block,timber,illustrations,options.detail);
   ctx.restore();
   if(room.active&&lights){
    for(const cell of surface){
@@ -322,9 +493,12 @@ export function paintDistrictFacade(ctx:CanvasRenderingContext2D,lights:CanvasRe
   const leftEdge=!present.has(key(x-1,f)),rightEdge=!present.has(key(x+1,f));
   const room=roomsAt.get(key(x,f));
   const band=f===0?signBand:0;
-  if(leftEdge)paintPier(ctx,left-block*.026,top-band,block*.17,block+band,block,stone);
-  if(rightEdge)paintPier(ctx,left+block*.86,top-band,block*.17,block+band,block,stone);
-  if(room&&f>0&&leftEdge&&f%3===1)tile(tiles.planter,left+block*.11,bottom-block*.37,block*.35,block*.29);
+  if(leftEdge||rightEdge){
+   const pilaster=block*(options.detail==='pilasters'?.19:.155);
+   if(leftEdge)paintPier(ctx,left-block*.025,top-band,pilaster,block+band,block,stone);
+   if(rightEdge)paintPier(ctx,left+block-pilaster+block*.037,top-band,pilaster,block+band,block,stone);
+  }
+  if(room&&f>0&&leftEdge&&f%3===1&&options.detail==='pilasters')tile(tiles.planter,left+block*.15,bottom-block*.37,block*.35,block*.29);
   if(room&&room===roomsAt.get(key(x,f-1)))continue;
   const start=left-(leftEdge?block*.075:0);
   const end=left+block+(rightEdge?sideWidth:0);
@@ -332,6 +506,9 @@ export function paintDistrictFacade(ctx:CanvasRenderingContext2D,lights:CanvasRe
   fill(ctx,stone.shade,start,bottom-block*.12,end-start,block*.11);
   fill(ctx,stone.light,start,bottom-block*.115,end-start,block*.045);
   fill(ctx,stone.edge,start,bottom-block*.061,end-start,block*.055);
+  fill(ctx,stone.side,start,bottom-block*.037,end-start,block*.025);
+  if(rightEdge)facet(ctx,stone.shade,[[left+block,bottom-block*.12],[end,bottom-block*.16],[end,bottom-block*.025],[left+block,bottom+block*.015]]);
  }
- for(const roof of districtRoofSpans(above))paintFacadeRoof(ctx,tile,roof,block,offsetX,ground-signBand,roofStyle,sideWidth);
+ for(const roof of districtRoofSpans(above))
+  paintFacadeRoof(ctx,tile,roof,block,offsetX,ground-signBand,roofStyle,sideWidth,wall,stone,timber,options.roofModel,options.detail==='balcony');
 }

@@ -51,6 +51,15 @@ check(!facadeCommand(game,management,{...selectFinish,finish:invalidFinish}).ok&
  &&!readFacade({...restored,finish:invalidFinish})?.finish,'unknown finish IDs are rejected and bad saves fall back to the default');
 check(facadeCommand(game,management,{...selectFinish,finish:DEFAULT_FACADE_FINISH}).ok
  &&JSON.stringify(management.facade)===moduleState,'choosing the default restores the original appearance without changing installed modules');
+const ornaments:FacadeFinish={...finish,roofModel:'lengkung',wallMaterial:'stone',detail:'balcony'};
+check(facadeCommand(game,management,{...selectFinish,finish:ornaments}).ok
+ &&JSON.stringify(decodeManagement(JSON.parse(JSON.stringify(management))).facade?.finish)===JSON.stringify(ornaments),
+ 'roof shape, masonry and ornaments persist with existing facade colors');
+for(const field of ['roofModel','wallMaterial','detail'] as const)
+ check(!facadeCommand(game,management,{...selectFinish,finish:{...ornaments,[field]:'toString'}}).ok
+  &&JSON.stringify(management.facade?.finish)===JSON.stringify(ornaments),'unknown '+field+' leaves facade customization intact');
+check(facadeCommand(game,management,{...selectFinish,finish:DEFAULT_FACADE_FINISH}).ok
+ &&JSON.stringify(management.facade)===moduleState,'reset clears the new facade options');
 const malformed=structuredClone(management.facade!) as FacadeState;
 malformed.placements.push({id:glass.id,x:0,f:0},{id:wall.id,x:999,f:0});
 check(readFacade(malformed)?.placements.length===management.facade!.placements.length,'save ignores invalid and surplus placements');
@@ -143,6 +152,8 @@ addStructure(owner.game.building,0,0);
 const publicOwner=()=>projection(world,guest.id,now).competition?.towers.find(tower=>tower.id===owner.id);
 check(command(world,owner.id,selectFinish,now).ok&&JSON.stringify(publicOwner()?.facadeFinish)===JSON.stringify(finish)&&!publicOwner()?.facade,
  'online players can see a customized finish on a building with no modules installed');
+check(command(world,owner.id,{...selectFinish,finish:ornaments},now).ok
+ &&JSON.stringify(publicOwner()?.facadeFinish)===JSON.stringify(ornaments),'district projection includes the roof model, masonry and ornaments');
 check(command(world,owner.id,{action:'buyFacade',id:wall.id,expectedCost:wall.price},now).ok,'online owner buys with Local');
 check(command(world,owner.id,{action:'placeFacade',id:wall.id,x:0,f:0},now).ok,'online owner places material');
 const outside=projection(world,guest.id,now).competition?.towers.find(tower=>tower.id===owner.id);

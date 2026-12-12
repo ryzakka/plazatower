@@ -111,21 +111,24 @@
 </dialog>
 <dialog id="facadeFinishDialog" class="manage-dialog" aria-labelledby="facadeFinishTitle">
  <header class="dialog-head">
-  <h2 id="facadeFinishTitle">Warna Fasad Arunika</h2>
-  <button id="facadeFinishClose" type="button" aria-label="Tutup pilihan warna" data-game-icon="close" class="icon-control"></button>
+  <h2 id="facadeFinishTitle">Fasad Arunika</h2>
+  <button id="facadeFinishClose" type="button" aria-label="Tutup pilihan fasad" data-game-icon="close" class="icon-control"></button>
  </header>
  <figure class="facade-finish-preview">
-  <canvas id="facadeFinishPreview" width="174" height="166" aria-label="Contoh fasad dengan warna pilihan" role="img"></canvas>
+  <canvas id="facadeFinishPreview" width="210" height="189" aria-label="Pratinjau fasad pilihan" role="img"></canvas>
   <figcaption id="facadeFinishCaption">Contoh tampilan di peta Distrik</figcaption>
  </figure>
  <div class="facade-finish-controls">
-  <label>Dinding <select id="facadeFinishWall" autofocus></select></label>
+  <label>Model atap <select id="facadeFinishRoofModel" autofocus></select></label>
+  <label>Warna atap <select id="facadeFinishRoof"></select></label>
+  <label>Material dinding <select id="facadeFinishWallMaterial"></select></label>
+  <label>Warna dinding <select id="facadeFinishWall"></select></label>
+  <label>Detail fasad <select id="facadeFinishDetail"></select></label>
   <label>Bingkai jendela <select id="facadeFinishFrame"></select></label>
-  <label>Genteng <select id="facadeFinishRoof"></select></label>
  </div>
  <footer class="facade-finish-footer">
   <p id="facadeFinishStatus" role="status"></p>
-  <button id="facadeFinishSave" type="button" data-game-icon="accept">Simpan warna</button>
+  <button id="facadeFinishSave" type="button" data-game-icon="accept">Simpan fasad</button>
  </footer>
 </dialog>
 <dialog id="exteriorPicker" class="manage-dialog" aria-labelledby="exteriorPickerTitle">
@@ -167,7 +170,7 @@
      <button id="billboardTab" data-game-icon="brand" type="button" aria-controls="exteriorPane" aria-pressed="false">Papan iklan</button>
     </nav>
     <section id="facadePane" aria-label="Editor fasad" hidden>
-     <button id="facadeFinishOpen" type="button" class="secondary" data-game-icon="facade" aria-haspopup="dialog" aria-controls="facadeFinishDialog" hidden>Warna Fasad Arunika</button>
+     <button id="facadeFinishOpen" type="button" class="secondary" data-game-icon="facade" aria-haspopup="dialog" aria-controls="facadeFinishDialog" hidden>Fasad Arunika</button>
      <div class="facade-toolbar facade-tools" aria-label="Alat fasad" role="group">
       <button type="button" data-facade-tool="pan" data-game-icon="access" aria-pressed="true">Geser</button>
       <button type="button" data-facade-tool="place" data-game-icon="facade" aria-pressed="false">Pasang</button>
