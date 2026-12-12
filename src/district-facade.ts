@@ -156,7 +156,7 @@ function paintFacadeBay(ctx:CanvasRenderingContext2D,tile:DrawTile,room:FacadeRo
  fill(ctx,'#59493d',innerX,innerY+innerH*.75,innerW,innerH*.25);
  const image=room.interior;
  ctx.filter=room.active?'none':'saturate(83%) brightness(81%)';
- const illustrated=paintIllustratedInterior(ctx,illustrations,type,innerX,innerY,innerW,innerH);
+ const illustrated=paintIllustratedInterior(ctx,illustrations,type,image,innerX,innerY,innerW,innerH);
  if(!illustrated&&image){
   // Reuse the actual room interior. Crop its sign band and original outer jambs.
   const iw=image.naturalWidth,ih=image.naturalHeight;

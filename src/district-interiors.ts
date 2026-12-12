@@ -1,7 +1,13 @@
-import type {RoomType} from './catalog';
+import {roomType,type RoomType} from './catalog';
 import {roomProfile} from './room-profile';
 
 export const ARUNIKA_INTERIOR_ASSET='exterior/district/arunika-interiors.webp';
+export const PAINTED_STOREFRONTS=[
+ 'drink','grocery','pharmacy','toko1_kios_buah','toko1_kedai_es_krim','toko1_barbershop_mini',
+ 'restaurant','toko2_kedai_kopi','toko2_toko_roti','toko2_toko_buku','toko2_toko_pakaian','toko2_laundry',
+ 'toko3_kafe_dan_bakeri','toko3_supermarket','supermarket',
+] as const;
+const paintedAssets=new Set(PAINTED_STOREFRONTS.map(id=>roomType(id)?.asset));
 const width=320,height=144;
 const panels={
  office:[0,0],shop:[1,0],home:[0,1],cafe:[1,1],lobby:[0,2],utility:[1,2],
@@ -22,12 +28,18 @@ function interiorPanel(type:RoomType){
 }
 
 export function paintIllustratedInterior(ctx:CanvasRenderingContext2D,atlas:HTMLImageElement|undefined,type:RoomType,
+ storefront:HTMLImageElement|null|undefined,
  x:number,y:number,w:number,h:number){
+ const target=[Math.round(x),Math.round(y),Math.max(1,Math.round(w)),Math.max(1,Math.round(h))] as const;
+ if(storefront&&paintedAssets.has(type.asset)){
+  ctx.drawImage(storefront,...target);
+  return true;
+ }
  if(!atlas)return false;
  const panel=interiorPanel(type);
  if(!panel)return false;
  const cropWidth=Math.min(width,height*w/h);
  const x0=panel[0]*width+(width-cropWidth)/2,y0=panel[1]*height;
- ctx.drawImage(atlas,x0,y0,cropWidth,height,Math.round(x),Math.round(y),Math.max(1,Math.round(w)),Math.max(1,Math.round(h)));
+ ctx.drawImage(atlas,x0,y0,cropWidth,height,...target);
  return true;
 }

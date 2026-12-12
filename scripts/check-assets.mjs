@@ -22,9 +22,18 @@ try{
  for(const path of [...Object.values(BUILDING_EFFECT_ICONS),...Object.values(LICENSE_STAGE_ICONS),RESEARCH_ACTIVITY_ICON,SHIPMENT_ICON])add(path);
  const {GAME_ICONS}=require(join(dir,'ui-icon-catalog.js'));
  const {ARUNIKA_FACADE_ASSET}=require(join(dir,'district-facade.js'));
- const {ARUNIKA_INTERIOR_ASSET}=require(join(dir,'district-interiors.js'));
+ const {ARUNIKA_INTERIOR_ASSET,PAINTED_STOREFRONTS}=require(join(dir,'district-interiors.js'));
  add(ARUNIKA_FACADE_ASSET);
  add(ARUNIKA_INTERIOR_ASSET);
+ for(const id of PAINTED_STOREFRONTS){
+  const room=CATALOG.find(room=>room.id===id);
+  if(!room||room.kind!=='business')throw Error(`Aset ilustrasi toko tidak terhubung ke unit usaha: ${id}`);
+  const path=join(root,'public/assets',room.asset);
+  if(!existsSync(path))continue;
+  const png=readFileSync(path);
+  if(png.length<24||png.readUInt32BE(16)!==128*room.width||png.readUInt32BE(20)!==128*(room.height??1))
+   throw Error(`Ukuran ilustrasi toko tidak sesuai petak: ${room.asset}`);
+ }
  for(const path of Object.values(GAME_ICONS))add(path);
  for(const [,key] of readFileSync('index.html','utf8').matchAll(/\bdata-game-icon="([\w-]+)"/g)){
   if(!Object.hasOwn(GAME_ICONS,key))throw Error('Ikon antarmuka tidak terdaftar: '+key);
