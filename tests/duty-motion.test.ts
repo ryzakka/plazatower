@@ -24,6 +24,9 @@ check(guardMoves.some(p=>p.action==='walk'&&p.f===0&&p.x>3),'walk across the flo
 const restart=sampleDuty(patrol,patrol.duration);
 check(restart.x===guard.x&&restart.f===guard.f,'return to post between rounds');
 check([...new Set(cleanerMoves.filter(p=>p.action==='pickup').map(p=>p.f))].join(',')==='1','collect only on the assigned floor');
+const beforePickup=cleanerMoves.slice(0,cleanerMoves.findIndex(p=>p.action==='pickup'));
+check(beforePickup.some(p=>p.action==='walk'&&p.litterAt?.f===1),'show the waiting bag while the cleaner approaches');
+check(beforePickup.some(p=>p.action==='sweep'&&p.f===1&&p.litterAt?.f===1),'sweep at the collection point before lifting the bag');
 check(cleanerMoves.some(p=>p.action==='walk'&&p.carrying),'carry the waste while walking');
 check(cleanerMoves.some(p=>p.action==='drop'&&p.x===depot.x&&p.f===depot.f),'drop the waste at the depot');
 check(cleanerMoves.at(-1)?.x===cleaner.x,'return to the cleaning room');

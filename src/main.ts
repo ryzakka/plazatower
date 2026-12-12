@@ -87,7 +87,8 @@ import {mountExteriorEditor} from './exterior-editor';
 import {facadeCommand,facadeOnBuilding} from './facade-modules';
 import {mountFacadeEditor,mountFacadeShop} from './facade-ui';
 import {preloadFacade,TowerFacade} from './tower-facade';
-import {TowerDuty} from './tower-duty';
+import {preloadDutyEffects,TowerDuty} from './tower-duty';
+import {drawRepairSparks} from './staff-effects';
 import {advanceTutorial,basicUtilitiesDone,dismissTutorial,observeTutorial,readTutorial,readyTutorialScene,starterUnitType,startupUtilityTasks,storyUnit,tutorialLandWidth,tutorialStages,tutorialStory,type TutorialScene} from './tutorial';
 import {mountTutorialStory,tutorialLine,type StoryView} from './tutorial-story-ui';
 import {civilianNpc,dutyNpc,npcFrame,npcSeed,residentNpc,staffNpc,NPC_ASSET,NPC_FRAME_SIZE,NPC_TEXTURE} from './npc';
@@ -1410,7 +1411,8 @@ class Tower extends Phaser.Scene {
  private queueSaleDay?:number;
  private walkers:{sprite:Phaser.GameObjects.Image;journey:Journey;offset:number;character:number;worker:boolean;origin:Room;target:Room;street:boolean;side:1|-1;returning?:boolean;arrived?:boolean}[]=[];
  private buildVisuals:{id:number;image:Phaser.GameObjects.Image[];text:Phaser.GameObjects.Text;worker?:Phaser.GameObjects.Image;character:number;x:number;y:number}[]=[];
- private taskVisuals:{image:Phaser.GameObjects.Image;ends:number;icon:BubbleIcon}[]=[];
+ private taskVisuals:{image:Phaser.GameObjects.Image;ends:number;icon:BubbleIcon;repairSeed?:number}[]=[];
+ private repairSparks!:Phaser.GameObjects.Graphics;
  private roleBadges:{badge:Phaser.GameObjects.Text;role:TransportRole;front:boolean}[]=[];
  private lockedTransitLabels:Phaser.GameObjects.Container[]=[];
  private roomImages:{room:Room;image:Phaser.GameObjects.Image}[]=[];
@@ -1502,6 +1504,7 @@ class Tower extends Phaser.Scene {
  preloadExterior(this,asset);
  preloadFacade(this,asset);
  preloadShutters(this,asset);
+ preloadDutyEffects(this,asset);
  for(const currency of [LOCAL_CURRENCY,...Array.from({length:5},(_,i)=>districtCurrency(i))])
   this.load.image('coin-'+currency.code,asset(currencyArt(currency)));
  for(const [kind,frame] of Object.entries(streetFleet))this.load.spritesheet('wing-'+kind,asset('district-transit/'+kind+'.webp'),frame);for(const t of IMMERSION_TEXTURES)this.load.image(t.key,asset(t.path));for(let i=0;i<5;i++)this.load.image('im-icon-'+i,asset(immersionPath('icon',i)));this.load.on('progress',(v:number)=>{($('loadProgress') as HTMLProgressElement).value=v;$('loadPercent').textContent=Math.round(v*100)+'%';});this.load.on('loaderror',(file:Phaser.Loader.File)=>this.failed.add(file.key));this.load.image('structure',asset(STRUCTURE_ASSET));this.load.spritesheet(NPC_TEXTURE,asset(NPC_ASSET),{frameWidth:NPC_FRAME_SIZE,frameHeight:NPC_FRAME_SIZE});for(let i=0;i<6;i++)this.load.image('lift05-'+i,asset('paket_transportasi_vertikal/standar/lift/biasa/frame/pintu_0'+i+'.png'));for(const t of CATALOG)this.load.image(t.id,asset(t.asset));for(const [name,path] of Object.entries(TRANSPORT_TEXTURES))this.load.image(name,asset(path));
@@ -1511,7 +1514,7 @@ class Tower extends Phaser.Scene {
  this.load.image('fx-kiriman-tiba',asset(GAME_ICONS.shipmentArrived));
  for(const n of ['peringatan'])this.load.image('thought-'+n,asset('paket_ui_apartemen_jilid2_HUD/ikon/'+n+'.png'));}
 
- create(){world=this;this.modularFacade=new TowerFacade(this,CELL,yFor);this.unitMarkers=mountUnitMarkers($('unitMarkers'),openUnitDiagnosis);this.cameras.main.setBackgroundColor('#c7e2e5');this.environment=new TowerAtmosphere(this);this.scenery=this.add.graphics();this.grid=this.add.graphics().setDepth(1);this.landMarker=this.add.text(0,0,'',{align:'center',fontFamily:'system-ui',fontSize:'17px',fontStyle:'bold',color:'#fff1bd',backgroundColor:'#674b28',padding:{left:26,right:5,top:3,bottom:3}}).setOrigin(.5).setDepth(6).setVisible(false);this.landCoin=this.add.image(0,0,'coin-L').setDepth(6.1).setVisible(false);this.shell=this.add.graphics().setDepth(1.5);this.layer=this.add.container(0,0).setDepth(2);this.shutters=new TowerShutters(this,CELL,yFor);this.front=this.add.container(0,0).setDepth(3);this.transportMotion=this.add.graphics();this.front.add(this.transportMotion);this.glow=this.add.graphics().setDepth(3.2);this.people=this.add.container(0,0).setDepth(4);this.outsideWalkers=this.add.container().setDepth(4.89);this.frontage=new TowerFrontage(this,CELL,asset);this.duty=new TowerDuty(this,CELL);this.npcBubbles=new NpcBubbles(this);this.visitorWalkers=new VisitorWalkers(this,CELL,yFor,this.npcBubbles);this.queueLayer=this.add.container(0,0).setDepth(4.5);this.selectedOutline=this.add.graphics().setDepth(5);this.highlight=this.add.graphics().setDepth(6);this.overlay=this.add.container(0,0).setDepth(7);this.burstLayer=this.add.container(0,0).setDepth(9);this.hoverImage=this.add.image(0,0,'marker-valid').setOrigin(0).setDepth(8).setVisible(false);this.ghost=this.add.image(0,0,'structure').setOrigin(0).setDepth(5.6).setAlpha(.62).setVisible(false);this.inspectLayer=this.add.container(0,0).setDepth(8.5);this.input.addPointer(1);this.input.mouse?.disableContextMenu();this.focusTower();this.draw();stats();if(!blocked)save();setMode('view');if(this.failed.size){const notice=$('loadErrors');notice.textContent=`${this.failed.size} aset gagal dimuat: ${[...this.failed].slice(0,8).join(', ')}. Periksa public/assets.`;notice.hidden=false;$('loadDismiss').hidden=false;$('loadHeading').textContent='Aset belum lengkap';message(`Gagal memuat ${this.failed.size} aset. Periksa folder public/assets.`,true);}else {$('loadingScreen').hidden=true;if(saveWarning)message(saveWarning,true);}
+ create(){world=this;this.modularFacade=new TowerFacade(this,CELL,yFor);this.unitMarkers=mountUnitMarkers($('unitMarkers'),openUnitDiagnosis);this.cameras.main.setBackgroundColor('#c7e2e5');this.environment=new TowerAtmosphere(this);this.scenery=this.add.graphics();this.grid=this.add.graphics().setDepth(1);this.landMarker=this.add.text(0,0,'',{align:'center',fontFamily:'system-ui',fontSize:'17px',fontStyle:'bold',color:'#fff1bd',backgroundColor:'#674b28',padding:{left:26,right:5,top:3,bottom:3}}).setOrigin(.5).setDepth(6).setVisible(false);this.landCoin=this.add.image(0,0,'coin-L').setDepth(6.1).setVisible(false);this.shell=this.add.graphics().setDepth(1.5);this.layer=this.add.container(0,0).setDepth(2);this.shutters=new TowerShutters(this,CELL,yFor);this.front=this.add.container(0,0).setDepth(3);this.transportMotion=this.add.graphics();this.front.add(this.transportMotion);this.glow=this.add.graphics().setDepth(3.2);this.people=this.add.container(0,0).setDepth(4);this.outsideWalkers=this.add.container().setDepth(4.89);this.frontage=new TowerFrontage(this,CELL,asset);this.duty=new TowerDuty(this,CELL);this.npcBubbles=new NpcBubbles(this);this.visitorWalkers=new VisitorWalkers(this,CELL,yFor,this.npcBubbles);this.queueLayer=this.add.container(0,0).setDepth(4.5);this.selectedOutline=this.add.graphics().setDepth(5);this.highlight=this.add.graphics().setDepth(6);this.overlay=this.add.container(0,0).setDepth(7);this.repairSparks=this.add.graphics().setDepth(7.1).setName('repair-action-sparks');this.burstLayer=this.add.container(0,0).setDepth(9);this.hoverImage=this.add.image(0,0,'marker-valid').setOrigin(0).setDepth(8).setVisible(false);this.ghost=this.add.image(0,0,'structure').setOrigin(0).setDepth(5.6).setAlpha(.62).setVisible(false);this.inspectLayer=this.add.container(0,0).setDepth(8.5);this.input.addPointer(1);this.input.mouse?.disableContextMenu();this.focusTower();this.draw();stats();if(!blocked)save();setMode('view');if(this.failed.size){const notice=$('loadErrors');notice.textContent=`${this.failed.size} aset gagal dimuat: ${[...this.failed].slice(0,8).join(', ')}. Periksa public/assets.`;notice.hidden=false;$('loadDismiss').hidden=false;$('loadHeading').textContent='Aset belum lengkap';message(`Gagal memuat ${this.failed.size} aset. Periksa folder public/assets.`,true);}else {$('loadingScreen').hidden=true;if(saveWarning)message(saveWarning,true);}
   // Pointer capture keeps drag coherent when the pointer leaves the canvas.
   // Native pointer events cover mouse, pen and touch with one gesture state.
   const canvas=this.game.canvas as HTMLCanvasElement,region=$('world');
@@ -1935,7 +1938,7 @@ if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;focusStructure=undefine
   if(this.failed.has(NPC_TEXTURE))return;
   const {b,management,snapshot:visualSnapshot,economy}=visualState();
   if(economy.bankrupt)return;
-  const resources=management.resources, now=Date.now();
+  const resources=management.resources, now=environmentNow(Date.now());
   let trucks=resources?warehouseShipments(resources).length:0;
   for(const room of b.rooms){
    if(!floorVisible(room.f))continue;
@@ -1952,7 +1955,7 @@ if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;focusStructure=undefine
    if(repair&&repair.ends>now){
     const character=dutyNpc('technician',seed);
     const image=worker(character,'Teknisi','Memperbaiki unit').setFrame(npcFrame(character,'back'));
-    this.taskVisuals.push({image,ends:repair.ends,icon:'bantuan-teknisi'});
+    this.taskVisuals.push({image,ends:repair.ends,icon:'bantuan-teknisi',repairSeed:seed});
    }
    if(!visualSnapshot.rooms.get(roomKey(room))?.active)continue;
    const support=facility(type)?.kind;
@@ -1975,6 +1978,21 @@ if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;focusStructure=undefine
   const active=(room:Room)=>!economy.bankrupt&&snapshot.rooms.get(roomKey(room))?.active===true;
   const canCollect=!!resources&&!economy.bankrupt&&resources.waste<resourceLayout(b,management,snapshot).wasteCapacity;
   this.duty.sync(b,resources,active,canCollect,onlineMode()?onlineView()?.me?.id??'pending':'local',economy.day,snapshot.floorServices);
+ }
+ private updateDutyTasks(now:number,clock:number){
+  this.repairSparks.clear();
+  const {worldView}=this.cameras.main, motion=this.motion;
+  for(const {image,ends,icon,repairSeed} of this.taskVisuals){
+   image.setVisible(clock<ends);
+   if(!image.visible)continue;
+   if(repairSeed!==undefined){
+    const phase=now+repairSeed*37,lean=motion?Math.sin(phase/175)*2:0;
+    image.setAngle(lean);
+    if(motion&&worldView.contains(image.x,image.y-16))
+     drawRepairSparks(this.repairSparks,image.x+10+lean,image.y-22,phase,image.alpha);
+   }
+   this.npcBubbles.add(icon,image.x,image.y-41,4,image.alpha);
+  }
  }
  private buyerId(id:string){return `buyer/${economy.liveDay?.start??'batch'}/${id}`;}
  private buyerName(id:string|undefined,resident?:string){
@@ -2382,13 +2400,15 @@ if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;focusStructure=undefine
   v.worker.setPosition(v.x+(this.motion?Math.sin(phase)*9:0),v.y)
    .setFrame(npcFrame(v.character,this.motion?direction:'front',Math.floor(now/180)));
  }}
- for(const v of this.taskVisuals){
-  v.image.setVisible(now<v.ends);
-  if(v.image.visible)this.npcBubbles.add(v.icon,v.image.x,v.image.y-41,4,v.image.alpha);
- }
+ this.updateDutyTasks(now,weatherNow);
  const doors=new Map<string,number>();
- this.duty.update(now,this.motion,floorVisible,doors,floorAlpha);
  const alphaAt=(floor:number)=>floorVisible(floor)?floorAlpha(floor):0;
+ this.duty.update(now,this.motion,alphaAt,doors,this.ambient.night);
+ if(!this.motion){
+  for(const [,{round,sprite}] of this.duty.people()){
+   if(sprite.visible)this.npcBubbles.add(round.post.type==='clean'?'jangkauan-kebersihan':'jangkauan-satpam',sprite.x,sprite.y-41,1,sprite.alpha);
+  }
+ }
  this.visitorWalkers.update(now,onlineView()?.now,this.motion,alphaAt,doors);
  const opening=new Map<string,boolean>();
  const roomActive=(room:Room)=>!economy.bankrupt&&!!snapshot.rooms.get(roomKey(room))?.active;
