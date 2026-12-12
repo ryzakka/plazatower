@@ -15,7 +15,7 @@ export const RESIDENT_PROFILES={
 } as const;
 export type ResidentProfile=keyof typeof RESIDENT_PROFILES;
 export const RESIDENT_CLASSES=['Dasar','Menengah','Premium'] as const;
-export type ResidentLife={profile:ResidentProfile;class:0|1|2;renewal:number;renewalAt?:number;satisfaction:number;complaints:number;mainIssue?:HousingIssue;
+export type ResidentLife={profile:ResidentProfile;class:0|1|2;renewal:number;renewalAt?:number;tenancyStartedAt?:number;satisfaction:number;complaints:number;mainIssue?:HousingIssue;
  history?:{day:number;satisfaction:number;issue?:HousingIssue}[]};
 export const LEASE_DAYS=4;
 export const LEASE_TERM_MS=LEASE_DAYS*24*60*60*1000;

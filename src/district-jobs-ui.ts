@@ -7,6 +7,7 @@ import {residentName} from './people';
 import {personAvatar} from './people-ui';
 import {gameIcon,gameImage,iconControl,setGameIcon,type GameIcon} from './building-ui';
 import {markNavigation} from './interface-navigation';
+import {postableJobUnits} from './district-jobs';
 import {RESIDENT_CLASSES,RESIDENT_PROFILES} from './tower-operations';
 import {jobProfession,PROFESSIONS,professionOf,trainingCost,type Profession} from './resident-career';
 import './district-jobs.css';
@@ -111,7 +112,7 @@ function hiresList(hires:Hire[],own=false){
 }
 
 function renderPosting(root:HTMLElement,c:Board){
- const units=c.market.units.filter(unit=>unit.slots>0&&!unit.hasOpening);
+ const units=postableJobUnits(c.market);
  if(!units.length)return;
  const sheet=node('details',undefined,'job-posting');
  sheet.open=!!c.selection.posting;

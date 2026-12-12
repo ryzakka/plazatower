@@ -3,7 +3,7 @@ import {roomType,type RoomType} from './catalog.ts';
 import type {Classes,DistrictMember,Economy} from './economy.ts';
 import {dayLength} from './day-clock.ts';
 import {readHousingLease,type HousingLease} from './housing-policy.ts';
-import {roomKey,simulate} from './management.ts';
+import {roomKey,simulate,type RoomStatus} from './management.ts';
 import {personSeed} from './people.ts';
 import {housingCapacity,housingMix} from './room-profile.ts';
 import {LEASE_DAYS,LEASE_TERM_MS,RESIDENT_PROFILES,residentProfile,type ResidentLife,type ResidentProfile} from './tower-operations.ts';
@@ -36,6 +36,29 @@ export function visibleHousingApplications(e:Economy,now=Date.now()){
  return Object.values(e.housingApplications??{}).flat().filter(entry=>entry.accepted||isOpen(entry,e.day+1,now));
 }
 
+function unreservedPlaces(type:RoomType,state:RoomStatus,counts:Classes|undefined,offers:readonly HousingApplication[]){
+ return Math.max(0,housingCapacity(type,state.level)-countResidents(counts)-offers.filter(entry=>entry.accepted).length);
+}
+
+export function acceptableHousingApplications(owner:Pick<DistrictMember,'game'|'economy'>,snapshot:Pick<ReturnType<typeof simulate>,'rooms'>,now:number){
+ const e=owner.economy;
+ return owner.game.building.rooms.flatMap(room=>{
+  const home=roomKey(room),offers=e.housingApplications?.[home],state=snapshot.rooms.get(home),type=roomType(room.type);
+  if(!offers?.length||!state?.active||type?.kind!=='housing')return [];
+  const places=unreservedPlaces(type,state,e.residents[home],offers);
+  return offers.filter(entry=>isOpen(entry,e.day+1,now)).slice(0,places);
+ });
+}
+
+export function acceptHousingApplications(owner:DistrictMember,now:number):Result{
+ const e=owner.economy;
+ if(owner.buildingPermit!=='housing'||e.bankrupt)return {ok:false,reason:'Kontrak hanya tersedia untuk Menara Hunian yang aktif.'};
+ const offers=acceptableHousingApplications(owner,simulate(owner.game.building,owner.management,e.activity,now),now);
+ if(!offers.length)return {ok:false,reason:'Tidak ada kontrak yang masih dapat diterima.'};
+ for(const entry of offers)entry.accepted=true;
+ return {ok:true};
+}
+
 export function settleHousingApplications(owner:DistrictMember,type:RoomType,counts:Classes,terms:{
  lease:HousingLease;capacity:number;active:boolean;interested:number;comfort:number;now:number;
 }):number{
@@ -47,7 +70,7 @@ export function settleHousingApplications(owner:DistrictMember,type:RoomType,cou
    const people=e.people??={next:1,residents:[],staff:{},manual:{}};
    const outside=personSeed(entry.id+'/outside')%5===0?36:undefined;
    people.residents.push({id:entry.id,home,lease:entry.lease,...(outside?{career:{outside}}:undefined),life:{
-    class:entry.class,profile:entry.profile,renewal:day+LEASE_DAYS,renewalAt:terms.now+LEASE_TERM_MS,satisfaction:75,complaints:0,
+    class:entry.class,profile:entry.profile,tenancyStartedAt:terms.now,renewal:day+LEASE_DAYS,renewalAt:terms.now+LEASE_TERM_MS,satisfaction:75,complaints:0,
    }});
    counts[entry.class]++;vacancies--;arrivals++;
   }else if(entry.accepted||isOpen(entry,day,terms.now))pending.push(entry);
@@ -87,8 +110,7 @@ export function respondHousingApplication(owner:DistrictMember,room:Room|undefin
  }
  const state=simulate(owner.game.building,owner.management,e.activity,now).rooms.get(home);
  if(!state?.active)return {ok:false,reason:'Aktifkan unit sebelum menerima kontrak.'};
- const reserved=offers.filter(application=>application.accepted).length;
- if(countResidents(e.residents[home])+reserved>=housingCapacity(type,state.level))return {ok:false,reason:'Kapasitas unit sudah penuh.'};
+ if(!unreservedPlaces(type,state,e.residents[home],offers))return {ok:false,reason:'Kapasitas unit sudah penuh.'};
  entry.accepted=true;
  return {ok:true};
 }

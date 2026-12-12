@@ -1,7 +1,7 @@
 import {buildingHoursAt,readOperatingHours} from './building-hours.ts';
 import {mallAgency,mallGroup,mallPolicyAt,mallShift,mallUnitPolicy,queueMallPolicy,readMallOverride,readMallRestock,starterMallCounter,stockoutMode,type MallPolicy} from './mall-policy.ts';
 import {autoHaulThreshold,housingPolicyAt} from './housing-policy.ts';
-import {respondHousingApplication} from './housing-applications.ts';
+import {acceptHousingApplications,respondHousingApplication} from './housing-applications.ts';
 import {jobCommand,jobMarketView,notifyRemovedWorkplace,plannedJobs,reconcileJobs,relocateEmployedResidents,type DistrictJobs} from './district-jobs.ts';
 import {BUILDING_PERMITS,classifyBuilding,isBuildingPermit,permitAllows,permitCompensation,permitForUnit,type BuildingPermit,type PermitCompensation} from './building-permits.ts';
 import {FACADE_ACTIONS,facadeCommand} from './facade-modules.ts';
@@ -689,6 +689,7 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number,p
  else if(a==='housingPolicy'||a==='housingRentType'||a==='housingRentUnit')
   result=changeHousingPolicy(p,r,op,w.districts[p.district].economicPolicy?.operatingCost??w.economicPolicy?.operatingCost,districtCurrency(p.district));
  else if(a==='housingApplication')result=respondHousingApplication(p,r,op,now);
+ else if(a==='acceptHousingApplications')result=acceptHousingApplications(p,now);
  else if(a==='unlockTransit'&&!e.bankrupt)result=unlockTransit(g,op.type,op.expectedCost);
  else if(a==='startBatch'){
   const first=op.first as {x:number;f:number}|undefined,last=op.last as {x:number;f:number}|undefined;

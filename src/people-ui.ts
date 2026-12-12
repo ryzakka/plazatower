@@ -18,7 +18,7 @@ type Page=typeof pages[number][0];
 type Person=PeopleView['shops'][number]['staff'][number];
 type Shop=PeopleView['shops'][number];
 export type HousingApplicationControls={entries:HousingApplication[];deadline:(entry:HousingApplication)=>number;active:(room:Room)=>boolean;
- respond:(room:Room,id:string,decision:'accept'|'skip')=>Promise<void>};
+ respond:(room:Room,id:string,decision:'accept'|'skip')=>Promise<void>;canAcceptAll:boolean;acceptAll:()=>Promise<void>};
 type Controls={
  view:PeopleView;viewer:string;day:number;online:boolean;editable:boolean;
  locate:(building:string,room:Room|string)=>void;
@@ -59,6 +59,7 @@ export function personAvatar(id:string){
 }
 export type LeaseSummary={
  renewal:string;
+ tenure:string;
  cost?:{label:string;amount:number};
  complaint?:string;
 };
@@ -69,17 +70,21 @@ export function residentLeaseSummary(person:Resident):LeaseSummary|undefined{
  const renewal=life.renewalAt===undefined?'Menunggu jadwal kontrak'
   :life.renewalAt<=now?'Menunggu perpanjangan otomatis'
   :new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'short'}).format(life.renewalAt);
+ const hours=Math.floor(Math.max(0,now-(life.tenancyStartedAt??now))/3_600_000);
+ const days=Math.floor(hours/24),remainingHours=hours%24;
+ const tenure=life.tenancyStartedAt===undefined?'Awal sewa belum tercatat'
+  :days?`${fmt(days)} hari${remainingHours?` ${remainingHours} jam`:''}`:hours?`${hours} jam`:'Kurang dari 1 jam';
  const rent=finance?.rentDue;
  const fees=finance?.feesDue;
  const cost=rent!==undefined&&fees!==undefined?{label:'Tagihan sewa + iuran terakhir',amount:rent+fees}
   :lease?.rent!==undefined?{label:'Sewa per hari virtual',amount:lease.rent}
   :rent!==undefined?{label:'Sewa terakhir',amount:rent}:undefined;
  const complaint=life.complaints?(life.mainIssue?HOUSING_ISSUES[life.mainIssue]:'Keluhan belum dirinci'):undefined;
- return {renewal,cost,complaint};
+ return {renewal,tenure,cost,complaint};
 }
 export function leaseSummaryCard(summary:LeaseSummary){
  const box=node('section',undefined,'resident-lease');
- const title=node('h4','Perpanjangan sewa');
+ const title=node('h4','Kontrak sewa');
  title.prepend(gameIcon('leaseDeadline'));box.append(title);
  const list=node('dl');
  function add(label:string,value:string,icon:GameIcon,money=false){
@@ -88,7 +93,9 @@ export function leaseSummaryCard(summary:LeaseSummary){
   else {name.prepend(gameIcon(icon));amount.textContent=value;}
   line.append(name,amount);list.append(line);
  }
- add('Tenggat',summary.renewal,'leaseDeadline');
+ add('Lama mengontrak',summary.tenure,'clock');
+ add('Durasi per kontrak',`${LEASE_DAYS} hari nyata`,'lease');
+ add('Perpanjangan',summary.renewal,'leaseDeadline');
  if(summary.cost)add(summary.cost.label,localMoney(summary.cost.amount),'money',true);
  add('Keluhan utama',summary.complaint??'Belum ada keluhan aktif','relax');
  box.append(list);
@@ -314,6 +321,20 @@ export function renderHousingApplications(root:HTMLElement,rooms:Room[],applicat
  if(!offers.length){
   root.append(node('p',homes.size?'Belum ada penawaran kontrak.':'Bangun hunian aktif untuk menerima kontrak.','resource-empty'));
   return;
+ }
+ if(editable&&offers.some(entry=>!entry.accepted)){
+  const toolbar=node('div',undefined,'people-application-toolbar');
+  const acceptAll=button('Terima semua',async()=>{
+   acceptAll.disabled=true;
+   try{await applications.acceptAll();}
+   finally{acceptAll.disabled=!applications.canAcceptAll;}
+  });
+  acceptAll.className='labelled-action';
+  acceptAll.prepend(gameIcon('accept'));
+  acceptAll.disabled=!applications.canAcceptAll;
+  acceptAll.dataset.focusKey='applications:accept-all';
+  toolbar.append(acceptAll,node('p','Kontrak yang masih berlaku diterima selama unit aktif dan memiliki ruang kosong.','manage-note'));
+  root.append(toolbar);
  }
  const list=node('div',undefined,'people-applications');
  for(const entry of offers){

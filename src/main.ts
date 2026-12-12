@@ -42,7 +42,7 @@ import type {RecapAction} from './daily-recap-findings';
 import {housingStarterGoal,mallStockReview,type TowerDailyAction} from './tower-daily';
 import {peopleCommand,peopleView,personSeed,residentName,type Resident} from './people';
 import {residentLeaseSummary,openPeoplePage,renderHousingApplications,renderPeople,updateHousingApplicationClocks,type HousingApplicationControls} from './people-ui';
-import {housingApplicationDeadline,visibleHousingApplications} from './housing-applications';
+import {acceptableHousingApplications,housingApplicationDeadline,visibleHousingApplications} from './housing-applications';
 import {economyTile,renderMarketOverview} from './market-overview-ui';
 import {buildingEffects,gameIcon,iconControl,managementTab,setGameIcon,utilityLabels,utilityLevelIcons,utilityPreview,type GameIcon} from './building-ui';
 import {openStoreDetail,shopButton,shopTile} from './storefront-ui';
@@ -3676,9 +3676,17 @@ $('manageMaintenance').onclick=()=>openMaintenance();
 $('manageIssue').onclick=()=>openMaintenance();
 function ownHousingApplications():HousingApplicationControls|undefined{
  if(onlineView()?.me?.buildingPermit!=='housing'||visitor||blocked)return;
+ const now=Date.now();
  return {
-  entries:visibleHousingApplications(economy),deadline:entry=>housingApplicationDeadline(entry,economy),
+  entries:visibleHousingApplications(economy,now),deadline:entry=>housingApplicationDeadline(entry,economy),
   active:room=>snapshot.rooms.get(roomKey(room))?.active===true,
+  canAcceptAll:!economy.bankrupt&&acceptableHousingApplications({game,economy},snapshot,now).length>0,
+  acceptAll:async()=>{
+   if(visitor||blocked||economy.bankrupt)return;
+   const saved=await remote({action:'acceptHousingApplications'},true);
+   resourceFeedback(saved?'Kontrak yang memenuhi syarat diterima. Penghuni masuk pada awal hari berikutnya.'
+    :$('onlineStatus').textContent||'Kontrak belum diperbarui.');
+  },
   respond:async(room,id,decision)=>{
    if(visitor||blocked||economy.bankrupt)return;
    const accepted=await remote({action:'housingApplication',id,decision,x:room.x,f:room.f,type:room.type},true);

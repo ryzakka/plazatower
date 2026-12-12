@@ -3,7 +3,7 @@ import {roomKey,simulate,toggle} from '../src/management';
 import {DAY} from '../src/day-clock';
 import {initializePeople} from '../src/people';
 import {advanceWorld,command,createWorld,projection,type Member} from '../src/world';
-import {jobSalaryRange,plannedJobs} from '../src/district-jobs';
+import {jobSalaryRange,plannedJobs,postableJobUnits} from '../src/district-jobs';
 
 
 function check(value:unknown,message:string){if(!value)throw Error(message);console.log('OK jobs '+message);}
@@ -34,8 +34,11 @@ const next=world.districts[0].nextAt,wage=jobSalaryRange(store).base;
 const send=(id:string,op:Record<string,unknown>,time=now)=>command(world,id,op,time);
 const board=(id:string,time=now)=>projection(world,id,time).jobMarket!;
 check(simulate(mall.game.building,mall.management).rooms.get(roomKey(store))?.active,'shop is active');
+check(postableJobUnits(board(mall.id)).some(unit=>roomKey(unit.room)===roomKey(store))&&!postableJobUnits(board(owner.id)).length,
+ 'only the Mall owner has a postable vacancy in its job board');
 check(!send(mall.id,{action:'postJob',...store,slots:99,salary:wage}).ok,'publication cannot overbook a room');
 check(send(mall.id,{action:'postJob',...store,slots:2,salary:wage}).ok,'Mall posts available places and a fixed salary');
+check(!postableJobUnits(board(mall.id)).length,'an existing job listing clears the suggestion to post');
 const listing=board(owner.id).openings[0].id;
 check(!board(remote.id).openings.length&&!send(remote.id,{action:'applyJob',listing,resident:remote.economy.people!.residents[0].id,expectedLocal:wage}).ok,'market and applications stay in one district');
 check(!send(owner.id,{action:'applyJob',listing,resident:other,expectedLocal:wage}).ok,'owners cannot apply with a neighbor’s resident');

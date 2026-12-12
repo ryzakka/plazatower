@@ -5,7 +5,7 @@ import {housingCapacity} from '../src/room-profile';
 import {roomType} from '../src/catalog';
 import {roomKey,setting,simulate,toggle} from '../src/management';
 import {initializePeople} from '../src/people';
-import {LEASE_DAYS} from '../src/tower-operations';
+import {assessResident,LEASE_DAYS,LEASE_TERM_MS} from '../src/tower-operations';
 import {command,createWorld,projection} from '../src/world';
 
 function check(value:unknown,message:string):asserts value{
@@ -67,6 +67,26 @@ const saved=decodeEconomy(structuredClone(economy));
 check(saved.housingApplications?.[key]?.[0].id===next.id,'an unsigned offer survives save decoding');
 const expired=economy.housingApplications![otherKey][0];
 check(!decide(expired.id,'accept',other).ok,'an offer is rejected when its deadline is reached');
+const batchAt=start+2*DAY;
+const batch=structuredClone(world),batchOwner=batch.members[0],batchEconomy=batchOwner.economy;
+const offers=batchEconomy.housingApplications!;
+const draft=(entry:typeof next,id:string,expiresAt=batchAt+DAY)=>({...entry,id,expiresAt});
+batchEconomy.residents[key]=[cap-2,0,0];
+batchEconomy.residents[otherKey]=[0,0,0];
+offers[key]=[{...draft(next,'reserved'),accepted:true},draft(next,'fits'),draft(next,'overflow')];
+offers[otherKey]=[draft(expired,'expired',batchAt),draft(expired,'second-unit')];
+const bulk={action:'acceptHousingApplications'};
+const off=structuredClone(batch);
+toggle(off.members[0].management,other);
+check(command(off,owner.id,bulk,batchAt).ok&&!off.members[0].economy.housingApplications![otherKey][1].accepted,
+ 'bulk acceptance leaves contracts for inactive units pending');
+check(!command(batch,mall.id,bulk,batchAt).ok,'a Mall cannot accept housing contracts in bulk');
+check(command(batch,owner.id,bulk,batchAt).ok&&offers[key][1].accepted&&offers[otherKey][1].accepted,
+ 'one bulk request accepts available contracts across units');
+check(!offers[key][2].accepted&&!offers[otherKey][0].accepted,
+ 'bulk acceptance skips expired contracts and respects occupied and previously reserved places');
+check(!command(batch,owner.id,bulk,batchAt).ok&&offers[key].filter(offer=>offer.accepted).length===2,
+ 'repeating bulk acceptance does not overbook a full unit');
 toggle(management,home);
 check(!decide(next.id,'accept').ok,'an inactive unit cannot accept a new contract');
 toggle(management,home);
@@ -95,12 +115,19 @@ const firstArrival=economy.people!.residents.find(person=>person.id===next.id);
 check(firstArrival?.lease?.rent===next.lease.rent&&firstArrival.life?.profile===next.profile&&firstArrival.life.class===next.class,
  'the next live day installs the selected profile, class, and signed terms');
 check(firstArrival.life.renewal===3+LEASE_DAYS,'the lease runs for the full term from arrival');
+check(firstArrival.life.tenancyStartedAt===period-DAY&&firstArrival.life.renewalAt===period-DAY+LEASE_TERM_MS,
+ 'the real tenancy clock starts when the resident moves in');
+const renewed=assessResident(firstArrival.life,{},100,0,3+LEASE_DAYS,false,firstArrival.life.renewalAt).life;
+check(renewed.tenancyStartedAt===firstArrival.life.tenancyStartedAt&&renewed.renewalAt===period-DAY+2*LEASE_TERM_MS,
+ 'automatic renewal extends the deadline without resetting the time already renting');
 check(economy.liveDay?.report.housingTurnover?.arrivals===1&&economy.liveDay.report.rooms[key].occupants===1,
  'only the accepted offer counts in the housing report');
 prepareLiveDistrict([owner,mall],period-DAY,period,undefined,true,true);
 closeLiveDistrict([owner,mall],period);
 check(economy.people!.residents.filter(person=>person.id===next.id).length===1&&Number(economy.report!.housingTurnover?.arrivals)===1,
  'replaying preparation and then closing does not add or bill the same resident twice');
+check(decodeEconomy(structuredClone(economy)).people?.residents.find(person=>person.id===next.id)?.life?.tenancyStartedAt===period-DAY,
+ 'the original tenancy start survives a save round trip');
 check(!visibleHousingApplications(economy).some(entry=>entry.id===expired.id),'expired offers are replaced during settlement');
 b.rooms=b.rooms.filter(room=>roomKey(room)!==key);
 pruneEconomy(economy,b);
