@@ -3,6 +3,7 @@ import {readBuildingHours,type BuildingHoursSchedule} from './building-hours.ts'
 import {readMallPolicySchedule,type MallPolicySchedule} from './mall-policy.ts';
 import {readHousingPolicy,type HousingPolicySchedule} from './housing-policy.ts';
 import {readFacadePackage,type FacadePackage} from './facade-finish.ts';
+import {facadeLayoutOnBuilding} from './facade-layout.ts';
 import {readExterior,type ExteriorSettings} from './exterior-catalog.ts';
 import {readBuildingEffects,type BuildingEffectState} from './building-effect-shop.ts';
 import {brandCanOperate,type BrandLicensePeriods} from './brand-licenses.ts';
@@ -68,7 +69,13 @@ export function setWaitingRoom(b:Building,m:Management,service:Room,value:unknow
  m.settings[roomKey(service)]=next;
  return {ok:true};
 }
-export function prune(m:Management,b:Building){const valid=new Set(b.rooms.map(roomKey));for(const [id,setting] of Object.entries(m.settings)){if(!valid.has(id))delete m.settings[id];else if(setting.waitingRoom&&!valid.has(setting.waitingRoom))delete setting.waitingRoom;}if(m.resources)pruneResources(m.resources,b);if(m.mallPolicy)for(const policy of [m.mallPolicy.current,m.mallPolicy.pending?.policy])if(policy)for(const key of Object.keys(policy.units))if(!valid.has(key))delete policy.units[key];}
+export function prune(m:Management,b:Building){const valid=new Set(b.rooms.map(roomKey));for(const [id,setting] of Object.entries(m.settings)){if(!valid.has(id))delete m.settings[id];else if(setting.waitingRoom&&!valid.has(setting.waitingRoom))delete setting.waitingRoom;}if(m.resources)pruneResources(m.resources,b);if(m.mallPolicy)for(const policy of [m.mallPolicy.current,m.mallPolicy.pending?.policy])if(policy)for(const key of Object.keys(policy.units))if(!valid.has(key))delete policy.units[key];
+ if(m.facade?.layout){
+  const layout=facadeLayoutOnBuilding(b,m.facade.layout);
+  if(layout.length)m.facade.layout=layout;
+  else delete m.facade.layout;
+ }
+}
 const vec=():Vector=>({power:0,water:0,clean:0,security:0});
 const reachable=(r:Room,a:Set<string>)=>transitWingRoom(r)?a.size>0:isFrontTransport(r.type)?landings(r).some(c=>a.has(key(c.x,c.f))):a.has(key(r.x,r.f));
 export function externalVisits(b:Building,s:{rooms:Map<string,{active:boolean;level:number}>},serviceCapacity:number){

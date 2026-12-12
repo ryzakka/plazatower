@@ -1,6 +1,7 @@
 import {isFrontTransport,key,type Cell,type Room} from './building';
 import {roomType} from './catalog';
 import {transitWingRoom} from './facilities';
+import type {FacadeLayout,FacadeOpening} from './facade-layout';
 import {DEFAULT_FACADE_FINISH,facadeFinishOptions,readFacadeFinish,type FacadeFinish} from './facade-finish';
 import {ARUNIKA_INTERIOR_ASSET,paintIllustratedInterior} from './district-interiors';
 
@@ -193,16 +194,10 @@ function paintSideWall(ctx:CanvasRenderingContext2D,wall:DrawWall,x:number,y:num
  ctx.restore();
 }
 
-function paintFacadeBay(ctx:CanvasRenderingContext2D,tile:DrawTile,room:FacadeRoom,
- x:number,y:number,w:number,h:number,block:number,timber:Timber,illustrations:HTMLImageElement|undefined,detail:NonNullable<FacadeFinish['detail']>){
+function paintRoomInterior(ctx:CanvasRenderingContext2D,room:FacadeRoom,innerX:number,innerY:number,innerW:number,innerH:number,
+ illustrations:HTMLImageElement|undefined){
  const type=roomType(room.type)!;
- const entry=type.kind==='entry';
- const ground=room.f===0;
- const frame=block*.045;
- const left=x+block*.12,top=y+block*.13,width=w-block*.24,height=h-block*.25;
- fill(ctx,timber.shadow,left,top,width,height);
- const innerX=left+frame,innerY=top+frame,innerW=width-2*frame,innerH=height-2*frame;
- fill(ctx,ground?'#73604e':'#9a8777',innerX,innerY,innerW,innerH);
+ fill(ctx,room.f===0?'#73604e':'#9a8777',innerX,innerY,innerW,innerH);
  fill(ctx,'#59493d',innerX,innerY+innerH*.75,innerW,innerH*.25);
  const image=room.interior;
  ctx.filter=room.active?'none':'saturate(83%) brightness(81%)';
@@ -215,6 +210,18 @@ function paintFacadeBay(ctx:CanvasRenderingContext2D,tile:DrawTile,room:FacadeRo
   ctx.drawImage(image,crop,ih*.28,iw-2*crop,ih*.65,Math.round(innerX),Math.round(innerY),Math.round(innerW),Math.round(innerH));
  }
  ctx.filter='none';
+ return illustrated;
+}
+
+function paintFacadeBay(ctx:CanvasRenderingContext2D,tile:DrawTile,room:FacadeRoom,
+ x:number,y:number,w:number,h:number,block:number,timber:Timber,illustrations:HTMLImageElement|undefined,detail:NonNullable<FacadeFinish['detail']>){
+ const type=roomType(room.type)!;
+ const entry=type.kind==='entry';
+ const frame=block*.045;
+ const left=x+block*.12,top=y+block*.13,width=w-block*.24,height=h-block*.25;
+ fill(ctx,timber.shadow,left,top,width,height);
+ const innerX=left+frame,innerY=top+frame,innerW=width-2*frame,innerH=height-2*frame;
+ const illustrated=paintRoomInterior(ctx,room,innerX,innerY,innerW,innerH,illustrations);
  const shadow=ctx.createLinearGradient(innerX,innerY,innerX,innerY+block*.26);
  shadow.addColorStop(0,'#34252088');
  shadow.addColorStop(1,'#34252000');
@@ -423,10 +430,91 @@ function paintFacadeRoof(ctx:CanvasRenderingContext2D,tile:DrawTile,roof:ReturnT
  }
 }
 
-export type FacadePresentation={illustrations?:HTMLImageElement;materials?:HTMLImageElement;signBand?:number};
+function paintCustomOpening(ctx:CanvasRenderingContext2D,lights:CanvasRenderingContext2D|null,tile:DrawTile,
+ opening:FacadeOpening,f:number,block:number,offsetX:number,floorTop:(f:number)=>number,
+ roomsAt:ReadonlyMap<string,FacadeRoom>,timber:Timber,stone:Stone,options:ReturnType<typeof facadeFinishOptions>,
+ illustrations:HTMLImageElement|undefined){
+ const topFloor=opening.tall?1:f;
+ const left=offsetX+opening.x*block+block*.12,top=floorTop(topFloor)+block*.15;
+ const width=(opening.width-.24)*block,height=floorTop(f)+block*.89-top;
+ const bottom=top+height,right=left+width,trim=Math.max(1,block*.042);
+ const rooms=new Set<FacadeRoom>();
+ for(let floor=f;floor<=topFloor;floor++)for(let x=opening.x;x<opening.x+opening.width;x++){
+  const room=roomsAt.get(key(x,floor));
+  if(room)rooms.add(room);
+ }
+
+ const rounded=options.roofModel==='lengkung'?Math.min(block*.22,width*.17):0;
+ ctx.beginPath();
+ ctx.roundRect(left,top,width,height,[rounded,rounded,0,0]);
+ ctx.fillStyle=timber.shadow;
+ ctx.fill();
+ ctx.save();
+ ctx.clip();
+ fill(ctx,'#524438',left,top,width,height);
+ let lit=false;
+ let entrance:FacadeRoom|undefined;
+ for(const room of rooms){
+  const type=roomType(room.type)!;
+  const roomTop=floorTop(room.f+(type.height??1)-1);
+  paintRoomInterior(ctx,room,offsetX+room.x*block,roomTop,type.width*block,floorTop(room.f)+block-roomTop,illustrations);
+  lit||=room.active;
+  if(room.f===0&&type.kind==='entry')entrance=room;
+ }
+ const shadow=ctx.createLinearGradient(left,top,left,top+block*.25);
+ shadow.addColorStop(0,'#2d211dcc');
+ shadow.addColorStop(1,'#2d211d00');
+ ctx.fillStyle=shadow;
+ ctx.fillRect(left,top,width,block*.25);
+ facet(ctx,'#fff1cd26',[[left+width*.12,top],[left+width*.42,top],[left+width*.26,bottom],[left,bottom]]);
+ for(let post=left+block*.58;post<right-block*.26;post+=block*.69)
+  fill(ctx,timber.face,post,top,trim*.72,height);
+ if(opening.tall){
+  const cross=floorTop(0);
+  fill(ctx,timber.shadow,left,cross-block*.055,width,trim);
+  const middle=entrance?offsetX+(entrance.x+roomType(entrance.type)!.width/2)*block:left+width/2;
+  const doorTop=bottom-block*.58,half=Math.min(block*.36,width*.26);
+  fill(ctx,'#ddb26e38',middle-half,doorTop,half*2,bottom-doorTop);
+  fill(ctx,timber.shadow,middle-half,doorTop,half*2,trim);
+  for(const x of [middle-half,middle,middle+half])fill(ctx,timber.shadow,x,doorTop,trim,bottom-doorTop);
+  for(const x of [middle-trim*1.8,middle+trim*2])fill(ctx,'#e2ba88',x,bottom-block*.31,trim*.58,block*.12);
+ }
+ ctx.restore();
+ ctx.beginPath();
+ ctx.roundRect(left,top,width,height,[rounded,rounded,0,0]);
+ ctx.lineWidth=trim;
+ ctx.strokeStyle=timber.face;
+ ctx.stroke();
+ fill(ctx,stone.shade,left-trim,bottom,width+2*trim,block*.057);
+ fill(ctx,stone.light,left-trim*1.35,bottom,width+trim*2.7,block*.029);
+
+ const accent=opening.accent==='package'?options.detail:opening.accent;
+ const accessoryY=opening.tall?floorTop(0):bottom;
+ if(accent==='awning')tile(tiles.awning,left-trim,top-block*.025,width+2*trim,block*.205);
+ if(accent==='balcony'){
+  const rail=accessoryY-block*.16;
+  fill(ctx,timber.shadow,left,rail,width,trim);
+  for(let x=left+trim;x<right;x+=block*.135)fill(ctx,timber.face,x,rail,trim*.57,block*.14);
+  fill(ctx,stone.edge,left-trim,accessoryY-block*.02,width+2*trim,block*.065);
+ }
+ if(accent==='planter'||accent==='balcony'){
+  const plant=Math.min(width*.37,block*.45);
+  tile(tiles.planter,left+trim,accessoryY-block*.20,plant,block*.22);
+  if(opening.width>=2)tile(tiles.planter,right-plant-trim,accessoryY-block*.20,plant,block*.22);
+ }
+ if(lit&&lights){
+  const warm=lights.createLinearGradient(left,top,left,bottom);
+  warm.addColorStop(0,'#ffd39438');
+  warm.addColorStop(1,'#e59a3c10');
+  lights.fillStyle=warm;
+  lights.fillRect(left+trim,top+trim,width-2*trim,height-2*trim);
+ }
+}
+
+export type FacadePresentation={illustrations?:HTMLImageElement;materials?:HTMLImageElement;signBand?:number;layout?:FacadeLayout};
 export function paintDistrictFacade(ctx:CanvasRenderingContext2D,lights:CanvasRenderingContext2D|null,image:HTMLImageElement,
  cells:readonly Cell[],rooms:readonly FacadeRoom[],block:number,offsetX:number,ground:number,finish?:Readonly<FacadeFinish>,
- {illustrations,materials,signBand=0}:FacadePresentation={}){
+ {illustrations,materials,signBand=0,layout=[]}:FacadePresentation={}){
  const options=facadeFinishOptions(readFacadeFinish(finish));
  const atlas=facadeAtlas(image,options),roofStyle=roofs[options.roof],timber=frames[options.frame];
  const wallSource=materials&&wallAtlas(materials,options.wall);
@@ -448,6 +536,9 @@ export function paintDistrictFacade(ctx:CanvasRenderingContext2D,lights:CanvasRe
   ctx.drawImage(wallSource,wallIndex*tileSize,0,tileSize,tileSize,dx,dy,
    Math.max(1,Math.round(x+w)-dx),Math.max(1,Math.round(y+h)-dy));
  };
+ const overridden=new Set(layout.map(row=>row.f));
+ const lobbies=new Set(layout.flatMap(row=>row.openings.filter(opening=>opening.tall)
+  .flatMap(opening=>Array.from({length:opening.width},(_,i)=>opening.x+i))));
  const openings=new Map<FacadeRoom,Cell[]>();
  for(const cell of above){
   const {x,f}=cell,left=offsetX+x*block,top=floorTop(f);
@@ -461,7 +552,7 @@ export function paintDistrictFacade(ctx:CanvasRenderingContext2D,lights:CanvasRe
    fill(ctx,stone.shade,left,top-block*.045,block,block*.045);
   }
   const room=roomsAt.get(key(x,f));
-  if(!room)continue;
+  if(!room||(f<=1&&lobbies.has(x))||(overridden.has(f)&&roomType(room.type)?.kind!=='entry'))continue;
   const opening=openings.get(room);
   if(opening)opening.push(cell);
   else openings.set(room,[cell]);
@@ -488,6 +579,8 @@ export function paintDistrictFacade(ctx:CanvasRenderingContext2D,lights:CanvasRe
    }
   }
  }
+ for(const row of layout)for(const opening of row.openings)
+  paintCustomOpening(ctx,lights,tile,opening,row.f,block,offsetX,floorTop,roomsAt,timber,stone,options,illustrations);
  for(const {x,f} of above){
   const left=offsetX+x*block,top=floorTop(f),bottom=top+block;
   const leftEdge=!present.has(key(x-1,f)),rightEdge=!present.has(key(x+1,f));
@@ -498,8 +591,8 @@ export function paintDistrictFacade(ctx:CanvasRenderingContext2D,lights:CanvasRe
    if(leftEdge)paintPier(ctx,left-block*.025,top-band,pilaster,block+band,block,stone);
    if(rightEdge)paintPier(ctx,left+block-pilaster+block*.037,top-band,pilaster,block+band,block,stone);
   }
-  if(room&&f>0&&leftEdge&&f%3===1&&options.detail==='pilasters')tile(tiles.planter,left+block*.15,bottom-block*.37,block*.35,block*.29);
-  if(room&&room===roomsAt.get(key(x,f-1)))continue;
+  if(room&&f>0&&leftEdge&&f%3===1&&options.detail==='pilasters'&&!overridden.has(f)&&!(f===1&&lobbies.has(x)))tile(tiles.planter,left+block*.15,bottom-block*.37,block*.35,block*.29);
+  if((f===1&&lobbies.has(x))||(room&&room===roomsAt.get(key(x,f-1))))continue;
   const start=left-(leftEdge?block*.075:0);
   const end=left+block+(rightEdge?sideWidth:0);
   fill(ctx,stone.deep,start,bottom-block*.103,end-start,block*.14);
