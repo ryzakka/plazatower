@@ -1,3 +1,4 @@
+import {unitArt} from './unit-art';
 import type {Projection} from './world';
 import {roomType} from './catalog';
 import {floorName,type Room} from './building';
@@ -82,7 +83,7 @@ function roomCard(room:Room,description:string){
  const card=node('article',undefined,'job-card');
  const portrait=node('div',undefined,'job-room-art');
  const info=node('div',undefined,'job-room-caption');
- const image=roomType(room.type)?.asset;
+ const type=roomType(room.type),image=type&&unitArt(type.asset);
  if(image){
   const sprite=gameImage(image,'job-room-sprite');sprite.loading='lazy';portrait.append(sprite);
  }else portrait.append(gameIcon('business'));

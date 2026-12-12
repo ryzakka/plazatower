@@ -1,13 +1,17 @@
 import {homeAccountStatus,openOnlineFromHome,onlineMode,onlineView} from './online';
+import {setUnitArtStyle,unitArtStyle} from './unit-art';
 
 const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
 const dialog=(id:string)=>$<HTMLDialogElement>(id);
 
-export function initHome(startWorld:()=>void){
+export function initHome(startWorld:()=>void,refreshUnitArt:()=>void){
  const home=dialog('homeDialog');
  const resume=$<HTMLButtonElement>('homeResume');
  const online=$<HTMLButtonElement>('homeStartOnline');
  const local=$<HTMLButtonElement>('homeLocalPlay');
+ const art=$<HTMLSelectElement>('unitArtStyle');
+ art.value=unitArtStyle();
+ art.onchange=()=>{if(setUnitArtStyle(art.value))refreshUnitArt();};
  let played=false;
  let request=0;
  let session:Awaited<ReturnType<typeof homeAccountStatus>>|'checking'='checking';

@@ -28,8 +28,8 @@
  margin:0 0 10px;text-align:center;border:1px solid #ad9572;border-radius:6px;overflow:hidden
 }
 .facade-finish-preview canvas {
- display:block;width:100%;height:clamp(100px,22dvh,160px);object-fit:contain;image-rendering:pixelated;
- background:linear-gradient(#b4cde3 82%,#dad0ab 82%,#dad0ab 94%,#bbaa8a 94%)
+ display:block;width:100%;height:clamp(128px,26dvh,208px);object-fit:contain;image-rendering:pixelated;
+ background:linear-gradient(#abc8e5,#d2e1eb 89%,#dad0b4 89%,#dad0b4 95%,#b7ad97 95%)
 }
 .facade-finish-preview figcaption {
  background:#ece0c7;color:#594432;padding:4px;font-size:.78rem
