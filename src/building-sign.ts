@@ -33,7 +33,29 @@ export function buildingTypeBadge(tower:PublicBuilding){
  return badge;
 }
 
-export function buildingSign(tower:PublicBuilding & Pick<PublicTower,'id'>,visiting=false){
+export function districtNameplate(tower:PublicBuilding & Pick<PublicTower,'id'>,detailsId:string,detailsText:string){
+ const plate=document.createElement('span');
+ plate.className='district-nameplate';
+ const name=document.createElement('strong');
+ name.className='district-nameplate-name';
+ name.textContent=tower.identity.name;
+ const details=document.createElement('span');
+ details.className='district-nameplate-details';
+ details.id=detailsId;
+ const info=document.createElement('span');
+ info.className='district-nameplate-info';
+ info.textContent=detailsText;
+ const presence=presenceBadge(tower.id,true);
+ const status=document.createElement('span');
+ status.className='district-nameplate-status';
+ status.textContent=presence.textContent;
+ presence.replaceChildren(status);
+ details.append(info,presence);
+ plate.append(avatar(tower.playerProfile,'sign'),name,details);
+ return plate;
+}
+
+export function visitorBuildingSign(tower:PublicBuilding & Pick<PublicTower,'id'>){
  const {identity,playerProfile,population,height,district}=tower;
  const sign=document.createElement('span');
  sign.className='building-sign';
@@ -46,7 +68,6 @@ export function buildingSign(tower:PublicBuilding & Pick<PublicTower,'id'>,visit
  emblem.textContent=identity.emblem;
  emblem.setAttribute('aria-hidden','true');
  portrait.append(avatar(playerProfile,'sign'),emblem);
- if(!visiting)portrait.append(presenceBadge(tower.id));
  const copy=document.createElement('span');
  copy.className='building-sign-copy';
  const name=document.createElement('strong');
@@ -58,14 +79,10 @@ export function buildingSign(tower:PublicBuilding & Pick<PublicTower,'id'>,visit
  stats.className='building-sign-stats';
  stats.textContent=population.toLocaleString('id-ID')+' jiwa · '+height+' lt.';
  meta.append(buildingTypeBadge(tower),stats);
- copy.append(name,meta);
- if(visiting){
-  const scope=document.createElement('small');
-  scope.className='building-sign-scope';
-  scope.textContent=district===undefined?'Kunjungan':'Kunjungan · '+DISTRICTS[district].name;
-  copy.prepend(scope);
-  copy.append(presenceBadge(tower.id,true));
- }
+ const scope=document.createElement('small');
+ scope.className='building-sign-scope';
+ scope.textContent=district===undefined?'Kunjungan':'Kunjungan · '+DISTRICTS[district].name;
+ copy.append(scope,name,meta,presenceBadge(tower.id,true));
  sign.append(portrait,copy);
  return sign;
 }
@@ -74,12 +91,9 @@ export function loveBoard(tower:PublicTower,onLike:(tower:PublicTower,liked:bool
  const board=document.createElement(tower.canLike?'button':'span');
  board.className='mall-love';
  const liked=tower.liked===true,count=tower.likes??0;
- const heart=document.createElement('span');
- heart.textContent=liked?'♥':'♡';
- heart.setAttribute('aria-hidden','true');
  const total=document.createElement('span');
  total.textContent=count.toLocaleString('id-ID');
- board.append(heart,total);
+ board.append(gameIcon('relax'),total);
  board.title=`${count} orang menyukai ${tower.identity.name}`;
  if(board instanceof HTMLButtonElement){
   board.type='button';

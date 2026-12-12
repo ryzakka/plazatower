@@ -195,49 +195,108 @@
  transform: translateX(-50%);
  display: flex;
  align-items: center;
- gap: 3px;
- width: min(calc(100% - 8px), 244px);
- min-height: 60px;
- padding-inline: 2px 5px;
- box-sizing: border-box;
- border: 1px solid color-mix(in srgb, var(--tower-tone), #4c3e46 28%);
- border-top-width: 2px;
- border-radius: 6px;
- background: var(--tower-plate);
- box-shadow: 0 2px #231e2b88;
+ gap: 4px;
+ width: min(calc(100% - 8px), 252px);
 }
-#app .district-scene .own-plot .district-plot-signs { box-shadow: 0 0 0 2px #fff0b68f, 0 3px #231e2b88; }
 #app .district-plot-signs .district-building-sign {
+ display: flex;
+ align-items: center;
  width: auto;
  min-width: 0;
  flex: 1;
- min-height: 58px;
- padding: 3px 4px;
+ min-height: 44px;
+ padding: 0;
  border: 0;
- border-radius: 4px;
+ border-radius: 6px;
  background: transparent;
- color: var(--game-light);
  box-shadow: none;
 }
-#app .district-plot-signs .building-sign-stats { display: none; }
-#app .district-plot-signs .district-building-sign:hover { background: #fff0d218; }
-#app .district-plot-signs .district-building-sign:focus-visible {
- outline: 2px solid var(--tower-tone);
- outline-offset: -2px;
+#app .district-nameplate {
+ position: relative;
+ display: grid;
+ grid-template-columns: auto minmax(0,1fr) auto;
+ align-items: center;
+ gap: 6px;
+ width: 100%;
+ min-height: 36px;
+ padding: 3px 7px 3px 4px;
+ box-sizing: border-box;
+ border: 1px solid #f7e5c243;
+ border-radius: 6px;
+ background: #25211ee0;
+ color: #fff2da;
+ box-shadow: 0 1px 3px #241d2838;
+ text-align: start;
+ text-shadow: none;
 }
+#app .own-plot .district-nameplate { border-color: #f0d0988c; }
+#app .district-building-sign:hover .district-nameplate { background: #3a3029; }
+#app .district-plot-signs .district-building-sign:focus-visible {
+ outline: 2px solid var(--game-gold);
+ outline-offset: 1px;
+}
+#app .district-nameplate .player-avatar {
+ width: 28px;
+ height: 28px;
+ border: 0;
+ border-radius: 4px;
+}
+.district-nameplate-name {
+ overflow: hidden;
+ text-overflow: ellipsis;
+ white-space: nowrap;
+ font-size: 13px;
+ line-height: 1.2;
+}
+.district-nameplate-details { display: grid; place-items: center; min-width: 8px; }
+.district-nameplate-info,
+.district-nameplate-status {
+ position: absolute;
+ width: 1px;
+ height: 1px;
+ overflow: hidden;
+ clip-path: inset(50%);
+ white-space: nowrap;
+}
+.district-nameplate-details .presence-label::before {
+ width: 8px;
+ height: 8px;
+ border: 0;
+ background: #82be69;
+ box-shadow: none;
+}
+.district-building-sign:focus-visible .district-nameplate-status {
+ inset: auto 0 calc(100% + 4px) auto;
+ z-index: 1;
+ width: auto;
+ height: auto;
+ clip-path: none;
+ padding: 4px 6px;
+ border-radius: 4px;
+ background: #25211e;
+ color: #fff2da;
+}
+#app .district-scene .district-plot-signs .building-reputation-badge {
+ flex-basis: 44px;
+ border-color: #f7e5c24d;
+ background: #332a24df;
+ box-shadow: none;
+}
+#app .district-scene .district-plot-signs .building-reputation-badge .game-icon { width: 20px; height: 20px; }
 #app .district-scene .district-plot-signs .mall-love {
- min-height: 42px;
- min-width: 37px;
- padding: 2px 4px;
+ min-height: 36px;
+ min-width: 40px;
+ padding: 3px 5px;
  color: #f9d5dd;
  border: 1px solid #e9bcb34d;
  background: #261f30a8;
  font-size: 11px;
 }
+#app .district-scene .district-plot-signs button.mall-love { min-height: 44px; min-width: 44px; }
 #app .district-scene .district-plot-signs button.mall-love[aria-pressed="true"] {
- background: #863d5a;
+ background: #5e3445e8;
  color: #fff0e5;
- border-color: #e8a9b6;
+ border-color: #e8a9b680;
 }
 #app button.traffic-agent { width: var(--traffic-sprite-size,32px); height: var(--traffic-sprite-size,32px); }
 #app .traffic-agent .traffic-sprite {
@@ -249,5 +308,5 @@
  #app .district-toolbar .game-page-identity { gap: 4px; }
  #app .district-identity-stats { font-size: 10px; gap: 2px 5px; }
  #app .district-identity-stats .game-icon { width: 11px; height: 11px; }
- #app .district-plot-signs { --sign-avatar-size: 32px; --sign-name-size: 12px; }
+ #app .district-nameplate-name { font-size: 12px; }
 }
