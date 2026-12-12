@@ -1,3 +1,4 @@
+import {unitArt} from './unit-art';
 import {effectStock} from './building-effect-shop';
 import type {BuildingPermit} from './building-permits';
 import {renderSupplierCart,stockSearchKey,type SupplierDraft} from './supplier-cart-ui';
@@ -131,7 +132,7 @@ function roomCard(r:Room,c:RoomControls){
  const maintenance=maintenanceStatus(c.management,r);
  if(maintenance&&!status?.repairing)text.append(maintenance);
  if(maintenance&&status?.repairing)text.lastElementChild?.replaceWith(maintenance);
- head.append(gameImage(type.asset,'resource-room-sprite'),text);
+ head.append(gameImage(unitArt(type.asset),'resource-room-sprite'),text);
  card.append(head);
  const upgrade=unitUpgrade(r,c.management,c.balance,c.editable!==false);
  if(upgrade)card.append(renderUnitUpgrade(upgrade,level=>c.upgradeRoom(r,level)));
@@ -759,7 +760,7 @@ export function renderInventoryStock(body:HTMLElement,c:StockControls,stockPage:
    const heading=element('header',undefined,'resource-room-head');
    const text=element('div');
    text.append(element('h4',roomType(r.type)!.name),element('small',location(r)));
-   heading.append(gameImage(roomType(r.type)!.asset,'resource-room-sprite'),text);
+   heading.append(gameImage(unitArt(roomType(r.type)!.asset),'resource-room-sprite'),text);
    card.append(heading);
    renderManagedStock(card,r,c);
    cards.append(card);
