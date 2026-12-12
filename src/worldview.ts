@@ -21,7 +21,7 @@ import {DISTRICT_SHEET_MEDIA,mountDistrictSheet,type DistrictSheetState} from '.
 import {immersionPath,regionKey} from './immersion';
 import {districtImage} from './immersion-ui';
 import {streetFacilityInset,streetWingOffset,STREET_WING_OFFSET,paintBuildingShell,SHELL_PADDING,SHELL_UNIT,roofBanner} from './building-shell';
-import {ARUNIKA_ROOF_CLEARANCE,loadArunikaFacade,paintDistrictFacade,type FacadeRoom} from './district-facade';
+import {ARUNIKA_ROOF_CLEARANCE,loadArunikaFacade,loadArunikaInteriors,paintDistrictFacade,type FacadeRoom} from './district-facade';
 import {facadeLayers} from './facade-view';
 import {DISTRICTS,PROJECTS,districtCapacity,type Projection} from './world';
 import {SAVANA_DISTRICT,savanaBuildingSlot} from './savana-buildings';
@@ -209,12 +209,16 @@ export function openDistrictStation(){
 const imageCache=new Map<string,Promise<HTMLImageElement|null>>();
 function imageFor(path:string){let promise=imageCache.get(path);if(!promise){promise=new Promise(resolve=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>resolve(null);image.src=asset(path);});imageCache.set(path,promise);}return promise;}
 type ProfileTower=PublicTower & {seasonChampion?:boolean;playerProfile?:import('./player-identity').PlayerIdentity};
-function visualTower(t:ProfileTower,streetFacade:boolean){
+function districtTowerInset(t:ProfileTower,block:number){
+ const scale=block/SHELL_UNIT;
+ return Math.ceil(SHELL_PADDING.left*scale)+Math.max(0,...t.rooms.filter(transitWingRoom).map(r=>-r.x*block+STREET_WING_OFFSET*scale));
+}
+function visualTower(t:ProfileTower,streetFacade:boolean,signBand:number){
  const block=districtZoom,scale=block/SHELL_UNIT;
- const padL=Math.ceil(SHELL_PADDING.left*scale)+Math.max(0,...t.rooms.filter(transitWingRoom).map(r=>-r.x*block+STREET_WING_OFFSET*scale));
+ const padL=districtTowerInset(t,block);
  const padR=Math.ceil(SHELL_PADDING.right*scale),padB=Math.ceil(SHELL_PADDING.bottom*scale);
  const padT=streetFacade?Math.ceil(block*ARUNIKA_ROOF_CLEARANCE):Math.ceil(SHELL_PADDING.top*scale);
- const ground=padT+Math.max(1,t.height)*block;
+ const ground=padT+Math.max(1,t.height)*block+signBand;
  const grid=document.createElement('canvas');
  grid.className='district-building';
  grid.width=t.land*block+padL+padR;
@@ -260,13 +264,19 @@ function visualTower(t:ProfileTower,streetFacade:boolean){
  const custom=facadeLayers(t.facade??[]).map(({placement,module})=>
   ({...placement,w:module.width,h:module.height,path:module.asset}));
  const atlas=streetFacade?loadArunikaFacade(asset):Promise.resolve(null);
+ const illustrations=streetFacade?loadArunikaInteriors(asset):Promise.resolve(null);
  const flag=roofBanner(cells);
  const flagIcon=flag?imageFor(immersionPath('icon',selectedDistrict)):Promise.resolve(null);
- const stamp=(target:CanvasRenderingContext2D,tile:typeof tiles[number],image:HTMLImageElement)=>{
-  target.drawImage(image,padL+tile.x*block,ground-(tile.f+tile.h)*block,tile.w*block,tile.h*block);
+ const stamp=(target:CanvasRenderingContext2D,tile:typeof tiles[number],image:HTMLImageElement,band=0)=>{
+  const x=padL+tile.x*block,y=ground-(tile.f+tile.h)*block,w=tile.w*block,h=tile.h*block;
+  if(band&&tile.f===0&&tile.h>1){
+   const cut=(tile.h-1)/tile.h*image.naturalHeight;
+   target.drawImage(image,0,0,image.naturalWidth,cut,x,y-band,w,h-block);
+   target.drawImage(image,0,cut,image.naturalWidth,image.naturalHeight-cut,x,y+h-block,w,block);
+  }else target.drawImage(image,x,y-(tile.f>0?band:0),w,h);
  };
- void Promise.all([Promise.all(tiles.map(tile=>imageFor(tile.path))),Promise.all(custom.map(tile=>imageFor(tile.path))),atlas,flagIcon])
-  .then(([images,customImages,facade,icon])=>{
+ void Promise.all([Promise.all(tiles.map(tile=>imageFor(tile.path))),Promise.all(custom.map(tile=>imageFor(tile.path))),atlas,flagIcon,illustrations])
+  .then(([images,customImages,facade,icon,interiorArt])=>{
    if(!grid.isConnected)return;
    if(facade)ctx.clearRect(0,0,grid.width,grid.height);
    const interiors:FacadeRoom[]=[];
@@ -281,14 +291,14 @@ function visualTower(t:ProfileTower,streetFacade:boolean){
     stamp(ctx,tile,image);
    });
    ctx.filter='none';
-   if(facade)paintDistrictFacade(ctx,lights,facade,cells,interiors,block,padL,ground,t.facadeFinish);
+   if(facade)paintDistrictFacade(ctx,lights,facade,cells,interiors,block,padL,ground,t.facadeFinish,{illustrations:interiorArt??undefined,signBand});
    custom.forEach((tile,i)=>{
     const image=customImages[i];
     if(!image)return;
-    stamp(ctx,tile,image);
+    stamp(ctx,tile,image,facade?signBand:0);
     if(lights){
      lights.globalCompositeOperation='destination-out';
-     stamp(lights,tile,image);
+     stamp(lights,tile,image,facade?signBand:0);
     }
    });
    if(lights)lights.globalCompositeOperation='source-over';
@@ -298,6 +308,19 @@ function visualTower(t:ProfileTower,streetFacade:boolean){
    }
   });
  return art;
+}
+
+function districtPlaque(t:ProfileTower,entry:Room|undefined,block:number){
+ if(!entry)return;
+ const built=new Set(t.cells.filter(c=>c.f===0).map(c=>c.x));
+ let left=entry.x,right=entry.x;
+ while(built.has(left-1))left--;
+ while(built.has(right))right++;
+ const available=(right-left)*block;
+ if(available<112)return;
+ const band=Math.max(27,Math.round(block*.58));
+ return {band,width:Math.min(294,available-block*.24),x:districtTowerInset(t,block)+(left+right)*block/2,
+  y:Math.ceil(SHELL_PADDING.bottom*block/SHELL_UNIT)+block+band/2};
 }
 
 function inspect(t:ProfileTower){onVisit(t);}
@@ -536,17 +559,18 @@ function district(root:HTMLElement,v:Projection|null){
   if(tower){
    const own=tower.id===local.id;
    const visit=()=>own?changeScale('tower'):inspect(tower);
-   const entry=tower.rooms.find(r=>r.active&&r.f===0&&roomType(r.type)?.kind==='entry');
-   if(entry){
+   const entry=tower.rooms.find(r=>r.f===0&&roomType(r.type)?.kind==='entry');
+   const plaque=streetFacade?districtPlaque(tower,entry,districtZoom):undefined;
+   if(entry?.active){
     plot.classList.add('has-entry');
-    const x=Math.ceil(SHELL_PADDING.left*districtZoom/SHELL_UNIT)+Math.max(0,...tower.rooms.filter(transitWingRoom).map(r=>-r.x*districtZoom+STREET_WING_OFFSET*districtZoom/SHELL_UNIT))+(entry.x+(roomType(entry.type)?.width??1)/2)*districtZoom;
+    const x=districtTowerInset(tower,districtZoom)+(entry.x+(roomType(entry.type)?.width??1)/2)*districtZoom;
     plot.style.setProperty('--district-door-x',x+'px');
    }
    plot.style.minWidth=`${Math.max(tower.reputation?254:216,tower.land*districtZoom)}px`;
    const artButton=make('div',undefined,'tower-art-button');
    artButton.setAttribute('aria-hidden','true');
    artButton.onclick=visit;
-   artButton.append(visualTower(tower,streetFacade));
+   artButton.append(visualTower(tower,streetFacade,plaque?.band??0));
    if(tower.seasonChampion){
     const medal=emblemImage(ICON_ROOT+'piala.png');
     medal.className='season-roof-trophy';
@@ -562,13 +586,25 @@ function district(root:HTMLElement,v:Projection|null){
    const signDetails=`district-nameplate-details-${i}`;
    signButton.setAttribute('aria-describedby',signDetails);
    signButton.append(districtNameplate(tower,signDetails,buildingSignLabel(tower)+' · Lahan '+(i+1)+' · '+towerStats));
-   plot.append(artButton);
    const signs=make('div',undefined,'district-plot-signs');
-   signs.append(signButton);
+   if(plaque){
+    const building=make('div',undefined,'district-street-building');
+    const mount=make('div',undefined,'district-plot-signs district-plaque');
+    mount.style.setProperty('--district-plaque-x',plaque.x+'px');
+    mount.style.setProperty('--district-plaque-y',plaque.y+'px');
+    mount.style.setProperty('--district-plaque-width',plaque.width+'px');
+    mount.append(signButton);
+    building.append(artButton,mount);
+    plot.append(building);
+    signs.classList.add('district-plot-actions');
+   }else{
+    plot.append(artButton);
+    signs.append(signButton);
+   }
    const reputation=reputationBadge(tower);
    if(reputation)signs.append(worldControl(reputation,'tower-reputation-'+tower.id));
    if(tower.likes!==undefined)signs.append(worldControl(loveBoard(tower,setMallLike),'tower-like-'+tower.id));
-   plot.append(signs);
+   if(signs.childElementCount)plot.append(signs);
    if(own)plot.classList.add('own-plot');
   }else{
    const inactive=districtView?.inactive?.find(p=>p.slot===i);

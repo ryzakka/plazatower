@@ -1,6 +1,6 @@
 import type {Result} from './building';
 import {roomType} from './catalog';
-import {loadArunikaFacade,paintDistrictFacade,type FacadeRoom} from './district-facade';
+import {loadArunikaFacade,loadArunikaInteriors,paintDistrictFacade,type FacadeRoom} from './district-facade';
 import {DEFAULT_FACADE_FINISH,FACADE_FINISHES,readFacadeFinish,type FacadeFinish} from './facade-finish';
 
 const sampleCells=[0,1,2].flatMap(f=>[0,1,2,3].map(x=>({x,f})));
@@ -30,6 +30,7 @@ export function mountFacadeFinish(
  let pending=false,image:HTMLImageElement|null=null;
  let loadInteriors:Promise<FacadeRoom[]>|undefined;
  let interiors=sampleRooms;
+ let illustrations:HTMLImageElement|undefined;
  for(const part of parts){
   selects[part].append(...Object.entries(FACADE_FINISHES[part]).map(([id,label])=>new Option(label,id)));
   selects[part].onchange=()=>{status.textContent='';paint();refresh();};
@@ -41,7 +42,7 @@ export function mountFacadeFinish(
   if(!ctx)return;
   ctx.clearRect(0,0,canvas.width,canvas.height);
   ctx.imageSmoothingEnabled=false;
-  paintDistrictFacade(ctx,null,image,sampleCells,interiors,34,16,149,draft());
+  paintDistrictFacade(ctx,null,image,sampleCells,interiors,34,16,149,draft(),{illustrations});
  }
  function refresh(){
   const {available,editable,finish}=state();
@@ -70,9 +71,10 @@ export function mountFacadeFinish(
    try{await interior.decode();return {...room,interior};}
    catch{return room;}
   }));
-  void Promise.all([loadArunikaFacade(asset),loadInteriors]).then(([atlas,rooms])=>{
+  void Promise.all([loadArunikaFacade(asset),loadInteriors,loadArunikaInteriors(asset)]).then(([atlas,rooms,art])=>{
    image=atlas;
    interiors=rooms;
+   illustrations=art??undefined;
    if(atlas)paint();
    else caption.textContent='Pratinjau gagal dimuat.';
   });
