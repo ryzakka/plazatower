@@ -1,3 +1,4 @@
+import {unitArt} from './unit-art';
 import type {MarketPricing} from './market-pricing';
 import {openStoreDetail,shopTile} from './storefront-ui';
 import {BLUEPRINT_FIELDS,LEGENDARY_BLUEPRINT} from './blueprints';
@@ -29,7 +30,7 @@ function rewardDetails(reward:PackReward){
   case 'local':return {asset:'currency/finance/ledger.png',label:`${ownCurrency().code} ${reward.amount.toLocaleString('id-ID')}`};
   case 'blueprint':return {asset:BLUEPRINT_FIELDS[reward.field].asset,label:`${reward.quantity} Cetak Biru ${BLUEPRINT_FIELDS[reward.field].label}`};
   case 'legendary':return {asset:LEGENDARY_BLUEPRINT.asset,label:'1 Cetak Biru Legendaris'};
-  case 'unit':return {asset:roomType(reward.id)!.asset,label:roomType(reward.id)!.name};
+  case 'unit':return {asset:unitArt(roomType(reward.id)!.asset),label:roomType(reward.id)!.name};
  }
 }
 

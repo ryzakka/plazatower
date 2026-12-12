@@ -1,3 +1,4 @@
+import {unitArt} from './unit-art';
 import {BUILDING_PERMITS,type BuildingPermit} from './building-permits';
 import {gameIcon,iconControl,setGameIcon} from './building-ui';
 import {roomType} from './catalog';
@@ -124,7 +125,7 @@ export function permitChoices(selected:BuildingPermit|undefined,choose:(permit:B
   button.dataset.permit=id;
   button.setAttribute('aria-pressed',String(id===selected));
   const heading=el('span','','permit-choice-heading');
-  const image=roomType(unit)?.asset??roomType(fallback)?.asset;
+  const type=roomType(unit)??roomType(fallback),image=type&&unitArt(type.asset);
   if(image){
    const art=el('img');
    art.src=import.meta.env.BASE_URL+'assets/'+image;

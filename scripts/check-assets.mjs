@@ -27,7 +27,7 @@ function imageSize(image,webp){
 try{
  const tsc=join(root,'node_modules/typescript/bin/tsc');
  if(!existsSync(tsc))throw Error('TypeScript belum terpasang. Jalankan npm install terlebih dahulu.');
- execFileSync(process.execPath,[tsc,'--strict','--target','ES2022','--module','commonjs','--skipLibCheck','--outDir',dir,'src/catalog.ts','src/transport-style.ts','src/resources.ts','src/inventory-item-icons.ts','src/pack-catalog.ts','src/activity-icons.ts','src/exterior-layout.ts','src/facade-catalog.ts','src/status-bubble-assets.ts','src/ui-icon-catalog.ts','src/tower-shutters.ts','src/district-facade.ts'],{stdio:'inherit'});
+ execFileSync(process.execPath,[tsc,'--strict','--target','ES2022','--module','commonjs','--skipLibCheck','--outDir',dir,'src/catalog.ts','src/transport-style.ts','src/resources.ts','src/inventory-item-icons.ts','src/pack-catalog.ts','src/activity-icons.ts','src/exterior-layout.ts','src/facade-catalog.ts','src/status-bubble-assets.ts','src/ui-icon-catalog.ts','src/tower-shutters.ts','src/district-facade.ts','src/unit-art.ts'],{stdio:'inherit'});
  writeFileSync(join(dir,'package.json'),'{"type":"commonjs"}');const require=createRequire(import.meta.url);
  const {CATALOG,STRUCTURE_ASSET}=require(join(dir,'catalog.js'));const {TRANSPORT_TEXTURES}=require(join(dir,'transport-style.js'));
  for(const room of CATALOG)add(room.asset);add(STRUCTURE_ASSET);for(const p of Object.values(TRANSPORT_TEXTURES))add(p);
@@ -39,19 +39,24 @@ try{
  const {GAME_ICONS}=require(join(dir,'ui-icon-catalog.js'));
  const {ARUNIKA_FACADE_ASSET}=require(join(dir,'district-facade.js'));
  const {ARUNIKA_INTERIOR_ASSET,PAINTED_STOREFRONTS}=require(join(dir,'district-interiors.js'));
+ const {classicUnitArt}=require(join(dir,'unit-art.js'));
  add(ARUNIKA_FACADE_ASSET);
  add(ARUNIKA_INTERIOR_ASSET);
  for(const id of PAINTED_STOREFRONTS){
   const room=CATALOG.find(room=>room.id===id);
   if(!room||room.kind!=='business')throw Error(`Aset ilustrasi toko tidak terhubung ke unit usaha: ${id}`);
-  const path=join(root,'public/assets',room.asset);
-  if(!existsSync(path))continue;
-  const image=readFileSync(path);
-  const webp=room.asset.endsWith('.webp');
-  const [width,height]=imageSize(image,webp);
-  const cellSize=webp?256:128;
-  if(width!==cellSize*room.width||height!==cellSize*(room.height??1))
-   throw Error(`Ukuran ilustrasi toko tidak sesuai petak: ${room.asset}`);
+  const classic=classicUnitArt(room.asset);
+  if(!classic)throw Error(`Ilustrasi lawas belum terdaftar untuk ${id}`);
+  add(classic);
+  for(const artwork of [room.asset,classic]){
+   const path=join(root,'public/assets',artwork);
+   if(!existsSync(path))continue;
+   const webp=artwork.endsWith('.webp');
+   const [width,height]=imageSize(readFileSync(path),webp);
+   const cellSize=webp?256:128;
+   if(width!==cellSize*room.width||height!==cellSize*(room.height??1))
+    throw Error(`Ukuran ilustrasi toko tidak sesuai petak: ${artwork}`);
+  }
  }
  for(const path of Object.values(GAME_ICONS))add(path);
  for(const [,key] of readFileSync('index.html','utf8').matchAll(/\bdata-game-icon="([\w-]+)"/g)){
