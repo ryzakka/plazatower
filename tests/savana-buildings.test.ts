@@ -6,8 +6,7 @@ import {SAVANA_DISTRICT,savanaBuildingSlot} from '../src/savana-buildings';
 import {visitorModel} from '../src/visitor-model';
 import {routeFinder} from '../src/tower-routes';
 import {publicTransport} from '../src/transport-role';
-import {facadeContains} from '../src/facade-modules';
-import {facadeModule} from '../src/facade-catalog';
+import {readFacadeFinish} from '../src/facade-finish';
 import {addRoom,addStructure} from '../src/building';
 
 const check=(value:unknown,label:string)=>{if(!value)throw Error(label);console.log('OK Savana: '+label);};
@@ -35,7 +34,7 @@ check(a.competition?.skyline.find(s=>s.district===SAVANA_DISTRICT)?.buildings.le
 check(towers.filter(t=>t.buildingPermit==='mall').length===5&&towers.filter(t=>t.buildingPermit==='housing').length===5,
  'the ten buildings split evenly between malls and housing');
 check(new Set(towers.map(t=>t.playerProfile.avatarId)).size===10
- &&new Set(towers.map(t=>JSON.stringify(t.facade))).size===10
+ &&new Set(towers.map(t=>JSON.stringify(t.facadeFinish))).size===10
  &&new Set(towers.map(t=>JSON.stringify(t.cells))).size===10,'distinct portraits, silhouettes and facades');
 check(new Set(towers.map(t=>JSON.stringify(t.publicHours?.hours))).size>=8,'different public opening hours');
 for(const tower of towers){
@@ -45,8 +44,8 @@ for(const tower of towers){
  check(tower.rooms.every(r=>permitAllows(tower.buildingPermit,r.type)),tower.identity.name+' respects its permit');
  check(tower.rooms.filter(r=>r.occupants||r.activity||r.staff).every(r=>route(entry,r).length&&snapshot.rooms.size===tower.rooms.length),
   tower.identity.name+' has routes from the lobby to active rooms');
- check((tower.facade?.length??0)>4&&tower.facade?.every(p=>b.cells.some(c=>facadeContains(p,facadeModule(p.id)!,c))),
-  tower.identity.name+' shows its placed exterior');
+ check(readFacadeFinish(tower.facadeFinish)&&!Object.hasOwn(tower,'facade'),
+  tower.identity.name+' uses a facade package');
 }
 const traffic=a.savanaTraffic??[];
 check(traffic.some(r=>r.group==='food')&&traffic.some(r=>r.group==='work')&&traffic.some(r=>r.group==='leisure')

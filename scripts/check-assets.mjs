@@ -27,7 +27,7 @@ function imageSize(image,webp){
 try{
  const tsc=join(root,'node_modules/typescript/bin/tsc');
  if(!existsSync(tsc))throw Error('TypeScript belum terpasang. Jalankan npm install terlebih dahulu.');
- execFileSync(process.execPath,[tsc,'--strict','--target','ES2022','--module','commonjs','--skipLibCheck','--outDir',dir,'src/catalog.ts','src/transport-style.ts','src/resources.ts','src/inventory-item-icons.ts','src/pack-catalog.ts','src/activity-icons.ts','src/exterior-layout.ts','src/facade-catalog.ts','src/status-bubble-assets.ts','src/ui-icon-catalog.ts','src/tower-shutters.ts','src/district-facade.ts','src/unit-art.ts'],{stdio:'inherit'});
+ execFileSync(process.execPath,[tsc,'--strict','--target','ES2022','--module','commonjs','--skipLibCheck','--outDir',dir,'src/catalog.ts','src/transport-style.ts','src/resources.ts','src/inventory-item-icons.ts','src/pack-catalog.ts','src/activity-icons.ts','src/exterior-layout.ts','src/status-bubble-assets.ts','src/ui-icon-catalog.ts','src/tower-shutters.ts','src/district-facade.ts','src/unit-art.ts'],{stdio:'inherit'});
  writeFileSync(join(dir,'package.json'),'{"type":"commonjs"}');const require=createRequire(import.meta.url);
  const {CATALOG,STRUCTURE_ASSET}=require(join(dir,'catalog.js'));
  const {PUBLIC_LIFT_TEXTURES,TRANSPORT_TEXTURES}=require(join(dir,'transport-style.js'));
@@ -89,18 +89,6 @@ try{
   const banner=brandBanner(store.id);
   if(!banner)throw Error('Pemetaan banner jenama hilang: '+store.id);
   add(banner);
- }
- const {FACADE_MODULES}=require(join(dir,'facade-catalog.js'));
- const facadeManifest=JSON.parse(readFileSync(join(root,'public/assets/exterior/facades/manifest.json'),'utf8'));
- if(FACADE_MODULES.length!==facadeManifest.assets.length)throw Error('Jumlah modul fasad berbeda dari manifest.');
- for(const module of FACADE_MODULES){
-  const entry=facadeManifest.assets.find(entry=>entry.id===module.id);
-  if(!entry||entry.category!==module.category||entry.cells[0]!==module.width||entry.cells[1]!==module.height
-   ||module.asset!==`exterior/facades/${entry.asset}`)throw Error('Data modul fasad berbeda dari manifest: '+module.id);
-  const png=readFileSync(join(root,'public/assets',module.asset));
-  if(png.readUInt32BE(16)!==128*module.width||png.readUInt32BE(20)!==128*module.height)
-   throw Error('Ukuran gambar fasad tidak sesuai: '+module.id);
-  add(module.asset);
  }
  const {SHUTTER_SHEETS,SHUTTER_COLUMNS,SHUTTER_ROWS,SHUTTER_FRAME_HEIGHT}=require(join(dir,'tower-shutters.js'));
  for(const {path,frameWidth} of SHUTTER_SHEETS){

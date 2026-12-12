@@ -16,7 +16,6 @@ const departments=[
  ]},
  {name:'Efek & tampilan',shops:[
   {id:'effects',name:'Toko Efek Gedung',art:BUILDING_EFFECT_ICONS.discount,tone:'effect'},
-  {id:'customization',name:'Toko Kustomisasi',art:'exterior/facades/balkon-tanaman-lebar-2x1.png',wide:true,tone:'facade'},
  ]},
  {name:'Paket & saldo',shops:[
   {id:'packs',name:'Pasar Paket',art:'pack-market/biru.webp',tone:'packs'},

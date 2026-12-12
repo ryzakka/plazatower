@@ -1,3 +1,4 @@
+import './facade-ui.css';
 import type {Result} from './building';
 import {roomType} from './catalog';
 import {loadArunikaFacade,loadArunikaInteriors,loadArunikaMaterials,paintDistrictFacade,type FacadeRoom} from './district-facade';
