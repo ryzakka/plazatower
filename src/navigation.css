@@ -25,12 +25,16 @@
  max-width:calc(100vw - 16px);
 }
 #app .map-activities:has(> :not([hidden])) { pointer-events:auto; }
-#app .map-activities :is(#projectOpen,#permitNoticeOpen,#districtProjectShortcuts button) {
+#app .map-activities :is(#projectOpen,#permitNoticeOpen,#mallVacancyOpen,#districtProjectShortcuts button) {
  display:flex; align-items:center; justify-content:center; gap:.25rem;
  min-height:44px; width:auto; padding:.24rem .45rem; background:#4c3948; color:#fff2d7;
  border:1px solid #b99769; border-radius:6px; font-size:.76rem; text-shadow:none;
 }
 #app .map-activities > [hidden] { display:none; }
+#app .map-activities #mallVacancyOpen:not([hidden]) {gap:.45rem;text-align:start;background:#514238;border-color:#e4bc75}
+#mallVacancyOpen .game-icon {width:24px;height:24px;flex:none}
+#mallVacancyOpen :is(strong,small) {display:block;line-height:1.25}
+#mallVacancyOpen small {color:#ffdf9e;font-size:.7rem}
 #app .map-activities #projectOpen img { width:22px; height:22px; object-fit:contain; }
 #app .map-activities #districtProjectShortcuts {
  position:static; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:.25rem;

@@ -22,6 +22,8 @@ import {CATALOG,roomType} from './catalog';
 import {readEnvelope,describeFailure,OnlineFailure} from './network';
 import {markNavigation,setInterfacePath} from './interface-navigation';
 import {renderJobMarket,type JobSelection} from './district-jobs-ui';
+import {postableJobUnits} from './district-jobs';
+import {roomKey} from './management';
 const url=String(import.meta.env.VITE_SUPABASE_URL??'').replace(/\/$/,'');
 const key=String(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY??'');
 const configured=/^https:\/\/[^/]+$/.test(url)&&!!key;
@@ -83,6 +85,17 @@ let jobSelection:JobSelection={},jobSignature='';
 export function openDistrictJobs(selection:{resident?:string;unit?:string}={}){
  jobSelection={...selection,page:selection.resident?'career':'openings',posting:!!selection.unit};
  openService('jobs');
+}
+function mallVacancies(v:Projection|null){
+ const owner=v?.me;
+ return postableJobUnits(enabled&&owner?.status==='active'&&owner.buildingPermit==='mall'&&
+  !owner.economy.bankrupt&&!onlinePermitPending()?v?.jobMarket:undefined);
+}
+function updateMallVacancyAlert(v:Projection|null){
+ const count=mallVacancies(v).reduce((sum,unit)=>sum+unit.slots,0);
+ const label=$('mallVacancyCount'),text=`${fmt(count)} posisi kosong`;
+ if(label.textContent!==text)label.textContent=text;
+ $('mallVacancyOpen').hidden=!count;
 }
 const jobMarketSignature=(v:Projection)=>JSON.stringify([v.me?.id,v.me?.game.local,v.jobMarket,v.people?.residents.map(p=>[p.id,p.job,p.life?.profile,p.life?.class,p.career])]);
 const walletDialog=()=>$<HTMLDialogElement>('economyDialog');
@@ -276,6 +289,7 @@ function applyView(v:Projection){
  }
  view=v;
  setCurrencyDistrict(v.me?.district??v.relocation?.archive.district);
+ updateMallVacancyAlert(v);
  updateCampaignView(v);updateChatBadge(v);refreshServerNotices();
  if(v.me?.status==='active')apply(v);
  else{
@@ -337,7 +351,7 @@ export async function remote(op:Record<string,unknown>,quiet=false){
 function startPolling(){if(timer)clearInterval(timer);timer=setInterval(()=>{if(enabled&&!document.hidden)void remote({action:'snapshot'},true);},view?.liveSalesEnabled?10000:live?30000:15000);}
 function signalRefresh(){signalPending=true;if(signalTimer||!enabled||document.hidden)return;signalTimer=setTimeout(()=>{signalTimer=undefined;if(!enabled||document.hidden)return;if(busy){signalRefresh();return;}if(signalPending){signalPending=false;void remote({action:'snapshot'},true);}},900);}
 function startLive(){if(!client||channel)return;channel=client.channel('plaza-revision-v1').on('postgres_changes',{event:'UPDATE',schema:'public',table:'plaza_signal_v1'},()=>signalRefresh()).subscribe((status:string)=>{live=status==='SUBSCRIBED';if(enabled)startPolling();});}
-function stopLive(){enabled=false;setPresence();updatePermitReadOnly();shownPermitNotice=undefined;permitDialog().close();setCurrencyDistrict();updateCampaignView(null);updateChatBadge(null);live=false;signalPending=false;if(timer)clearInterval(timer);if(signalTimer)clearTimeout(signalTimer);timer=undefined;signalTimer=undefined;if(client&&channel)void client.removeChannel(channel);channel=undefined;}
+function stopLive(){enabled=false;setPresence();updatePermitReadOnly();shownPermitNotice=undefined;permitDialog().close();setCurrencyDistrict();updateCampaignView(null);updateChatBadge(null);updateMallVacancyAlert(null);live=false;signalPending=false;if(timer)clearInterval(timer);if(signalTimer)clearTimeout(signalTimer);timer=undefined;signalTimer=undefined;if(client&&channel)void client.removeChannel(channel);channel=undefined;}
 
 function finishHomeEntry(){if(!homeIntent||view?.me?.status!=='active')return;const intent=homeIntent;homeIntent=undefined;if(dialog().open)dialog().close();document.dispatchEvent(new CustomEvent('plaza:home-ready',{detail:{start:intent==='start'}}));}
 export async function homeAccountStatus():Promise<'signed-in'|'signed-out'|'unconfigured'|'unknown'>{if(!client)return 'unconfigured';try{const {data}=await client.auth.getSession();return data.session?'signed-in':'signed-out';}catch{return 'unknown';}}
@@ -600,6 +614,10 @@ window.setInterval(()=>{
 },1000);
 export function initOnline(onView:(v:Projection)=>void,onMessage:(s:string,error?:boolean)=>void,onVisit:(tower:PublicTower)=>void,onNeighborFlows:()=>void){apply=onView;notify=onMessage;visitNeighbor=onVisit;showNeighborFlows=onNeighborFlows;queueMicrotask(initPasswordRecovery);$('homeProfile').onclick=$('playerProfileAction').onclick=openPlayerProfile;$('servicesOpen').onclick=()=>openService(servicePage==='transfer'||servicePage==='chat'?'neighbors':servicePage);
  $('chatOpen').onclick=()=>openService('chat');
+ $('mallVacancyOpen').onclick=()=>{
+  const unit=mallVacancies(view)[0];
+  if(unit)openDistrictJobs({unit:roomKey(unit.room)});
+ };
  $('permitNoticeOpen').onclick=openPermitNotice;
  $('permitReadOnlyOpen').onclick=openPermitNotice;
  $('permitNoticeClose').onclick=()=>{if(!onlinePermitPending())permitDialog().close();};

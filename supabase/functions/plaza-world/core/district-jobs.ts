@@ -173,6 +173,7 @@ export function reconcileJobs(w:World,district:number,at:number,notify:Notice){
     if(entry.person.life){
      entry.person.life.renewal=target.economy.day+1+LEASE_DAYS;
      entry.person.life.renewalAt=at+LEASE_TERM_MS;
+     entry.person.life.tenancyStartedAt=at;
     }
     moveResident(target,entry.person,room,placement.lease);
     for(const hire of state.hires)if(hire.resident===entry.person.id)hire.origin=target.id;
@@ -279,6 +280,7 @@ export function jobMarketView(w:World,p:Member,at:number,blocked:Blocked){
  return {openings,hires,units,relocations,relocationUnits};
 }
 export type JobMarketView=ReturnType<typeof jobMarketView>;
+export const postableJobUnits=(market:JobMarketView|undefined)=>market?.units.filter(unit=>unit.slots>0&&!unit.hasOpening)??[];
 
 export function notifyRemovedWorkplace(w:World,p:Member,room:Room,notify:Notice){
  if(roomType(room.type)?.kind!=='business')return;
