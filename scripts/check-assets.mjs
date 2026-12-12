@@ -29,8 +29,10 @@ try{
  if(!existsSync(tsc))throw Error('TypeScript belum terpasang. Jalankan npm install terlebih dahulu.');
  execFileSync(process.execPath,[tsc,'--strict','--target','ES2022','--module','commonjs','--skipLibCheck','--outDir',dir,'src/catalog.ts','src/transport-style.ts','src/resources.ts','src/inventory-item-icons.ts','src/pack-catalog.ts','src/activity-icons.ts','src/exterior-layout.ts','src/facade-catalog.ts','src/status-bubble-assets.ts','src/ui-icon-catalog.ts','src/tower-shutters.ts','src/district-facade.ts','src/unit-art.ts'],{stdio:'inherit'});
  writeFileSync(join(dir,'package.json'),'{"type":"commonjs"}');const require=createRequire(import.meta.url);
- const {CATALOG,STRUCTURE_ASSET}=require(join(dir,'catalog.js'));const {TRANSPORT_TEXTURES}=require(join(dir,'transport-style.js'));
- for(const room of CATALOG)add(room.asset);add(STRUCTURE_ASSET);for(const p of Object.values(TRANSPORT_TEXTURES))add(p);
+ const {CATALOG,STRUCTURE_ASSET}=require(join(dir,'catalog.js'));
+ const {PUBLIC_LIFT_TEXTURES,TRANSPORT_TEXTURES}=require(join(dir,'transport-style.js'));
+ const transportVariants=[...Object.values(TRANSPORT_TEXTURES),...Object.values(PUBLIC_LIFT_TEXTURES)];
+ for(const room of CATALOG)add(room.asset);add(STRUCTURE_ASSET);for(const p of transportVariants)add(p);
  const {PACK_OFFERS,GOLD_PACK_ART}=require(join(dir,'pack-catalog.js'));
  for(const pack of Object.values(PACK_OFFERS))add(pack.asset);
  add(GOLD_PACK_ART);
@@ -59,7 +61,7 @@ try{
     throw Error(`Ukuran ilustrasi unit tidak sesuai petak: ${artwork}`);
   }
  }
- for(const path of Object.values(TRANSPORT_TEXTURES)){
+ for(const path of transportVariants){
   const classic=classicUnitArt(path);
   if(!classic)throw Error(`Varian transportasi lawas belum terdaftar: ${path}`);
   add(classic);

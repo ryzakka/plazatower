@@ -1,6 +1,6 @@
 import {roomType} from './catalog';
 import {PAINTED_OTHER_UNITS,PAINTED_STOREFRONTS} from './district-interiors';
-import {TRANSPORT_TEXTURES} from './transport-style';
+import {PUBLIC_LIFT_TEXTURES,TRANSPORT_TEXTURES} from './transport-style';
 
 const storageKey='plaza-unit-art';
 export type UnitArtStyle='modern'|'classic';
@@ -14,7 +14,8 @@ for(const id of [...PAINTED_STOREFRONTS,...PAINTED_OTHER_UNITS]){
  const original=id==='paket_kedai_tengah_malam'?roomType('toko2_kedai_kopi'):room;
  if(room&&original)classicAssets.set(room.asset,'classic-stores/'+original.asset);
 }
-for(const path of Object.values(TRANSPORT_TEXTURES))classicAssets.set(path,'classic-stores/'+path);
+for(const path of [...Object.values(TRANSPORT_TEXTURES),...Object.values(PUBLIC_LIFT_TEXTURES)])
+ classicAssets.set(path,'classic-stores/'+path);
 
 export const unitArtStyle=()=>style;
 export const classicUnitArt=(path:string)=>classicAssets.get(path);
