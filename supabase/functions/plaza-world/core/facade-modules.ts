@@ -1,12 +1,13 @@
 import {inLand,key,MAX_FLOOR,MAX_LAND,type Building,type Cell,type Result} from './building.ts';
 import {FACADE_MODULES,facadeModule,type FacadeId,type FacadeModule} from './facade-catalog.ts';
 import type {Game} from './construction.ts';
+import {DEFAULT_FACADE_FINISH,readFacadeFinish,type FacadeFinish} from './facade-finish.ts';
 
 export type FacadePlacement=Cell&{id:FacadeId};
-export type FacadeState={owned:Partial<Record<FacadeId,number>>;placements:FacadePlacement[]};
+export type FacadeState={owned:Partial<Record<FacadeId,number>>;placements:FacadePlacement[];finish?:FacadeFinish};
 export type FacadeEdit={remove:readonly FacadePlacement[];place:readonly FacadePlacement[]};
 export const emptyFacade=():FacadeState=>({owned:{},placements:[]});
-export const FACADE_ACTIONS=['buyFacade','placeFacade','moveFacade','removeFacade','editFacade'];
+export const FACADE_ACTIONS=['buyFacade','placeFacade','moveFacade','removeFacade','editFacade','setFacadeFinish'];
 const MAX_PIECES=MAX_LAND*(MAX_FLOOR+1);
 const yes:Result={ok:true};
 const no=(reason:string):Result=>({ok:false,reason});
@@ -168,6 +169,8 @@ export function planBaseWalls(state:FacadeState|undefined,material:FacadeModule,
 export function readFacade(value:unknown):FacadeState|undefined{
  if(!value||typeof value!=='object')return;
  const source=value as Partial<FacadeState>,state=emptyFacade();
+ const finish=readFacadeFinish(source.finish);
+ if(finish)state.finish=finish;
  for(const module of FACADE_MODULES){
   const n=source.owned?.[module.id];
   if(typeof n==='number'&&Number.isInteger(n)&&n>0&&n<=MAX_PIECES)state.owned[module.id]=module.category==='material'?1:n;
@@ -191,12 +194,22 @@ export function readFacade(value:unknown):FacadeState|undefined{
 }
 
 export function facadeCommand(game:Game,management:{facade?:FacadeState},op:Record<string,unknown>):Result{
+ if(op.action==='setFacadeFinish'){
+  const finish=readFacadeFinish(op.finish);
+  if(!finish)return no('Pilihan warna fasad tidak valid.');
+  const state=management.facade??emptyFacade();
+  const defaults=DEFAULT_FACADE_FINISH;
+  if(finish.wall===defaults.wall&&finish.frame===defaults.frame&&finish.roof===defaults.roof)delete state.finish;
+  else state.finish=finish;
+  management.facade=state;
+  return yes;
+ }
  if(op.action==='editFacade'){
   const remove=decodePlacements(op.remove),place=decodePlacements(op.place);
   if(!remove||!place)return no('Daftar perubahan fasad tidak valid.');
   const result=planFacadeEdit(game.building,management.facade,{remove,place});
   if(!result.ok)return result;
-  management.facade={owned:management.facade?.owned??{},placements:result.placements};
+  management.facade={...(management.facade??emptyFacade()),placements:result.placements};
   return yes;
  }
  const module=facadeModule(op.id);

@@ -18,6 +18,36 @@
 #facadePane :is(button,select),.facade-actions button,.facade-shop-tools select,#facadePickerShop {min-height:44px}
 #facadePane label {display:flex;align-items:center;gap:6px}
 #facadePane [hidden] {display:none}
+#app #facadeFinishOpen:not([hidden]) {
+ display:flex;justify-content:center;align-items:center;gap:6px;width:100%;font-size:.84rem
+}
+#app #facadeFinishDialog {width:min(440px,calc(100% - 12px))}
+#app #facadeFinishDialog .dialog-head {position:static;margin:0 0 6px}
+#app #facadeFinishClose {min-width:44px;min-height:44px}
+.facade-finish-preview {
+ margin:0 0 10px;text-align:center;border:1px solid #ad9572;border-radius:6px;overflow:hidden
+}
+.facade-finish-preview canvas {
+ display:block;width:100%;height:clamp(100px,22dvh,160px);object-fit:contain;image-rendering:pixelated;
+ background:linear-gradient(#b4cde3 82%,#dad0ab 82%,#dad0ab 94%,#bbaa8a 94%)
+}
+.facade-finish-preview figcaption {
+ background:#ece0c7;color:#594432;padding:4px;font-size:.78rem
+}
+.facade-finish-controls {display:grid;gap:5px}
+.facade-finish-controls label {
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);align-items:center;gap:8px;
+ font-size:.84rem;font-weight:700
+}
+.facade-finish-controls select {
+ min-width:0;min-height:44px;border:1px solid #a58160;border-radius:4px;
+ background:#fff6e3;color:#51382d;padding:4px 7px
+}
+.facade-finish-footer {
+ display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px
+}
+.facade-finish-footer p {margin:0;font-size:.8rem;line-height:1.3}
+#app #facadeFinishSave {flex:none;min-height:44px}
 #facadePane select,.facade-shop-tools select,.facade-picker-filter select {
  min-width:0;border:1px solid #a58160;border-radius:4px;background:#fff6e3;color:#51382d;padding:4px 7px
 }

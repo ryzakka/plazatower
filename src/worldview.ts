@@ -21,7 +21,7 @@ import {DISTRICT_SHEET_MEDIA,mountDistrictSheet,type DistrictSheetState} from '.
 import {immersionPath,regionKey} from './immersion';
 import {districtImage} from './immersion-ui';
 import {streetFacilityInset,streetWingOffset,STREET_WING_OFFSET,paintBuildingShell,SHELL_PADDING,SHELL_UNIT,roofBanner} from './building-shell';
-import {ARUNIKA_FACADE_ASSET,paintDistrictFacade} from './district-facade';
+import {loadArunikaFacade,paintDistrictFacade} from './district-facade';
 import {facadeLayers} from './facade-view';
 import {DISTRICTS,PROJECTS,districtCapacity,type Projection} from './world';
 import {SAVANA_DISTRICT,savanaBuildingSlot} from './savana-buildings';
@@ -259,7 +259,7 @@ function visualTower(t:ProfileTower,streetFacade:boolean){
  }
  const custom=facadeLayers(t.facade??[]).map(({placement,module})=>
   ({...placement,w:module.width,h:module.height,path:module.asset}));
- const atlas=streetFacade?imageFor(ARUNIKA_FACADE_ASSET):Promise.resolve(null);
+ const atlas=streetFacade?loadArunikaFacade(asset):Promise.resolve(null);
  const flag=roofBanner(cells);
  const flagIcon=flag?imageFor(immersionPath('icon',selectedDistrict)):Promise.resolve(null);
  const stamp=(target:CanvasRenderingContext2D,tile:typeof tiles[number],image:HTMLImageElement)=>{
@@ -275,7 +275,7 @@ function visualTower(t:ProfileTower,streetFacade:boolean){
     stamp(ctx,tile,image);
    });
    ctx.filter='none';
-   if(facade)paintDistrictFacade(ctx,lights,facade,cells,rooms,block,padL,ground);
+   if(facade)paintDistrictFacade(ctx,lights,facade,cells,rooms,block,padL,ground,t.facadeFinish);
    custom.forEach((tile,i)=>{
     const image=customImages[i];
     if(!image)return;

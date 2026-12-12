@@ -1,6 +1,7 @@
 import {addStructure,MAX_FLOOR,MAX_LAND} from '../src/building';
 import {newGame} from '../src/construction';
 import {FACADE_MODULES,facadeModule} from '../src/facade-catalog';
+import {DEFAULT_FACADE_FINISH,type FacadeFinish} from '../src/facade-finish';
 import {encodeFacadeEdit,facadeAvailable,facadeCommand,facadeOnBuilding,facadePlacementKey,planBaseWalls,planFacadeReplacement,readFacade,type FacadeState} from '../src/facade-modules';
 import {decodeManagement,newManagement,prune} from '../src/management';
 import {command,createWorld,projection} from '../src/world';
@@ -35,6 +36,21 @@ check(run('removeFacade',glass.id,{fromX:1,fromF:0}).ok&&facadeAvailable(managem
 check(run('placeFacade',glass.id,{x:2,f:0}).ok,'released module can be installed again');
 const save=decodeManagement(JSON.parse(JSON.stringify(management)));
 check(JSON.stringify(save.facade)===JSON.stringify(management.facade),'local save roundtrips facade stock and placements');
+check(!save.facade?.finish,'older facade saves use the default Arunika finish');
+const finish:FacadeFinish={wall:'sage',frame:'bottle',roof:'charcoal'};
+const selectFinish={action:'setFacadeFinish',finish};
+const moduleState=JSON.stringify(management.facade);
+const beforeFinish=game.local;
+check(facadeCommand(game,management,selectFinish).ok&&game.local===beforeFinish&&management.facade?.finish?.roof==='charcoal',
+ 'the three facade colors can be set together without spending Local');
+check(JSON.stringify({...management.facade,finish:undefined})===moduleState,'choosing colors preserves collection and placements');
+const restored=decodeManagement(JSON.parse(JSON.stringify(management))).facade;
+check(JSON.stringify(restored?.finish)===JSON.stringify(finish),'local saves restore all three chosen colors');
+const invalidFinish={...finish,roof:'toString'};
+check(!facadeCommand(game,management,{...selectFinish,finish:invalidFinish}).ok&&management.facade?.finish?.roof==='charcoal'
+ &&!readFacade({...restored,finish:invalidFinish})?.finish,'unknown finish IDs are rejected and bad saves fall back to the default');
+check(facadeCommand(game,management,{...selectFinish,finish:DEFAULT_FACADE_FINISH}).ok
+ &&JSON.stringify(management.facade)===moduleState,'choosing the default restores the original appearance without changing installed modules');
 const malformed=structuredClone(management.facade!) as FacadeState;
 malformed.placements.push({id:glass.id,x:0,f:0},{id:wall.id,x:999,f:0});
 check(readFacade(malformed)?.placements.length===management.facade!.placements.length,'save ignores invalid and surplus placements');
@@ -124,6 +140,9 @@ for(const [i,id] of ['facade-owner','facade-visitor'].entries()){
 }
 const [owner,guest]=world.members;
 addStructure(owner.game.building,0,0);
+const publicOwner=()=>projection(world,guest.id,now).competition?.towers.find(tower=>tower.id===owner.id);
+check(command(world,owner.id,selectFinish,now).ok&&JSON.stringify(publicOwner()?.facadeFinish)===JSON.stringify(finish)&&!publicOwner()?.facade,
+ 'online players can see a customized finish on a building with no modules installed');
 check(command(world,owner.id,{action:'buyFacade',id:wall.id,expectedCost:wall.price},now).ok,'online owner buys with Local');
 check(command(world,owner.id,{action:'placeFacade',id:wall.id,x:0,f:0},now).ok,'online owner places material');
 const outside=projection(world,guest.id,now).competition?.towers.find(tower=>tower.id===owner.id);
@@ -131,7 +150,10 @@ check(outside?.facade?.[0]?.id===wall.id&&!('owned' in (outside.facade[0]??{})),
 addStructure(owner.game.building,1,0);
 const second={id:wall.id,x:1,f:0};
 check(command(world,owner.id,encodeFacadeEdit({remove:[],place:[second]}),now).ok
- &&projection(world,guest.id,now).competition?.towers.find(tower=>tower.id===owner.id)?.facade?.length===2,'owner batch edit is published to visitors');
+ &&publicOwner()?.facade?.length===2&&publicOwner()?.facadeFinish?.wall===finish.wall,
+ 'owner batch edit preserves the finish and visitors see both layers');
+check(command(world,guest.id,{...selectFinish,finish:{...finish,wall:'sand'},owner:owner.id},now).ok
+ &&guest.management.facade?.finish?.wall==='sand'&&publicOwner()?.facadeFinish?.wall==='sage','online color choices affect only the signed-in player’s building');
 check(!command(world,guest.id,{...encodeFacadeEdit({remove:[second],place:[]}),owner:owner.id},now).ok,'guests cannot edit another building through the batch action');
 check(command(world,owner.id,encodeFacadeEdit({remove:[second],place:[]}),now).ok,'owner can undo the published edit');
 check(!command(world,guest.id,{action:'removeFacade',id:wall.id,owner:owner.id,fromX:0,fromF:0},now).ok,'a visitor cannot detach another owner’s module');

@@ -86,13 +86,14 @@ import {EXTERIOR_SLOTS,billboardModel,fitsExteriorSlot,type ExteriorSlot} from '
 import {mountExteriorEditor} from './exterior-editor';
 import {facadeCommand,facadeOnBuilding} from './facade-modules';
 import {mountFacadeEditor,mountFacadeShop} from './facade-ui';
+import {mountFacadeFinish} from './facade-finish-ui';
 import {preloadFacade,TowerFacade} from './tower-facade';
 import {preloadDutyEffects,TowerDuty} from './tower-duty';
 import {drawRepairSparks} from './staff-effects';
 import {advanceTutorial,basicUtilitiesDone,dismissTutorial,observeTutorial,readTutorial,readyTutorialScene,starterUnitType,startupUtilityTasks,storyUnit,tutorialLandWidth,tutorialStages,tutorialStory,type TutorialScene} from './tutorial';
 import {mountTutorialStory,tutorialLine,type StoryView} from './tutorial-story-ui';
 import {civilianNpc,dutyNpc,npcFrame,npcSeed,residentNpc,staffNpc,NPC_ASSET,NPC_FRAME_SIZE,NPC_TEXTURE} from './npc';
-import {IMMERSION_TEXTURES,repeatPositions,immersionPath} from './immersion';
+import {IMMERSION_TEXTURES,repeatPositions,immersionPath,regionKey} from './immersion';
 import {buildingShell,roofBanner,streetFacilityInset,streetWingOffset,STREET_WING_OFFSET} from './building-shell';
 import {CameraGesture,type ScreenPoint} from './camera-gesture';
 import {INSPECTIONS,INSPECTION_LABELS,roomMark,relaxationCells,type Inspection,type Tone} from './inspection';
@@ -675,7 +676,7 @@ async function submitFacade(operation:Record<string,unknown>):Promise<Result>{
  tick();
  if(!exteriorEditable())return {ok:false,reason:'Gedung belum dapat dikustomisasi.'};
  const previous=management.facade,local=game.local;
- if(previous)management.facade={owned:{...previous.owned},placements:[...previous.placements]};
+ if(previous)management.facade={...previous,owned:{...previous.owned},placements:[...previous.placements]};
  const result=facadeCommand(game,management,operation);
  if(!result.ok||!save()){
   management.facade=previous;
@@ -687,6 +688,11 @@ async function submitFacade(operation:Record<string,unknown>):Promise<Result>{
 }
 const facadeEditor=mountFacadeEditor(()=>({facade:management.facade,building:b,editable:exteriorEditable()}),
  ()=>world?.previewFacade(),submitFacade,()=>shopHub.open('customization'),()=>world?.focusFacade(),()=>world?.facadeFloor()??0);
+const refreshFacadeFinish=mountFacadeFinish(()=>{
+ const member=onlineView()?.me;
+ return {available:!onlineMode()||!!member&&regionKey(member.district)==='arunika',
+  editable:exteriorEditable(),finish:management.facade?.finish};
+},submitFacade,asset);
 
 const exteriorEditor=mountExteriorEditor($('exteriorPane'),$<HTMLDialogElement>('exteriorPicker'),()=>({
  saved:management.exterior,brands:displayBrandAds(),
@@ -757,7 +763,7 @@ function openExteriorTab(tab:typeof exteriorTab){
  $('facadeTab').setAttribute('aria-pressed',String(tab==='facade'));
  $('billboardTab').setAttribute('aria-pressed',String(tab==='billboard'));
  $('exteriorPane').hidden=tab!=='billboard';
- if(tab==='facade')facadeEditor.begin();
+ if(tab==='facade'){facadeEditor.begin();refreshFacadeFinish();}
  else exteriorEditor.begin();
  world?.draw();
  requestAnimationFrame(()=>{
@@ -2598,7 +2604,7 @@ const categoryLabels={housing:'Hunian',business:'Usaha',relaxation:'Relaksasi',u
 function row(label:string,value:string){const node=el('div',undefined,'info-row');node.append(el('span',label),el('strong',value));return node;}
 function action(label:string,fn:()=>void,disabled=false){const b=document.createElement('button');setMoneyText(b,label);b.disabled=disabled||blocked||economy.bankrupt;b.onclick=fn;return b;}
 let inspected:Room|undefined;
-function refreshManagement(){prune(management,b);pruneEconomy(economy,b);snapshot=simulate(b,management,economy.activity);renderContext();refreshUnitDiagnosis();exteriorEditor.refresh();facadeEditor.refresh();if($<HTMLDialogElement>('economyDialog').open)renderEconomy();shopHub.refresh();inventory.refresh();if($<HTMLDialogElement>('manage').open){if(!$('manageBody').hidden)renderManagement();else if(!$('manageTeam').hidden)updateManagerRoster?.();}renderStatistics();if($<HTMLDialogElement>('roomInfo').open&&inspected){const current=exactRoom(b,inspected.x,inspected.f,inspected.type);if(current){inspected=current;ownerInspector.update(ownUnitSummary(current),section=>renderRoom(current,section));}else $<HTMLDialogElement>('roomInfo').close();}}
+function refreshManagement(){prune(management,b);pruneEconomy(economy,b);snapshot=simulate(b,management,economy.activity);renderContext();refreshUnitDiagnosis();exteriorEditor.refresh();facadeEditor.refresh();refreshFacadeFinish();if($<HTMLDialogElement>('economyDialog').open)renderEconomy();shopHub.refresh();inventory.refresh();if($<HTMLDialogElement>('manage').open){if(!$('manageBody').hidden)renderManagement();else if(!$('manageTeam').hidden)updateManagerRoster?.();}renderStatistics();if($<HTMLDialogElement>('roomInfo').open&&inspected){const current=exactRoom(b,inspected.x,inspected.f,inspected.type);if(current){inspected=current;ownerInspector.update(ownUnitSummary(current),section=>renderRoom(current,section));}else $<HTMLDialogElement>('roomInfo').close();}}
 function changed(text:string){refreshManagement();world?.draw();stats();if(save())message(text);}
 function supplyMeter(value:number,max:number){const bar=document.createElement('progress');bar.className='supply-meter';bar.max=Math.max(1,max);bar.value=Math.min(max,value);bar.setAttribute('aria-label','Keterisian stok');return bar;}
 function ownLiveDay(){return economy.liveDay;}
@@ -4797,7 +4803,7 @@ function applyOnline(v:Projection){
  }
  if(catalogResearchSignature!==catalogSignature(v))renderCatalog();renderContext();refreshManagement();world?.draw();stats();dailyFeedback(previousDay,previousAt,previousCredit);updateDailyShortcut();refreshWorld();if($<HTMLDialogElement>('achievementDialog').open)showAchievements();}
 initOnline(applyOnline,message,enterVisitor,openDistrictFlows);
-function localTower():PublicTower{const p=onlineView()?.me;return {buildingPermit:p?.buildingPermit,reputation:onlineView()?.competition?.towers.find(t=>t.id===p?.id)?.reputation,facade:facadeOnBuilding(b,management.facade),id:p?.id??'local',slot:p?.slot??0,identity:p?.identity??{name:'Gedung uji',emblem:'◆',color:'#849b75'},land:b.land,cells:b.cells,rooms:b.rooms.map(r=>{const d=economy.report?.rooms[roomKey(r)],t=roomType(r.type)!;return {...r,customerQueue:liveQueue(economy,roomKey(r)),stockout:ownStockout(r),stockLive:!!economy.liveDay,stock:liveStore(economy,roomKey(r))?{remaining:liveStore(economy,roomKey(r))!.remaining,direct:liveStore(economy,roomKey(r))!.direct,reserve:liveStore(economy,roomKey(r))!.availableReserve??0}:undefined,active:!!snapshot.rooms.get(roomKey(r))?.active&&!economy.bankrupt,level:setting(management,r).level,price:['business','housing'].includes(t.kind)?price(economy,management,r):null,capacity:d?.capacity??0,activity:d?.sold??0,occupants:d?.occupants??0,productivity:d?.productivity??0};}),population:economy.bankrupt?0:economy.report?.population??0,height:Math.max(0,...b.cells.map(c=>c.f+1))};}
+function localTower():PublicTower{const p=onlineView()?.me;return {buildingPermit:p?.buildingPermit,reputation:onlineView()?.competition?.towers.find(t=>t.id===p?.id)?.reputation,facade:facadeOnBuilding(b,management.facade),facadeFinish:management.facade?.finish,id:p?.id??'local',slot:p?.slot??0,identity:p?.identity??{name:'Gedung uji',emblem:'◆',color:'#849b75'},land:b.land,cells:b.cells,rooms:b.rooms.map(r=>{const d=economy.report?.rooms[roomKey(r)],t=roomType(r.type)!;return {...r,customerQueue:liveQueue(economy,roomKey(r)),stockout:ownStockout(r),stockLive:!!economy.liveDay,stock:liveStore(economy,roomKey(r))?{remaining:liveStore(economy,roomKey(r))!.remaining,direct:liveStore(economy,roomKey(r))!.direct,reserve:liveStore(economy,roomKey(r))!.availableReserve??0}:undefined,active:!!snapshot.rooms.get(roomKey(r))?.active&&!economy.bankrupt,level:setting(management,r).level,price:['business','housing'].includes(t.kind)?price(economy,management,r):null,capacity:d?.capacity??0,activity:d?.sold??0,occupants:d?.occupants??0,productivity:d?.productivity??0};}),population:economy.bankrupt?0:economy.report?.population??0,height:Math.max(0,...b.cells.map(c=>c.f+1))};}
 initWorldview(onlineView,localTower,()=>world?.resumeView(),enterVisitor,()=>{
  unitDiagnosis.close();
  visitorInspection.close();
