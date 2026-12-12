@@ -6,19 +6,30 @@ import {dutyNpc,NPC_TEXTURE,npcFrame,npcSeed} from './npc';
 import {DEPOT,patrolOf,resourceKey,type Resources} from './resources';
 import {doorMotion} from './tower-motion';
 import type {FloorService} from './floor-services';
+import {drawDust,drawPatrolLight} from './staff-effects';
+import {GAME_ICONS} from './ui-icon-catalog';
+
+const BROOM_TEXTURE='duty-broom';
+const DROP_CONTACT=.6;
+export function preloadDutyEffects(scene:Phaser.Scene,asset:(path:string)=>string){
+ scene.load.image(BROOM_TEXTURE,asset(GAME_ICONS.clean));
+}
 
 type DutyWorker={
  round:DutyRound; started:number; signature:string; character:number;
- sprite:Phaser.GameObjects.Image; bag?:Phaser.GameObjects.Graphics;sample?:ReturnType<typeof sampleDuty>;
+ sprite:Phaser.GameObjects.Image; bag?:Phaser.GameObjects.Graphics; broom?:Phaser.GameObjects.Image; facing:number;
+ sample?:ReturnType<typeof sampleDuty>;
 };
 
 export class TowerDuty {
  private readonly layer:Phaser.GameObjects.Container;
+ private readonly particles:Phaser.GameObjects.Graphics;
  private readonly workers=new Map<string,DutyWorker>();
  private signature='';
 
  constructor(private scene:Phaser.Scene,private cell:number){
   this.layer=scene.add.container().setDepth(4.65);
+  this.particles=scene.add.graphics().setDepth(4.64).setName('staff-action-particles');
  }
 
  people(){return this.workers.entries();}
@@ -29,6 +40,7 @@ export class TowerDuty {
   if(!resources||!posts.length||!this.scene.textures.exists(NPC_TEXTURE)){
    this.signature='';
    this.layer.removeAll(true);
+   this.particles.clear();
    this.workers.clear();
    return;
   }
@@ -55,27 +67,35 @@ export class TowerDuty {
    this.layer.add(sprite);
    const bag=cleaner?this.scene.add.graphics().setName('kantong-sampah').setVisible(false):undefined;
    if(bag){
-    bag.fillStyle(0x252e31).fillEllipse(0,-6,14,12).fillTriangle(-4,-9,4,-9,0,-16);
-    bag.lineStyle(1,0x9bada0,.8).strokeEllipse(0,-6,14,12).lineBetween(-3,-11,3,-11);
-    bag.fillStyle(0x71887b).fillEllipse(-2,-7,4,6);
+    bag.fillStyle(0x202627).fillEllipse(0,-6,15,12).fillTriangle(-5,-9,5,-9,0,-16);
+    bag.lineStyle(1,0x84908a,.8).strokeEllipse(0,-6,15,12).lineBetween(-3,-11,3,-11);
+    bag.fillStyle(0x5d7966).fillEllipse(-3,-6,4,6).fillRect(-1,-15,3,3);
     this.layer.add(bag);
    }
-   this.workers.set(id,{round,signature,started:now+((next.size-1)%4)*430,character,sprite,bag});
+   const broom=cleaner&&this.scene.textures.exists(BROOM_TEXTURE)?
+    this.scene.add.image(0,0,BROOM_TEXTURE).setDisplaySize(21,21).setName('sweep-broom').setVisible(false):undefined;
+   if(broom)this.layer.add(broom);
+   this.workers.set(id,{round,signature,started:now+((next.size-1)%4)*430,character,sprite,bag,broom,facing:1});
   }
   for(const [id,worker] of this.workers){
    if(next.has(id))continue;
    worker.sprite.destroy();
    worker.bag?.destroy();
+   worker.broom?.destroy();
    this.workers.delete(id);
   }
  }
 
- update(now:number,motion:boolean,floorVisible:(floor:number)=>boolean,doors:Map<string,number>,floorAlpha:(floor:number)=>number){
+ update(now:number,motion:boolean,alphaAt:(floor:number)=>number,doors:Map<string,number>,night:number){
+  this.particles.clear();
+  const camera=this.scene.cameras.main;
   for(const worker of this.workers.values()){
-   const {round,started,character,sprite,bag}=worker;
+   const {round,started,character,sprite,bag,broom}=worker;
    const p=sampleDuty(round,motion?now-started:0);
    worker.sample=p;
    const direction=p.leg?p.leg.b.x-p.leg.a.x:0;
+   if(direction)worker.facing=Math.sign(direction);
+   const facing=worker.facing,side=facing<0?'left':'right';
    const lift=p.kind==='lift'&&p.leg?doorMotion(p.p):undefined;
    if(lift&&p.leg){
     for(const [cell,opening] of [[p.leg.a,lift.source],[p.leg.b,lift.destination]] as const){
@@ -83,18 +103,34 @@ export class TowerDuty {
      doors.set(id,Math.max(doors.get(id)??0,opening));
     }
    }
-   const picking=p.action==='pickup',dropping=p.action==='drop';
-   const works=picking||dropping||p.action==='sweep';
+   const picking=p.action==='pickup',dropping=p.action==='drop',sweeping=p.action==='sweep';
+   const works=picking||dropping||sweeping;
    const lean=works?Math.sin(p.progress*Math.PI):0;
    const x=(p.x+.5)*this.cell,y=-p.f*this.cell-5;
-   const pose=direction<0?'left':direction>0?'right':lift||p.action==='check'&&p.progress<.7?'back':works?'right':'front';
-   const visible=floorVisible(p.f)&&!lift?.hidden;
-   sprite.setAlpha(floorAlpha(p.f)).setPosition(x,y+lean*3).setFrame(npcFrame(character,pose,p.leg?Math.floor(now/150):0)).setVisible(visible);
+   const checking=p.action==='check';
+   const pose=direction||works||checking&&night>.5?side:lift||checking&&p.progress<.7?'back':'front';
+   const alpha=alphaAt(p.f),visible=alpha>0&&!lift?.hidden;
+   sprite.setAlpha(alpha).setPosition(x,y+lean*3).setFrame(npcFrame(character,pose,p.leg?Math.floor(now/150):0)).setVisible(visible);
+   const bagX=x+facing*12;
    if(bag){
-    bag.setAlpha(floorAlpha(p.litterAt?.f??p.f));
-    const height=picking?p.progress*15:dropping?(1-p.progress)*15:p.carrying?15:0;
-    if(p.litterAt)bag.setPosition((p.litterAt.x+.5)*this.cell+12,-p.litterAt.f*this.cell-5).setVisible(floorVisible(p.litterAt.f));
-    else bag.setPosition(x+(direction<0?-12:12),y-height).setVisible(visible&&(picking||dropping||p.carrying));
+    const bagAlpha=alphaAt(p.litterAt?.f??p.f);
+    bag.setAlpha(bagAlpha);
+    const height=picking?p.progress*15:dropping?Math.max(0,1-p.progress/DROP_CONTACT)*15:p.carrying?15+Math.sin(now/85)*1.5:0;
+    if(p.litterAt)bag.setPosition((p.litterAt.x+.5)*this.cell+facing*12,-p.litterAt.f*this.cell-5).setVisible(bagAlpha>0);
+    else bag.setPosition(bagX,y-height).setVisible(visible&&(picking||dropping||p.carrying));
+   }
+   const showBroom=visible&&motion&&sweeping;
+   const swing=showBroom?Math.sin(p.progress*Math.PI*4):0;
+   broom?.setPosition(x+facing*(13+swing*5),y-11).setFlipX(facing>0).setAngle(facing*swing*15).setAlpha(alpha).setVisible(showBroom);
+   if(!visible||!motion||!camera.worldView.contains(x,y-16))continue;
+   if(sweeping){
+    const dust=(p.progress*2+.12)%1;
+    if(dust<.55)drawDust(this.particles,x+facing*19,y-2,facing,dust/.55,alpha);
+   }
+   if(dropping&&p.progress>=DROP_CONTACT)drawDust(this.particles,bagX,y-2,0,(p.progress-DROP_CONTACT)/(1-DROP_CONTACT),alpha);
+   if(round.post.type==='security'&&(checking||p.action==='walk'&&p.kind==='walk'&&direction)){
+    const tilt=checking?Math.sin(p.progress*Math.PI*2)*9:4;
+    drawPatrolLight(this.particles,x,y,facing,tilt,night,camera.zoom,alpha);
    }
   }
  }

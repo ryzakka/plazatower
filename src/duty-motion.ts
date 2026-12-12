@@ -68,6 +68,7 @@ export function planDutyRounds(building:Building,resources:Resources,active:(roo
      continue;
     }
     walk(path);
+    pause('sweep',1200);
     pause('pickup',1200);
     walk(drop,true);
     pause('drop',900);
@@ -86,11 +87,13 @@ export function sampleDuty(round:DutyRound,elapsed:number){
  const index=round.steps.findIndex(step=>time<step.end),step=round.steps[index];
  const start=index>0?round.steps[index-1].end:0;
  const progress=(time-start)/(step.end-start);
+ const next=round.steps[index+1];
  if('journey' in step){
-  const next=round.steps[index+1];
-  const litterAt=next&&'action' in next&&next.action==='pickup'?next.at:undefined;
+  const pickup=next&&'action' in next&&next.action==='sweep'?round.steps[index+2]:next;
+  const litterAt=pickup&&'action' in pickup&&pickup.action==='pickup'?pickup.at:undefined;
   return {...sampleJourney(step.journey,time-start),action:'walk' as const,carrying:step.carrying,progress,litterAt,
    destination:step.journey.route.at(-1)};
  }
- return {...step.at,kind:'walk' as const,leg:undefined,p:0,action:step.action,carrying:false,progress,litterAt:undefined,destination:undefined};
+ const litterAt=step.action==='sweep'&&next&&'action' in next&&next.action==='pickup'?next.at:undefined;
+ return {...step.at,kind:'walk' as const,leg:undefined,p:0,action:step.action,carrying:false,progress,litterAt,destination:undefined};
 }
