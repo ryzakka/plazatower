@@ -6,6 +6,18 @@ export const PAINTED_STOREFRONTS=[
  'drink','grocery','pharmacy','toko1_kios_buah','toko1_kedai_es_krim','toko1_barbershop_mini',
  'restaurant','toko2_kedai_kopi','toko2_toko_roti','toko2_toko_buku','toko2_toko_pakaian','toko2_laundry',
  'toko3_kafe_dan_bakeri','toko3_supermarket','supermarket',
+ 'toko1_atm','toko1_jasa_reparasi','toko1_kios_aksesori',
+ 'toko1_kios_aksesori_ponsel','toko1_kios_alat_tulis','toko1_kios_buku',
+ 'toko1_kios_bunga','toko1_kios_daging','toko1_kios_donat',
+ 'toko1_kios_gim','toko1_kios_jajanan','toko1_kios_jam_tangan',
+ 'toko1_kios_kacamata','toko1_kios_komik','toko1_kios_kopi',
+ 'toko1_kios_koran','toko1_kios_kosmetik','toko1_kios_kue',
+ 'toko1_kios_mainan','toko1_kios_parfum','toko1_kios_ponsel',
+ 'toko1_kios_roti','toko1_kios_sayuran','toko1_kios_tiket',
+ 'toko1_kios_umum','toko1_klinik_gigi_mini','toko1_klinik_hewan_mini',
+ 'toko1_klinik_mini','toko1_laundry_mini','toko1_loket_bank',
+ 'toko1_loket_informasi','toko1_mesin_capit_boneka','toko1_mesin_penjual_otomatis',
+ 'toko1_salon_mini',
 ] as const;
 const paintedAssets=new Set(PAINTED_STOREFRONTS.map(id=>roomType(id)?.asset));
 const width=320,height=144;
