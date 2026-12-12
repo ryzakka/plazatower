@@ -84,6 +84,10 @@ export const PAINTED_OTHER_UNITS=[
  'home4_eksklusif','home4_bangsawan','home4_kos_privat','home4_jepang','home4_tiongkok',
  'home4_indonesia','home4_thailand','home4_arab','toko4_apartemen_keluarga',
  'lift','stairs_kanan','stairs_kiri','escalator_kanan','escalator_kiri',
+ 'util_kantor_operasional','clean','security','toko1_gudang','toko1_ruang_kelistrikan',
+ 'power','water','util_bengkel_teknisi','toko2_gudang','util_depo_sampah','util_halte_kota',
+ 'util_incinerator','util_loading_dock','util_pusat_daur_ulang','util_stasiun_kota',
+ 'util_terminal_besar','util_terminal_kecil','toko4_gudang_besar',
 ] as const;
 const paintedAssets=new Set([...PAINTED_STOREFRONTS,...PAINTED_OTHER_UNITS].map(id=>roomType(id)?.asset));
 const width=320,height=144;

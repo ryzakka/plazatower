@@ -1523,6 +1523,7 @@ class Tower extends Phaser.Scene {
  for(const n of ['debu_konstruksi','kilau_pendapatan','hati_kepuasan','percikan_air','bintang_kilap','koin_lokal','level_up','pop_interaksi','indikator_pemulihan','uap'])this.load.spritesheet('fx-'+n,asset('paket_partikel_apartemen_vol1/spritesheet_64/'+n+'.png'),{frameWidth:64,frameHeight:64});
  this.load.image('fx-kiriman-tiba',asset(GAME_ICONS.shipmentArrived));
  if(unitArtStyle()==='classic')for(const room of displayBuilding().rooms){
+  if(transitWingRoom(room))continue;
   const type=roomType(room.type);
   if(type)this.roomArtworkTexture(type,transportRole(room));
  }
@@ -1812,6 +1813,7 @@ class Tower extends Phaser.Scene {
    image.setTexture(next).setDisplaySize(displayWidth,displayHeight);
   };
   for(const {room,image} of this.roomImages){
+   if(transitWingRoom(room))continue;
    const type=roomType(room.type);
    if(type&&(type.kind!=='lift'||!this.liftImages.has(key(room.x,room.f))))update(image,type,transportRole(room));
   }
@@ -1881,8 +1883,9 @@ if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;focusStructure=undefine
   this.litFloors=visibleCells.filter(cell=>cell.f>=0);
   this.structureShade=this.add.graphics();
   this.layer.add(this.structureShade);
-  for(const r of [...visibleRooms].sort((a,c)=>a.f-c.f)){const t=roomType(r.type)!;const texture=this.roomArtworkTexture(t,transportRole(r));const inset=streetFacilityInset(r);
+  for(const r of [...visibleRooms].sort((a,c)=>a.f-c.f)){const t=roomType(r.type)!;const inset=streetFacilityInset(r);
    const role=transportRole(r);
+   const texture=transitWingRoom(r)?t.id:this.roomArtworkTexture(t,role);
    if(transportRoles(r.type).length){
     const badge=this.add.text((r.x+t.width*.5)*CELL,yFor(r.f+(t.height??1)-1)+10,roleLabel[role],{
      fontFamily:'system-ui',fontSize:'14px',fontStyle:'bold',color:'#fff1d5',
