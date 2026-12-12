@@ -1,10 +1,67 @@
 import {key,type Cell,type Room} from './building';
 import {roomType} from './catalog';
 import {transitWingRoom} from './facilities';
+import {DEFAULT_FACADE_FINISH,type FacadeFinish} from './facade-finish';
 
 export const ARUNIKA_FACADE_ASSET='exterior/district/arunika-facade.png';
 const tileSize=64;
 const tiles={upper:0,shopfront:1,entry:2,wall:3,side:4,roof:5,upperLight:6,groundLight:7};
+let atlasPromise:Promise<HTMLImageElement|null>|undefined;
+export function loadArunikaFacade(asset:(path:string)=>string){
+ return atlasPromise??=new Promise(resolve=>{
+  const image=new Image();
+  image.onload=()=>resolve(image);
+  image.onerror=()=>resolve(null);
+  image.src=asset(ARUNIKA_FACADE_ASSET);
+ });
+}
+
+type ColorShift=readonly [number,number,number];
+const wallShifts:Record<FacadeFinish['wall'],ColorShift>={ivory:[0,0,0],sage:[-59,-18,-13],sand:[-10,-38,-64]};
+const frameShifts:Record<FacadeFinish['frame'],ColorShift>={teak:[0,0,0],espresso:[-33,-22,-12],bottle:[-70,13,-8]};
+const roofs={
+ terracotta:{shift:[0,0,0],ridge:'#733d33',finial:'#b77756',eave:'#593e32'},
+ charcoal:{shift:[-58,5,30],ridge:'#3d454e',finial:'#79858d',eave:'#313941'},
+ moss:{shift:[-61,22,-11],ridge:'#3a5033',finial:'#778450',eave:'#303c29'},
+} satisfies Record<FacadeFinish['roof'],{shift:ColorShift;ridge:string;finial:string;eave:string}>;
+
+// The opaque swatches in the atlas identify plaster and joinery. Glass, awnings and light tiles keep their colors.
+const wallColors=new Set([
+ 0xead3af,0xc6a785,0x8b6e56,0x5b4639,0xf7e3c2,0x9f7b5d,0xb59171,0xcfad8b,0xd7b994,
+ 0xb99575,0xd2b38e,0xdec09a,0xc2a382,0xd4b28a,0xe6c7a0,0xad8a67,0x8a6a51,
+]);
+const frameColors=new Set([0x805942,0xac7952,0x382e28,0x745d4a]);
+const recoloredAtlases=new Map<string,HTMLCanvasElement>();
+function facadeAtlas(image:HTMLImageElement,finish:Readonly<FacadeFinish>){
+ const {wall,frame,roof}=finish,defaults=DEFAULT_FACADE_FINISH;
+ if(wall===defaults.wall&&frame===defaults.frame&&roof===defaults.roof)return image;
+ const id=wall+'/'+frame+'/'+roof,cached=recoloredAtlases.get(id);
+ if(cached)return cached;
+ const canvas=document.createElement('canvas');
+ canvas.width=image.naturalWidth;
+ canvas.height=image.naturalHeight;
+ const ctx=canvas.getContext('2d');
+ if(!ctx)return image;
+ ctx.drawImage(image,0,0);
+ const data=ctx.getImageData(0,0,canvas.width,canvas.height),pixels=data.data;
+ const wallShift=wallShifts[wall],frameShift=frameShifts[frame],roofShift=roofs[roof].shift;
+ for(let y=0;y<canvas.height;y++){
+  for(let x=0;x<canvas.width;x++){
+   const i=(y*canvas.width+x)*4;
+   if(pixels[i+3]!==255)continue;
+   const color=pixels[i]*0x10000+pixels[i+1]*0x100+pixels[i+2];
+   const roofTile=y>=tileSize&&x>=tileSize&&x<2*tileSize;
+   const shift=roofTile?roofShift:wallColors.has(color)?wallShift:frameColors.has(color)?frameShift:undefined;
+   if(!shift)continue;
+   pixels[i]+=shift[0];
+   pixels[i+1]+=shift[1];
+   pixels[i+2]+=shift[2];
+  }
+ }
+ ctx.putImageData(data,0,0);
+ recoloredAtlases.set(id,canvas);
+ return canvas;
+}
 
 export function districtRoofSpans(cells:readonly Cell[]){
  const present=new Set(cells.filter(c=>c.f>=0).map(c=>key(c.x,c.f)));
@@ -34,8 +91,9 @@ function facadeRooms(rooms:readonly FacadeRoom[]){
  return byCell;
 }
 
-export function paintDistrictFacade(ctx:CanvasRenderingContext2D,lights:CanvasRenderingContext2D|null,atlas:CanvasImageSource,
- cells:readonly Cell[],rooms:readonly FacadeRoom[],block:number,offsetX:number,ground:number){
+export function paintDistrictFacade(ctx:CanvasRenderingContext2D,lights:CanvasRenderingContext2D|null,image:HTMLImageElement,
+ cells:readonly Cell[],rooms:readonly FacadeRoom[],block:number,offsetX:number,ground:number,finish=DEFAULT_FACADE_FINISH){
+ const atlas=facadeAtlas(image,finish),roofStyle=roofs[finish.roof];
  const roomsAt=facadeRooms(rooms);
  const present=new Set(cells.map(c=>key(c.x,c.f)));
  const sideWidth=Math.max(1,Math.round(block*.15));
@@ -85,7 +143,7 @@ export function paintDistrictFacade(ctx:CanvasRenderingContext2D,lights:CanvasRe
   ctx.clip();
   for(let x=left;x<right;x+=block)tile(ctx,tiles.roof,x,top-rise-crown,block,rise+crown);
   ctx.restore();
-  ctx.strokeStyle='#733d33';
+  ctx.strokeStyle=roofStyle.ridge;
   ctx.lineWidth=Math.max(1,Math.round(block*.05));
   ctx.beginPath();
   ctx.moveTo(capLeft,top-rise);
@@ -93,10 +151,10 @@ export function paintDistrictFacade(ctx:CanvasRenderingContext2D,lights:CanvasRe
   ctx.lineTo(capRight,top-rise);
   ctx.stroke();
   if(crown){
-   ctx.fillStyle='#b77756';
+   ctx.fillStyle=roofStyle.finial;
    ctx.fillRect(ridge-1,top-rise-crown-eave,2,eave);
   }
-  ctx.fillStyle='#593e32';
+  ctx.fillStyle=roofStyle.eave;
   ctx.fillRect(left,top-eave,right-left,eave);
   ctx.fillStyle='#d6ad85';
   ctx.fillRect(left,top-eave,right-left,1);
