@@ -40,19 +40,21 @@ export function mountFacadeFinish(
   paintDistrictFacade(ctx,null,image,sampleCells,sampleRooms,34,16,105,draft());
  }
  function refresh(){
-  const {available,editable,finish=DEFAULT_FACADE_FINISH}=state();
+  const {available,editable,finish}=state();
   open.hidden=!available;
   open.disabled=!editable||pending;
   if(!dialog.open)return;
   if(!available){dialog.close();return;}
   for(const part of parts)selects[part].disabled=!editable||pending;
   const current=draft();
-  save.disabled=!editable||pending||!current||parts.every(part=>current[part]===finish[part]);
+  const saved=readFacadeFinish(finish)??DEFAULT_FACADE_FINISH;
+  save.disabled=!editable||pending||!current||parts.every(part=>current[part]===saved[part]);
  }
  open.onclick=()=>{
-  const {available,editable,finish=DEFAULT_FACADE_FINISH}=state();
+  const {available,editable,finish}=state();
   if(!available||!editable||pending)return;
-  for(const part of parts)selects[part].value=finish[part];
+  const saved=readFacadeFinish(finish)??DEFAULT_FACADE_FINISH;
+  for(const part of parts)selects[part].value=saved[part];
   status.textContent='';
   dialog.showModal();
   refresh();

@@ -1,7 +1,7 @@
 import {key,type Cell,type Room} from './building';
 import {roomType} from './catalog';
 import {transitWingRoom} from './facilities';
-import {DEFAULT_FACADE_FINISH,type FacadeFinish} from './facade-finish';
+import {DEFAULT_FACADE_FINISH,readFacadeFinish,type FacadeFinish} from './facade-finish';
 
 export const ARUNIKA_FACADE_ASSET='exterior/district/arunika-facade.png';
 const tileSize=64;
@@ -92,8 +92,9 @@ function facadeRooms(rooms:readonly FacadeRoom[]){
 }
 
 export function paintDistrictFacade(ctx:CanvasRenderingContext2D,lights:CanvasRenderingContext2D|null,image:HTMLImageElement,
- cells:readonly Cell[],rooms:readonly FacadeRoom[],block:number,offsetX:number,ground:number,finish=DEFAULT_FACADE_FINISH){
- const atlas=facadeAtlas(image,finish),roofStyle=roofs[finish.roof];
+ cells:readonly Cell[],rooms:readonly FacadeRoom[],block:number,offsetX:number,ground:number,finish?:Readonly<FacadeFinish>){
+ const materials=readFacadeFinish(finish)??DEFAULT_FACADE_FINISH;
+ const atlas=facadeAtlas(image,materials),roofStyle=roofs[materials.roof];
  const roomsAt=facadeRooms(rooms);
  const present=new Set(cells.map(c=>key(c.x,c.f)));
  const sideWidth=Math.max(1,Math.round(block*.15));
