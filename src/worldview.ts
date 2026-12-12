@@ -21,6 +21,7 @@ import {DISTRICT_SHEET_MEDIA,mountDistrictSheet,type DistrictSheetState} from '.
 import {immersionPath,regionKey} from './immersion';
 import {districtImage} from './immersion-ui';
 import {streetFacilityInset,streetWingOffset,STREET_WING_OFFSET,paintBuildingShell,SHELL_PADDING,SHELL_UNIT,roofBanner} from './building-shell';
+import {ARUNIKA_FACADE_ASSET,paintDistrictFacade} from './district-facade';
 import {facadeLayers} from './facade-view';
 import {DISTRICTS,PROJECTS,districtCapacity,type Projection} from './world';
 import {SAVANA_DISTRICT,savanaBuildingSlot} from './savana-buildings';
@@ -208,17 +209,90 @@ export function openDistrictStation(){
 const imageCache=new Map<string,Promise<HTMLImageElement|null>>();
 function imageFor(path:string){let promise=imageCache.get(path);if(!promise){promise=new Promise(resolve=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>resolve(null);image.src=asset(path);});imageCache.set(path,promise);}return promise;}
 type ProfileTower=PublicTower & {seasonChampion?:boolean;playerProfile?:import('./player-identity').PlayerIdentity};
-function visualTower(t:ProfileTower,detail=false){
- const block=detail?64:districtZoom,scale=block/SHELL_UNIT,height=Math.max(1,t.height),basement=detail?Math.max(0,...t.cells.map(c=>-c.f)):0;
- const padL=Math.ceil(SHELL_PADDING.left*scale)+Math.max(0,...t.rooms.filter(transitWingRoom).map(r=>-r.x*block+STREET_WING_OFFSET*scale)),padR=Math.ceil(SHELL_PADDING.right*scale),padT=Math.ceil(SHELL_PADDING.top*scale),padB=Math.ceil(SHELL_PADDING.bottom*scale),ground=padT+height*block;
- const grid=document.createElement('canvas');grid.className='district-building';grid.width=t.land*block+padL+padR;grid.height=ground+basement*block+padB;grid.style.width=`${grid.width}px`;grid.style.height=`${grid.height}px`;grid.dataset.shellOffset=String(padL);grid.setAttribute('aria-label',`Tampak gedung ${t.identity.name}`);const ctx=grid.getContext('2d');if(!ctx)return grid;ctx.imageSmoothingEnabled=false;
- const cells=t.cells.filter(c=>detail||c.f>=0);if(detail&&basement){ctx.fillStyle='#81796a';ctx.fillRect(0,ground,grid.width,basement*block+padB);}
+function visualTower(t:ProfileTower,streetFacade:boolean){
+ const block=districtZoom,scale=block/SHELL_UNIT;
+ const padL=Math.ceil(SHELL_PADDING.left*scale)+Math.max(0,...t.rooms.filter(transitWingRoom).map(r=>-r.x*block+STREET_WING_OFFSET*scale));
+ const padR=Math.ceil(SHELL_PADDING.right*scale),padB=Math.ceil(SHELL_PADDING.bottom*scale);
+ const padT=streetFacade?Math.ceil(block*.87):Math.ceil(SHELL_PADDING.top*scale);
+ const ground=padT+Math.max(1,t.height)*block;
+ const grid=document.createElement('canvas');
+ grid.className='district-building';
+ grid.width=t.land*block+padL+padR;
+ grid.height=ground+padB;
+ grid.style.width=`${grid.width}px`;
+ grid.style.height=`${grid.height}px`;
+ grid.dataset.shellOffset=String(padL);
+ grid.dataset.ground=String(ground);
+ grid.setAttribute('aria-label',`Tampak gedung ${t.identity.name}`);
+ const ctx=grid.getContext('2d');
+ if(!ctx)return grid;
+ ctx.imageSmoothingEnabled=false;
+ const cells=t.cells.filter(c=>c.f>=0);
  paintBuildingShell(ctx,cells,block,padL,ground);
- const tiles:{x:number;f:number;w:number;h:number;path:string;dim:boolean}[]=[];for(const c of cells)tiles.push({...c,w:1,h:1,path:STRUCTURE_ASSET,dim:false});for(const r of [...t.rooms].sort((a,b)=>Number(roomType(a.type)?.height===2)-Number(roomType(b.type)?.height===2)||a.f-b.f)){const type=roomType(r.type);if(type&&(detail||r.f>=0)){const inset=streetFacilityInset(r);tiles.push({...r,x:r.x+(inset.x-streetWingOffset(r))/SHELL_UNIT,w:type.width-2*inset.x/SHELL_UNIT,h:(type.height??1)-inset.y/SHELL_UNIT,path:transportAsset(type,transportRole(r)),dim:!r.active});}}
- for(const {placement,module} of facadeLayers(t.facade??[])){
-  tiles.push({...placement,w:module.width,h:module.height,path:module.asset,dim:false});
+
+ let art:HTMLElement=grid,lights:CanvasRenderingContext2D|null=null;
+ if(streetFacade){
+  const facade=make('div',undefined,'district-facade');
+  const glow=document.createElement('canvas');
+  glow.className='district-facade-lights';
+  glow.setAttribute('aria-hidden','true');
+  glow.width=Math.ceil(grid.width/2);
+  glow.height=Math.ceil(grid.height/2);
+  lights=glow.getContext('2d');
+  if(lights){
+   lights.imageSmoothingEnabled=false;
+   lights.scale(glow.width/grid.width,glow.height/grid.height);
+  }
+  facade.append(grid,glow);
+  art=facade;
  }
- void Promise.all(tiles.map(t=>imageFor(t.path))).then(images=>{if(!grid.isConnected)return;for(let i=0;i<tiles.length;i++){const tile=tiles[i],image=images[i];if(!image)continue;ctx.filter=tile.dim?'brightness(55%)':'none';ctx.drawImage(image,padL+tile.x*block,ground-(tile.f+tile.h)*block,tile.w*block,tile.h*block);}ctx.filter='none';const flag=roofBanner(cells);if(flag)void imageFor(immersionPath('icon',selectedDistrict)).then(im=>{if(im&&grid.isConnected){const size=20*scale;ctx.drawImage(im,padL+(flag.x+16)*scale-size/2,ground+(flag.y+10)*scale-size/2,size,size);}});});return grid;}
+ const tiles:{x:number;f:number;w:number;h:number;path:string;dim?:boolean}[]=
+  cells.map(c=>({...c,w:1,h:1,path:STRUCTURE_ASSET}));
+ const rooms=t.rooms.filter(r=>r.f>=0)
+  .sort((a,b)=>Number(roomType(a.type)?.height===2)-Number(roomType(b.type)?.height===2)||a.f-b.f);
+ for(const room of rooms){
+  const type=roomType(room.type);
+  if(!type)continue;
+  const inset=streetFacilityInset(room);
+  tiles.push({...room,x:room.x+(inset.x-streetWingOffset(room))/SHELL_UNIT,w:type.width-2*inset.x/SHELL_UNIT,
+   h:(type.height??1)-inset.y/SHELL_UNIT,path:transportAsset(type,transportRole(room)),dim:!room.active});
+ }
+ const custom=facadeLayers(t.facade??[]).map(({placement,module})=>
+  ({...placement,w:module.width,h:module.height,path:module.asset}));
+ const atlas=streetFacade?imageFor(ARUNIKA_FACADE_ASSET):Promise.resolve(null);
+ const flag=roofBanner(cells);
+ const flagIcon=flag?imageFor(immersionPath('icon',selectedDistrict)):Promise.resolve(null);
+ const stamp=(target:CanvasRenderingContext2D,tile:typeof tiles[number],image:HTMLImageElement)=>{
+  target.drawImage(image,padL+tile.x*block,ground-(tile.f+tile.h)*block,tile.w*block,tile.h*block);
+ };
+ void Promise.all([Promise.all(tiles.map(tile=>imageFor(tile.path))),Promise.all(custom.map(tile=>imageFor(tile.path))),atlas,flagIcon])
+  .then(([images,customImages,facade,icon])=>{
+   if(!grid.isConnected)return;
+   tiles.forEach((tile,i)=>{
+    const image=images[i];
+    if(!image)return;
+    ctx.filter=tile.dim?'brightness(55%)':'none';
+    stamp(ctx,tile,image);
+   });
+   ctx.filter='none';
+   if(facade)paintDistrictFacade(ctx,lights,facade,cells,rooms,block,padL,ground);
+   custom.forEach((tile,i)=>{
+    const image=customImages[i];
+    if(!image)return;
+    stamp(ctx,tile,image);
+    if(lights){
+     lights.globalCompositeOperation='destination-out';
+     stamp(lights,tile,image);
+    }
+   });
+   if(lights)lights.globalCompositeOperation='source-over';
+   if(icon&&flag){
+    const size=20*scale;
+    ctx.drawImage(icon,padL+(flag.x+16)*scale-size/2,ground+(flag.y+10)*scale-size/2,size,size);
+   }
+  });
+ return art;
+}
 
 function inspect(t:ProfileTower){onVisit(t);}
 function silhouette(height:number,land:number){const el=make('div',undefined,'inactive-building');el.style.width=`${Math.max(60,land*districtZoom)}px`;el.style.height=`${Math.max(24,height*districtZoom)}px`;return el;}
@@ -443,7 +517,12 @@ function district(root:HTMLElement,v:Projection|null){
  mapTools.append(options);
  map.append(strip,mapTools);
  root.append(map);
- const scene=make('div',undefined,'district-scene-inner');scene.dataset.region=regionKey(selectedDistrict);scene.style.setProperty('--district-scale',String(districtZoom/36));const land=make('div',undefined,'district-land');
+ const scene=make('div',undefined,'district-scene-inner');
+ scene.dataset.region=regionKey(selectedDistrict);
+ const streetFacade=scene.dataset.region==='arunika';
+ if(streetFacade)scene.dataset.facade='street';
+ scene.style.setProperty('--district-scale',String(districtZoom/36));
+ const land=make('div',undefined,'district-land');
  for(let i=0;i<capacity;i++){
   const tower=towers.find(t=>t.slot===i);
   const plot=make('div',undefined,'district-plot');
@@ -461,7 +540,7 @@ function district(root:HTMLElement,v:Projection|null){
    const artButton=make('div',undefined,'tower-art-button');
    artButton.setAttribute('aria-hidden','true');
    artButton.onclick=visit;
-   artButton.append(visualTower(tower));
+   artButton.append(visualTower(tower,streetFacade));
    if(tower.seasonChampion){
     const medal=emblemImage(ICON_ROOT+'piala.png');
     medal.className='season-roof-trophy';
@@ -542,7 +621,16 @@ function district(root:HTMLElement,v:Projection|null){
  street.append(roadLight);
  scene.append(land,street,weather);strip.append(scene);const updateSky=()=>{scene.style.setProperty('--sky-offset',strip.scrollLeft+'px');scene.style.setProperty('--sky-width',strip.clientWidth+'px');};strip.addEventListener('scroll',()=>{districtPanAt=performance.now();updateSky();},{passive:true});
  requestAnimationFrame(()=>{if(!strip.isConnected)return;updateSky();});
- const roomPoint=(t:PublicTower,r:Room)=>{const plot=land.querySelector<HTMLElement>(`[data-slot="${t.slot}"]`),canvas=plot?.querySelector<HTMLCanvasElement>('canvas');if(!canvas)return null;const rect=canvas.getBoundingClientRect(),base=scene.getBoundingClientRect(),scale=districtZoom/SHELL_UNIT,sx=scene.offsetWidth/(base.width||1),sy=scene.offsetHeight/(base.height||1);return {x:(rect.left-base.left)*sx+Number(canvas.dataset.shellOffset??0)+(r.x+(roomType(r.type)?.width??1)/2-streetWingOffset(r)/SHELL_UNIT)*districtZoom,y:(rect.top-base.top)*sy+Math.ceil(SHELL_PADDING.top*scale)+Math.max(1,t.height)*districtZoom};};
+ const roomPoint=(t:PublicTower,r:Room)=>{
+  const plot=land.querySelector<HTMLElement>(`[data-slot="${t.slot}"]`),canvas=plot?.querySelector<HTMLCanvasElement>('canvas');
+  if(!canvas)return null;
+  const rect=canvas.getBoundingClientRect(),base=scene.getBoundingClientRect();
+  const sx=scene.offsetWidth/(base.width||1),sy=scene.offsetHeight/(base.height||1);
+  return {
+   x:(rect.left-base.left)*sx+Number(canvas.dataset.shellOffset)+(r.x+(roomType(r.type)?.width??1)/2-streetWingOffset(r)/SHELL_UNIT)*districtZoom,
+   y:(rect.top-base.top)*sy+Number(canvas.dataset.ground),
+  };
+ };
  const door=(t:PublicTower)=>{const entry=t.rooms.find(r=>r.active&&r.f===0&&roomType(r.type)?.kind==='entry');return entry?roomPoint(t,entry):null;};
  const transit=mountDistrictTransit({scene,land,plaza,street,platform,towers,roomPoint,door,zoom:districtZoom/36,destination:selectedDistrict});
  stopDistrictTransit=transit.stop;

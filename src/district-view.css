@@ -35,6 +35,21 @@
 #app .district-strip.is-panning { cursor: grabbing; user-select: none; }
 #app .district-strip:focus-visible { outline: 2px solid var(--game-gold); outline-offset: -2px; }
 #app .district-strip .tower-art-button { cursor: pointer; }
+.district-facade { position: relative; }
+.district-facade-lights {
+ position: absolute;
+ inset: 0;
+ width: 100%;
+ height: 100%;
+ pointer-events: none;
+ image-rendering: pixelated;
+ mix-blend-mode: screen;
+ opacity: var(--atm-night,0);
+}
+#app [data-facade="street"] :is(.district-rail-line,.district-rail-supports) {
+ opacity: .78;
+ filter: brightness(.9) saturate(.8);
+}
 #app .district-map-tools {
  position: absolute;
  z-index: 6;
