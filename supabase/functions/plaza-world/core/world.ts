@@ -52,7 +52,7 @@ export const RESEARCH=[
 export type Identity={name:string;emblem:string;color:string};
 export type Member={unitUnlocks?:string[];staffRulesNotice?:true;presenceAt?:number;buildingPermit?:BuildingPermit;permitAssignedAt?:number;permitNoticeReadAt?:number;permitArchive?:PermitArchive;brandOutcomes?:Partial<Record<string,PartnershipOutcome>>;packMarket?:PackMarket;packUnlocks?:string[];blueprints?:BlueprintInventory;joinedAt?:number;achievements?:AchievementState;id:string;district:number;slot:number;identity:Identity;game:Game;management:Management;economy:Economy;lastSeen:number;status:'active'|'dormant'|'bankrupt';frozenAt:number|null;transferSeason:number;sent:number;seasonIncome:number;priorIncome:number;research:Record<string,number>;researchJob:{id:string;ends:number;cost:number}|null;contribution:number;international:Record<string,number>;lastAction:number;receipts:string[]};
 export type District={liveDayAt?:number;dayLengthMs?:number;lastSettledAt?:number;mobility?:MobilityDay[];economicPolicy?:EconomicPolicy;nextAt:number;rate:number;market:Record<string,MarketLine>;projects:Project[]};
-export type Chat={id:string;sender:string;name:string;district:number|null;text:string;at:number};
+export type Chat={id:string;sender:string;name:string;district:number|null;senderDistrict?:number;text:string;at:number};
 type TransferHistory={transferSeason:number;sent:number;seasonIncome:number;priorIncome:number};
 type ReceiptHistory={at:number;ids:string[]};
 export type World={districtJobs?:DistrictJobs;unitUnlockArchive?:Record<string,string[]>;permitRulesAt?:number;permitRelocations?:Record<string,PermitRelocation>;baseExchangeRate?:number;brandContracts?:BrandContract[];towerLikes?:Record<string,string[]>;centralResources?:boolean;customerExperienceEnabled?:boolean;liveSalesEnabled?:boolean;version:1;supplyEnabled?:boolean;mobilityPolicy?:MobilityPolicy;economicPolicy?:EconomicPolicy;competitiveHistory?:Observation[];notices?:Record<string,ServerNotice[]>;projectContributors?:Record<string,Contributor[]>;pendingChat?:Chat[];lastChatAt?:Record<string,number>;moderationVersion?:1;playerProfiles?:Record<string,PlayerIdentity>;transferHistory?:Record<string,TransferHistory>;receiptHistory?:Record<string,ReceiptHistory>;openDistricts?:number[];chatEnabled?:boolean;chatMode?:'review'|'direct';competition?:CompetitionState;members:Member[];districts:District[];chat:Chat[];reports:ModerationReport[];mutes:Record<string,string[]>;blocks?:Record<string,string[]>};
@@ -94,12 +94,13 @@ export function parseOpenDistricts(raw:string|undefined):number[]{
  const names=value.split(',').map(x=>x.trim());const found=names.map(n=>DISTRICTS.findIndex(d=>d.name.toLowerCase()===n));
  return found.some(i=>i<0)?[]:ids.filter(i=>found.includes(i));
 }
+export function districtCapacity(district:number){return district===SAVANA_DISTRICT?SAVANA_PLOT_COUNT:20;}
 export function districtAdmission(w:World){
  return DISTRICTS.map((_,i)=>{
   const count=active(w,i).length;
   const registrationOpen=w.openDistricts===undefined||w.openDistricts.includes(i);
   const plotCount=i===SAVANA_DISTRICT?SAVANA_PLOT_COUNT:undefined;
-  return {count,plotCount,registrationOpen,joinable:registrationOpen&&(plotCount??count)<10};
+  return {count,plotCount,registrationOpen,joinable:registrationOpen&&(plotCount??count)<districtCapacity(i)};
  });
 }
 
@@ -474,7 +475,7 @@ export function constructionQuote(w:World,p:Member,t:Target,now=Date.now()){
 export function blockedPair(w:World,a:string,b:string){return (w.blocks?.[a]??[]).includes(b)||(w.blocks?.[b]??[]).includes(a);}
 function joinBuilding(w:World,id:string,op:Record<string,unknown>,now:number):Result{
  const {district,slot,name,color,emblem,permit}=op;
- if(!integer(district)||Number(district)<0||Number(district)>=DISTRICTS.length||!integer(slot)||Number(slot)<0||Number(slot)>9
+ if(!integer(district)||Number(district)<0||Number(district)>=DISTRICTS.length||!integer(slot)||Number(slot)<0||Number(slot)>=districtCapacity(Number(district))
   ||!validText(name,3,32)||!validText(typeof name==='string'?norm(name):'',3,32)||!COLORS.includes(String(color))||!EMBLEMS.includes(String(emblem)))return no('Identitas atau lahan tidak valid.');
  const relocation=w.permitRelocations?.[id];
  if((w.permitRulesAt!==undefined||relocation)&&!isBuildingPermit(permit))return no('Pilih izin Menara Mall atau Menara Hunian.');
@@ -482,7 +483,7 @@ function joinBuilding(w:World,id:string,op:Record<string,unknown>,now:number):Re
  const d=Number(district),s=Number(slot),admission=districtAdmission(w)[d];
  // Returning owners can reclaim a plot occupied by a sample tower.
  const occupied=relocation?admission.count:admission.plotCount??admission.count;
- if(occupied>=10)return no(relocation?'Distrik penuh. Pilih lahan saat tersedia.':'Distrik penuh. Pilih distrik lain.');
+ if(occupied>=districtCapacity(d))return no(relocation?'Distrik penuh. Pilih lahan saat tersedia.':'Distrik penuh. Pilih distrik lain.');
  if(!relocation&&!admission.registrationOpen)return no('Pendaftaran distrik ini ditutup sementara.');
  if(active(w,d).some(x=>x.slot===s))return no('Lahan sudah terisi.');
  if(w.members.some(x=>x.status!=='bankrupt'&&norm(x.identity.name)===norm(String(name))))return no('Nama gedung sudah digunakan.');
@@ -563,7 +564,7 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number,p
  if(!p)return a==='snapshot'?yes:no('Bergabung ke distrik dahulu.');
  if(a==='block'&&typeof op.to==='string'&&op.to!==id){if(!w.members.some(x=>x.id===op.to)&&!w.chat.some(x=>x.sender===op.to))return no('Pemain tidak ditemukan.');const blocks=w.blocks??={};const list=blocks[id]??=[];if(list.includes(op.to))return yes;if(list.length>=100)return no('Daftar blokir penuh.');list.push(op.to);return yes;}
  if(a==='resign'){const d=p.district;if(w.brandContracts)w.brandContracts=w.brandContracts.filter(contract=>!isBrandHolder(contract,p)||!p.management.brandLicenses?.[contract.room]?.partnership);if(w.towerLikes)delete w.towerLikes[id];saveTransferHistory(w,p,now);w.members=w.members.filter(x=>x.id!==id);refreshDistrictRate(w,d);return yes;}
- if(a==='resume'){if(p.status!=='dormant')return no('Gedung tidak dalam status dorman.');const used=new Set(active(w,p.district).map(x=>x.slot));if(used.size>=10)return no('Distrik penuh; mulai ulang diperlukan.');const elapsed=now-(p.frozenAt??now);if(used.has(p.slot))p.slot=Array.from({length:10},(_,i)=>i).find(i=>!used.has(i))!;for(const j of p.game.jobs){j.started+=elapsed;j.ends+=elapsed;}if(p.researchJob)p.researchJob.ends+=elapsed;if(p.management.resources){for(const job of Object.values(p.management.resources.repairs??{}))job.ends+=elapsed;for(const order of p.management.resources.orders)order.arrives+=elapsed;if(p.management.resources.haulAt!==undefined)p.management.resources.haulAt+=elapsed;}if(p.economy.negativeSince!==null)p.economy.negativeSince+=elapsed;p.economy.lastAt=now;p.economy.nextAt=w.districts[p.district].nextAt;p.economy.dayLengthMs=w.districts[p.district].dayLengthMs??LEGACY_DAY;p.status='active';p.frozenAt=null;p.lastSeen=now;refreshDistrictRate(w,p.district);return yes;}
+ if(a==='resume'){if(p.status!=='dormant')return no('Gedung tidak dalam status dorman.');const used=new Set(active(w,p.district).map(x=>x.slot));const capacity=districtCapacity(p.district);if(used.size>=capacity)return no('Distrik penuh; mulai ulang diperlukan.');const elapsed=now-(p.frozenAt??now);if(used.has(p.slot))p.slot=Array.from({length:capacity},(_,i)=>i).find(i=>!used.has(i))!;for(const j of p.game.jobs){j.started+=elapsed;j.ends+=elapsed;}if(p.researchJob)p.researchJob.ends+=elapsed;if(p.management.resources){for(const job of Object.values(p.management.resources.repairs??{}))job.ends+=elapsed;for(const order of p.management.resources.orders)order.arrives+=elapsed;if(p.management.resources.haulAt!==undefined)p.management.resources.haulAt+=elapsed;}if(p.economy.negativeSince!==null)p.economy.negativeSince+=elapsed;p.economy.lastAt=now;p.economy.nextAt=w.districts[p.district].nextAt;p.economy.dayLengthMs=w.districts[p.district].dayLengthMs??LEGACY_DAY;p.status='active';p.frozenAt=null;p.lastSeen=now;refreshDistrictRate(w,p.district);return yes;}
  if(a==='editExterior'){
   if(p.status!=='active'||p.economy.bankrupt)return no('Gedung tidak aktif.');
   const exterior=readExterior(op.exterior);
@@ -897,7 +898,7 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number,p
  else if(a==='contribute')return no('Buka Proyek distrik untuk ikut voting dan urun daya Lokal.');
  else if(a==='claimAchievement'&&typeof op.id==='string'){result=claimAchievement(p,p.achievements??={},op.id);}
  else if(a==='chat'&&!w.chatEnabled){return no('Percakapan publik belum dibuka.');}
- else if(a==='chat'&&validText(op.text,1,240)&&(op.scope==='district'||op.scope==='global')){const text=String(op.text).normalize('NFKC').trim();if(!safeChatText(text))return no('Pesan tidak valid atau berisi kontak/tautan.');const pending=w.pendingChat??=[];const direct=w.chatMode==='direct';if(direct&&!safeChatText(p.identity.name))return no('Nama tampilan tidak memenuhi aturan percakapan.');if(direct&&w.reports.filter(x=>!x.resolved).length>=500)return no('Percakapan langsung dijeda sampai laporan ditinjau.');if(!direct&&(pending.length>=100||pending.filter(x=>x.sender===id).length>=3))return no('Antrean moderasi penuh.');if((w.lastChatAt?.[id]!==undefined&&now-w.lastChatAt[id]<15000)||[...w.chat,...pending].some(x=>x.sender===id&&now-x.at<15000))return no('Tunggu 15 detik sebelum mengirim pesan lagi.');(w.lastChatAt??={})[id]=now;const msg={id:crypto.randomUUID(),sender:id,name:p.identity.name,district:op.scope==='district'?p.district:null,text,at:now};if(direct){w.chat.push(msg);w.chat=w.chat.slice(-300);}else pending.push(msg);result=yes;}
+ else if(a==='chat'&&validText(op.text,1,240)&&(op.scope==='district'||op.scope==='global')){const text=String(op.text).normalize('NFKC').trim();if(!safeChatText(text))return no('Pesan tidak valid atau berisi kontak/tautan.');const pending=w.pendingChat??=[];const direct=w.chatMode==='direct';if(direct&&!safeChatText(p.identity.name))return no('Nama tampilan tidak memenuhi aturan percakapan.');if(direct&&w.reports.filter(x=>!x.resolved).length>=500)return no('Percakapan langsung dijeda sampai laporan ditinjau.');if(!direct&&(pending.length>=100||pending.filter(x=>x.sender===id).length>=3))return no('Antrean moderasi penuh.');if((w.lastChatAt?.[id]!==undefined&&now-w.lastChatAt[id]<15000)||[...w.chat,...pending].some(x=>x.sender===id&&now-x.at<15000))return no('Tunggu 15 detik sebelum mengirim pesan lagi.');(w.lastChatAt??={})[id]=now;const msg={id:crypto.randomUUID(),sender:id,name:p.identity.name,district:op.scope==='district'?p.district:null,senderDistrict:p.district,text,at:now};if(direct){w.chat.push(msg);w.chat=w.chat.slice(-300);}else pending.push(msg);result=yes;}
  else if(a==='mute'&&typeof op.to==='string'&&op.to!==id){const list=w.mutes[id]??[];if(!list.includes(op.to)&&!w.members.some(x=>x.id===op.to)&&!w.chat.some(x=>x.sender===op.to))return no('Pemain tidak ditemukan.');w.mutes[id]=list.includes(op.to)?list.filter(x=>x!==op.to):[...list,op.to].slice(-100);result=yes;}
  else if(a==='report'&&typeof op.id==='string'){const msg=w.chat.find(x=>x.id===op.id&&(x.district===null||x.district===p.district)&&x.sender!==id&&!blockedPair(w,id,x.sender));if(!msg||w.reports.some(x=>x.reporter===id&&x.messageId===op.id))return no('Pesan tidak tersedia atau sudah dilaporkan.');if(w.reports.filter(x=>x.reporter===id&&now-x.at<3600000).length>=5||w.reports.filter(x=>!x.resolved).length>=500)return no('Batas laporan tercapai.');const reason=REPORT_REASONS.find(x=>x===op.reason)??'lainnya';w.reports=w.reports.filter(x=>!x.resolved||now-x.at<7*86400000);w.reports.push({reporter:id,messageId:msg.id,at:now,text:msg.text,reason});result=yes;}
 

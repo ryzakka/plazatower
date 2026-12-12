@@ -271,7 +271,7 @@
  <button id="inventoryOpen" type="button" aria-haspopup="dialog" aria-controls="inventoryDialog"><img src="/assets/paket_ui_apartemen_jilid4/ikon/keranjang.png" alt="">Inventaris</button>
  <button id="economyOpen" type="button" aria-haspopup="dialog" aria-controls="economyDialog"><img src="/assets/currency/finance/ledger.png" alt="">Ekonomi</button>
  <button id="shopOpen" type="button" aria-haspopup="dialog" aria-controls="shopDialog"><img src="/assets/paket_ui_apartemen_36/navigasi/toko.png" alt="">Toko</button>
- <button id="servicesOpen" type="button" aria-label="Layanan Distrik" aria-haspopup="dialog" aria-controls="serviceDialog"><img src="/assets/paket_ui_apartemen_jilid4/ikon/distrik.png" alt="">Layanan<span id="chatUnread" aria-hidden="true" hidden></span></button>
+ <button id="servicesOpen" type="button" aria-label="Layanan Distrik" aria-haspopup="dialog" aria-controls="serviceDialog"><img src="/assets/paket_ui_apartemen_jilid4/ikon/distrik.png" alt="">Layanan</button>
 </nav><div class="hint">Geser kamera dengan seret · gulir untuk zoom · klik blok untuk membangun</div><dialog id="rangeOrder" class="manage-dialog"><header class="dialog-head"><h2>Bangun struktur sekaligus</h2><button id="rangeCancel" aria-label="Tutup" data-game-icon="close" class="icon-control" title="Tutup"></button></header><p id="rangeSummary"></p><div id="rangeCost" class="order-metrics"></div><p class="manage-note">Semua blok dimulai bersamaan. Petak dapat dipakai setelah selesai.</p><button id="rangeConfirm" data-game-icon="build">Mulai semua konstruksi</button></dialog><dialog id="order" aria-labelledby="orderTitle">
   <header class="order-heading"><h2 id="orderTitle"></h2></header>
   <div class="order-content">
@@ -479,6 +479,9 @@
   </div>
  </section>
 </dialog>
+<button id="chatOpen" class="game-chrome" type="button" aria-label="Obrolan publik" aria-haspopup="dialog" aria-controls="serviceDialog" title="Obrolan publik" hidden>
+ <img src="/assets/paket_ui_apartemen_jilid4/ikon/pesan.png" alt=""><span id="chatUnread" aria-hidden="true" hidden></span>
+</button>
 <dialog id="serviceDialog" class="manage-dialog interface-service" aria-labelledby="serviceTitle">
  <header class="dialog-head">
   <button id="serviceBack" type="button" class="interface-back icon-control" hidden data-game-icon="back" aria-label="Kembali ke halaman sebelumnya" title="Kembali ke halaman sebelumnya"></button>
@@ -489,7 +492,6 @@
   <button type="button" data-service="neighbors" data-game-icon="neighbors">Tetangga</button>
   <button type="button" data-service="projects" data-game-icon="district">Proyek distrik</button>
   <button type="button" data-service="jobs" data-game-icon="openings" hidden>Bursa Kerja</button>
-  <button type="button" data-service="chat" data-game-icon="chat">Chat</button>
  </nav>
  <div class="service-toolbar"><p id="serviceStatus" role="status"></p><button type="button" id="serviceRefresh" class="secondary icon-control" data-game-icon="refresh" aria-label="Segarkan layanan distrik" title="Segarkan layanan distrik"></button></div>
  <div id="serviceBody"></div>

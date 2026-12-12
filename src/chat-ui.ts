@@ -1,6 +1,7 @@
 import type {Projection} from './world';
 import {avatar} from './player-identity-ui';
 import {gameIcon,iconControl} from './building-ui';
+import {districtImage} from './immersion-ui';
 import './chat.css';
 
 export type ChatScope='district'|'global';
@@ -38,10 +39,12 @@ const button=(text:string,onClick:()=>void)=>{
 export function updateChatBadge(v:Projection|null){
  const owner=v?.me?.status==='active'?v.me.id:undefined;
  const count=owner&&v?.chatEnabled?unreadChat(v.chat??[],owner,readIds(owner)).length:0;
+ const launcher=document.getElementById('chatOpen')!;
  const badge=document.getElementById('chatUnread')!;
+ launcher.hidden=!owner||!v?.chatEnabled;
  badge.textContent=countLabel(count);
  badge.hidden=!count;
- document.getElementById('servicesOpen')!.setAttribute('aria-label',count?`Layanan Distrik · ${count} pesan belum dibaca`:'Layanan Distrik');
+ launcher.setAttribute('aria-label',count?`Obrolan publik · ${countLabel(count)} pesan belum dibaca`:'Obrolan publik');
 }
 
 function markRead(v:Projection,messages:readonly ChatMessage[],owner:string){
@@ -89,7 +92,20 @@ export function mountChat(root:HTMLElement,dialog:HTMLDialogElement,initial:Proj
  function messageRow(message:ChatMessage,owner:string){
   const article=make('article',undefined,'release-chat-line'),body=make('div');
   const line=make('header');
-  line.append(make('strong',message.name),make('small',new Date(message.at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})));
+  line.append(make('strong',message.name));
+  if(message.district===null){
+   const district=view.districts.find(d=>d.id===message.senderDistrict);
+   const origin=make('small',district?.name??'Distrik tidak tercatat','chat-origin');
+   if(district){
+    const icon=districtImage('icon',district.id);
+    icon.alt='';
+    origin.prepend(icon);
+    origin.style.setProperty('--chat-district-color',district.color);
+    origin.classList.toggle('other-district',district.id!==view.me?.district);
+   }
+   line.append(origin);
+  }
+  line.append(make('small',new Date(message.at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})));
   body.append(line,make('p',message.text));
   if(message.sender!==owner){
    const options=make('details'),reason=make('select');

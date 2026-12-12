@@ -77,7 +77,7 @@ type ServicePage='projects'|'neighbors'|'transfer'|'chat'|'jobs';
 let servicePage:ServicePage='neighbors';let campaignSignature='';let chat:ReturnType<typeof mountChat>|undefined;let pendingService:ServicePage|undefined;
 const serviceDialog=()=>$<HTMLDialogElement>('serviceDialog');
 const serviceLabels:Record<ServicePage,string>={
- projects:'Proyek distrik',neighbors:'Tetangga',transfer:'Transfer Lokal',chat:'Chat',jobs:'Bursa Kerja',
+ projects:'Proyek distrik',neighbors:'Tetangga',transfer:'Transfer Lokal',chat:'Obrolan publik',jobs:'Bursa Kerja',
 };
 let jobSelection:JobSelection={},jobSignature='';
 export function openDistrictJobs(selection:{resident?:string;unit?:string}={}){
@@ -111,10 +111,13 @@ export function openService(page:ServicePage,recipient?:string){
 function renderService(){
  const root=$('serviceBody'),panel=serviceDialog(),p=view?.me;
  const active=!!(enabled&&p?.status==='active'&&view);
- $('serviceTitle').textContent=servicePage==='transfer'||servicePage==='jobs'?serviceLabels[servicePage]:'Layanan Distrik';
+ $('serviceTitle').textContent=servicePage==='neighbors'||servicePage==='projects'?'Layanan Distrik':serviceLabels[servicePage];
  panel.dataset.page=servicePage;
  $('serviceBack').hidden=!(returningToWallet()||returningToNeighbors());
- $('serviceTabs').hidden=servicePage==='transfer';
+ const closeLabel=servicePage==='chat'?'Tutup obrolan':'Tutup layanan';
+ $('serviceClose').setAttribute('aria-label',closeLabel);
+ $('serviceClose').title=closeLabel;
+ $('serviceTabs').hidden=servicePage==='transfer'||servicePage==='chat';
  $('serviceRefresh').hidden=!active;
  document.querySelector<HTMLElement>('[data-service="jobs"]')!.hidden=!view?.jobMarket;
  markNavigation(document.querySelectorAll<HTMLButtonElement>('[data-service]'),tab=>tab.dataset.service===servicePage);
@@ -334,7 +337,7 @@ export async function remote(op:Record<string,unknown>,quiet=false){
 function startPolling(){if(timer)clearInterval(timer);timer=setInterval(()=>{if(enabled&&!document.hidden)void remote({action:'snapshot'},true);},view?.liveSalesEnabled?10000:live?30000:15000);}
 function signalRefresh(){signalPending=true;if(signalTimer||!enabled||document.hidden)return;signalTimer=setTimeout(()=>{signalTimer=undefined;if(!enabled||document.hidden)return;if(busy){signalRefresh();return;}if(signalPending){signalPending=false;void remote({action:'snapshot'},true);}},900);}
 function startLive(){if(!client||channel)return;channel=client.channel('plaza-revision-v1').on('postgres_changes',{event:'UPDATE',schema:'public',table:'plaza_signal_v1'},()=>signalRefresh()).subscribe((status:string)=>{live=status==='SUBSCRIBED';if(enabled)startPolling();});}
-function stopLive(){enabled=false;setPresence();updatePermitReadOnly();shownPermitNotice=undefined;permitDialog().close();setCurrencyDistrict();updateCampaignView(null);live=false;signalPending=false;if(timer)clearInterval(timer);if(signalTimer)clearTimeout(signalTimer);timer=undefined;signalTimer=undefined;if(client&&channel)void client.removeChannel(channel);channel=undefined;}
+function stopLive(){enabled=false;setPresence();updatePermitReadOnly();shownPermitNotice=undefined;permitDialog().close();setCurrencyDistrict();updateCampaignView(null);updateChatBadge(null);live=false;signalPending=false;if(timer)clearInterval(timer);if(signalTimer)clearTimeout(signalTimer);timer=undefined;signalTimer=undefined;if(client&&channel)void client.removeChannel(channel);channel=undefined;}
 
 function finishHomeEntry(){if(!homeIntent||view?.me?.status!=='active')return;const intent=homeIntent;homeIntent=undefined;if(dialog().open)dialog().close();document.dispatchEvent(new CustomEvent('plaza:home-ready',{detail:{start:intent==='start'}}));}
 export async function homeAccountStatus():Promise<'signed-in'|'signed-out'|'unconfigured'|'unknown'>{if(!client)return 'unconfigured';try{const {data}=await client.auth.getSession();return data.session?'signed-in':'signed-out';}catch{return 'unknown';}}
@@ -595,7 +598,8 @@ window.setInterval(()=>{
  refreshPresence();
  if(view&&servicePage==='neighbors'&&serviceDialog().open)updateDistrictNeighborHours($('serviceBody'),view,now);
 },1000);
-export function initOnline(onView:(v:Projection)=>void,onMessage:(s:string,error?:boolean)=>void,onVisit:(tower:PublicTower)=>void,onNeighborFlows:()=>void){apply=onView;notify=onMessage;visitNeighbor=onVisit;showNeighborFlows=onNeighborFlows;queueMicrotask(initPasswordRecovery);$('homeProfile').onclick=$('playerProfileAction').onclick=openPlayerProfile;$('servicesOpen').onclick=()=>openService(servicePage==='transfer'?'neighbors':servicePage);
+export function initOnline(onView:(v:Projection)=>void,onMessage:(s:string,error?:boolean)=>void,onVisit:(tower:PublicTower)=>void,onNeighborFlows:()=>void){apply=onView;notify=onMessage;visitNeighbor=onVisit;showNeighborFlows=onNeighborFlows;queueMicrotask(initPasswordRecovery);$('homeProfile').onclick=$('playerProfileAction').onclick=openPlayerProfile;$('servicesOpen').onclick=()=>openService(servicePage==='transfer'||servicePage==='chat'?'neighbors':servicePage);
+ $('chatOpen').onclick=()=>openService('chat');
  $('permitNoticeOpen').onclick=openPermitNotice;
  $('permitReadOnlyOpen').onclick=openPermitNotice;
  $('permitNoticeClose').onclick=()=>{if(!onlinePermitPending())permitDialog().close();};

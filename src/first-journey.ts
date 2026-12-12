@@ -1,6 +1,6 @@
 import {districtCurrency,formatCurrency,GLOBAL_CURRENCY} from './currency';
 import {currencyIcon,setMoneyText} from './currency-ui';
-import {COLORS,EMBLEMS,type Projection} from './world';
+import {COLORS,EMBLEMS,districtCapacity,type Projection} from './world';
 import {PORTRAITS,BACKGROUNDS,playerIdentity,portraitPath,backgroundPath,type PlayerIdentity} from './player-identity';
 import {districtImage} from './immersion-ui';
 import {avatar} from './player-identity-ui';
@@ -20,9 +20,9 @@ export function renderJourney(root:HTMLElement,getView:()=>Projection|null,join:
  const s=draft??={step:firstStep,speech:0,district:old?.district??-1,slot:-1,name:old?.identity.name??'',
   color:old?.identity.color??COLORS[0],emblem:old?.identity.emblem??EMBLEMS[0],profile:playerIdentity(v.playerProfile),tab:'portrait'};
  let saving=false;
- const eligibleDistrict=(d:Projection['districts'][number])=>relocation?d.id===old?.district&&d.count<10:d.joinable&&(d.plotCount??d.count)<10;
+ const eligibleDistrict=(d:Projection['districts'][number])=>relocation?d.id===old?.district&&d.count<districtCapacity(d.id):d.joinable;
  const validDistrict=()=>getView()?.districts.find(d=>d.id===s.district&&eligibleDistrict(d));
- const validPlot=()=>{const d=validDistrict();return !!d&&s.slot>=0&&s.slot<10&&!d.slots.includes(s.slot);};
+ const validPlot=()=>{const d=validDistrict();return !!d&&s.slot>=0&&s.slot<districtCapacity(d.id)&&!d.slots.includes(s.slot);};
  const titles:Record<string,[string,string]>={
   Distrik:['Pilih distrik Anda','Pilih distrik yang pendaftarannya dibuka dan masih punya lahan kosong.'],
   'Izin Menara':['Kantor Perizinan Distrik','Pilih kegiatan utama yang akan dijalankan di menara Anda.'],
@@ -43,7 +43,7 @@ export function renderJourney(root:HTMLElement,getView:()=>Projection|null,join:
   const row=el('div','','journey-districts');
   const districts=getView()!.districts;
   for(const district of districts){
-   const eligible=eligibleDistrict(district),occupied=district.plotCount??district.count;
+   const eligible=eligibleDistrict(district),occupied=district.plotCount??district.count,capacity=districtCapacity(district.id);
    const select=button('',()=>{
     if(s.district!==district.id){
      s.district=district.id;
@@ -55,12 +55,12 @@ export function renderJourney(root:HTMLElement,getView:()=>Projection|null,join:
    },'journey-district',!eligible);
    select.dataset.district=String(district.id);
    select.setAttribute('aria-pressed',String(s.district===district.id));
-   const status=occupied>=10?'Penuh':eligible?'Tersedia':district.registrationOpen===false?'Pendaftaran ditutup':'Belum tersedia';
+   const status=occupied>=capacity?'Penuh':eligible?'Tersedia':district.registrationOpen===false?'Pendaftaran ditutup':'Belum tersedia';
    const currency=districtCurrency(district.id);
-   select.setAttribute('aria-label',`${district.name}, ${occupied} dari 10 lahan terisi, ${currency.name}, ${status}`);
+   select.setAttribute('aria-label',`${district.name}, ${occupied} dari ${capacity} lahan terisi, ${currency.name}, ${status}`);
    const logo=districtImage('logo',district.id);logo.alt='';
    const coin=el('small','','journey-currency');coin.append(currencyIcon(currency),`${currency.name} · ${currency.code}`);
-   select.append(logo,el('strong',district.name),coin,el('small',`${occupied}/10 lahan terisi`),el('small',status,'journey-district-status'));
+   select.append(logo,el('strong',district.name),coin,el('small',`${occupied}/${capacity} lahan terisi`),el('small',status,'journey-district-status'));
    row.append(select);
   }
   content.append(row);
@@ -90,7 +90,7 @@ export function renderJourney(root:HTMLElement,getView:()=>Projection|null,join:
   content.append(permitChoices(s.permit,permit=>{s.permit=permit;update();}),
    el('p','Toilet, ATM, tempat duduk, dan utilitas tersedia untuk kedua izin.','permit-shared-facilities'));
  }
- if(current==='Lahan'){const d=getView()!.districts.find(d=>d.id===s.district);if(d){const label=el('div','','journey-region');label.append(districtImage('icon',d.id),el('strong',d.name));content.append(label);const plots=el('div','','journey-plots');for(let i=0;i<10;i++){const occupied=d.slots.includes(i);const b=button('',()=>{s.slot=i;draw();},'journey-plot',occupied||!eligibleDistrict(d));b.setAttribute('aria-label',`Lahan ${i+1}, ${occupied?'terisi':'kosong'}`);b.setAttribute('aria-pressed',String(s.slot===i));b.append(el('span',occupied?'▥':'♧','plot-symbol'),el('strong',`Lahan ${i+1}`),el('small',occupied?'Terisi':'Kosong'));plots.append(b);}content.append(plots);}}
+ if(current==='Lahan'){const d=getView()!.districts.find(d=>d.id===s.district);if(d){const label=el('div','','journey-region');label.append(districtImage('icon',d.id),el('strong',d.name));content.append(label);const plots=el('div','','journey-plots');for(let i=0;i<districtCapacity(d.id);i++){const occupied=d.slots.includes(i);const b=button('',()=>{s.slot=i;draw();},'journey-plot',occupied||!eligibleDistrict(d));b.setAttribute('aria-label',`Lahan ${i+1}, ${occupied?'terisi':'kosong'}`);b.setAttribute('aria-pressed',String(s.slot===i));b.append(el('span',occupied?'▥':'♧','plot-symbol'),el('strong',`Lahan ${i+1}`),el('small',occupied?'Terisi':'Kosong'));plots.append(b);}content.append(plots);}}
  if(current==='Identitas'){const preview=el('div','','journey-building');const symbol=el('span',s.emblem);const namePreview=el('strong',s.name||'Nama gedung Anda');preview.append(symbol,namePreview);preview.style.setProperty('--chosen',s.color);content.append(preview);const label=el('label','Nama gedung');const name=el('input');name.type='text';name.maxLength=32;name.minLength=3;name.value=s.name;name.placeholder='Contoh: Hanaruka Tower';name.autocomplete='off';name.oninput=()=>{s.name=name.value;namePreview.textContent=s.name.trim()||'Nama gedung Anda';update();};label.append(name);content.append(label);for(const [title,values,isColor] of [['Warna identitas',COLORS,true],['Lambang gedung',EMBLEMS,false]] as const){content.append(el('h4',title));const choices=el('div','','journey-swatches');for(const value of values){const b=button(isColor?'':value,()=>{if(isColor){s.color=value;preview.style.setProperty('--chosen',value);}else{s.emblem=value;symbol.textContent=value;}for(const child of choices.querySelectorAll('button'))child.setAttribute('aria-pressed',String(child.dataset.value===value));},'journey-swatch');b.dataset.value=value;b.setAttribute('aria-label',isColor?`Warna ${value}`:`Lambang ${value}`);b.setAttribute('aria-pressed',String(value===(isColor?s.color:s.emblem)));if(isColor)b.style.setProperty('--swatch',value);choices.append(b);}content.append(choices);}}
  if(last){const hero=el('div','','journey-profile');hero.append(avatar(s.profile,'large'),el('strong',s.name.trim()),el('small',`${validDistrict()?.name??'Distrik tidak tersedia'} · Lahan ${s.slot+1}${s.permit?' · '+BUILDING_PERMITS[s.permit]:''}`));content.append(hero);const tabs=el('div','','journey-profile-tabs');for(const t of ['portrait','background'] as const){const b=button(t==='portrait'?'Karakter':'Latar belakang',()=>{s.tab=t;draw();});b.setAttribute('aria-pressed',String(s.tab===t));tabs.append(b);}content.append(tabs);const choices=el('div','','journey-avatar-choices');const ids=s.tab==='portrait'?PORTRAITS:BACKGROUNDS;ids.forEach((id,i)=>{const b=button('',()=>{s.profile=s.tab==='portrait'?{...s.profile,avatarId:id as PlayerIdentity['avatarId']}:{...s.profile,avatarBackgroundId:id as PlayerIdentity['avatarBackgroundId']};draw();});b.setAttribute('aria-label',`${s.tab==='portrait'?'Karakter':'Latar belakang'} ${i+1}`);b.setAttribute('aria-pressed',String(id===(s.tab==='portrait'?s.profile.avatarId:s.profile.avatarBackgroundId)));const img=el('img');img.alt='';img.src=asset((s.tab==='portrait'?portraitPath(id as PlayerIdentity['avatarId']):backgroundPath(id as PlayerIdentity['avatarBackgroundId'])).replace('player/','player/display/'));b.append(img);choices.append(b);});content.append(choices);}
  const message=el('p',notice,'journey-message');message.setAttribute('role','status');
