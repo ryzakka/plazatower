@@ -101,6 +101,14 @@ check(state.lastUnload?.dock===roomKey(dock)&&state.lastUnload.at===now+DELIVERY
 check(!state.orders.length&&!state.refills[roomKey(store)]&&reserveLeft(m,storage,store)===9,'delivery leaves paid goods in the warehouse until the shop sells them');
 check(!advanceResources(game,m,snapshot(),now+2*DELIVERY_MS),'delivery cannot execute again');
 check(sellFromStock(m,storage,store,12).sold===9&&reserveLeft(m,storage,store)===0,'shared inventory and shelf cannot oversell');
+{
+ const legacy=structuredClone(m);
+ const legacyState=legacy.resources!,counter=roomKey(store),at=now+DELIVERY_MS;
+ legacyState.orders.push({id:legacyState.nextOrder++,arrives:at,counter,sku:'apel',quantity:2,cost:4});
+ check(advanceResources(game,legacy,simulate(b,legacy,economy.activity),at)
+  &&legacyState.lastUnload?.dock===counter&&legacyState.lastUnload.quantity===2,
+  'a prepaid counter delivery from an older save records its actual unloading point');
+}
 check(edit({action:'orderStock',sku:'pisang',quantity:10}).ok,'reserve another shipment');
 toggle(m,warehouse);
 check(!advanceResources(game,m,snapshot(),now+DELIVERY_MS)&&state.orders.length===1,'disabled warehouse leaves truck waiting');

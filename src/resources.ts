@@ -653,6 +653,11 @@ export function packRelocationStock(b:Building,m:Management,previous?:Inventory)
  return stock;
 }
 
+function recordUnload(state:Resources,dock:string,at:number,quantity:number){
+ const previous=state.lastUnload;
+ state.lastUnload={dock,at,quantity:quantity+(previous?.at===at&&previous.dock===dock?previous.quantity:0)};
+}
+
 export function advanceResources(g:Game,m:Management,s:ResourceSnapshot,now:number){
  const state=m.resources;
  if(!state)return false;
@@ -684,7 +689,9 @@ export function advanceResources(g:Game,m:Management,s:ResourceSnapshot,now:numb
    continue;
   }
   // Deliver prepaid lobby packets from old saves as reserve even after a daily refill.
-  state.shelf[order.counter]=(state.shelf[order.counter]??0)+shipmentQuantity(order);
+  const delivered=shipmentQuantity(order);
+  state.shelf[order.counter]=(state.shelf[order.counter]??0)+delivered;
+  if(delivered)recordUnload(state,order.counter,now,delivered);
   for(const line of cargo)line.quantity=0;
   changed=true;
  }
@@ -697,11 +704,7 @@ export function advanceResources(g:Game,m:Management,s:ResourceSnapshot,now:numb
     if(stored){line.quantity-=stored;unloaded+=stored;changed=true;}
    }
   }
-  if(unloaded){
-   const dock=resourceKey(docks[0]);
-   const previous=state.lastUnload;
-   state.lastUnload={dock,at:now,quantity:unloaded+(previous?.at===now&&previous.dock===dock?previous.quantity:0)};
-  }
+  if(unloaded)recordUnload(state,resourceKey(docks[0]),now,unloaded);
  }
  if(changed)state.orders=state.orders.filter(order=>shipmentQuantity(order)>0);
  if(state.haulAt!==undefined&&state.haulAt<=now&&wasteCapacity){
