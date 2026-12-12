@@ -8,6 +8,22 @@ import {createRequire} from 'node:module';
 import {execFileSync} from 'node:child_process';
 const root=process.cwd(), dir=mkdtempSync(join(tmpdir(),'plaza-asset-check-'));
 const references=new Set();const add=p=>references.add(p.replace(/^\/?assets\//,''));
+function imageSize(image,webp){
+ if(!webp){
+  return image.length>=24&&image.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))
+   ?[image.readUInt32BE(16),image.readUInt32BE(20)]:[];
+ }
+ if(image.length<30||image.toString('ascii',0,4)!=='RIFF'||image.toString('ascii',8,12)!=='WEBP')return [];
+ const chunk=image.toString('ascii',12,16);
+ if(chunk==='VP8X')return [image.readUIntLE(24,3)+1,image.readUIntLE(27,3)+1];
+ if(chunk==='VP8L'&&image[20]===0x2f){
+  const bits=image.readUInt32LE(21);
+  return [(bits&0x3fff)+1,((bits>>>14)&0x3fff)+1];
+ }
+ if(chunk==='VP8 '&&image.readUIntLE(23,3)===0x2a019d)
+  return [image.readUInt16LE(26)&0x3fff,image.readUInt16LE(28)&0x3fff];
+ return [];
+}
 try{
  const tsc=join(root,'node_modules/typescript/bin/tsc');
  if(!existsSync(tsc))throw Error('TypeScript belum terpasang. Jalankan npm install terlebih dahulu.');
@@ -30,8 +46,11 @@ try{
   if(!room||room.kind!=='business')throw Error(`Aset ilustrasi toko tidak terhubung ke unit usaha: ${id}`);
   const path=join(root,'public/assets',room.asset);
   if(!existsSync(path))continue;
-  const png=readFileSync(path);
-  if(png.length<24||png.readUInt32BE(16)!==128*room.width||png.readUInt32BE(20)!==128*(room.height??1))
+  const image=readFileSync(path);
+  const webp=room.asset.endsWith('.webp');
+  const [width,height]=imageSize(image,webp);
+  const cellSize=webp?256:128;
+  if(width!==cellSize*room.width||height!==cellSize*(room.height??1))
    throw Error(`Ukuran ilustrasi toko tidak sesuai petak: ${room.asset}`);
  }
  for(const path of Object.values(GAME_ICONS))add(path);
