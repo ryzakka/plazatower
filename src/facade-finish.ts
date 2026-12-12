@@ -1,3 +1,5 @@
+import type {Result} from './building';
+
 export const FACADE_FINISHES={
  wall:{ivory:'Gading',sage:'Hijau sage',sand:'Pasir hangat'},
  frame:{teak:'Jati',espresso:'Cokelat tua',bottle:'Hijau botol'},
@@ -35,3 +37,21 @@ export function readFacadeFinish(value:unknown):FacadeFinish|undefined{
 }
 
 export const facadeFinishOptions=(finish:FacadeFinish|undefined):FacadeOptions=>({...DEFAULT_FACADE_FINISH,...finish});
+export type FacadePackage={finish:FacadeFinish};
+
+export function readFacadePackage(value:unknown):FacadePackage|undefined{
+ if(!value||typeof value!=='object')return;
+ const finish=readFacadeFinish((value as {finish?:unknown}).finish);
+ // Old saves used the same field for the package and purchased modules.
+ return finish?{finish}:undefined;
+}
+
+export function setFacadeFinish(state:{facade?:FacadePackage},value:unknown):Result{
+ const finish=readFacadeFinish(value);
+ if(!finish)return {ok:false,reason:'Pilihan fasad tidak valid.'};
+ const defaults=DEFAULT_FACADE_FINISH;
+ if(finish.wall===defaults.wall&&finish.frame===defaults.frame&&finish.roof===defaults.roof
+  &&!finish.roofModel&&!finish.wallMaterial&&!finish.detail)delete state.facade;
+ else state.facade={finish};
+ return {ok:true};
+}

@@ -4,7 +4,7 @@ import {autoHaulThreshold,housingPolicyAt} from './housing-policy';
 import {acceptHousingApplications,respondHousingApplication} from './housing-applications';
 import {jobCommand,jobMarketView,notifyRemovedWorkplace,plannedJobs,reconcileJobs,relocateEmployedResidents,type DistrictJobs} from './district-jobs';
 import {BUILDING_PERMITS,classifyBuilding,isBuildingPermit,permitAllows,permitCompensation,permitForUnit,type BuildingPermit,type PermitCompensation} from './building-permits';
-import {FACADE_ACTIONS,facadeCommand} from './facade-modules';
+import {readFacadePackage,setFacadeFinish} from './facade-finish';
 import {DEFAULT_BRAND_PRICE,DEFAULT_RESEARCH_PRICES,type MarketPricing} from './market-pricing';
 import {BUILDING_EFFECT_ACTIONS,buildingEffectCommand} from './building-effect-orders';
 import {drawPack,EPIC_RESEARCH_UNITS,EXCLUSIVE_UNIT_ID,PACK_OFFERS,packSize,prunePackHistory,publicPacks,type PackMarket,type PackReward} from './pack-catalog';
@@ -303,7 +303,12 @@ type ScheduledEconomicPolicy={policy:EconomicPolicy;updatedAt:number;baseExchang
 // Run only a bounded number of virtual days per request. Cron and later requests drain backlog.
 export function advanceWorld(w:World,now:number,limit=24,settings?:ScheduledEconomicPolicy){
  initializeBuildingPermits(w);
- for(const p of w.members)p.unitUnlocks??=legacyUnitUnlocks(p);
+ for(const p of w.members){
+  p.unitUnlocks??=legacyUnitUnlocks(p);
+  if(p.management.facade)p.management.facade=readFacadePackage(p.management.facade);
+ }
+ for(const relocation of Object.values(w.permitRelocations??{}))
+  if(relocation.facade)relocation.facade=readFacadePackage(relocation.facade);
  if(w.baseExchangeRate===undefined){
   for(const p of w.members)upgradeEconomyRate(p.economy);
   for(const [d,district] of w.districts.entries())if(isLegacyRate(district.rate))refreshDistrictRate(w,d);
@@ -493,7 +498,7 @@ function joinBuilding(w:World,id:string,op:Record<string,unknown>,now:number):Re
  if(!relocation&&isBuildingPermit(permit))management.tutorial=newTutorialStory();
  if(relocation){
   game.local=relocation.local;economy.global=relocation.global;
-  management.facade=relocation.facade;management.exterior=relocation.exterior;management.managers=relocation.managers;management.effects=relocation.effects;
+  management.facade=readFacadePackage(relocation.facade);management.exterior=relocation.exterior;management.managers=relocation.managers;management.effects=relocation.effects;
   if(Object.keys(relocation.stock).length)management.resources!.relocationStock=relocation.stock;
  }
  w.members.push({id,district:d,slot:s,joinedAt:now,staffRulesNotice:true,identity:{name:String(name).normalize('NFKC').trim().replace(/\s+/g,' '),color:String(color),emblem:String(emblem)},
@@ -521,7 +526,7 @@ function claimTakeover(w:World,p:Member,op:Record<string,unknown>,now:number):Re
  const archive={identity:p.identity,district:p.district,slot:p.slot,at:now,rooms:b.rooms.length,floors:Math.max(0,...heights),heights,compensation,workerRefund};
  (w.permitRelocations??={})[p.id]={archive,local,global,stock:packRelocationStock(b,p.management,p.economy.inventory),
   assets:{packMarket:p.packMarket,packUnlocks:p.packUnlocks,blueprints:p.blueprints,achievements:p.achievements,research:p.research,researchJob:p.researchJob,contribution:p.contribution,brandOutcomes:p.brandOutcomes},
-  facade:p.management.facade?{...p.management.facade,placements:[]}:undefined,
+  facade:readFacadePackage(p.management.facade),
   exterior:p.management.exterior,managers:p.management.managers,effects:p.management.effects?{items:p.management.effects.items,campaigns:{}}:undefined};
  const accounts=residentAccounts(w.members.filter(member=>member.district===p.district));
  for(const sale of Object.values(p.economy.liveDay?.sales??{})){
@@ -683,7 +688,7 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number,p
  else if(BUILDING_EFFECT_ACTIONS.includes(String(a)))result=op.id==='fever'&&p.buildingPermit!=='mall'
   ?no('Fever memerlukan izin Menara Mall.')
   :buildingEffectCommand(g,m,e,simulate(g.building,m,e.activity,now),op,now,pricing?.effects,p.buildingPermit);
- else if(FACADE_ACTIONS.includes(String(a)))result=e.bankrupt?no('Gedung tidak aktif.'):facadeCommand(g,m,op);
+ else if(a==='setFacadeFinish')result=e.bankrupt?no('Gedung tidak aktif.'):setFacadeFinish(m,op.finish);
  else if(RESOURCE_ACTIONS.includes(String(a)))result=resourceCommand(g,m,simulate(g.building,m,e.activity,now),op,now,
   p.buildingPermit?housingPolicyAt(m.housingPolicy,e.day+1).maintenance:undefined);
  else if(a==='housingPolicy'||a==='housingRentType'||a==='housingRentUnit')
