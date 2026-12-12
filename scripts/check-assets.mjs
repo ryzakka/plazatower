@@ -39,11 +39,14 @@ try{
  const {BUILDING_EFFECT_ICONS,LICENSE_STAGE_ICONS,RESEARCH_ACTIVITY_ICON,SHIPMENT_ICON}=require(join(dir,'activity-icons.js'));
  for(const path of [...Object.values(BUILDING_EFFECT_ICONS),...Object.values(LICENSE_STAGE_ICONS),RESEARCH_ACTIVITY_ICON,SHIPMENT_ICON])add(path);
  const {GAME_ICONS}=require(join(dir,'ui-icon-catalog.js'));
- const {ARUNIKA_FACADE_ASSET}=require(join(dir,'district-facade.js'));
+ const {ARUNIKA_FACADE_ASSET,ARUNIKA_MATERIALS_ASSET}=require(join(dir,'district-facade.js'));
  const {ARUNIKA_INTERIOR_ASSET,PAINTED_OTHER_UNITS,PAINTED_STOREFRONTS}=require(join(dir,'district-interiors.js'));
  const {classicUnitArt}=require(join(dir,'unit-art.js'));
  add(ARUNIKA_FACADE_ASSET);
  add(ARUNIKA_INTERIOR_ASSET);
+ add(ARUNIKA_MATERIALS_ASSET);
+ const [wallWidth,wallHeight]=imageSize(readFileSync(join(root,'public/assets',ARUNIKA_MATERIALS_ASSET)),true);
+ if(wallWidth!==384||wallHeight!==128)throw Error('Ukuran tekstur dinding Arunika harus 384 × 128 piksel.');
  const paintedStores=new Set(PAINTED_STOREFRONTS);
  for(const id of [...paintedStores,...PAINTED_OTHER_UNITS]){
   const room=CATALOG.find(room=>room.id===id);

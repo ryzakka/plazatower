@@ -196,10 +196,11 @@ export function readFacade(value:unknown):FacadeState|undefined{
 export function facadeCommand(game:Game,management:{facade?:FacadeState},op:Record<string,unknown>):Result{
  if(op.action==='setFacadeFinish'){
   const finish=readFacadeFinish(op.finish);
-  if(!finish)return no('Pilihan warna fasad tidak valid.');
+  if(!finish)return no('Pilihan fasad tidak valid.');
   const state=management.facade??emptyFacade();
   const defaults=DEFAULT_FACADE_FINISH;
-  if(finish.wall===defaults.wall&&finish.frame===defaults.frame&&finish.roof===defaults.roof)delete state.finish;
+  if(finish.wall===defaults.wall&&finish.frame===defaults.frame&&finish.roof===defaults.roof
+   &&!finish.roofModel&&!finish.wallMaterial&&!finish.detail)delete state.finish;
   else state.finish=finish;
   management.facade=state;
   return yes;
