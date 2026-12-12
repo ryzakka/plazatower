@@ -43,6 +43,19 @@ export const PAINTED_STOREFRONTS=[
  'toko2_vending','restoran_spesialis_indonesia_kecil','restoran_spesialis_jepang_kecil',
  'restoran_spesialis_prancis_kecil','restoran_spesialis_thailand_kecil','restoran_spesialis_tiongkok_kecil',
  'paket_kedai_tengah_malam',
+ 'toko3_kafe_ringan','toko3_apotek','toko3_arena_arkade',
+ 'toko3_bank','toko3_barbershop','toko3_department_store',
+ 'toko3_food_court','toko3_kantor_pos_dan_logistik','toko3_karaoke',
+ 'toko3_kedai_kopi','toko3_klinik_gigi','toko3_klinik_hewan',
+ 'toko3_klinik_umum','toko3_laundry','toko3_perpustakaan',
+ 'toko3_pusat_kebugaran','toko3_pusat_layanan_warga','toko3_restoran_keluarga',
+ 'toko3_restoran_ramen','toko3_restoran_sushi','toko3_rumah_sakit_mini',
+ 'toko3_salon_dan_spa','toko3_studio_foto','toko3_toko_aksesori',
+ 'toko3_toko_alat_musik','toko3_toko_buku','toko3_toko_buku_dan_alat_tulis',
+ 'toko3_toko_bunga','toko3_toko_elektronik','toko3_toko_hewan_peliharaan',
+ 'toko3_toko_kosmetik','toko3_toko_mainan','toko3_toko_mainan_dan_hobi',
+ 'toko3_toko_pakaian','toko3_toko_roti_dan_kue','toko3_toko_sepatu',
+ 'toko3_toko_tanaman','toko3_travel_dan_tour',
 ] as const;
 const paintedAssets=new Set(PAINTED_STOREFRONTS.map(id=>roomType(id)?.asset));
 const width=320,height=144;
