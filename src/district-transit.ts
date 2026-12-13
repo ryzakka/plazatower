@@ -5,6 +5,7 @@ import {regionKey} from './immersion';
 import {civilianNpc,npcBackgroundPosition,NPC_ASSET} from './npc';
 import {DISTRICTS} from './world';
 import {CITY_STOP,isBusTerminal} from './facilities';
+import arunika from './district-transit-arunika.json';
 import './district-transit.css';
 
 const asset=(file:string)=>`${import.meta.env.BASE_URL}assets/district-transit/${file}.webp`;
@@ -12,6 +13,10 @@ const platformModules=[
  'peron-kiri','peron-tiket','peron-jam','peron-bangku','peron-jadwal',
  'peron-tunggu','peron-bunga','peron-bangku','peron-jadwal','peron-tunggu','peron-bunga','peron-tiket','peron-kanan',
 ];
+const arunikaPlatform=['peron-kiri','peron-tengah','peron-tengah','peron-tengah','peron-kanan'] as const;
+const arunikaUrl=(file:string)=>`${import.meta.env.BASE_URL}assets/district-transit/arunika/${file}`;
+type Ornament=keyof typeof arunika.ornamen;
+type TrainPart=keyof typeof arunika.kereta.komuter.komponen;
 const cycleMs=42_000;
 const arrival=5_000;
 const departure=17_000;
@@ -57,12 +62,49 @@ function tiles(name:string,files:string[]){
  return row;
 }
 
-export function districtPlatform(){
+function arunikaImage({file,width,height}:{file:string;width:number;height:number}){
+ const image=document.createElement('img');
+ image.src=arunikaUrl(file);
+ image.width=width;
+ image.height=height;
+ image.alt='';
+ image.draggable=false;
+ return image;
+}
+
+function arunikaProp(name:Ornament){
+ const prop=document.createElement('span');
+ prop.className='arunika-transit-prop is-'+name;
+ prop.append(arunikaImage(arunika.ornamen[name]));
+ if(name in arunika.titikCahayaRelatif){
+  const [x,y]=arunika.titikCahayaRelatif[name as keyof typeof arunika.titikCahayaRelatif];
+  prop.classList.add('has-lantern');
+  prop.style.setProperty('--lantern-x',x*100+'%');
+  prop.style.setProperty('--lantern-y',y*100+'%');
+ }
+ return prop;
+}
+
+export function arunikaStreetProps(index:number){
+ const group=document.createElement('div');
+ group.className='arunika-street-props';
+ group.setAttribute('aria-hidden','true');
+ const names=arunika.variasiAntarLahan[index%arunika.variasiAntarLahan.length] as Ornament[];
+ group.append(...names.map(arunikaProp));
+ return group;
+}
+
+export function districtPlatform(useArunika:boolean){
  const platform=document.createElement('section');
  platform.className='district-rail-platform';
  const title=document.createElement('h3');
- title.textContent='Stasiun Induk';
- platform.append(title,tiles('district-platform-tiles',platformModules));
+ title.textContent=useArunika?'Stasiun Induk Arunika':'Stasiun Induk';
+ const bays=tiles('district-platform-tiles',useArunika?[]:platformModules);
+ if(useArunika){
+  bays.classList.add('district-platform-tiles--arunika');
+  bays.append(...arunikaPlatform.map(arunikaProp));
+ }
+ platform.append(title,bays);
  return platform;
 }
 
@@ -75,7 +117,7 @@ function decoration(parent:HTMLElement,className:string){
 }
 
 function place(item:HTMLElement,x:number,y:number){
- item.style.transform=`translate(${Math.round(x)}px,${Math.round(y)}px)`;
+ item.style.translate=`${Math.round(x)}px ${Math.round(y)}px`;
 }
 
 interface StationStairs {top:Point;middle:Point;lower:Point;foot:Point}
@@ -138,24 +180,51 @@ function paintStationStairs(canvas:HTMLCanvasElement,{top,middle,lower,foot}:Sta
 }
 
 export function mountDistrictTransit({scene,land,plaza,street,platform,destination,zoom,towers,roomPoint,door}:TransitView){
+ const useArunika=scene.dataset.region==='arunika';
  const frontage=land.querySelector<HTMLElement>('.district-frontage');
  const trainLayer=document.createElement('div');
  trainLayer.className='district-rail-layer';
  land.append(trainLayer);
  const supports=decoration(trainLayer,'district-rail-supports');
  const rails=decoration(trainLayer,'district-rail-line');
- const train=Array.from({length:3},()=>decoration(trainLayer,'district-train-unit'));
+ const train=useArunika?[]:Array.from({length:3},()=>decoration(trainLayer,'district-train-unit'));
+ const consists=useArunika?Object.entries(arunika.kereta).map(([kind,design])=>{
+  const node=decoration(trainLayer,'district-arunika-train');
+  node.dataset.train=kind;
+  const parts=design.urutanKeKanan as TrainPart[];
+  const order=kind==='komuter'?[parts[0],parts[1],parts[1],parts[2]]:parts;
+  const cars=order.map(part=>design.komponen[part]);
+  node.append(...cars.map(arunikaImage));
+  node.hidden=true;
+  return {node,width:cars.reduce((sum,car)=>sum+car.width,0)+(cars.length-1)*3,height:design.garisRelY};
+ }):[];
 
  const layer=document.createElement('div');
  layer.className='district-transfer-layer';
  scene.append(layer);
- const stairCanvas=document.createElement('canvas');
- stairCanvas.className='district-station-stairs';
- stairCanvas.setAttribute('aria-hidden','true');
- layer.append(stairCanvas);
+ const stairCanvas=useArunika?null:document.createElement('canvas');
+ const flights=useArunika?[0,1].map(index=>{
+  const panel=decoration(layer,'district-station-stairs district-arunika-flight');
+  panel.append(arunikaImage(arunika.ornamen['segmen-tangga']));
+  if(index===0){
+   panel.classList.add('district-arunika-flight--upper');
+   panel.style.scale='-1 1';
+  }
+  return panel;
+ }):[];
+ const landing=useArunika?decoration(layer,'district-station-stairs district-arunika-landing'):null;
+ if(stairCanvas){
+  stairCanvas.className='district-station-stairs';
+  stairCanvas.setAttribute('aria-hidden','true');
+  layer.append(stairCanvas);
+ }
  const npcSize=Math.round(32*zoom);
  const vanWidth=84*zoom,vanHeight=46.2*zoom;
- const shelter=tiles('district-central-stop',['halte-kiri','halte-peta','halte-kanan']);
+ const shelter=tiles('district-central-stop',useArunika?[]:['halte-kiri','halte-peta','halte-kanan']);
+ if(useArunika){
+  shelter.classList.add('district-central-stop--arunika');
+  shelter.append(arunikaProp('halte'));
+ }
  const crosswalk=decoration(layer,'district-crosswalk');
  const labels=document.createElement('div');
  labels.className='district-rail-board';
@@ -193,7 +262,7 @@ export function mountDistrictTransit({scene,land,plaza,street,platform,destinati
  const first=starts.get(destination)??performance.now();
  starts.set(destination,first);
  const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
- let size={width:0,center:0,stationCenter:0,railY:0,streetY:0,scale:1,railLeft:0};
+ let size={width:0,center:0,stationCenter:0,railY:0,streetY:0,scale:1,railLeft:0,trainScale:1,shelterCenter:0};
  let raf=0,lastTick=-Infinity,lastTrip=-1,lastText='';
  let from=origins[0],towards=origins[1];
 
@@ -209,24 +278,48 @@ export function mountDistrictTransit({scene,land,plaza,street,platform,destinati
   const railY=(station.bottom-landBounds.top)*sy+1;
   const streetY=(ground.top-bounds.top)*sy;
   const scale=.46*zoom;
-  size={width:scene.offsetWidth,center,stationCenter,railY,streetY,scale,railLeft:(landBounds.left-bounds.left)*sx};
+  const trainScale=Math.min(.48*zoom,station.width*sx*.96/Math.max(1,...consists.map(c=>c.width)));
+  const shelterCenter=useArunika?center+plot.width*sx*.12:center;
+  size={width:scene.offsetWidth,center,stationCenter,railY,streetY,scale,trainScale,shelterCenter,railLeft:(landBounds.left-bounds.left)*sx};
   rails.style.top=`${Math.round(railY-6)}px`;
   const foundation=Math.max(1,Math.round((frontage?.offsetTop??land.offsetHeight)-railY-7));
   supports.style.top=`${Math.round(railY+7)}px`;
   supports.style.height=`${foundation}px`;
-  supports.style.backgroundSize=`${Math.round(foundation*1.14)}px 100%`;
+  if(useArunika){
+   const count=Math.max(1,Math.floor(size.width/Math.max(146*zoom,foundation*1.2)));
+   if(supports.childElementCount!==count){
+    supports.replaceChildren(...Array.from({length:count},()=>arunikaImage(arunika.ornamen.pilar)));
+   }
+   for(const consist of consists){
+    consist.node.style.width=consist.width*trainScale+'px';
+    consist.node.style.height=consist.height*trainScale+'px';
+    consist.node.style.gap=3*trainScale+'px';
+   }
+  }else supports.style.backgroundSize=`${Math.round(foundation*1.14)}px 100%`;
   const sidewalk=streetY+13*zoom;
-  place(shelter,center-shelter.offsetWidth/2,sidewalk-shelter.offsetHeight);
-  place(crosswalk,center+shelter.offsetWidth/2+12*zoom,streetY);
+  place(shelter,shelterCenter-shelter.offsetWidth/2,sidewalk-shelter.offsetHeight);
+  place(crosswalk,shelterCenter+shelter.offsetWidth/2+12*zoom,streetY+(useArunika?27*zoom:0));
   const startY=(station.bottom-bounds.top)*sy-7*zoom;
   const groundY=streetY-4*zoom;
   const plazaWidth=plot.width*sx;
-  const top={x:center+plazaWidth*.28,y:startY};
+  const top={x:useArunika?(station.right-bounds.left)*sx-plazaWidth*.19:center+plazaWidth*.28,y:startY};
   const middle={x:center+plazaWidth*.465,y:lerp(startY,groundY,.5)};
   const lower={x:center+plazaWidth*.42,y:middle.y};
-  const foot={x:center+plazaWidth*.31,y:groundY};
+  const foot={x:center+plazaWidth*(useArunika?.25:.31),y:groundY};
   stairs={top,middle,lower,foot};
-  paintStationStairs(stairCanvas,stairs,zoom);
+  if(stairCanvas)paintStationStairs(stairCanvas,stairs,zoom);
+  if(landing){
+   // Place each sprite from its walkable bottom-left and top-right steps.
+   for(const [index,left,right] of [[0,top,middle],[1,foot,lower]] as const){
+    const width=(right.x-left.x)/.85,height=Math.abs(right.y-left.y)/.62;
+    const panel=flights[index];
+    panel.style.width=width+'px';
+    panel.style.height=height+'px';
+    place(panel,left.x-width*.07,Math.min(left.y,right.y)-height*.32);
+   }
+   landing.style.width=(middle.x-lower.x+4*zoom)+'px';
+   place(landing,lower.x-2*zoom,middle.y);
+  }
   exits={};
   for(const t of towers){
    const point=door(t);
@@ -251,15 +344,22 @@ export function mountDistrictTransit({scene,land,plaza,street,platform,destinati
   }
  }
 
- function drawTrain(time:number){
-  const {width,stationCenter,railY,railLeft,scale}=size;
+ function drawTrain(time:number,trip:number){
+  const {width,stationCenter,railY,railLeft,scale,trainScale}=size;
   const direction=from<destination?1:-1;
   const runIn=progress(time,0,arrival);
   const runOut=progress(time,departure,departure+5_500);
-  const margin=400*scale+32;
+  const margin=useArunika?Math.max(...consists.map(c=>c.width))*trainScale/2+32:400*scale+32;
   const start=direction===1?-margin:width+margin;
   const end=direction===1?width+margin:-margin;
   const x=time<arrival?lerp(start,stationCenter,1-(1-runIn)**2):lerp(stationCenter,end,runOut**2);
+  if(useArunika){
+   const active=consists[trip%consists.length];
+   for(const {node} of consists)node.hidden=node!==active.node||time>=departure+5_500;
+   active.node.style.scale=direction+' 1';
+   place(active.node,x-railLeft-active.width*trainScale/2,railY-active.height*trainScale);
+   return;
+  }
   const moving=time<arrival||time>departure;
   const step=moving?1+Math.floor(time/125)%4:0;
   const frameW=320*scale,frameH=128*scale;
@@ -277,7 +377,7 @@ export function mountDistrictTransit({scene,land,plaza,street,platform,destinati
  }
 
  function drawTransfers(time:number,trip:number,still:boolean,now:number){
-  const {center,stationCenter,streetY}=size;
+  const {center,stationCenter,streetY,shelterCenter}=size;
   const sidewalk=streetY+13*zoom;
   const curb=streetY+27*zoom;
   const walkingFrame=Math.floor(time/145);
@@ -291,7 +391,7 @@ export function mountDistrictTransit({scene,land,plaza,street,platform,destinati
    angkot.style.backgroundSize=`${width*5}px ${height*2}px`;
    angkot.style.backgroundImage=`url("${asset(vehicle)}")`;
    sign.hidden=vehicle==='bus';
-   const halt=center+side*49*zoom;
+   const halt=shelterCenter+side*49*zoom;
    const park=stop.x;
    const back=progress(time,leavesStop,cycleMs);
    const outbound=progress(time,boarding,stopsAt);
@@ -364,7 +464,7 @@ export function mountDistrictTransit({scene,land,plaza,street,platform,destinati
    }
    const text=time<arrival?`Tiba dari ${DISTRICTS[from].name}`:time<departure?`Di peron · dari ${DISTRICTS[from].name}`:`Berangkat ke ${DISTRICTS[towards].name}`;
    if(text!==lastText){service.textContent=text;lastText=text;}
-   drawTrain(time);
+   drawTrain(time,trip);
    drawTransfers(time,trip,still,Date.now());
   }
   raf=requestAnimationFrame(frame);
@@ -373,6 +473,7 @@ export function mountDistrictTransit({scene,land,plaza,street,platform,destinati
  const resize=new ResizeObserver(measure);
  resize.observe(scene);
  resize.observe(platform);
+ resize.observe(shelter);
  return {
   start(){measure();raf=requestAnimationFrame(frame);},
   stop(){cancelAnimationFrame(raf);resize.disconnect();},

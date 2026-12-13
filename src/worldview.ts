@@ -6,7 +6,7 @@ import {describeDesign,projectDesign} from './district-projects';
 import {gameIcon,iconControl,type GameIcon} from './building-ui';
 import {transitWingRoom} from './facilities';
 import {focusDistrictFlows,mountDistrictTraffic} from './district-traffic';
-import {districtPlatform,mountDistrictTransit} from './district-transit';
+import {arunikaStreetProps,districtPlatform,mountDistrictTransit} from './district-transit';
 import {openSeason,seasonButton} from './competitive-season-ui';
 import {districtWon} from './competition';
 import {memberShares,rankedDistricts} from './rivalry-ui-model';
@@ -598,14 +598,16 @@ function district(root:HTMLElement,v:Projection|null){
    namePositions.push({plot,label:meta});
   }
   land.append(plot);
-  if(i%2===1&&i<9){
+  if(streetFacade&&i%2===1&&i<capacity-1){
+   land.append(arunikaStreetProps(Math.floor(i/2)));
+  }else if(!streetFacade&&i%2===1&&i<9){
    const prop=make('div',undefined,'street-prop');
    prop.append(artCanvas(64,52,c=>drawStreetProp(c,stage,selectedDistrict),'street-prop-art'));
    land.append(prop);
   }
  }
  const plaza=make('aside',undefined,'district-plaza');
- const platform=districtPlatform();
+ const platform=districtPlatform(streetFacade);
  const square=make('section',undefined,'district-square');
  const squareHeading=make('div',undefined,'district-square-heading');
  squareHeading.append(make('h3','Alun-alun distrik'));
