@@ -7,7 +7,7 @@ import {transportRole,validTransportRole,type TransportRole} from './transport-r
 // Provisional balancing values; local prototype, not authoritative multiplayer data.
 export const RULES={initialLocal:100000,workerFee:120,baseLand:2000,minimumSeconds:5};
 export type Target=({kind:'structure'}&Cell)|({kind:'room';type:string;role?:TransportRole}&Cell);
-export interface Job {id:number;target:Target;workers?:number;cost:number;started:number;ends:number}
+export interface Job {id:number;target:Target;workers?:number;cost:number;globalCost?:number;started:number;ends:number}
 export interface Game {version:2;building:Building;local:number;nextId:number;jobs:Job[]}
 export const newGame=(building=emptyBuilding()):Game=>({version:2,building,local:RULES.initialLocal,nextId:1,jobs:[]});
 const no=(reason:string):Result=>({ok:false,reason});
@@ -25,6 +25,10 @@ export function quote(t:Target,costFactor=1,technology=0){
  // Use the previous default construction pace and cost for every new project.
  const q=legacyCrewQuote(t,2,costFactor);
  return {...q,seconds:Math.max(RULES.minimumSeconds,Math.ceil(q.seconds*(1-.05*technology)))};
+}
+export function constructionPayment(q:ReturnType<typeof quote>,support:number,global:number){
+ if(global>0)return {...q,material:0,labor:0,cost:0,support:0,global};
+ return {...q,material:q.material-support,cost:q.cost-support,support,global};
 }
 export function liftShaft(g:Game,unit:Cell){
  const units=[...g.building.rooms,...g.jobs.flatMap(j=>j.target.kind==='room'?[j.target]:[])]
@@ -58,11 +62,12 @@ export function checkStart(g:Game,t:Target,cost=quote(t).cost,legacyPlacement=fa
  if(g.jobs.some(j=>targetsConflict(j.target,t)))return no('Blok telah dicadangkan oleh proyek konstruksi.');
  return g.local<cost?no('Saldo lokal tidak mencukupi.'):yes;
 }
-export function start(g:Game,t:Target,now:number,order=quote(t)):Result{
+export function start(g:Game,t:Target,now:number,order:ReturnType<typeof quote>&{global?:number}=quote(t)):Result{
  const check=checkStart(g,t,order.cost);
  if(!check.ok)return check;
  g.local-=order.cost;
- g.jobs.push({id:g.nextId++,target:constructionTarget(g,t),cost:order.cost,started:now,ends:now+order.seconds*1000});
+ g.jobs.push({id:g.nextId++,target:constructionTarget(g,t),cost:order.cost,
+  ...(order.global&&{globalCost:order.global}),started:now,ends:now+order.seconds*1000});
  return yes;
 }
 export function checkTransitUnlock(g:Game,type:unknown):Result{
@@ -112,6 +117,13 @@ export function cancel(g:Game,id:number):Result{const i=g.jobs.findIndex(j=>j.id
 export function settle(g:Game,now:number):{finished:number;failed:number}{let finished=0,failed=0;for(const j of g.jobs.slice().sort((a,b)=>a.ends-b.ends||a.id-b.id)){if(j.ends>now)continue;const t=j.target;const r=t.kind==='structure'?addStructure(g.building,t.x,t.f):addRoom(g.building,t.type,t.x,t.f,true,t.role);if(r.ok)finished++;else failed++;g.jobs.splice(g.jobs.indexOf(j),1);}return {finished,failed};}
 export function landPrice(block:number){return block<=13?RULES.baseLand+(block-7)*1000:Math.round(8000*Math.pow(1.5,block-13));}
 export function landQuote(g:Game,count:number){if(!Number.isInteger(count)||count<1||g.building.land+count>MAX_LAND)return null;let total=0;for(let i=1;i<=count;i++)total+=landPrice(g.building.land+i);return total;}
+export function landPurchaseQuote(g:Game,count:number,permitFees?:Readonly<Record<string,number>>){
+ const local=landQuote(g,count);
+ if(local===null)return null;
+ let global=0;
+ for(let block=g.building.land+1;block<=g.building.land+count;block++)global+=permitFees?.[block]??0;
+ return {local,global};
+}
 export function buyLand(g:Game,count:number):Result{const cost=landQuote(g,count);if(cost===null)return no('Jumlah blok perluasan tidak valid.');if(g.local<cost)return no('Saldo lokal tidak mencukupi.');for(let i=0;i<count;i++)expand(g.building);g.local-=cost;return yes;}
 export function decodeGame(raw:string):Game{
  const v=JSON.parse(raw);
