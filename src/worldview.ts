@@ -281,7 +281,7 @@ function visualTower(t:ProfileTower,signBand:number){
    });
    ctx.filter='none';
    if(facade)paintDistrictFacade(ctx,lights,facade,cells,interiors,block,padL,ground,t.facadeFinish,
-    {illustrations:interiorArt??undefined,materials:wallArt??undefined,signBand});
+    {illustrations:interiorArt??undefined,materials:wallArt??undefined,layout:t.facadeLayout,signBand});
    if(!facade&&icon&&flag){
     const size=20*scale;
     ctx.drawImage(icon,padL+(flag.x+16)*scale-size/2,ground+(flag.y+10)*scale-size/2,size,size);
@@ -291,7 +291,7 @@ function visualTower(t:ProfileTower,signBand:number){
 }
 
 function districtPlaque(t:ProfileTower,entry:Room|undefined,block:number){
- if(!entry)return;
+ if(!entry||t.facadeLayout?.some(row=>row.openings.some(opening=>opening.tall)))return;
  const built=new Set(t.cells.filter(c=>c.f===0).map(c=>c.x));
  let left=entry.x,right=entry.x;
  while(built.has(left-1))left--;

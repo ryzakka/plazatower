@@ -499,6 +499,7 @@ function joinBuilding(w:World,id:string,op:Record<string,unknown>,now:number):Re
  if(relocation){
   game.local=relocation.local;economy.global=relocation.global;
   management.facade=readFacadePackage(relocation.facade);management.exterior=relocation.exterior;management.managers=relocation.managers;management.effects=relocation.effects;
+  if(management.facade)delete management.facade.layout;
   if(Object.keys(relocation.stock).length)management.resources!.relocationStock=relocation.stock;
  }
  w.members.push({id,district:d,slot:s,joinedAt:now,staffRulesNotice:true,identity:{name:String(name).normalize('NFKC').trim().replace(/\s+/g,' '),color:String(color),emblem:String(emblem)},
@@ -526,7 +527,7 @@ function claimTakeover(w:World,p:Member,op:Record<string,unknown>,now:number):Re
  const archive={identity:p.identity,district:p.district,slot:p.slot,at:now,rooms:b.rooms.length,floors:Math.max(0,...heights),heights,compensation,workerRefund};
  (w.permitRelocations??={})[p.id]={archive,local,global,stock:packRelocationStock(b,p.management,p.economy.inventory),
   assets:{packMarket:p.packMarket,packUnlocks:p.packUnlocks,blueprints:p.blueprints,achievements:p.achievements,research:p.research,researchJob:p.researchJob,contribution:p.contribution,brandOutcomes:p.brandOutcomes},
-  facade:readFacadePackage(p.management.facade),
+  facade:p.management.facade?{finish:p.management.facade.finish}:undefined,
   exterior:p.management.exterior,managers:p.management.managers,effects:p.management.effects?{items:p.management.effects.items,campaigns:{}}:undefined};
  const accounts=residentAccounts(w.members.filter(member=>member.district===p.district));
  for(const sale of Object.values(p.economy.liveDay?.sales??{})){
@@ -688,7 +689,7 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number,p
  else if(BUILDING_EFFECT_ACTIONS.includes(String(a)))result=op.id==='fever'&&p.buildingPermit!=='mall'
   ?no('Fever memerlukan izin Menara Mall.')
   :buildingEffectCommand(g,m,e,simulate(g.building,m,e.activity,now),op,now,pricing?.effects,p.buildingPermit);
- else if(a==='setFacadeFinish')result=e.bankrupt?no('Gedung tidak aktif.'):setFacadeFinish(m,op.finish);
+ else if(a==='setFacadeFinish')result=e.bankrupt?no('Gedung tidak aktif.'):setFacadeFinish(m,op.finish,{building:g.building,layout:op.layout});
  else if(RESOURCE_ACTIONS.includes(String(a)))result=resourceCommand(g,m,simulate(g.building,m,e.activity,now),op,now,
   p.buildingPermit?housingPolicyAt(m.housingPolicy,e.day+1).maintenance:undefined);
  else if(a==='housingPolicy'||a==='housingRentType'||a==='housingRentUnit')

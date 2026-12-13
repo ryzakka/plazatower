@@ -108,9 +108,13 @@
  </header>
  <figure class="facade-finish-preview">
   <canvas id="facadeFinishPreview" width="210" height="189" aria-label="Pratinjau fasad pilihan" role="img"></canvas>
-  <figcaption id="facadeFinishCaption">Contoh tampilan di peta Distrik</figcaption>
+  <figcaption id="facadeFinishCaption">Pratinjau gedung di peta Distrik</figcaption>
  </figure>
- <div class="facade-finish-controls">
+ <nav class="facade-editor-tabs" aria-label="Pengaturan fasad">
+  <button id="facadeStyleTab" type="button" aria-controls="facadeStyleControls" aria-pressed="true">Paket</button>
+  <button id="facadeLayoutTab" type="button" aria-controls="facadeLayoutControls" aria-pressed="false">Bukaan</button>
+ </nav>
+ <div id="facadeStyleControls" class="facade-finish-controls">
   <label>Model atap <select id="facadeFinishRoofModel" autofocus></select></label>
   <label>Warna atap <select id="facadeFinishRoof"></select></label>
   <label>Material dinding <select id="facadeFinishWallMaterial"></select></label>
@@ -118,6 +122,32 @@
   <label>Detail fasad <select id="facadeFinishDetail"></select></label>
   <label>Bingkai jendela <select id="facadeFinishFrame"></select></label>
  </div>
+ <section id="facadeLayoutControls" class="facade-layout-controls" hidden aria-label="Susunan bukaan">
+  <div class="facade-layout-row">
+   <label>Lantai <select id="facadeLayoutFloor"></select></label>
+   <button id="facadeAddWindow" type="button">Tambah jendela</button>
+   <button id="facadeAddLobby" type="button">Lobi dua lantai</button>
+  </div>
+  <div class="facade-layout-scroll">
+   <div id="facadeLayoutGrid" class="facade-layout-grid" aria-label="Petak fasad lantai terpilih"></div>
+  </div>
+  <p id="facadeLayoutHint" class="manage-note">Geser jendela untuk memindahkannya. Tarik tepinya untuk mengubah lebar.</p>
+  <div id="facadeOpeningControls" class="facade-layout-row" hidden>
+   <label>Petak awal <input id="facadeOpeningStart" type="number" min="1" step="1"></label>
+   <label>Lebar blok <input id="facadeOpeningWidth" type="number" min="1" step="1"></label>
+   <label>Aksen <select id="facadeOpeningAccent"></select></label>
+   <button id="facadeRemoveWindow" type="button">Hapus bukaan</button>
+  </div>
+  <div class="facade-layout-row">
+   <button id="facadeBlankWall" type="button">Tembok utuh</button>
+   <button id="facadeRestoreFloor" type="button">Pola otomatis</button>
+  </div>
+  <div class="facade-layout-row">
+   <label>Salin ke <select id="facadeCopyTarget"></select></label>
+   <button id="facadeCopyWindows" type="button">Salin jendela</button>
+  </div>
+  <p id="facadeLayoutStatus" role="status" class="manage-note"></p>
+ </section>
  <footer class="facade-finish-footer">
   <p id="facadeFinishStatus" role="status"></p>
   <button id="facadeFinishSave" type="button" data-game-icon="accept">Simpan fasad</button>

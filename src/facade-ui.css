@@ -15,7 +15,6 @@
 #app #facadeFinishOpen:not([hidden]) {
  display:flex;justify-content:center;align-items:center;gap:6px;width:100%;font-size:.84rem
 }
-#app #facadeFinishDialog {width:min(440px,calc(100% - 12px))}
 #app #facadeFinishDialog .dialog-head {position:static;margin:0 0 6px}
 #app #facadeFinishClose {min-width:44px;min-height:44px}
 .facade-finish-preview {
@@ -42,3 +41,34 @@
 }
 .facade-finish-footer p {margin:0;font-size:.8rem;line-height:1.3}
 #app #facadeFinishSave {flex:none;min-height:44px}
+#app #facadeFinishDialog {width:min(510px,calc(100% - 12px))}
+.facade-editor-tabs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:9px}
+#app .facade-editor-tabs button[aria-pressed=true] {background:#526c57;color:#fff6df;border-color:#415943}
+.facade-layout-controls {display:grid;gap:7px}
+.facade-layout-controls[hidden],.facade-layout-row[hidden] {display:none}
+.facade-layout-row {display:flex;gap:6px;flex-wrap:wrap;align-items:end}
+.facade-layout-row label {display:grid;gap:3px;font-size:.78rem;font-weight:650}
+.facade-layout-row :is(button,select,input) {min-height:40px}
+.facade-layout-row input {width:clamp(50px,17vw,68px)}
+.facade-layout-row select,.facade-layout-row input {
+ border:1px solid #a58160;border-radius:4px;background:#fff6e3;color:#51382d;padding:4px 6px
+}
+.facade-layout-controls .manage-note {margin:0;font-size:.77rem}
+.facade-layout-controls #facadeLayoutStatus:empty {display:none}
+.facade-layout-scroll {overflow-x:auto;padding:2px 1px 4px}
+.facade-layout-grid {display:grid;grid-template-columns:repeat(var(--facade-columns),44px);grid-template-rows:42px;position:relative;width:max-content}
+#app .facade-layout-grid button {
+ grid-row:1;min-width:0;min-height:40px;font-size:.78rem;display:grid;place-items:center;padding:0;box-shadow:none
+}
+#app .facade-layout-grid .facade-grid-cell {background:#dec6a6;border-radius:0;border:1px solid #ac9173;color:#51382d}
+#app .facade-layout-grid .facade-grid-cell:disabled {background:#a99885;color:#4a4037;opacity:.65}
+#app .facade-layout-grid .facade-window-chip {
+ z-index:1;margin:3px 1px;background:#467481;border:1px solid #31535f;color:#fff6e6;border-radius:4px;
+ min-height:0;position:relative;cursor:grab;overflow:hidden;touch-action:none;white-space:nowrap
+}
+#app .facade-layout-grid .facade-window-chip[aria-pressed=true] {background:#315b64;outline:2px solid #edb962;outline-offset:-2px}
+#app .facade-window-chip:focus-visible {outline:2px solid #fff6df;outline-offset:-3px}
+.facade-window-edge {position:absolute;inset-block:0;width:12px;cursor:ew-resize;display:grid;place-items:center;background:#29464b9c}
+.facade-window-edge[data-drag=left] {left:0}
+.facade-window-edge[data-drag=right] {right:0}
+.facade-window-chip[data-span='1'] .facade-window-label {font-size:.64rem}
