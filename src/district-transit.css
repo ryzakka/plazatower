@@ -152,9 +152,30 @@
 #app[data-scale='district'] .district-scene .district-street {
   height: calc(99px * var(--district-scale));
   border: 0;
-  box-shadow: none;
-  background: #525764 url('/assets/district-transit/jalan.webp') left top / calc(74px * var(--district-scale)) 100% repeat-x;
+  box-shadow: inset 0 -2px #b6a18b;
+  background:#403d3a url('/assets/exterior/district/warm-asphalt.webp') left bottom / calc(144px * var(--district-scale)) auto repeat;
   image-rendering: pixelated;
+}
+#app[data-scale='district'] .district-scene .district-street::before {
+  content:'';
+  display:block;
+  position:absolute;
+  inset:0 0 auto;
+  height:calc(27px * var(--district-scale));
+  border:0;
+  box-shadow:inset 0 -2px #4e4845,inset 0 -4px #a88e76;
+  background:linear-gradient(transparent 76%,#bba38a 76% 86%,#e7d1b8 86% 90%,#9d8673 90%),
+   #d5c2a7 url('/assets/exterior/district/sidewalk-stone.webp') left top / calc(118px * var(--district-scale)) auto repeat;
+  pointer-events:none;
+}
+#app[data-scale='district'] .district-scene .district-street::after {
+  content:'';
+  display:block;
+  position:absolute;
+  inset:calc(66px * var(--district-scale)) 0 auto;
+  height:calc(2px * var(--district-scale));
+  background:repeating-linear-gradient(90deg,#c7bb9a99 0 calc(23px * var(--district-scale)),transparent calc(23px * var(--district-scale)) calc(76px * var(--district-scale)));
+  pointer-events:none;
 }
 .district-angkot {
   z-index: 1;

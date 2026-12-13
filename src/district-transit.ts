@@ -138,6 +138,7 @@ function paintStationStairs(canvas:HTMLCanvasElement,{top,middle,lower,foot}:Sta
 }
 
 export function mountDistrictTransit({scene,land,plaza,street,platform,destination,zoom,towers,roomPoint,door}:TransitView){
+ const frontage=land.querySelector<HTMLElement>('.district-frontage');
  const trainLayer=document.createElement('div');
  trainLayer.className='district-rail-layer';
  land.append(trainLayer);
@@ -210,7 +211,7 @@ export function mountDistrictTransit({scene,land,plaza,street,platform,destinati
   const scale=.46*zoom;
   size={width:scene.offsetWidth,center,stationCenter,railY,streetY,scale,railLeft:(landBounds.left-bounds.left)*sx};
   rails.style.top=`${Math.round(railY-6)}px`;
-  const foundation=Math.max(1,Math.round(land.offsetHeight-railY-30));
+  const foundation=Math.max(1,Math.round((frontage?.offsetTop??land.offsetHeight)-railY-7));
   supports.style.top=`${Math.round(railY+7)}px`;
   supports.style.height=`${foundation}px`;
   supports.style.backgroundSize=`${Math.round(foundation*1.14)}px 100%`;

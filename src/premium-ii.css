@@ -50,7 +50,7 @@
 }
 #app .district-weather{
  position:absolute;
- inset:0 auto 0 var(--sky-offset,0px);
+ inset:0 auto var(--district-name-rail-height,0px) var(--sky-offset,0px);
  width:var(--sky-width,100%);
  pointer-events:none;
  z-index:4;
@@ -61,12 +61,15 @@
 }
 #app .district-road-light{
  position:absolute;
- inset:46px 0 0;
+ inset:calc(28px * var(--district-scale)) 0 0;
  pointer-events:none;
- opacity:var(--atm-damp,0);
+ opacity:calc(var(--atm-damp,0) * .82);
  background:
-  repeating-linear-gradient(174deg,transparent 0 37px,#cedef16c 38px 39px,transparent 40px 79px),
-  linear-gradient(#53668952,#8ea6c486 54%,#5366898c);
+  radial-gradient(ellipse 23px 3px at 38px 5px,#baccd67c 35%,#151f28a3 78%,transparent),
+  radial-gradient(ellipse 14px 2px at 114px 11px,#d2c8a966 43%,#1f28358f 76%,transparent),
+  radial-gradient(ellipse 29px 4px at 190px 29px,#99b1ca46 30%,#1c232b89 75%,transparent),
+  linear-gradient(#1d293148,transparent 52%,#4652633c);
+ background-size:233px 52px,177px 61px,291px 71px,100% 100%;
 }
 @keyframes district-rain{to{background-position:76px 0;mask-position:0 51px}}
 #app:not([data-weather=rain]) .district-weather{animation-play-state:paused}
