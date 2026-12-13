@@ -50,8 +50,13 @@
  opacity: .48;
  filter: brightness(.95) saturate(.67);
 }
-#app .district-scene [data-facade="street"] .district-land::before {
- background-image: url('/assets/exterior/district/arunika-skyline.webp');
+#app .district-scene-inner[data-region="arunika"] { --district-panorama: url('/assets/exterior/district/arunika-skyline.webp'); }
+#app .district-scene-inner[data-region="embun"] { --district-panorama: url('/assets/exterior/district/embun-skyline.webp'); }
+#app .district-scene-inner[data-region="nirmala"] { --district-panorama: url('/assets/exterior/district/nirmala-skyline.webp'); }
+#app .district-scene-inner[data-region="savana"] { --district-panorama: url('/assets/exterior/district/savana-skyline.webp'); }
+#app .district-scene-inner[data-region="cakrawala"] { --district-panorama: url('/assets/exterior/district/cakrawala-skyline.webp'); }
+#app .district-scene .district-scene-inner[data-region] .district-land::before {
+ background-image: var(--district-panorama);
  background-size: auto clamp(275px,calc(290px * var(--district-scale)),435px);
  background-position: left bottom var(--district-frontage-height);
 }
