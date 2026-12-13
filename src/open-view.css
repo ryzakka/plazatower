@@ -14,7 +14,7 @@
 #app .camera {
  inset:auto max(7px,env(safe-area-inset-right)) calc(var(--open-bottom) + 7px) auto;
  display:flex; flex-flow:row nowrap; align-items:center; gap:6px; padding:0; background:none; border:0; border-radius:0;
- box-shadow:none; z-index:7; --camera-button-size:min(44px,calc((100vw - 25px) / 7));
+ box-shadow:none; z-index:7; --camera-button-size:min(44px,calc((100vw - 34px) / 9));
 }
 #app .camera-group { display:flex; gap:2px; }
 #app .camera :is(.camera-group > button,#viewToolsToggle,#viewToolsClose) {
@@ -23,7 +23,7 @@
  background:#f9e9c9e8; border:1px solid #a5845d; color:#49362a; box-shadow:none; border-radius:4px; font-size:15px;
 }
 #app .camera #floorJump img { width:23px; height:23px; margin:0; }
-@media(max-width:312px) { #app .camera { --camera-button-size:37px; gap:4px; } }
+@media(max-width:312px) { #app .camera { gap:4px; } }
 #app.world-expanded .camera{display:none}#app:has(.panel:not(.closed)) .camera{bottom:calc(var(--open-bottom) + var(--build-height,180px) + 8px)}
 /* Temporary build sheet: simple tabs and image-led catalog. */
 #app .panel{left:0;right:0;bottom:var(--open-bottom);top:auto!important;margin:0;width:auto!important;max-height:39dvh!important;padding:8px 12px!important;background:#fae9c7;border:0!important;border-top:1px solid #9d805a!important;border-image:none!important;border-radius:0;box-shadow:0 -3px 10px #392d3b25;overflow:auto}#app .panel .panel-head{padding:0 0 3px;border:0;margin:0;min-height:31px}#app .panel .panel-head small{display:none}#app .panel .panel-head img{width:24px;height:24px}#app .panel .panel-head button{height:33px;min-height:33px;width:33px;background:none;color:#533a33;border:0;font-size:22px;box-shadow:none}#app .panel .modes{max-width:none;gap:0;margin:0 0 5px;border-bottom:1px solid #bc9e70}#app .panel .modes button,#app .panel .modes button[aria-pressed=true]{height:40px;min-height:40px;min-width:0;background:none!important;border:0!important;border-image:none!important;border-bottom:3px solid transparent!important;border-radius:0;box-shadow:none;color:#6b513b;text-shadow:none;padding:3px 2px;font-size:13px}#app .panel .modes button[aria-pressed=true]{border-bottom-color:#64896a!important;color:#31573d;font-weight:800}#app .panel #catalog button{border:0;border-right:1px solid #c7aa7d;background:none;box-shadow:none;border-radius:0;min-height:98px;padding:3px 6px;color:#48372a}#app .panel #catalog button img{background:none;border:0;height:57px}#app .panel #catalog button[aria-pressed=true]{background:#dbe6be;outline:2px solid #779a70;outline-offset:-2px}#app .panel #catalog button.research-locked{background:none;opacity:.72}#app .panel .catalog-label{margin:3px 0}#app .panel .filters input,#app .panel .filters select{border-radius:3px;min-height:36px}#app .panel .projects{background:none;border:0;border-top:1px solid #c5a67b;border-radius:0;margin-top:6px;padding:5px 0}#app .panel .actions button{min-height:36px}#app .panel .land-buy{margin:3px 0}
@@ -41,7 +41,6 @@
 @media(max-height:520px) and (min-width:701px) and (orientation:landscape){:root{--open-bottom:calc(44px + env(safe-area-inset-bottom,0px))}#app .hud{min-height:40px}#app .hud .logo{height:29px;width:85px}#app .hud .devtag{display:none}#app #quickNav button{min-height:34px;flex-direction:row}#app #quickNav button img{width:23px;height:23px}#app .panel{max-height:43dvh!important}#app .district-strip.district-scene{height:max(150px,calc(100dvh - var(--open-top) - var(--open-bottom) - 105px))}#app .planet-map{max-width:min(100%,300px)}#app .home-actions .asset-button{height:33px;min-height:33px}}
 /* In portrait, camera actions occupy one short row rather than a tall column. */
 @media(max-width:700px),(orientation:portrait){#app #status{bottom:calc(var(--open-bottom) + 55px)}#app:has(.panel:not(.closed)) #status{bottom:calc(var(--open-bottom) + var(--build-height,150px) + 55px)}}
-@media(max-width:290px){#app .camera{--camera-button-size:34px}}
 #app .world-nav #clockPhase:empty{display:none}
 /* Architectural cutaway: one ground datum for all plots; labels sit on the lawn. */
 #app .district-scene .district-land{background:linear-gradient(0deg,#738b5e 0 4px,#b3bd89 4px 48px,transparent 48px),url('/assets/plaza-art/district-hills.svg') left bottom 48px/540px 170px repeat-x;padding-bottom:0}

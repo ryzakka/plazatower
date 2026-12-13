@@ -1,6 +1,7 @@
 /** Presentation-only district keys. Index order must match world.DISTRICTS. */
 export const IMMERSION_REGIONS=['arunika','embun','nirmala','savana','cakrawala'] as const;
 export function regionKey(index:number){return IMMERSION_REGIONS[index]??IMMERSION_REGIONS[0];}
+export const districtPanoramaPath=(index:number)=>`exterior/district/${regionKey(index)}-skyline.webp`;
 export const immersionPath=(kind:string,index:number)=>`immersion/${kind}-${regionKey(index)}.${kind==='icon'||kind==='logo'?'webp':'png'}`;
 export const IMMERSION_TEXTURES=[...IMMERSION_REGIONS.flatMap((_,i)=>['far','grove','grass'].map(kind=>({key:`im-${kind}-${i}`,path:immersionPath(kind,i)}))),...['soil','paving','road','clouds','lamp','car-0','car-1'].map(kind=>({key:`im-${kind}`,path:`immersion/${kind}.png`}))];
 /** Aligned, repeating tiles in world space. Shift is a cosmetic parallax offset. */
