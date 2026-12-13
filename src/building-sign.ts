@@ -108,6 +108,58 @@ export function loveBoard(tower:PublicTower,onLike:(tower:PublicTower,liked:bool
  return board;
 }
 
+export function showDistrictBuildingDetails(tower:PublicBuilding & PublicTower,towerAt:()=>PublicTower|undefined,
+ visit:()=>void,own:boolean,onLike:(tower:PublicTower,liked:boolean)=>Promise<boolean>,closed:()=>void){
+ const dialog=document.createElement('dialog');
+ dialog.className='manage-dialog district-building-details';
+ const header=document.createElement('header');
+ header.className='dialog-head';
+ const title=document.createElement('h2');
+ title.id='districtBuildingDetailsTitle';
+ title.textContent=tower.identity.name;
+ dialog.setAttribute('aria-labelledby',title.id);
+ const close=document.createElement('button');
+ close.type='button';
+ close.setAttribute('aria-label','Tutup detail gedung');
+ close.append(gameIcon('close'));
+ close.onclick=()=>dialog.close();
+ header.append(title,close);
+
+ const identity=document.createElement('div');
+ identity.className='district-detail-identity';
+ const facts=document.createElement('div');
+ const stats=document.createElement('p');
+ stats.textContent=tower.population.toLocaleString('id-ID')+' jiwa · '+tower.height+' lantai · Lahan '+(tower.slot+1);
+ facts.append(buildingTypeBadge(tower),stats);
+ identity.append(avatar(tower.playerProfile,'sign'),facts);
+
+ const actions=document.createElement('footer');
+ const likes=document.createElement('span');
+ function renderLikes(current:PublicTower){
+  likes.replaceChildren();
+  if(current.likes===undefined)return;
+  likes.append(loveBoard(current,async(t,liked)=>{
+   const ok=await onLike(t,liked);
+   if(ok&&dialog.open)renderLikes(towerAt()??{...t,liked,likes:Math.max(0,(t.likes??0)+(liked?1:-1))});
+   return ok;
+  }));
+ }
+ renderLikes(tower);
+ const reputation=reputationBadge(tower);
+ const enter=document.createElement('button');
+ enter.type='button';
+ enter.textContent=own?'Buka gedung':'Kunjungi gedung';
+ enter.onclick=()=>{dialog.close();visit();};
+ actions.append(likes);
+ if(reputation)actions.append(reputation);
+ actions.append(enter);
+ dialog.append(header,identity,actions);
+ document.getElementById('app')!.append(dialog);
+ dialog.addEventListener('close',()=>{dialog.remove();closed();},{once:true});
+ dialog.showModal();
+ close.focus();
+ return dialog;
+}
 
 const reputationLabels={
  service:{label:'Pelayanan Lancar',icon:'clean'},

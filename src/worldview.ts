@@ -14,14 +14,14 @@ import './rivalry-globe.css';
 import {presenceBadge} from './player-presence-ui';
 import {avatar,showPublicProfile} from './player-identity-ui';
 import {setOnlineBrowseDistrict,remote,openDistrictProject} from './online';
-import {reputationBadge,districtNameplate,buildingSignKind,buildingSignLabel,buildingTypeBadge,loveBoard} from './building-sign';
+import {districtNameplate,buildingSignKind,buildingSignLabel,buildingTypeBadge,showDistrictBuildingDetails} from './building-sign';
 import {DISTRICT_POINTS,HOME_CAMERA,PLOT_ZOOM,plotPoint,type GlobePoint} from './globe-geometry';
 import {mountGlobe,type GlobeMotion} from './globe-surface';
 import {DISTRICT_SHEET_MEDIA,mountDistrictSheet,type DistrictSheetState} from './globe-district-sheet';
 import {immersionPath,regionKey} from './immersion';
 import {districtImage} from './immersion-ui';
 import {streetFacilityInset,streetWingOffset,STREET_WING_OFFSET,paintBuildingShell,SHELL_PADDING,SHELL_UNIT,roofBanner} from './building-shell';
-import {ARUNIKA_ROOF_CLEARANCE,ARUNIKA_SIDE_DEPTH,loadArunikaFacade,loadArunikaInteriors,loadArunikaMaterials,paintDistrictFacade,type FacadeRoom} from './district-facade';
+import {ARUNIKA_ROOF_CLEARANCE,ARUNIKA_SIDE_DEPTH,loadArunikaFacade,loadArunikaInteriors,loadArunikaMaterials,districtDoorWidth,paintDistrictFacade,type FacadeRoom} from './district-facade';
 import {DISTRICTS,PROJECTS,districtCapacity,type Projection} from './world';
 import {SAVANA_DISTRICT,savanaBuildingSlot} from './savana-buildings';
 import {WORLD_REGIONS,cosmeticStage,drawStreetProp,drawLandmark,drawSkyline} from './world-art';
@@ -45,6 +45,7 @@ export type Scale='tower'|'district'|'globe';
 let districtFocusPending=true, districtScope='',districtScroll={x:0,y:0,page:0};
 let stopDistrictTransit:(()=>void)|undefined;
 let districtOptionsOpen=false,districtPanAt=-Infinity;
+let districtDetailId:string|undefined;
 const DISTRICT_NORMAL_ZOOM=30;
 let current:Scale='tower',getView:()=>Projection|null=()=>null,getLocal:()=>PublicTower=()=>({id:'local',slot:0,identity:{name:'Gedung uji',emblem:'◆',color:'#849b75'},land:6,cells:[],rooms:[],population:0,height:0}),onTower=()=>{},lastSignature='',selectedDistrict=0,globeSelected=0,districtZoom=DISTRICT_NORMAL_ZOOM,rankScope='district',rankPeriod='overall',rankMetric='overall';
 export const viewScale=()=>current;
@@ -212,13 +213,13 @@ function districtTowerInset(t:ProfileTower,block:number){
  const scale=block/SHELL_UNIT;
  return Math.ceil(SHELL_PADDING.left*scale)+Math.max(0,...t.rooms.filter(transitWingRoom).map(r=>-r.x*block+STREET_WING_OFFSET*scale));
 }
-function visualTower(t:ProfileTower,signBand:number){
+function visualTower(t:ProfileTower){
  const block=districtZoom,scale=block/SHELL_UNIT;
  const padL=districtTowerInset(t,block);
  const padR=Math.ceil(block*ARUNIKA_SIDE_DEPTH+1);
  const padB=Math.ceil(SHELL_PADDING.bottom*scale);
  const padT=Math.ceil(block*ARUNIKA_ROOF_CLEARANCE);
- const ground=padT+Math.max(1,t.height)*block+signBand;
+ const ground=padT+Math.max(1,t.height)*block;
  const grid=document.createElement('canvas');
  grid.className='district-building';
  grid.width=t.land*block+padL+padR;
@@ -281,26 +282,13 @@ function visualTower(t:ProfileTower,signBand:number){
    });
    ctx.filter='none';
    if(facade)paintDistrictFacade(ctx,lights,facade,cells,interiors,block,padL,ground,t.facadeFinish,
-    {illustrations:interiorArt??undefined,materials:wallArt??undefined,layout:t.facadeLayout,signBand});
+    {illustrations:interiorArt??undefined,materials:wallArt??undefined,layout:t.facadeLayout});
    if(!facade&&icon&&flag){
     const size=20*scale;
     ctx.drawImage(icon,padL+(flag.x+16)*scale-size/2,ground+(flag.y+10)*scale-size/2,size,size);
    }
   });
  return art;
-}
-
-function districtPlaque(t:ProfileTower,entry:Room|undefined,block:number){
- if(!entry||t.facadeLayout?.some(row=>row.openings.some(opening=>opening.tall)))return;
- const built=new Set(t.cells.filter(c=>c.f===0).map(c=>c.x));
- let left=entry.x,right=entry.x;
- while(built.has(left-1))left--;
- while(built.has(right))right++;
- const available=(right-left)*block;
- if(available<112)return;
- const band=Math.max(27,Math.round(block*.58));
- return {band,width:Math.min(294,available-block*.24),x:districtTowerInset(t,block)+(left+right)*block/2,
-  y:Math.ceil(SHELL_PADDING.bottom*block/SHELL_UNIT)+block+band/2};
 }
 
 function inspect(t:ProfileTower){onVisit(t);}
@@ -532,6 +520,10 @@ function district(root:HTMLElement,v:Projection|null){
  if(streetFacade)scene.dataset.facade='street';
  scene.style.setProperty('--district-scale',String(districtZoom/36));
  const land=make('div',undefined,'district-land');
+ const nameRail=make('div',undefined,'district-name-rail');
+ nameRail.setAttribute('role','group');
+ nameRail.setAttribute('aria-label','Papan nama gedung');
+ const namePositions:{plot:HTMLElement;label:HTMLElement}[]=[];
  for(let i=0;i<capacity;i++){
   const tower=towers.find(t=>t.slot===i);
   const plot=make('div',undefined,'district-plot');
@@ -539,52 +531,53 @@ function district(root:HTMLElement,v:Projection|null){
   if(tower){
    const own=tower.id===local.id;
    const visit=()=>own?changeScale('tower'):inspect(tower);
+   plot.dataset.building=tower.id;
+   plot.classList.toggle('district-plot-highlight',districtDetailId===tower.id);
    const entry=tower.rooms.find(r=>r.f===0&&roomType(r.type)?.kind==='entry');
-   const plaque=streetFacade?districtPlaque(tower,entry,districtZoom):undefined;
-   if(entry?.active){
-    plot.classList.add('has-entry');
-    const x=districtTowerInset(tower,districtZoom)+(entry.x+(roomType(entry.type)?.width??1)/2)*districtZoom;
-    plot.style.setProperty('--district-door-x',x+'px');
-   }
-   plot.style.minWidth=`${Math.max(tower.reputation?254:216,tower.land*districtZoom)}px`;
+   plot.style.minWidth=`${Math.max(192,tower.land*districtZoom)}px`;
    const artButton=make('div',undefined,'tower-art-button');
    artButton.setAttribute('aria-hidden','true');
    artButton.onclick=visit;
-   artButton.append(visualTower(tower,plaque?.band??0));
+   artButton.append(visualTower(tower));
+   if(entry){
+    const width=roomType(entry.type)!.width;
+    const x=districtTowerInset(tower,districtZoom)+(entry.x+width/2)*districtZoom;
+    const path=make('span',undefined,'district-entry-path');
+    path.setAttribute('aria-hidden','true');
+    path.style.setProperty('--entry-x',x+'px');
+    path.style.setProperty('--entry-width',districtDoorWidth(width,districtZoom)+'px');
+    if(entry.active)path.classList.add('is-lit');
+    artButton.prepend(path);
+   }
    if(tower.seasonChampion){
     const medal=emblemImage(ICON_ROOT+'piala.png');
     medal.className='season-roof-trophy';
     medal.alt='Juara gedung musim lalu';
     artButton.append(medal);
    }
-   const signButton=worldControl(button('',visit),'tower-'+tower.id);
+   plot.append(artButton);
+   const signButton=worldControl(button('',()=>{
+    districtDetailId=tower.id;
+    centerDistrict(strip,plot);
+    plot.classList.add('district-plot-highlight');
+    showDistrictBuildingDetails(tower,()=>{const view=getView();return view?findVisitableTower(view,tower):undefined;},visit,own,setMallLike,()=>{
+     districtDetailId=undefined;
+     document.querySelector<HTMLElement>('[data-building="'+CSS.escape(tower.id)+'"]')?.classList.remove('district-plot-highlight');
+     focusWorldControl('tower-'+tower.id);
+    });
+   }),'tower-'+tower.id);
    signButton.className='district-building-sign';
-   const towerStats=fmt(tower.population)+' jiwa · '+tower.height+' lantai';
-   signButton.title=tower.identity.name+' · '+towerStats;
+   signButton.title=tower.identity.name;
    signButton.dataset.worldBuilding=tower.identity.name;
-   signButton.setAttribute('aria-label',own?`Buka ${tower.identity.name}`:`Kunjungi ${tower.identity.name}`);
+   signButton.setAttribute('aria-label','Detail '+tower.identity.name);
+   signButton.setAttribute('aria-haspopup','dialog');
    const signDetails=`district-nameplate-details-${i}`;
    signButton.setAttribute('aria-describedby',signDetails);
-   signButton.append(districtNameplate(tower,signDetails,buildingSignLabel(tower)+' · Lahan '+(i+1)+' · '+towerStats));
-   const signs=make('div',undefined,'district-plot-signs');
-   if(plaque){
-    const building=make('div',undefined,'district-street-building');
-    const mount=make('div',undefined,'district-plot-signs district-plaque');
-    mount.style.setProperty('--district-plaque-x',plaque.x+'px');
-    mount.style.setProperty('--district-plaque-y',plaque.y+'px');
-    mount.style.setProperty('--district-plaque-width',plaque.width+'px');
-    mount.append(signButton);
-    building.append(artButton,mount);
-    plot.append(building);
-    signs.classList.add('district-plot-actions');
-   }else{
-    plot.append(artButton);
-    signs.append(signButton);
-   }
-   const reputation=reputationBadge(tower);
-   if(reputation)signs.append(worldControl(reputation,'tower-reputation-'+tower.id));
-   if(tower.likes!==undefined)signs.append(worldControl(loveBoard(tower,setMallLike),'tower-like-'+tower.id));
-   if(signs.childElementCount)plot.append(signs);
+   signButton.append(districtNameplate(tower,signDetails,buildingSignLabel(tower)+' · Lahan '+(i+1)));
+   const highlight=()=>plot.classList.toggle('district-plot-highlight',districtDetailId===tower.id||signButton.matches(':hover,:focus-visible'));
+   for(const event of ['pointerenter','pointerleave','focus','blur'])signButton.addEventListener(event,highlight);
+   nameRail.append(signButton);
+   namePositions.push({plot,label:signButton});
    if(own)plot.classList.add('own-plot');
   }else{
    const inactive=districtView?.inactive?.find(p=>p.slot===i);
@@ -592,14 +585,17 @@ function district(root:HTMLElement,v:Projection|null){
    if(inactive){
     const state=inactive.status==='dormant'?'Dorman':'Terbengkalai';
     meta.append(make('span',`Lahan ${i+1} · ${state}`,'plot-state'));
-    plot.append(silhouette(inactive.height,inactive.land),meta);
+    plot.append(silhouette(inactive.height,inactive.land));
    }else{
     const empty=make('div',undefined,'immersion-empty-lot');
     empty.setAttribute('aria-hidden','true');
     plot.style.minWidth=`${Math.max(90,districtZoom*6)}px`;
     meta.append(make('span',`Lahan ${i+1}`,'plot-state'));
-    plot.append(empty,meta);
+    plot.append(empty);
+    plot.classList.add('district-vacant-plot');
    }
+   nameRail.append(meta);
+   namePositions.push({plot,label:meta});
   }
   land.append(plot);
   if(i%2===1&&i<9){
@@ -641,7 +637,14 @@ function district(root:HTMLElement,v:Projection|null){
  const roadLight=make('div',undefined,'district-road-light');
  roadLight.setAttribute('aria-hidden','true');
  street.append(roadLight);
- scene.append(land,street,weather);strip.append(scene);const updateSky=()=>{scene.style.setProperty('--sky-offset',strip.scrollLeft+'px');scene.style.setProperty('--sky-width',strip.clientWidth+'px');};strip.addEventListener('scroll',()=>{districtPanAt=performance.now();updateSky();},{passive:true});
+ scene.append(land,street,nameRail,weather);strip.append(scene);const updateSky=()=>{scene.style.setProperty('--sky-offset',strip.scrollLeft+'px');scene.style.setProperty('--sky-width',strip.clientWidth+'px');};strip.addEventListener('scroll',()=>{districtPanAt=performance.now();updateSky();},{passive:true});
+ const alignNames=()=>{
+  for(const {plot,label} of namePositions)label.style.left=(plot.offsetLeft+plot.offsetWidth/2)+'px';
+ };
+ alignNames();
+ const nameObserver=new ResizeObserver(alignNames);
+ nameObserver.observe(land);
+ for(const {plot} of namePositions)nameObserver.observe(plot);
  requestAnimationFrame(()=>{if(!strip.isConnected)return;updateSky();});
  const roomPoint=(t:PublicTower,r:Room)=>{
   const plot=land.querySelector<HTMLElement>(`[data-slot="${t.slot}"]`),canvas=plot?.querySelector<HTMLCanvasElement>('canvas');
@@ -655,7 +658,7 @@ function district(root:HTMLElement,v:Projection|null){
  };
  const door=(t:PublicTower)=>{const entry=t.rooms.find(r=>r.active&&r.f===0&&roomType(r.type)?.kind==='entry');return entry?roomPoint(t,entry):null;};
  const transit=mountDistrictTransit({scene,land,plaza,street,platform,towers,roomPoint,door,zoom:districtZoom/36,destination:selectedDistrict});
- stopDistrictTransit=transit.stop;
+ stopDistrictTransit=()=>{transit.stop();nameObserver.disconnect();};
  transit.start();
  const ambient=selectedDistrict===SAVANA_DISTRICT?v?.savanaTraffic:undefined;
  const host=home?$('statisticsFlows'):make('div');
@@ -1038,7 +1041,7 @@ export function refreshWorld(force=false){
    if(districtFocusPending){
     districtFocusPending=false;
     if(!districtTarget){
-     const firstPlot=strip.clientWidth<700?strip.querySelector('.own-plot')??strip.querySelector('.district-plot:has(.district-plot-signs)'):null;
+     const firstPlot=strip.clientWidth<700?strip.querySelector('.own-plot')??strip.querySelector('.district-plot[data-building]'):null;
      if(firstPlot)centerDistrict(strip,firstPlot);
      else centerDistrictSquare(strip);
     }
