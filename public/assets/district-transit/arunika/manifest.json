@@ -1,0 +1,152 @@
+{
+  "kereta": {
+    "komuter": {
+      "warnaBodi": "#a65338",
+      "urutanKeKanan": [
+        "belakang",
+        "gerbong",
+        "kepala"
+      ],
+      "garisRelY": 96,
+      "komponen": {
+        "kepala": {
+          "file": "komuter-kepala.webp",
+          "width": 335,
+          "height": 96
+        },
+        "gerbong": {
+          "file": "komuter-gerbong.webp",
+          "width": 350,
+          "height": 96
+        },
+        "belakang": {
+          "file": "komuter-belakang.webp",
+          "width": 334,
+          "height": 96
+        }
+      }
+    },
+    "ekspres": {
+      "warnaBodi": "#315b58",
+      "urutanKeKanan": [
+        "belakang",
+        "gerbong",
+        "kepala"
+      ],
+      "garisRelY": 96,
+      "komponen": {
+        "kepala": {
+          "file": "ekspres-kepala.webp",
+          "width": 355,
+          "height": 96
+        },
+        "gerbong": {
+          "file": "ekspres-gerbong.webp",
+          "width": 365,
+          "height": 96
+        },
+        "belakang": {
+          "file": "ekspres-belakang.webp",
+          "width": 355,
+          "height": 96
+        }
+      }
+    }
+  },
+  "ornamen": {
+    "peron-kiri": {
+      "file": "peron-kiri.webp",
+      "width": 215,
+      "height": 144
+    },
+    "peron-tengah": {
+      "file": "peron-tengah.webp",
+      "width": 217,
+      "height": 144
+    },
+    "peron-kanan": {
+      "file": "peron-kanan.webp",
+      "width": 215,
+      "height": 144
+    },
+    "segmen-tangga": {
+      "file": "segmen-tangga.webp",
+      "width": 172,
+      "height": 122
+    },
+    "halte": {
+      "file": "halte.webp",
+      "width": 197,
+      "height": 126
+    },
+    "pilar": {
+      "file": "pilar.webp",
+      "width": 119,
+      "height": 156
+    },
+    "lentera": {
+      "file": "lentera.webp",
+      "width": 30,
+      "height": 128
+    },
+    "bangku": {
+      "file": "bangku.webp",
+      "width": 154,
+      "height": 75
+    },
+    "planter-bunga": {
+      "file": "planter-bunga.webp",
+      "width": 124,
+      "height": 95
+    },
+    "pot-pohon": {
+      "file": "pot-pohon.webp",
+      "width": 86,
+      "height": 108
+    },
+    "marka-penyeberangan": {
+      "file": "marka-penyeberangan.webp",
+      "width": 84,
+      "height": 114
+    }
+  },
+  "variasiAntarLahan": [
+    [
+      "lentera",
+      "pot-pohon"
+    ],
+    [
+      "planter-bunga",
+      "lentera",
+      "bangku"
+    ],
+    [
+      "lentera",
+      "bangku",
+      "planter-bunga",
+      "pot-pohon"
+    ]
+  ],
+  "titikCahayaRelatif": {
+    "lentera": [
+      0.5,
+      0.23
+    ],
+    "peron-kiri": [
+      0.52,
+      0.47
+    ],
+    "peron-tengah": [
+      0.5,
+      0.47
+    ],
+    "peron-kanan": [
+      0.49,
+      0.47
+    ],
+    "halte": [
+      0.5,
+      0.35
+    ]
+  }
+}
