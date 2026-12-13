@@ -1,8 +1,8 @@
 import {WORLD_REGIONS,skylineLayout,cosmeticStage,projectArtState} from '../src/world-art';
 import {districtRoofSpans} from '../src/district-facade';
 function check(ok:unknown,label:string){if(!ok)throw new Error(label);console.log('PASS '+label);}
-check(WORLD_REGIONS.length===5,'five distinct map regions');
-check(new Set(WORLD_REGIONS.map(r=>r.x+','+r.y)).size===5,'unique region positions');
+check(WORLD_REGIONS.length===6,'six distinct map regions');
+check(new Set(WORLD_REGIONS.map(r=>r.x+','+r.y)).size===WORLD_REGIONS.length,'unique region positions');
 check(skylineLayout([{height:0,land:6}],280,100).length===0,'empty plots are not buildings');
 const rows=skylineLayout(Array.from({length:10},(_,i)=>({height:5+i*5,land:20})),280,100);
 check(rows.length===10,'ten buildings fit');check(rows.every(r=>r.x>=0&&r.x+r.w<=281),'all buildings within skyline');
