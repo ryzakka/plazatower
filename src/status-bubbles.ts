@@ -54,7 +54,7 @@ export class NpcBubbles{
  add(icon:BubbleIcon,x:number,y:number,priority=0,alpha=1){
   this.candidates.push({icon,x,y,priority,alpha});
  }
- render(occupied:readonly {x:number;y:number;size:number}[]=[]){
+ render(occupied:readonly {x:number;y:number;size:number}[]=[],visible?:(x:number,y:number)=>boolean){
   const camera=this.scene.cameras.main,zoom=camera.zoom;
   const width=bubbleWidth(zoom);
   const scale=width/(36*zoom),size=36*scale;
@@ -65,6 +65,7 @@ export class NpcBubbles{
   this.candidates.sort((a,b)=>b.priority-a.priority);
   for(const {icon,x,y,alpha} of this.candidates){
    if(shown.length>=limit)break;
+   if(visible&&!visible(x,y))continue;
    const event=isBubbleEvent(icon),frame=event?'event':'npc';
    const sx=camera.width/2+(x-centerX)*zoom,sy=camera.height/2+(y-centerY)*zoom-width*38/72;
    if(occupied.some(p=>Math.abs(p.x-sx)<(p.size+width)/2+1&&Math.abs(p.y-sy)<(p.size+width)/2+3))continue;

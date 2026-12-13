@@ -1,5 +1,5 @@
 import {addRoom,addStructure} from '../src/building';
-import {basementAlpha,readFacadeMode} from '../src/facade-view';
+import {basementAlpha,readFacadeMode,readWallMode,wallFloorVisible} from '../src/facade-view';
 import {streetWingOffset} from '../src/building-shell';
 import {BUS_TERMINAL,CITY_STOP,TRANSIT_PLOTS} from '../src/facilities';
 import {command,createWorld,projection} from '../src/world';
@@ -40,4 +40,8 @@ check(command(w,'rival',{action:'resign'},now).ok&&!w.towerLikes?.rival,'retirin
 check(readFacadeMode(null,null)==='street'&&readFacadeMode(null,'off')==='cutaway','legacy view preference is retained');
 check(readFacadeMode('mixed','off')==='mixed'&&basementAlpha('mixed',-1)===.32,'mixed mode persists a reduced basement opacity');
 check(basementAlpha('street',-1)===0&&basementAlpha('cutaway',-1)===1&&basementAlpha('mixed',0)===1,'street and cutaway remain distinct');
+check(readWallMode(null)==='interior'&&readWallMode('exterior')==='exterior','wall view has its own saved preference');
+check(wallFloorVisible('mixed',2,2)&&!wallFloorVisible('mixed',2,1)&&!wallFloorVisible('exterior',2,2),
+ 'mixed opens only the selected floor while exterior closes all above-ground floors');
+check(wallFloorVisible('exterior',0,-1)&&basementAlpha('cutaway',-1)===1,'an open basement can be viewed with exterior walls');
 check(TRANSIT_PLOTS.every(plot=>streetWingOffset(plot)===32)&&streetWingOffset({type:CITY_STOP,x:0,f:0})===0&&streetWingOffset({type:BUS_TERMINAL,x:0,f:0})===0,'offset applies to fixed wing plots without moving saves');

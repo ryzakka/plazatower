@@ -30,6 +30,10 @@
   <button id="up" type="button" aria-label="Naik lantai" title="Naik lantai">↑</button>
   <button id="down" type="button" aria-label="Turun lantai" title="Turun lantai">↓</button>
  </div>
+ <div class="camera-group" role="group" aria-label="Dinding dan rubanah">
+  <button id="wallViewToggle" type="button" class="icon-control" aria-label="Dinding Interior" title="Dinding Interior"></button>
+  <button id="basementViewToggle" type="button" class="icon-control" aria-label="Sembunyikan rubanah" title="Sembunyikan rubanah"></button>
+ </div>
  <div class="camera-view">
   <button id="viewToolsToggle" data-game-icon="settings" type="button" aria-label="Pengaturan tampilan" title="Pengaturan tampilan" aria-controls="layerTools" aria-expanded="false"></button>
   <section id="layerTools" aria-labelledby="viewToolsTitle" hidden>
@@ -37,10 +41,6 @@
     <section class="view-tool-section" aria-labelledby="viewLayersTitle">
       <h3 id="viewLayersTitle">Kamera &amp; lapisan</h3>
       <button id="focusTower" type="button" data-game-icon="locate">Fokus gedung</button>
-      <button id="facadeGlass" type="button" aria-label="Ubah tampilan gedung" aria-describedby="facadeMode">
-        <span><strong>Fasad &amp; rubanah</strong><small id="facadeMode">Rubanah tersembunyi</small></span>
-        <span id="facadeSwitchState" aria-hidden="true">1/3</span>
-      </button>
       <div class="view-layer-actions" role="group" aria-label="Kontrol lapisan">
         <button id="transportToggle" type="button" aria-pressed="true" class="icon-control" data-game-icon="transport" aria-label="Tampilkan jalur transportasi" title="Tampilkan jalur transportasi"></button>
         <button id="layerSelect" type="button" aria-pressed="false" class="icon-control" data-game-icon="roomLayer" aria-label="Pilih lapisan transportasi" title="Pilih lapisan transportasi"></button>

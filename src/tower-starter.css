@@ -9,35 +9,6 @@
 }
 #app.world-expanded .tower-view-controls,
 #app.visiting .tower-view-controls { display: none; }
-#app #facadeGlass {
- display: inline-flex;
- align-items: center;
- gap: .75rem;
- min-height: 44px;
- padding: .34rem .5rem .34rem .7rem;
- border: 1px solid #b78c59;
- border-radius: 8px;
- background: #fff1d2;
- color: #49323c;
- box-shadow: 0 3px 8px #36283759;
- text-align: start;
- pointer-events: auto;
-}
-#facadeGlass strong,
-#facadeGlass small { display: block; line-height: 1.18; }
-#facadeGlass small { color: #695044; font-size: .72rem; }
-#facadeSwitchState {
- min-width: 2.25rem;
- padding: .24rem .35rem;
- border-radius: 20px;
- background: #ebe1d6;
- color: #624653;
- text-align: center;
- font-size: .72rem;
- font-weight: 800;
-}
-#app[data-facade="street"] #facadeSwitchState,
-#app[data-facade="mixed"] #facadeSwitchState { color: #eef8ea; background: #346857; }
 #app .starter-checklist {
  pointer-events: auto;
  width: min(246px, calc(100vw - 24px));
