@@ -6,6 +6,7 @@ export const WORLD_REGIONS = [
  {x:81,y:139,grass:'#8cac68',shade:'#527a4b',sand:'#d8d9a1',accent:'#b9ca82'},
  {x:239,y:139,grass:'#bc9967',shade:'#8e6e4a',sand:'#f0d2a0',accent:'#d6b17e'},
  {x:160,y:189,grass:'#a79bc4',shade:'#716b9c',sand:'#d8cce1',accent:'#b4a7d4'},
+ {x:160,y:92,grass:'#8c9262',shade:'#5f6648',sand:'#d7be9b',accent:'#bb7458'},
 ] as const;
 export type SkylineTower={height:number;land:number};
 export function skylineLayout(towers:readonly SkylineTower[],width:number,height:number){
@@ -32,13 +33,14 @@ export function drawSkyline(c:CanvasRenderingContext2D,towers:readonly SkylineTo
  for(let i=0;i<Math.ceil(w/9);i++){const peak=10+Math.round((Math.sin(i*.34+region)*.5+.5)*17);rect(c,i*9,h-13-peak,9,peak,'#afc4b2');}rect(c,0,h-13,w,13,r.shade);rect(c,0,h-13,w,3,r.grass);
  // Show low buildings clearly without assigning them fabricated floors.
  const maxHeight=Math.max(5,...towers.map(t=>t.height));const scale=Math.min((h-29)/maxHeight,8);const active=towers.filter(t=>t.height>0&&t.land>0);const layout=skylineLayout(active,w-12,h-23);for(const [i,b] of layout.entries()){const t=active[i],x=6+b.x,bh=Math.max(3,Math.round(t.height*scale)),y=h-13-bh;rect(c,x,y,b.w,bh,r.accent);rect(c,x+b.w-2,y,2,bh,r.shade);rect(c,x,y,b.w,2,'#675d50');for(let yy=y+4;yy<h-15;yy+=Math.max(5,Math.round(scale)))for(let xx=x+3;xx<x+b.w-2;xx+=6)rect(c,xx,yy,3,3,(i+xx+yy)%4===0?'#8ba4a6':'#f8e1a8');}if(!active.length)for(const x of [18,w-18])tree(c,x,h-13,r.grass,r.shade,.65);for(let i=0;i<Math.min(3,completed.length);i++)rect(c,6+i*8,h-8,5,5,'#e7ba5e');}
-// Distinct silhouettes and terrain for the five fictional regions. No real geography or game bonuses.
+// Distinct silhouettes and terrain for the fictional regions.
 const islandShapes=[
 [[-38,-10],[-32,-24],[-17,-30],[-8,-25],[8,-32],[23,-27],[38,-13],[39,3],[31,17],[15,23],[7,28],[-13,25],[-30,17],[-40,4]],
 [[-37,-8],[-28,-21],[-8,-30],[6,-30],[12,-24],[27,-26],[35,-15],[39,0],[29,11],[22,10],[15,25],[-1,27],[-13,18],[-29,22],[-36,9]],
 [[-39,-7],[-29,-19],[-17,-27],[-3,-31],[10,-28],[18,-21],[34,-18],[40,-5],[29,4],[35,14],[23,25],[9,28],[-7,21],[-20,25],[-33,11]],
 [[-38,-10],[-31,-24],[-16,-30],[2,-32],[19,-25],[32,-18],[40,-4],[35,13],[23,23],[4,27],[-15,24],[-31,15],[-40,4]],
-[[-37,-12],[-28,-27],[-10,-32],[5,-24],[20,-26],[37,-13],[39,3],[29,13],[18,12],[10,27],[-8,25],[-23,18],[-37,13]]];
+[[-37,-12],[-28,-27],[-10,-32],[5,-24],[20,-26],[37,-13],[39,3],[29,13],[18,12],[10,27],[-8,25],[-23,18],[-37,13]],
+[[-30,-5],[-22,-20],[-8,-25],[4,-20],[17,-24],[27,-11],[32,4],[22,17],[12,22],[-4,19],[-16,22],[-25,11]]];
 export function drawWorldMap(c:CanvasRenderingContext2D,selected:number,counts:readonly number[],completed:readonly number[],terrain=true){const w=320,h=240;c.imageSmoothingEnabled=false;rect(c,0,0,w,h,'#202d47');for(let i=0;i<93;i++){const x=(i*73+13)%w,y=(i*47+5)%h;rect(c,x,y,i%9===0?2:1,1,i%3?'#638197':'#e7d9af');}c.save();c.beginPath();c.ellipse(160,120,148,112,0,0,Math.PI*2);c.clip();const sea=c.createLinearGradient(0,10,0,235);sea.addColorStop(0,'#74b2be');sea.addColorStop(.5,'#438ba6');sea.addColorStop(1,'#285778');c.fillStyle=sea;c.fillRect(0,0,w,h);for(let y=12;y<230;y+=11)for(let x=(y*17)%23;x<w;x+=23){rect(c,x,y,7,1,'#a8d1ce35');rect(c,x+4,y+2,4,1,'#e1e8d026');}
  // Latitude and longitude lines are deliberately subtle, behind the terrain.
  c.strokeStyle='#e1e7d018';c.lineWidth=1;for(const r of [55,104]){c.beginPath();c.ellipse(160,120,r,112,0,0,Math.PI*2);c.stroke();}for(const y of [72,165]){c.beginPath();c.ellipse(160,y,148,22,0,0,Math.PI*2);c.stroke();}
