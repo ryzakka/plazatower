@@ -1,7 +1,7 @@
 import './facade-ui.css';
 import type {Building,Result} from './building';
 import {roomType} from './catalog';
-import {ARUNIKA_ROOF_CLEARANCE,ARUNIKA_SIDE_DEPTH,loadArunikaFacade,loadArunikaInteriors,loadArunikaMaterials,
+import {ARUNIKA_ROOF_CLEARANCE,ARUNIKA_ROOF_OVERHANG,ARUNIKA_SIDE_DEPTH,loadArunikaFacade,loadArunikaInteriors,loadArunikaMaterials,loadArunikaRoofMaterials,
  paintDistrictFacade,type FacadeRoom} from './district-facade';
 import {facadeFinishOptions,FACADE_FINISHES,readFacadeFinish,type FacadePackage} from './facade-finish';
 import {mountFacadeLayout} from './facade-layout-ui';
@@ -22,13 +22,15 @@ export function mountFacadeFinish(
   frame:$<HTMLSelectElement>('facadeFinishFrame'),
   roof:$<HTMLSelectElement>('facadeFinishRoof'),
   roofModel:$<HTMLSelectElement>('facadeFinishRoofModel'),
+  roofMaterial:$<HTMLSelectElement>('facadeFinishRoofMaterial'),
+  roofEaves:$<HTMLSelectElement>('facadeFinishRoofEaves'),
   wallMaterial:$<HTMLSelectElement>('facadeFinishWallMaterial'),
   detail:$<HTMLSelectElement>('facadeFinishDetail'),
  };
- const parts=['wall','frame','roof','roofModel','wallMaterial','detail'] as const;
+ const parts=Object.keys(selects) as (keyof typeof selects)[];
  let pending=false,image:HTMLImageElement|null=null,loadId=0;
  let interiors:FacadeRoom[]=[];
- let illustrations:HTMLImageElement|undefined,materials:HTMLImageElement|undefined;
+ let illustrations:HTMLImageElement|undefined,materials:HTMLImageElement|undefined,roofMaterials:HTMLImageElement|undefined;
  const artCache=new Map<string,Promise<HTMLImageElement|undefined>>();
  const editor=mountFacadeLayout(()=>state().building,()=>state().editable&&!pending,()=>{
   status.textContent='';
@@ -55,14 +57,14 @@ export function mountFacadeFinish(
   const first=Math.min(...cells.map(cell=>cell.x)),last=Math.max(...cells.map(cell=>cell.x));
   const floors=1+Math.max(...cells.map(cell=>cell.f)),span=last-first+1;
   const block=Math.min(43,Math.floor(440/(span+1)),Math.floor(245/(floors+ARUNIKA_ROOF_CLEARANCE)));
-  const border=Math.max(3,Math.ceil(block*ARUNIKA_SIDE_DEPTH));
+  const border=Math.max(3,Math.ceil(block*(ARUNIKA_SIDE_DEPTH+ARUNIKA_ROOF_OVERHANG)));
   const ground=Math.ceil(block*(floors+ARUNIKA_ROOF_CLEARANCE));
   canvas.width=span*block+2*border;
   canvas.height=ground+border;
   ctx.imageSmoothingEnabled=false;
   caption.textContent='Pratinjau gedung di peta Distrik';
   paintDistrictFacade(ctx,null,image,cells,interiors,block,border-first*block,ground,draft(),{
-   illustrations,materials,layout:editor.value(),
+   illustrations,materials,roofMaterials,layout:editor.value(),
   });
  }
 
@@ -118,13 +120,14 @@ export function mountFacadeFinish(
    const interior=type?await loadInterior(type.asset):undefined;
    return {...room,interior};
   }));
-  void Promise.all([loadArunikaFacade(asset),loadRooms,loadArunikaInteriors(asset),loadArunikaMaterials(asset)])
-   .then(([atlas,rooms,art,surfaces])=>{
+  void Promise.all([loadArunikaFacade(asset),loadRooms,loadArunikaInteriors(asset),loadArunikaMaterials(asset),loadArunikaRoofMaterials(asset)])
+   .then(([atlas,rooms,art,surfaces,roofSurfaces])=>{
     if(id!==loadId)return;
     image=atlas;
     interiors=rooms;
     illustrations=art??undefined;
     materials=surfaces??undefined;
+    roofMaterials=roofSurfaces??undefined;
     if(atlas)paint();
     else caption.textContent='Pratinjau gagal dimuat.';
    });

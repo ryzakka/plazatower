@@ -1,8 +1,9 @@
 import {addStructure} from '../src/building';
 import {permitCompensation} from '../src/building-permits';
-import {DEFAULT_FACADE_FINISH,setFacadeFinish,type FacadeFinish} from '../src/facade-finish';
+import {DEFAULT_FACADE_FINISH,facadeFinishOptions,setFacadeFinish,type FacadeFinish} from '../src/facade-finish';
 import {decodeManagement,newManagement} from '../src/management';
-import {advanceWorld,command,createWorld,projection} from '../src/world';
+import {advanceWorld,command,createWorld,DISTRICTS,projection} from '../src/world';
+import {joinDistrictFixture} from './district-fixture';
 
 function check(condition:unknown,message:string){
  if(!condition)throw Error(message);
@@ -18,7 +19,7 @@ const oldSave={...newManagement(),facade:{...legacyModules,finish}};
 const local=decodeManagement(JSON.parse(JSON.stringify(oldSave)));
 check(JSON.stringify(local.facade)===JSON.stringify({finish}),'loading an old save keeps the chosen package and discards bought modules');
 check(!decodeManagement({...oldSave,facade:legacyModules}).facade,'loading a module-only save restores the default package');
-for(const field of ['roofModel','wallMaterial','detail'] as const)
+for(const field of ['roofModel','roofMaterial','roofEaves','wallMaterial','detail'] as const)
  check(!setFacadeFinish(local,{...finish,[field]:'toString'}).ok&&JSON.stringify(local.facade)===JSON.stringify({finish}),
   'invalid '+field+' leaves the saved package intact');
 check(setFacadeFinish(local,DEFAULT_FACADE_FINISH).ok&&local.facade===undefined,'the default package can be restored');
@@ -48,3 +49,18 @@ for(const action of ['buyFacade','placeFacade','moveFacade','removeFacade','edit
 }
 check(command(world,owner.id,{action:'setFacadeFinish',finish:{...finish,roofModel:'teras'}},now).ok
  &&publicOwner()?.facadeFinish?.roofModel==='teras'&&owner.game.local===37,'players can still save and publish package choices for free');
+
+const districtRoofs=['joglo','pelana','limasan','menara','pesisir'] as const;
+for(const [district,{name}] of DISTRICTS.entries()){
+ const id='roof-owner-'+district;
+ check(joinDistrictFixture(world,id,{action:'join',district,slot:4,name:'Atap '+name,color:'#b57c78',emblem:'☀'},now).ok,'roof fixture in '+name);
+ for(const roofModel of districtRoofs){
+  const choice={...DEFAULT_FACADE_FINISH,roofModel,roofMaterial:'metal',roofEaves:'wide',roof:'navy'} as const;
+  check(command(world,id,{action:'setFacadeFinish',finish:choice},now).ok,`${name} can use ${roofModel}`);
+  const view=projection(world,'guest',now,undefined,district);
+  const tower=(view.visitDistrict??view.competition)?.towers.find(t=>t.id===id);
+  const actual=facadeFinishOptions(tower?.facadeFinish);
+  check(tower&&actual.roofModel===roofModel&&actual.roofMaterial==='metal'&&actual.roofEaves==='wide'&&actual.roof==='navy',
+   `${roofModel} appearance is published in ${name}`);
+ }
+}
