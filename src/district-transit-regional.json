@@ -1,0 +1,210 @@
+{
+ "embun": {
+  "peron-kiri": {
+   "file": "peron-kiri.webp",
+   "width": 215,
+   "height": 144
+  },
+  "peron-tengah": {
+   "file": "peron-tengah.webp",
+   "width": 217,
+   "height": 144
+  },
+  "peron-kanan": {
+   "file": "peron-kanan.webp",
+   "width": 215,
+   "height": 144
+  },
+  "segmen-tangga": {
+   "file": "segmen-tangga.webp",
+   "width": 166,
+   "height": 122
+  },
+  "halte": {
+   "file": "halte.webp",
+   "width": 200,
+   "height": 126
+  },
+  "pilar": {
+   "file": "pilar.webp",
+   "width": 119,
+   "height": 156
+  },
+  "lentera": {
+   "file": "lentera.webp",
+   "width": 30,
+   "height": 128
+  },
+  "bangku": {
+   "file": "bangku.webp",
+   "width": 151,
+   "height": 75
+  },
+  "planter-bunga": {
+   "file": "planter-bunga.webp",
+   "width": 121,
+   "height": 95
+  },
+  "pot-pohon": {
+   "file": "pot-pohon.webp",
+   "width": 84,
+   "height": 108
+  }
+ },
+ "nirmala": {
+  "peron-kiri": {
+   "file": "peron-kiri.webp",
+   "width": 215,
+   "height": 144
+  },
+  "peron-tengah": {
+   "file": "peron-tengah.webp",
+   "width": 217,
+   "height": 144
+  },
+  "peron-kanan": {
+   "file": "peron-kanan.webp",
+   "width": 215,
+   "height": 144
+  },
+  "segmen-tangga": {
+   "file": "segmen-tangga.webp",
+   "width": 171,
+   "height": 122
+  },
+  "halte": {
+   "file": "halte.webp",
+   "width": 197,
+   "height": 126
+  },
+  "pilar": {
+   "file": "pilar.webp",
+   "width": 120,
+   "height": 156
+  },
+  "lentera": {
+   "file": "lentera.webp",
+   "width": 31,
+   "height": 128
+  },
+  "bangku": {
+   "file": "bangku.webp",
+   "width": 148,
+   "height": 75
+  },
+  "planter-bunga": {
+   "file": "planter-bunga.webp",
+   "width": 136,
+   "height": 95
+  },
+  "pot-pohon": {
+   "file": "pot-pohon.webp",
+   "width": 84,
+   "height": 108
+  }
+ },
+ "savana": {
+  "peron-kiri": {
+   "file": "peron-kiri.webp",
+   "width": 215,
+   "height": 144
+  },
+  "peron-tengah": {
+   "file": "peron-tengah.webp",
+   "width": 217,
+   "height": 144
+  },
+  "peron-kanan": {
+   "file": "peron-kanan.webp",
+   "width": 215,
+   "height": 144
+  },
+  "segmen-tangga": {
+   "file": "segmen-tangga.webp",
+   "width": 171,
+   "height": 122
+  },
+  "halte": {
+   "file": "halte.webp",
+   "width": 197,
+   "height": 126
+  },
+  "pilar": {
+   "file": "pilar.webp",
+   "width": 122,
+   "height": 156
+  },
+  "lentera": {
+   "file": "lentera.webp",
+   "width": 30,
+   "height": 128
+  },
+  "bangku": {
+   "file": "bangku.webp",
+   "width": 151,
+   "height": 75
+  },
+  "planter-bunga": {
+   "file": "planter-bunga.webp",
+   "width": 126,
+   "height": 95
+  },
+  "pot-pohon": {
+   "file": "pot-pohon.webp",
+   "width": 84,
+   "height": 108
+  }
+ },
+ "cakrawala": {
+  "peron-kiri": {
+   "file": "peron-kiri.webp",
+   "width": 215,
+   "height": 144
+  },
+  "peron-tengah": {
+   "file": "peron-tengah.webp",
+   "width": 217,
+   "height": 144
+  },
+  "peron-kanan": {
+   "file": "peron-kanan.webp",
+   "width": 215,
+   "height": 144
+  },
+  "segmen-tangga": {
+   "file": "segmen-tangga.webp",
+   "width": 167,
+   "height": 122
+  },
+  "halte": {
+   "file": "halte.webp",
+   "width": 191,
+   "height": 126
+  },
+  "pilar": {
+   "file": "pilar.webp",
+   "width": 121,
+   "height": 156
+  },
+  "lentera": {
+   "file": "lentera.webp",
+   "width": 35,
+   "height": 128
+  },
+  "bangku": {
+   "file": "bangku.webp",
+   "width": 151,
+   "height": 75
+  },
+  "planter-bunga": {
+   "file": "planter-bunga.webp",
+   "width": 125,
+   "height": 95
+  },
+  "pot-pohon": {
+   "file": "pot-pohon.webp",
+   "width": 88,
+   "height": 108
+  }
+ }
+}

@@ -46,7 +46,7 @@
  mix-blend-mode: screen;
  opacity: var(--atm-night,0);
 }
-#app [data-facade="street"] :is(.district-rail-line,.district-rail-supports) {
+#app .district-scene .district-rail-line {
  opacity: .48;
  filter: brightness(.95) saturate(.67);
 }
