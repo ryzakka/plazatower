@@ -271,7 +271,9 @@
   <header class="dialog-head"><h2 id="landOrderTitle">Beli lahan</h2><button id="landOrderClose" type="button" aria-label="Tutup pembelian lahan" data-game-icon="close" class="icon-control" title="Tutup pembelian lahan"></button></header>
   <div class="land-order-body">
     <p id="landOrderPlots"></p>
-    <dl><div><dt>Harga</dt><dd id="landOrderPrice"></dd></div><div><dt>Saldo setelah pembelian</dt><dd id="landOrderBalance"></dd></div></dl>
+    <dl><div><dt>Harga lahan (Lokal)</dt><dd id="landOrderPrice"></dd></div>
+      <div id="landOrderPermit" hidden><dt>Izin perluasan (Global)</dt><dd id="landOrderGlobal"></dd></div>
+      <div><dt>Saldo setelah pembelian</dt><dd id="landOrderBalance"></dd></div></dl>
     <p id="landOrderWarning" class="manage-note" hidden>Saldo lokal tidak mencukupi.</p>
     <div class="actions"><button id="landOrderCancel" type="button" class="secondary icon-control" autofocus data-game-icon="cancel" aria-label="Batal" title="Batal"></button><button id="landOrderConfirm" type="button" data-game-icon="buy">Konfirmasi</button></div>
   </div>

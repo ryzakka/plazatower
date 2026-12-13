@@ -28,7 +28,7 @@ import {playerIdentity,validPlayerIdentity,type PlayerIdentity} from './player-i
 import {observeAchievements,claimAchievement,type AchievementState} from './achievements';
 import {ensureCompetition,publicCompetition,districtTowers,inactivePlots,SEASON_MS,type CompetitionState} from './competition';
 import {SAVANA_DISTRICT,SAVANA_PLOT_COUNT,savanaBuildingSlot,savanaFootTraffic} from './savana-buildings';
-import {demolish,unlockTransit,newGame,start,quote,planStructureBatch,commitStructureBatch,footprint,settle,cancel,buyLand,landQuote,type Target,type Game} from './construction';
+import {demolish,unlockTransit,newGame,start,quote,constructionPayment,planStructureBatch,commitStructureBatch,footprint,settle,cancel,buyLand,landPurchaseQuote,type Target,type Game} from './construction';
 import {roomAt,exactRoom,removeRoom,key,type Result,type Room} from './building';
 import {setTransportRole,setWaitingRoom,newManagement,upgrade,toggle,canToggle,prune,PRIORITIES,roomKey,setting,simulate,type Management,type Priority} from './management';
 import {LEGACY_DAY,nextDay} from './day-clock';
@@ -51,7 +51,7 @@ export const RESEARCH=[
  ...HOUSING_SYSTEMS,
 ];
 export type Identity={name:string;emblem:string;color:string};
-export type Member={unitUnlocks?:string[];staffRulesNotice?:true;presenceAt?:number;buildingPermit?:BuildingPermit;permitAssignedAt?:number;permitNoticeReadAt?:number;permitArchive?:PermitArchive;brandOutcomes?:Partial<Record<string,PartnershipOutcome>>;packMarket?:PackMarket;packUnlocks?:string[];blueprints?:BlueprintInventory;joinedAt?:number;achievements?:AchievementState;id:string;district:number;slot:number;identity:Identity;game:Game;management:Management;economy:Economy;lastSeen:number;status:'active'|'dormant'|'bankrupt';frozenAt:number|null;transferSeason:number;sent:number;seasonIncome:number;priorIncome:number;research:Record<string,number>;researchJob:{id:string;ends:number;cost:number}|null;contribution:number;international:Record<string,number>;lastAction:number;receipts:string[]};
+export type Member={unitUnlocks?:string[];staffRulesNotice?:true;presenceAt?:number;buildingPermit?:BuildingPermit;permitAssignedAt?:number;permitNoticeReadAt?:number;permitArchive?:PermitArchive;brandOutcomes?:Partial<Record<string,PartnershipOutcome>>;packMarket?:PackMarket;packUnlocks?:string[];blueprints?:BlueprintInventory;joinedAt?:number;achievements?:AchievementState;id:string;district:number;slot:number;identity:Identity;game:Game;management:Management;economy:Economy;lastSeen:number;status:'active'|'dormant'|'bankrupt';frozenAt:number|null;transferSeason:number;sent:number;seasonIncome:number;priorIncome:number;research:Record<string,number>;researchJob:{id:string;ends:number;cost:number;globalCost?:number}|null;contribution:number;international:Record<string,number>;lastAction:number;receipts:string[]};
 export type District={liveDayAt?:number;dayLengthMs?:number;lastSettledAt?:number;mobility?:MobilityDay[];economicPolicy?:EconomicPolicy;nextAt:number;rate:number;market:Record<string,MarketLine>;projects:Project[]};
 export type Chat={id:string;sender:string;name:string;district:number|null;senderDistrict?:number;text:string;at:number};
 type TransferHistory={transferSeason:number;sent:number;seasonIncome:number;priorIncome:number};
@@ -451,14 +451,18 @@ export function unitResearchOffer(type:NonNullable<ReturnType<typeof roomType>>,
  const requirement=researchRequirement(type,permit);
  const complexity=1+requirement.technology*.15+requirement.economy*.12+(requirement.room?.length ? .1 : 0);
  const housing=permit==='housing'&&HOUSING_FACILITY_RESEARCH[type.id];
+ const global=pricing?.researchUnits?.[type.id]?.global_price??0;
+ const seconds=120*type.width*(housing?1:complexity);
+ let payment:ReturnType<typeof unitResearchPayment>;
  if(housing){
-  const seconds=120*type.width;
-  if(housing.blueprints)return {tier:'intermediate' as const,cost:0,
-   blueprint:{field:'housing',ordinary:housing.blueprints,legendary:0} satisfies BlueprintRecipe,requirement,seconds};
-  const base=pricing?.research?.basic??DEFAULT_RESEARCH_PRICES.basic;
-  return {tier:'basic' as const,cost:Math.round(base.upgrade_local_per_level*type.width/5),blueprint:undefined,requirement,seconds};
- }
- return {...unitResearchPayment(type,complexity,pricing),requirement,seconds:120*type.width*complexity};
+  if(housing.blueprints)payment={tier:'intermediate',cost:0,
+   blueprint:{field:'housing',ordinary:housing.blueprints,legendary:0}};
+  else{
+   const base=pricing?.research?.basic??DEFAULT_RESEARCH_PRICES.basic;
+   payment={tier:'basic',cost:Math.round(base.upgrade_local_per_level*type.width/5),blueprint:undefined};
+  }
+ }else payment=unitResearchPayment(type,complexity,pricing);
+ return {...payment,...(global>0&&{cost:0,blueprint:undefined}),global,requirement,seconds};
 }
 
 export function researchQuote(p:Pick<Member,'research'|'buildingPermit'|'unitUnlocks'>,id:string,district?:Pick<District,'projects'>,pricing?:MarketPricing){
@@ -468,19 +472,19 @@ export function researchQuote(p:Pick<Member,'research'|'buildingPermit'|'unitUnl
   if(!researchFitsPermit(p.buildingPermit,id))return null;
   const level=(p.research[id]??0)+1;
   const price=pricing?.research?.basic??DEFAULT_RESEARCH_PRICES.basic;
-  return level>branch.max?null:{cost:price.upgrade_local_per_level*level,seconds:Math.ceil(180*level*factor),blueprint:undefined};
+  return level>branch.max?null:{cost:price.upgrade_local_per_level*level,global:0,seconds:Math.ceil(180*level*factor),blueprint:undefined};
  }
  const type=id.startsWith('room:')?roomType(id.slice(5)):undefined;
  if(!type||!isUnitResearch(type.id,p.buildingPermit)||unlocked(p,type.id))return null;
- const {requirement,cost,blueprint,seconds}=unitResearchOffer(type,pricing,p.buildingPermit);
+ const {requirement,cost,global,blueprint,seconds}=unitResearchOffer(type,pricing,p.buildingPermit);
  if((p.research.technology??0)<requirement.technology||(p.research.economy??0)<requirement.economy
     ||requirement.room&&!unlocked(p,requirement.room))return null;
- return {cost,seconds:Math.ceil(seconds*factor),blueprint};
+ return {cost,global,seconds:Math.ceil(seconds*factor),blueprint};
 }
-export function constructionQuote(w:World,p:Member,t:Target,now=Date.now()){
+export function constructionQuote(w:World,p:Member,t:Target,now=Date.now(),pricing?:MarketPricing){
  const q=quote(t,w.economicPolicy?.constructionCost,p.research.technology);
  const support=t.kind==='room'?brandMaterialSupport(p.management.brandLicenses,t.type,q.material,now):0;
- return {...q,material:q.material-support,cost:q.cost-support,support};
+ return constructionPayment(q,support,t.kind==='room'?pricing?.constructionUnits?.[t.type]??0:0);
 }
 // Online action protocol never accepts a balance, state snapshot or client clock.
 // Blocking is account-level, independent of building ownership. Lists are private.
@@ -725,19 +729,26 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number,p
     return no(t.type===EXCLUSIVE_UNIT_ID?'Unit ini diperoleh dari Pasar Paket.':milestone?`${milestone.label}${milestone.research?' atau selesaikan riset unit.':'.'}`:'Ruangan belum dibuka melalui penelitian.');
    }
   }
-  const q=constructionQuote(w,p,t,now);
+  const q=constructionQuote(w,p,t,now,pricing);
   const partnership=t.kind==='room'?m.brandLicenses?.[t.type]?.partnership:undefined;
   if(partnership&&now+q.seconds*1000>partnership.buildBy)return no('Pekerjaan tidak akan selesai sebelum tenggat kontrak.');
-  if(op.expectedLocal!==q.cost||(op.expectedSeconds??q.seconds)!==q.seconds||(op.expectedGlobal??0)!==0)
+  if(op.expectedLocal!==q.cost||(op.expectedSeconds??q.seconds)!==q.seconds||(op.expectedGlobal??0)!==q.global)
    return no('Perkiraan berubah. Buka kembali konfirmasi.');
+  if(e.global<q.global)return no('Saldo Global belum cukup untuk membangun unit.');
   result=start(g,t,now,q);
+  if(result.ok)e.global-=q.global;
  }
  else if(a==='cancel'&&integer(op.id)){result=cancel(g,Number(op.id));release(p);}
  else if(a==='land'&&integer(op.count)&&g.local>=0){
-  const count=Number(op.count),cost=landQuote(g,count);
-  if((op.expectedLand!==undefined||op.expectedLocal!==undefined)&&
-   (cost===null||op.expectedLand!==g.building.land||op.expectedLocal!==cost))return no('Batas atau harga lahan berubah. Pilih ulang bloknya.');
+  const count=Number(op.count),cost=landPurchaseQuote(g,count,pricing?.landPermitFees);
+  if(!cost)return no('Jumlah blok perluasan tidak valid.');
+  if((op.expectedGlobal??0)!==cost.global||
+   ((cost.global>0||op.expectedLand!==undefined||op.expectedLocal!==undefined)&&
+    (op.expectedLand!==g.building.land||op.expectedLocal!==cost.local)))
+   return no('Batas atau harga lahan berubah. Pilih ulang bloknya.');
+  if(e.global<cost.global)return no('Saldo Global belum cukup untuk izin perluasan.');
   result=buyLand(g,count);
+  if(result.ok)e.global-=cost.global;
  }
  else if(a==='demolish'&&!e.bankrupt&&typeof op.x==='number'&&integer(op.x)&&typeof op.f==='number'&&integer(op.f)){
   const {x,f,kind,type}=op;
@@ -860,7 +871,12 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number,p
  else if(a==='research'&&typeof op.id==='string'){
   const q=researchQuote(p,op.id,w.districts[p.district],pricing);
   if(!q||p.researchJob)return no('Riset belum tersedia atau sedang berjalan.');
-  if(q.blueprint){
+  if((op.expectedGlobal??0)!==q.global)return no('Biaya riset berubah. Periksa rincian riset.');
+  if(q.global>0){
+   if(op.expectedBlueprint!==undefined||(op.expectedCost??0)!==0)return no('Biaya riset berubah. Periksa rincian riset.');
+   if(e.global<q.global)return no('Saldo Global belum cukup.');
+   e.global-=q.global;
+  }else if(q.blueprint){
    const {field,ordinary,legendary}=q.blueprint;
    const expected=op.expectedBlueprint as Partial<BlueprintRecipe>|undefined;
    if(!expected||expected.field!==field||expected.ordinary!==ordinary||expected.legendary!==legendary)
@@ -874,7 +890,7 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number,p
    if(g.local<q.cost)return no('Saldo Lokal belum cukup.');
    g.local-=q.cost;
   }
-  p.researchJob={id:op.id,cost:q.cost,ends:now+q.seconds*1000};
+  p.researchJob={id:op.id,cost:q.cost,...(q.global&&{globalCost:q.global}),ends:now+q.seconds*1000};
   result=yes;
  }
  else if(a==='researchFinish'&&p.researchJob){
@@ -953,7 +969,8 @@ export function projection(w:World,id:string,now:number,historyAfter?:number,bro
   :classification==='unassigned'?{kind:'unassigned' as const}:undefined;
  const permitRegulation=permit&&p?.permitNoticeReadAt!==permitsAt?{kind:'classified' as const,permit}:undefined;
  return {now,presence,permitsAt,permitCase,permitRegulation,relocation:relocation?{archive:relocation.archive,local:relocation.local,global:relocation.global}:undefined,baseExchangeRate,progressionVersion:1,marketPricing:pricing?{
-  research:pricing.research,researchUnits:pricing.researchUnits,premium:pricing.premium,effects:pricing.effects,managers:pricing.managers,packs:pricing.packs,
+  research:pricing.research,researchUnits:pricing.researchUnits,constructionUnits:pricing.constructionUnits,landPermitFees:pricing.landPermitFees,
+  premium:pricing.premium,effects:pricing.effects,managers:pricing.managers,packs:pricing.packs,
  }:undefined,packs:p?.status==='active'?publicPacks(p.packMarket):[],brandLicenses:p?.status==='active'
   ?LICENSED_STORES.filter(store=>permitAllows(p.buildingPermit,store.id)).map(store=>{
    const offer=licenseView(w.brandContracts??[],p,store.id,now);

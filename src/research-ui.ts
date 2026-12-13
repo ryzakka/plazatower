@@ -4,7 +4,7 @@ import {BUILDING_PERMITS} from './building-permits';
 import {gameImage,iconField,iconValue} from './building-ui';
 import {RESEARCH_TIERS,type MarketPricing} from './market-pricing';
 import {setMoneyText} from './currency-ui';
-import {districtCurrency,formatCurrency} from './currency';
+import {districtCurrency,formatCurrency,GLOBAL_CURRENCY} from './currency';
 import {CATALOG,roomType} from './catalog';
 import {facilityCatalogPath,facilityCatalogPlacement} from './facility-catalog-category';
 import {BLUEPRINT_FIELDS,BLUEPRINT_DAYS,LEGENDARY_BLUEPRINT,LEGENDARY_BLUEPRINT_DAYS,canUseBlueprints,type BlueprintInventory,type BlueprintRecipe} from './blueprints';
@@ -68,6 +68,12 @@ export function researchName(id:string){
 export function renderResearch(root:HTMLElement,p:ResearchMember,now:number,remote:(op:Record<string,unknown>)=>Promise<boolean>,district?:Pick<District,'projects'>,blueprintsEnabled=true,selection?:ResearchFilters,latestPrices?:()=>MarketPricing|undefined){
  const pricing=latestPrices?.();
  const currency=districtCurrency(p.district);
+ const priceText=(offer:{cost:number;global:number;blueprint?:BlueprintRecipe})=>offer.blueprint
+  ?recipeText(offer.blueprint)
+  :offer.global?formatCurrency(offer.global,GLOBAL_CURRENCY):formatCurrency(offer.cost,currency);
+ const canPay=(offer:{cost:number;global:number;blueprint?:BlueprintRecipe})=>offer.blueprint
+  ?blueprintsEnabled&&canUseBlueprints(p.blueprints,offer.blueprint)
+  :offer.global?p.economy.global>=offer.global:p.game.local>=offer.cost;
  root.classList.add('research-hall');
  if(district&&projectEffects(district).researchFactor<1)
   root.append(el('p','Pustaka distrik aktif mengurangi durasi riset baru 10%.','manage-note'));
@@ -87,10 +93,11 @@ export function renderResearch(root:HTMLElement,p:ResearchMember,now:number,remo
  const start=async(id:string,control:HTMLButtonElement)=>{
   const quote=researchQuote(p,id,district,pricing);
   if(!quote)return;
-  const payment=quote.blueprint?recipeText(quote.blueprint):formatCurrency(quote.cost,currency);
+  const payment=priceText(quote);
   if(!await confirmMoneyAction('Mulai riset',`Biaya ${payment}`,'Mulai riset'))return;
   control.disabled=true;
-  void remote({action:'research',id,expectedCost:quote.cost,expectedBlueprint:quote.blueprint}).finally(()=>{control.disabled=false;});
+  void remote({action:'research',id,expectedCost:quote.cost,expectedGlobal:quote.global,expectedBlueprint:quote.blueprint})
+   .finally(()=>{control.disabled=false;});
  };
  const branches=el('div',undefined,'research-branches');
  for(const branch of RESEARCH){
@@ -142,7 +149,8 @@ export function renderResearch(root:HTMLElement,p:ResearchMember,now:number,remo
   const items=available.filter(({t,path,group:name,offer})=>{
    if(!done.checked&&unlocked(p,t.id)||group.value!=='all'&&group.value!==name)return false;
    if(method.value!=='all'&&method.value!==offer.tier)return false;
-   const text=[t.name,...path,RESEARCH_TIERS[offer.tier],offer.blueprint?recipeText(offer.blueprint):'Uang Lokal'].join(' ').toLocaleLowerCase('id');
+   const text=[t.name,...path,RESEARCH_TIERS[offer.tier],
+    offer.blueprint?recipeText(offer.blueprint):offer.global?'Global':'Uang Lokal'].join(' ').toLocaleLowerCase('id');
    return terms.every(term=>text.includes(term));
   });
   count.textContent=`${items.length} hasil`;
@@ -150,9 +158,10 @@ export function renderResearch(root:HTMLElement,p:ResearchMember,now:number,remo
   for(const {t,path,offer} of items){
    const {blueprint,requirement:req,tier}=offer;
    const id='room:'+t.id,complete=unlocked(p,t.id),quote=researchQuote(p,id,district,pricing);
-   const priceText=(value:{cost:number;blueprint?:BlueprintRecipe})=>value.blueprint?recipeText(value.blueprint):formatCurrency(value.cost,currency);
-   const affordable=blueprint?blueprintsEnabled&&canUseBlueprints(p.blueprints,blueprint):!!quote&&p.game.local>=quote.cost;
-   const label=complete?'Dibuka':!quote?'Prasyarat belum lengkap':blueprint&&!blueprintsEnabled?'Menunggu server':!affordable?(blueprint?'Cetak biru kurang':'Saldo kurang'):p.researchJob?'Riset sedang berjalan':`Mulai · ${quote.seconds} dtk`;
+   const affordable=!!quote&&canPay(quote);
+   const label=complete?'Dibuka':!quote?'Prasyarat belum lengkap':blueprint&&!blueprintsEnabled?'Menunggu server':
+    !affordable?(blueprint?'Cetak biru kurang':quote.global?'Saldo Global kurang':'Saldo kurang'):
+    p.researchJob?'Riset sedang berjalan':`Mulai · ${quote.seconds} dtk`;
    const tile=shopTile({
     id,name:t.name,art:unitArt(t.asset),wide:true,tone:'research',
     price:complete?undefined:priceText(offer),
@@ -185,7 +194,8 @@ export function renderResearch(root:HTMLElement,p:ResearchMember,now:number,remo
      if(!shownQuote||control.disabled)return;
      control.disabled=true;
      try{
-      const ok=await remote({action:'research',id,expectedCost:shownQuote.cost,expectedBlueprint:shownQuote.blueprint});
+      const ok=await remote({action:'research',id,expectedCost:shownQuote.cost,
+       expectedGlobal:shownQuote.global,expectedBlueprint:shownQuote.blueprint});
       if(ok){detail.close();return;}
       const current=latestPrices?.();
       const fresh=researchQuote(p,id,district,current);
@@ -196,7 +206,7 @@ export function renderResearch(root:HTMLElement,p:ResearchMember,now:number,remo
        rank.textContent=RESEARCH_TIERS[unitResearchOffer(t,current,p.buildingPermit).tier];
        detail.status.textContent='Biaya berubah. Tinjau biaya terbaru sebelum memulai riset.';
       }else detail.status.textContent='Riset belum dimulai. Periksa saldo dan prasyarat.';
-      control.disabled=!fresh||(fresh.blueprint?!canUseBlueprints(p.blueprints,fresh.blueprint):p.game.local<fresh.cost);
+      control.disabled=!fresh||!canPay(fresh);
      }catch(error){control.disabled=false;throw error;}
     });
     control.disabled=complete||!quote||!affordable||!!p.researchJob;

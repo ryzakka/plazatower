@@ -24,7 +24,7 @@ export type PremiumPackId=(typeof PREMIUM_PACKAGES)[number]['id'];
 export type PremiumPrice={coins:number;rupiah:number;visible:boolean};
 
 export type ResearchTierPrice={local_per_tile:number;upgrade_local_per_level:number;ordinary_count:number;ordinary_width3:number|null;ordinary_width4:number|null;legendary_count:number};
-export type ResearchOverride={tier:ResearchTier|null;local_price:number|null;ordinary_count:number|null;legendary_count:number|null};
+export type ResearchOverride={tier:ResearchTier|null;local_price:number|null;ordinary_count:number|null;legendary_count:number|null;global_price?:number|null};
 export const DEFAULT_RESEARCH_PRICES:Record<ResearchTier,ResearchTierPrice>={
  basic:{local_per_tile:1500,upgrade_local_per_level:3000,ordinary_count:0,ordinary_width3:null,ordinary_width4:null,legendary_count:0},
  intermediate:{local_per_tile:0,upgrade_local_per_level:0,ordinary_count:5,ordinary_width3:8,ordinary_width4:null,legendary_count:0},
@@ -38,6 +38,8 @@ export const DEFAULT_BRAND_PRICE:BrandPrice={deposit_g:2,missed_build_g:1,suppor
 export type MarketPricing={
  research?:Partial<Record<ResearchTier,ResearchTierPrice>>;
  researchUnits?:Record<string,ResearchOverride>;
+ constructionUnits?:Record<string,number>;
+ landPermitFees?:Record<string,number>;
  premium?:Partial<Record<PremiumPackId,PremiumPrice>>;
  effects?:Partial<Record<BuildingEffectId,number>>;
  managers?:Partial<Record<ManagerRank,number>>;
