@@ -14,6 +14,7 @@ const streetSets={
  nirmala:[['lentera','planter-bunga'],['planter-bunga','lentera','bangku'],['lentera','pot-pohon']],
  savana:[['lentera','pot-pohon'],['bangku','lentera'],['lentera','planter-bunga']],
  cakrawala:[['pot-pohon','lentera'],['bangku','lentera','planter-bunga'],['lentera','pot-pohon','bangku']],
+ pendar:[['lentera','planter-bunga'],['bangku','lentera'],['pot-pohon','lentera','bangku']],
 } satisfies Record<TransitRegion,Ornament[][]>;
 
 export const transitTrains=shared.kereta;
@@ -38,7 +39,7 @@ export function transitProp(name:Ornament,region:TransitRegion){
  prop.className='district-transit-prop is-'+name;
  prop.append(transitOrnamentImage(name,region));
  if(name in shared.titikCahayaRelatif){
-  const [x,y]=shared.titikCahayaRelatif[name as keyof typeof shared.titikCahayaRelatif];
+  const [x,y]=region==='pendar'&&name==='lentera'?[.77,.25]:shared.titikCahayaRelatif[name as keyof typeof shared.titikCahayaRelatif];
   prop.classList.add('has-lantern');
   prop.style.setProperty('--lantern-x',x*100+'%');
   prop.style.setProperty('--lantern-y',y*100+'%');

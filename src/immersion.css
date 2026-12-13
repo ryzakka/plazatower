@@ -5,6 +5,7 @@
 #app .district-scene-inner[data-region=nirmala]{--far:url('/assets/immersion/far-nirmala.png');--grove:url('/assets/immersion/grove-nirmala.png');--turf:url('/assets/immersion/grass-nirmala.png')}
 #app .district-scene-inner[data-region=savana]{--far:url('/assets/immersion/far-savana.png');--grove:url('/assets/immersion/grove-savana.png');--turf:url('/assets/immersion/grass-savana.png')}
 #app .district-scene-inner[data-region=cakrawala]{--far:url('/assets/immersion/far-cakrawala.png');--grove:url('/assets/immersion/grove-cakrawala.png');--turf:url('/assets/immersion/grass-cakrawala.png')}
+#app .district-scene-inner[data-region=pendar]{--far:url('/assets/immersion/far-pendar.png');--grove:url('/assets/immersion/grove-pendar.png');--turf:url('/assets/immersion/grass-pendar.png')}
 #app .district-scene .district-land{background-image:var(--turf),var(--grove),var(--far);background-position:left bottom,left bottom 48px,left bottom 48px;background-size:256px 48px,512px 96px,768px 240px;background-repeat:repeat-x;image-rendering:pixelated;min-height:230px}
 #app .district-scene .district-street{height:76px;background:url('/assets/immersion/paving.png') left top/256px 44px repeat-x,url('/assets/immersion/road.png') left bottom/256px 32px repeat-x,#68717a;border-top:2px solid #84985b;box-shadow:none;image-rendering:pixelated}
 #app .district-scene .district-street:before,#app .district-scene .district-street:after{display:none}#app .district-scene .street-npc{bottom:29px}

@@ -1,7 +1,7 @@
 /** Additional pixel clusters for the existing 160x100 landmark scene. */
 export function landmarkDetails(c:CanvasRenderingContext2D,id:string,state:'empty'|'funding'|'building'|'complete',region:number){
  const r=(x:number,y:number,w:number,h:number,color:string)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
- const palettes=[['#849b4b','#c0cc73','#e5a85a'],['#5b9766','#91c998','#b5dfdc'],['#8ca869','#d1d7a5','#f3c6d7'],['#a18c49','#d2b76c','#ebd28d'],['#6f879b','#a4b6b3','#c8add9']];
+ const palettes=[['#849b4b','#c0cc73','#e5a85a'],['#5b9766','#91c998','#b5dfdc'],['#8ca869','#d1d7a5','#f3c6d7'],['#a18c49','#d2b76c','#ebd28d'],['#6f879b','#a4b6b3','#c8add9'],['#7c8d54','#b3b881','#eaba69']];
  const [leaf,light,flower]=palettes[region]??palettes[0];
  // Ground and curb are always visible. Closed projects do not reveal a finished landmark.
  for(let x=10;x<150;x+=10){r(x,86,1,3,'#8b8c79');r(x+1,85,8,1,'#e2d6b9');}

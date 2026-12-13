@@ -48,7 +48,7 @@ const roofs={
  straw:{shift:[3,36,34],tone:[185,150,94],ridge:'#806039',finial:'#d9af7a',eave:'#59422f'},
  navy:{shift:[-87,11,48],tone:[83,122,146],ridge:'#314d62',finial:'#9bb4c5',eave:'#344350'},
 } satisfies Record<FacadeFinish['roof'],RoofStyle>;
-const autoRoofMaterials={joglo:'tile',limasan:'tile',pelana:'wood',menara:'thatch',pesisir:'metal',lengkung:'tile',teras:'tile'} as const;
+const autoRoofMaterials={joglo:'tile',limasan:'tile',pelana:'wood',menara:'thatch',pesisir:'metal',gergaji:'metal',lengkung:'tile',teras:'tile'} as const;
 const roofMaterialColumns={wood:0,thatch:1,metal:2} as const;
 
 const recoloredAtlases=new Map<string,HTMLCanvasElement>();
@@ -447,6 +447,33 @@ function paintFacadeRoof(ctx:CanvasRenderingContext2D,tile:DrawTile,surface:Draw
   const middle=(left+right)/2,fold=width*.227;
   paintRoofTier(ctx,surface,left,middle,base,block*.46,roof.leftEdge?fold:0,fold,block,style,false);
   paintRoofTier(ctx,surface,middle,right,base,block*.38,fold,roof.rightEdge?fold:0,block,style,false);
+  return;
+ }
+ if(model==='gergaji'){
+  const cells=roof.end-roof.x,teeth=cells===1?1:Math.max(2,Math.ceil(cells/2.5));
+  const tooth=width/teeth,rise=block*.66,top=base-rise;
+  for(let i=0;i<teeth;i++){
+   const x=left+i*tooth,peak=x+tooth*.79,end=x+tooth;
+   ctx.save();
+   ctx.beginPath();
+   ctx.moveTo(x,base);
+   ctx.lineTo(peak,top);
+   ctx.lineTo(end,top+block*.13);
+   ctx.lineTo(end,base);
+   ctx.closePath();
+   ctx.clip();
+   fill(ctx,style.eave,x,top,tooth,rise);
+   surface(x,top,tooth*.80,rise);
+   fill(ctx,timber.shadow,peak,top,tooth*.21,rise);
+   fill(ctx,'#caa373',peak+tooth*.039,top+block*.21,tooth*.132,block*.31);
+   fill(ctx,timber.face,peak+tooth*.097,top+block*.21,Math.max(1,block*.035),block*.31);
+   ctx.strokeStyle=style.ridge;
+   ctx.lineWidth=Math.max(1,block*.09);
+   ctx.stroke();
+   ctx.restore();
+  }
+  fill(ctx,style.eave,left,base-block*.08,width,block*.12);
+  fill(ctx,style.finial,left,base-block*.08,width,block*.028);
   return;
  }
  const tiered=exposed&&roof.end-roof.x>=2;

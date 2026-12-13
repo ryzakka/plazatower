@@ -31,7 +31,7 @@ import {renderResearch,researchName,type ResearchFilters} from './research-ui';
 import {newSupplierDraft} from './supplier-cart-ui';
 import {incomingStock,updateShipmentEtas} from './shipment-ui';
 import {restaurantDish} from './restaurant-menu';
-import {districtCurrency,formatCurrency,GLOBAL_CURRENCY,LOCAL_CURRENCY} from './currency';
+import {DISTRICT_CURRENCIES,districtCurrency,formatCurrency,GLOBAL_CURRENCY,LOCAL_CURRENCY} from './currency';
 import {renderCurrencyExchange,renderWallet,type ComparisonDraft} from './currency-exchange-ui';
 import {currencyArt,currencyLabel,localMoney,ownCurrency,saleIndicator,setCurrencyDistrict,setHudMoney,setMoneyText} from './currency-ui';
 import {renderBuildingStatistics,renderComparisonStatistics,renderDistrictStatistics,renderUnitUtilities} from './statistics-ui';
@@ -1577,9 +1577,9 @@ class Tower extends Phaser.Scene {
  preloadDutyEffects(this,asset);
  for(const [key,path] of Object.entries(TOWER_FACADE_ASSETS))this.load.image(key,asset(path));
  for(let district=0;district<DISTRICTS.length;district++)this.load.image(`im-panorama-${district}`,asset(districtPanoramaPath(district)));
- for(const currency of [LOCAL_CURRENCY,...Array.from({length:5},(_,i)=>districtCurrency(i))])
+ for(const currency of [LOCAL_CURRENCY,...DISTRICT_CURRENCIES])
   this.load.image('coin-'+currency.code,asset(currencyArt(currency)));
- for(const [kind,frame] of Object.entries(streetFleet))this.load.spritesheet('wing-'+kind,asset('district-transit/'+kind+'.webp'),frame);for(const t of IMMERSION_TEXTURES)this.load.image(t.key,asset(t.path));for(let i=0;i<5;i++)this.load.image('im-icon-'+i,asset(immersionPath('icon',i)));this.load.on('progress',(v:number)=>{($('loadProgress') as HTMLProgressElement).value=v;$('loadPercent').textContent=Math.round(v*100)+'%';});this.load.on('loaderror',(file:Phaser.Loader.File)=>this.failed.add(file.key));this.load.image('structure',asset(STRUCTURE_ASSET));this.load.spritesheet(NPC_TEXTURE,asset(NPC_ASSET),{frameWidth:NPC_FRAME_SIZE,frameHeight:NPC_FRAME_SIZE});for(const t of CATALOG)this.load.image(t.id,asset(t.asset));for(const [name,path] of Object.entries({...TRANSPORT_TEXTURES,...PUBLIC_LIFT_TEXTURES}))this.load.image(name,asset(path));
+ for(const [kind,frame] of Object.entries(streetFleet))this.load.spritesheet('wing-'+kind,asset('district-transit/'+kind+'.webp'),frame);for(const t of IMMERSION_TEXTURES)this.load.image(t.key,asset(t.path));for(const district of DISTRICTS.keys())this.load.image('im-icon-'+district,asset(immersionPath('icon',district)));this.load.on('progress',(v:number)=>{($('loadProgress') as HTMLProgressElement).value=v;$('loadPercent').textContent=Math.round(v*100)+'%';});this.load.on('loaderror',(file:Phaser.Loader.File)=>this.failed.add(file.key));this.load.image('structure',asset(STRUCTURE_ASSET));this.load.spritesheet(NPC_TEXTURE,asset(NPC_ASSET),{frameWidth:NPC_FRAME_SIZE,frameHeight:NPC_FRAME_SIZE});for(const t of CATALOG)this.load.image(t.id,asset(t.asset));for(const [name,path] of Object.entries({...TRANSPORT_TEXTURES,...PUBLIC_LIFT_TEXTURES}))this.load.image(name,asset(path));
  for(const n of ['kerangka_perancah','konstruksi_papan','konstruksi_terpal','kosong_jendela_kota','kosong_ubin_abu'])this.load.image('floor-'+n,asset('paket_dasar_lantai_1_blok_22/128x128/'+n+'.png'));
  for(const n of ['dipilih','valid','tidak_valid'])this.load.image('marker-'+n,asset('paket_ui_apartemen_jilid5/penanda/'+n+'.png'));
  for(const n of ['debu_konstruksi','kilau_pendapatan','hati_kepuasan','percikan_air','bintang_kilap','koin_lokal','level_up','pop_interaksi','indikator_pemulihan','uap'])this.load.spritesheet('fx-'+n,asset('paket_partikel_apartemen_vol1/spritesheet_64/'+n+'.png'),{frameWidth:64,frameHeight:64});

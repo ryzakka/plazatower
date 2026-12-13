@@ -27,7 +27,7 @@ function imageSize(image,webp){
 try{
  const tsc=join(root,'node_modules/typescript/bin/tsc');
  if(!existsSync(tsc))throw Error('TypeScript belum terpasang. Jalankan npm install terlebih dahulu.');
- execFileSync(process.execPath,[tsc,'--strict','--target','ES2022','--module','commonjs','--skipLibCheck','--outDir',dir,'src/catalog.ts','src/transport-style.ts','src/resources.ts','src/inventory-item-icons.ts','src/pack-catalog.ts','src/activity-icons.ts','src/exterior-layout.ts','src/status-bubble-assets.ts','src/ui-icon-catalog.ts','src/tower-shutters.ts','src/district-facade.ts','src/unit-art.ts'],{stdio:'inherit'});
+ execFileSync(process.execPath,[tsc,'--strict','--target','ES2022','--module','commonjs','--skipLibCheck','--outDir',dir,'src/catalog.ts','src/transport-style.ts','src/resources.ts','src/inventory-item-icons.ts','src/pack-catalog.ts','src/activity-icons.ts','src/exterior-layout.ts','src/status-bubble-assets.ts','src/ui-icon-catalog.ts','src/tower-shutters.ts','src/district-facade.ts','src/unit-art.ts','src/immersion.ts','src/currency.ts'],{stdio:'inherit'});
  writeFileSync(join(dir,'package.json'),'{"type":"commonjs"}');const require=createRequire(import.meta.url);
  const {CATALOG,STRUCTURE_ASSET}=require(join(dir,'catalog.js'));
  const {PUBLIC_LIFT_TEXTURES,TRANSPORT_TEXTURES}=require(join(dir,'transport-style.js'));
@@ -133,7 +133,22 @@ try{
  for(const [prefix,suffix,anchor] of [['paket_dasar_lantai_1_blok_22/128x128/','.png',"this.load.image('floor-'"],['paket_ui_apartemen_jilid5/penanda/','.png',"this.load.image('marker-'"],['paket_partikel_apartemen_vol1/spritesheet_64/','.png',"this.load.spritesheet('fx-'"],['paket_ui_apartemen_jilid2_HUD/ikon/','.png',"this.load.image('thought-'"]]){
   const end=main.indexOf(anchor);const start=main.lastIndexOf('for(const n of [',end);if(start<0||end<0)throw Error('Tidak dapat membaca daftar aset '+prefix);for(const m of main.slice(start,end).matchAll(/'([^']+)'/g))add(prefix+m[1]+suffix);
  }
- for(const n of ['arunika','embun','nirmala','savana','cakrawala']){for(const k of ['icon','logo'])add(`immersion/${k}-${n}.webp`);for(const k of ['far','grove','grass','island'])add(`immersion/${k}-${n}.png`);}for(const k of ['soil','paving','road','clouds','lamp','car-0','car-1'])add(`immersion/${k}.png`);
+ const {IMMERSION_REGIONS,IMMERSION_TEXTURES,districtPanoramaPath,immersionPath}=require(join(dir,'immersion.js'));
+ const {DISTRICT_CURRENCIES}=require(join(dir,'currency.js'));
+ for(const {path} of IMMERSION_TEXTURES)add(path);
+ for(const i of IMMERSION_REGIONS.keys()){
+  for(const kind of ['icon','logo'])add(immersionPath(kind,i));
+  add(districtPanoramaPath(i));
+ }
+ for(const n of ['arunika','embun','nirmala','savana','cakrawala'])add(`immersion/island-${n}.png`);
+ for(const {art} of DISTRICT_CURRENCIES){
+  add(`currency/coin/${art}.png`);
+  add(`currency/animation/${art}.png`);
+  for(const direction of ['lg','gl'])add(`currency/exchange/${art}-${direction}.png`);
+ }
+ const regionalTransit=JSON.parse(readFileSync('src/district-transit-regional.json','utf8'));
+ for(const [region,ornaments] of Object.entries(regionalTransit))
+  for(const {file} of Object.values(ornaments))add(`district-transit/${region}/${file}`);
  for(const p of ['arsitek','dokter','koki','polisi','profesor'])for(const suffix of ['lk','pr']){add(`player/portrait/avatar-${p}-${suffix}.webp`);add(`player/display/portrait/avatar-${p}-${suffix}.webp`);}for(let i=1;i<=10;i++){add(`player/background/avatarbg-${String(i).padStart(2,'0')}.webp`);add(`player/display/background/avatarbg-${String(i).padStart(2,'0')}.webp`);}
  const {BUBBLE_ICONS,BUBBLE_FRAMES}=require(join(dir,'status-bubble-assets.js'));
  for(const icon of BUBBLE_ICONS)add(`status-bubbles/icons/${icon}.png`);

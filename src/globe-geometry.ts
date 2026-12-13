@@ -11,6 +11,7 @@ export const DISTRICT_POINTS:readonly GlobePoint[]=[
  {latitude:-7,longitude:0},
  {latitude:-32,longitude:-57},
  {latitude:-25,longitude:53},
+ {latitude:56,longitude:-70},
 ];
 
 export function wrapLongitude(longitude:number){return ((longitude+180)%360+360)%360-180;}

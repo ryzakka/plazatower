@@ -1,5 +1,5 @@
 /** Presentation-only district keys. Index order must match world.DISTRICTS. */
-export const IMMERSION_REGIONS=['arunika','embun','nirmala','savana','cakrawala'] as const;
+export const IMMERSION_REGIONS=['arunika','embun','nirmala','savana','cakrawala','pendar'] as const;
 export function regionKey(index:number){return IMMERSION_REGIONS[index]??IMMERSION_REGIONS[0];}
 export const districtPanoramaPath=(index:number)=>`exterior/district/${regionKey(index)}-skyline.webp`;
 export const immersionPath=(kind:string,index:number)=>`immersion/${kind}-${regionKey(index)}.${kind==='icon'||kind==='logo'?'webp':'png'}`;
