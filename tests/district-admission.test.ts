@@ -1,10 +1,10 @@
-import {createWorld,command,projection,parseOpenDistricts,districtAdmission,districtCapacity} from '../src/world';
+import {advanceWorld,createWorld,command,projection,parseOpenDistricts,districtAdmission,districtCapacity,PENDAR_DISTRICT} from '../src/world';
 import {DAY,settleDay} from '../src/economy';
 function ok(v:unknown,label:string){if(!v)throw Error(label);console.log('OK district gate: '+label);}
 const now=DAY*100,w=createWorld(now);
 const join=(id:string,district:number,slot:number)=>command(w,id,{action:'join',district,slot,name:'Tower '+id,color:'#b57c78',emblem:'☀'},now);
-ok(parseOpenDistricts(undefined).length===5,'unset opens all');
-ok(parseOpenDistricts('all').length===5,'all opens all');
+ok(parseOpenDistricts(undefined).length===6,'unset opens all');
+ok(parseOpenDistricts('all').length===6,'all opens all');
 ok(parseOpenDistricts(' Arunika, EMBUN,arunika ').join(',')==='0,1','names case-insensitive and deduplicated');
 ok(parseOpenDistricts('Cakrawala,Savana,Nirmala').join(',')==='2,3,4','names map to actual IDs');
 ok(parseOpenDistricts('none').length===0&&parseOpenDistricts('').length===0,'none and empty close all');
@@ -12,7 +12,7 @@ ok(parseOpenDistricts('arunika,typo').length===0,'invalid configuration fails cl
 w.openDistricts=parseOpenDistricts('arunika');
 ok(projection(w,'new',now).districts.filter(d=>d.joinable).map(d=>d.name).join(',')==='Arunika','only open district advertised');
 ok(!join('blocked',1,0).ok,'direct join to locked district rejected');
-ok([0,1,2,3,4].map(districtCapacity).join(',')==='20,20,20,10,20','only Savana retains ten plots');
+ok([0,1,2,3,4,PENDAR_DISTRICT].map(districtCapacity).join(',')==='20,20,20,10,20,20','only Savana retains ten plots');
 ok(!join('out-of-bounds',0,20).ok,'slot after the twentieth plot is invalid');
 for(let i=0;i<20;i++)ok(join('p'+i,0,i).ok,'single open district fills slot '+i);
 const overflow=join('extra',0,0);
@@ -51,3 +51,24 @@ const preview=projection(b,'before-join',now+DAY);
 ok(preview.me===null&&preview.competition===null&&preview.districts[1].population===13
  &&preview.districts[2].population===21&&preview.districts[0].population===0,
  'permit selection receives recent population totals by district, excluding dormant towers');
+
+const legacy=createWorld(now);
+legacy.districts.pop();
+const originalDistricts=legacy.districts.slice();
+legacy.baseExchangeRate=1700;
+legacy.openDistricts=parseOpenDistricts('Pendar');
+ok(!advanceWorld(legacy,now)&&legacy.districts.length===6&&originalDistricts.every((d,i)=>legacy.districts[i]===d),
+ 'upgrading a saved five-district world appends Pendar without reindexing other districts');
+ok(legacy.districts[PENDAR_DISTRICT].rate===1700&&legacy.districts[PENDAR_DISTRICT].nextAt===now+DAY,
+ 'Pendar starts on the current day at the saved exchange rate');
+const pendarJoin=(slot:number)=>command(legacy,'pendar-'+slot,{
+ action:'join',district:PENDAR_DISTRICT,slot,name:'Gedung Pendar '+slot,color:'#b57c78',emblem:'▲',
+},now);
+ok(projection(legacy,'new',now).districts[PENDAR_DISTRICT].joinable,'Pendar is available before joining');
+ok(!pendarJoin(20).ok&&Array.from({length:20},(_,slot)=>pendarJoin(slot)).every(result=>result.ok),
+ 'Pendar accepts all 20 valid plots and rejects plot 21');
+ok(!projection(legacy,'new',now).districts[PENDAR_DISTRICT].joinable
+ &&projection(legacy,'pendar-19',now).me?.slot===19
+ &&projection(legacy,'pendar-19',now).competition?.districts.length===6,
+ 'full Pendar has twenty occupants and is included in world rankings');
+ok(!advanceWorld(legacy,now+DAY)&&legacy.districts.length===6,'Pendar settles a virtual day without duplicating its state');

@@ -206,5 +206,57 @@
    "width": 88,
    "height": 108
   }
+ },
+ "pendar": {
+  "peron-kiri": {
+   "file": "peron-kiri.webp",
+   "width": 215,
+   "height": 144
+  },
+  "peron-tengah": {
+   "file": "peron-tengah.webp",
+   "width": 217,
+   "height": 144
+  },
+  "peron-kanan": {
+   "file": "peron-kanan.webp",
+   "width": 215,
+   "height": 144
+  },
+  "segmen-tangga": {
+   "file": "segmen-tangga.webp",
+   "width": 167,
+   "height": 122
+  },
+  "halte": {
+   "file": "halte.webp",
+   "width": 191,
+   "height": 126
+  },
+  "pilar": {
+   "file": "pilar.webp",
+   "width": 121,
+   "height": 156
+  },
+  "lentera": {
+   "file": "lentera.webp",
+   "width": 52,
+   "height": 128
+  },
+  "bangku": {
+   "file": "bangku.webp",
+   "width": 148,
+   "height": 75
+  },
+  "planter-bunga": {
+   "file": "planter-bunga.webp",
+   "width": 135,
+   "height": 95
+  },
+  "pot-pohon": {
+   "file": "pot-pohon.webp",
+   "width": 86,
+   "height": 108
+  }
  }
 }

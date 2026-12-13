@@ -6,7 +6,7 @@ export const FACADE_FINISHES={
  frame:{teak:'Jati',espresso:'Cokelat tua',bottle:'Hijau botol'},
  roof:{terracotta:'Terakota',charcoal:'Arang',moss:'Hijau lumut',straw:'Jerami',navy:'Biru pesisir'},
  roofModel:{joglo:'Joglo bertingkat · Arunika',pelana:'Pelana curam · Embun',limasan:'Limasan lebar · Nirmala',
-  menara:'Atap menara · Savana',pesisir:'Pelana ganda · Cakrawala',lengkung:'Gabel lengkung',teras:'Teras atap'},
+  menara:'Atap menara · Savana',pesisir:'Pelana ganda · Cakrawala',gergaji:'Gigi gergaji · Pendar',lengkung:'Gabel lengkung',teras:'Teras atap'},
  roofMaterial:{auto:'Mengikuti model',tile:'Genteng',wood:'Sirap kayu',thatch:'Ilalang',metal:'Seng lipat'},
  roofEaves:{compact:'Pendek',standard:'Standar',wide:'Lebar'},
  wallMaterial:{plaster:'Plester halus',stone:'Batu kapur',brick:'Bata ekspos'},

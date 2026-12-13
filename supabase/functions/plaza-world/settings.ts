@@ -3,7 +3,7 @@ import type {SupabaseClient} from 'npm:@supabase/supabase-js@2.49.0';
 import {BASE_EXCHANGE_RATE} from './core/currency.ts';
 import {readMobilityPolicy} from './core/district-mobility.ts';
 import {readEconomicPolicy, type EconomicPolicy} from './core/economic-policy.ts';
-import {DISTRICTS, parseOpenDistricts, type World} from './core/world.ts';
+import {DISTRICTS, PENDAR_DISTRICT, parseOpenDistricts, type World} from './core/world.ts';
 
 function legacyGameSettings(get:(key:string)=>string|undefined){
  const mobility=readMobilityPolicy(get);
@@ -38,12 +38,28 @@ interface Snapshot {
  districts:{district_id:number;registration_open:boolean}[];
 }
 
-export async function readWorldSettings(admin:SupabaseClient){
+async function settingsSnapshot(admin:SupabaseClient){
  const {data,error}=await admin.rpc('plaza_read_world_settings_v1');
  if(error)throw error;
- const {world,game,economy,districts,pricing}=data as Snapshot;
+ return data as Snapshot;
+}
+
+export async function readWorldSettings(admin:SupabaseClient){
+ let snapshot=await settingsSnapshot(admin);
+ const previousDistricts=snapshot.districts;
+ if(snapshot.game&&snapshot.economy&&previousDistricts.length===PENDAR_DISTRICT
+   &&previousDistricts.every((district,id)=>district.district_id===id)){
+  // Seed the new row on the new server so applying the schema alone can leave the old server running.
+  const {error}=await admin.from('district_settings').upsert({
+   district_id:PENDAR_DISTRICT,district_name:DISTRICTS[PENDAR_DISTRICT].name,registration_open:true,
+  },{onConflict:'district_id',ignoreDuplicates:true});
+  if(error)throw error;
+  snapshot=await settingsSnapshot(admin);
+ }
+ const {world,game,economy,districts,pricing}=snapshot;
  if(!game&&!economy&&!districts.length)return;
- if(!game||!economy||districts.length!==DISTRICTS.length)throw Error('Pengaturan Plaza Tower tidak lengkap.');
+ if(!game||!economy||districts.length!==DISTRICTS.length||districts.some((district,id)=>district.district_id!==id))
+  throw Error('Pengaturan Plaza Tower tidak lengkap.');
  const updatedAt=Date.parse(economy.updated_at);
  if(!Number.isFinite(updatedAt))throw Error('Waktu perubahan pengaturan ekonomi tidak valid.');
  const policy:EconomicPolicy={

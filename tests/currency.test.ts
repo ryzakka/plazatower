@@ -3,7 +3,7 @@ import {command,createWorld,DISTRICTS,projection} from '../src/world';
 import {formatIndicativeCurrency,indicativeExchange,publishedDistrictRate} from '../src/exchange-rates';
 
 const expected:Record<string,string>={
- Arunika:'Sora SRA',Embun:'Nira NRA',Savana:'Kala KLA',Nirmala:'Astra AST',Cakrawala:'Loka LKA',
+ Arunika:'Sora SRA',Embun:'Nira NRA',Savana:'Kala KLA',Nirmala:'Astra AST',Cakrawala:'Loka LKA',Pendar:'Suluh SLH',
 };
 for(const [id,district] of DISTRICTS.entries()){
  const currency=districtCurrency(id);

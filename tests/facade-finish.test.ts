@@ -50,7 +50,7 @@ for(const action of ['buyFacade','placeFacade','moveFacade','removeFacade','edit
 check(command(world,owner.id,{action:'setFacadeFinish',finish:{...finish,roofModel:'teras'}},now).ok
  &&publicOwner()?.facadeFinish?.roofModel==='teras'&&owner.game.local===37,'players can still save and publish package choices for free');
 
-const districtRoofs=['joglo','pelana','limasan','menara','pesisir'] as const;
+const districtRoofs=['joglo','pelana','limasan','menara','pesisir','gergaji'] as const;
 for(const [district,{name}] of DISTRICTS.entries()){
  const id='roof-owner-'+district;
  check(joinDistrictFixture(world,id,{action:'join',district,slot:4,name:'Atap '+name,color:'#b57c78',emblem:'☀'},now).ok,'roof fixture in '+name);

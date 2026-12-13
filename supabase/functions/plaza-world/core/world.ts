@@ -39,7 +39,8 @@ import {newEconomy,upgradeEconomyRate,settleDistrict,prepareLiveDistrict,advance
 import {roomType,CATALOG,OPERATIONS_OFFICE,TECHNICIAN_WORKSHOP} from './catalog.ts';
 import {HOUSING_SYSTEMS,HOUSING_FACILITY_RESEARCH,THEMED_HOMES} from './tower-operations.ts';
 import {HOUSING_STARTER_BUSINESSES,MALL_FOOD_COURT,MALL_STARTER_BUSINESSES,UNIT_MILESTONES,unitMilestone,unitMilestoneProgress} from './unit-progression.ts';
-export const DISTRICTS=[{name:'Arunika',color:'#c79c56',emblem:'☀'},{name:'Embun',color:'#6fa6bd',emblem:'❋'},{name:'Nirmala',color:'#849b75',emblem:'◆'},{name:'Savana',color:'#b28d68',emblem:'✦'},{name:'Cakrawala',color:'#a291bf',emblem:'✧'}];
+export const PENDAR_DISTRICT=5;
+export const DISTRICTS=[{name:'Arunika',color:'#c79c56',emblem:'☀'},{name:'Embun',color:'#6fa6bd',emblem:'❋'},{name:'Nirmala',color:'#849b75',emblem:'◆'},{name:'Savana',color:'#b28d68',emblem:'✦'},{name:'Cakrawala',color:'#a291bf',emblem:'✧'},{name:'Pendar',color:'#cf835c',emblem:'▲'}];
 export const COLORS=['#b57c78','#c79c56','#849b75','#6fa6bd','#a291bf','#89766b','#568f88','#536b8b'];
 export const EMBLEMS=['☀','◆','✦','✧','❋','▲','●','♜'];
 const DORMANT=7*INSOLVENCY,EXPIRE=10*INSOLVENCY,SEASON=7*INSOLVENCY;
@@ -84,7 +85,11 @@ export function initializeBuildingPermits(w:World){
  }
 }
 
-export const createWorld=(now:number):World=>({version:1,members:[],districts:DISTRICTS.map(()=>({nextAt:Math.floor(now/DAY)*DAY+DAY,dayLengthMs:DAY,rate:BASE_EXCHANGE_RATE,market:{},projects:PROJECTS.map(p=>({id:p.id,funded:0,ends:null,complete:false}))})),chat:[],reports:[],mutes:{},blocks:{}});
+function createDistrict(now:number,rate=BASE_EXCHANGE_RATE):District{
+ return {nextAt:Math.floor(now/DAY)*DAY+DAY,dayLengthMs:DAY,rate,market:{},
+  projects:PROJECTS.map(p=>({id:p.id,funded:0,ends:null,complete:false}))};
+}
+export const createWorld=(now:number):World=>({version:1,members:[],districts:DISTRICTS.map(()=>createDistrict(now)),chat:[],reports:[],mutes:{},blocks:{}});
 export const active=(w:World,d:number)=>w.members.filter(p=>p.district===d&&p.status==='active');
 // Server admission policy. Unset enables registration in districts with space.
 // Invalid explicit configuration fails closed; existing members are unaffected.
@@ -302,6 +307,8 @@ type ScheduledEconomicPolicy={policy:EconomicPolicy;updatedAt:number;baseExchang
 
 // Run only a bounded number of virtual days per request. Cron and later requests drain backlog.
 export function advanceWorld(w:World,now:number,limit=24,settings?:ScheduledEconomicPolicy){
+ // Existing snapshots keep their district indices and gain new districts at the end.
+ while(w.districts.length<DISTRICTS.length)w.districts.push(createDistrict(now,w.baseExchangeRate));
  initializeBuildingPermits(w);
  for(const p of w.members){
   p.unitUnlocks??=legacyUnitUnlocks(p);

@@ -1,4 +1,4 @@
-import {districtCurrency,formatCurrency,GLOBAL_CURRENCY,LOCAL_CURRENCY,type Currency} from './currency';
+import {DISTRICT_CURRENCIES,districtCurrency,formatCurrency,GLOBAL_CURRENCY,LOCAL_CURRENCY,type Currency} from './currency';
 import {BLUEPRINT_FIELDS,LEGENDARY_BLUEPRINT} from './blueprints';
 import './currency.css';
 
@@ -76,7 +76,7 @@ export function saleIndicator(node:HTMLElement,value:number){
 }
 
 // Formatted amounts can arrive from existing screens and saved server notices.
-const currencies=new Map([LOCAL_CURRENCY,GLOBAL_CURRENCY,...Array.from({length:5},(_,id)=>districtCurrency(id))].map(currency=>[currency.code as string,currency]));
+const currencies=new Map([LOCAL_CURRENCY,GLOBAL_CURRENCY,...DISTRICT_CURRENCIES].map(currency=>[currency.code as string,currency]));
 const namedArt=new Map([
  ['Koin Premium','currency/premium/tier-1.webp'],
  ...[...Object.values(BLUEPRINT_FIELDS),LEGENDARY_BLUEPRINT].map(field=>[`Cetak Biru ${field.label}`,field.asset] as const),

@@ -209,6 +209,16 @@
   --viaduct-shade:#4d6660;
 }
 
+.district-scene-inner[data-region='pendar'] {
+  --station-board:#443a34;
+  --station-glass:#ffe3aabf;
+  --station-halo:#f5b35654;
+  --station-reflection:#e3a36482;
+  --viaduct-edge:#4c3e36;
+  --viaduct-face:#9a7460;
+  --viaduct-shade:#614b42;
+}
+
 #app .district-scene .district-scene-inner[data-region] .district-plaza {
   border-inline: 0;
   background: none;
