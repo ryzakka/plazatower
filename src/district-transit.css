@@ -17,7 +17,7 @@
   margin: 0;
   transform: translateX(-50%);
   color: #fff1d1;
-  background: #36445e;
+  background: var(--station-board,#36445e);
   border: 1px solid #ac9365;
   box-shadow: 0 2px #222d41;
   border-radius: 4px;
@@ -37,21 +37,12 @@
 .district-train-service {
   padding: 1px 5px;
   border-radius: 3px;
-  background: #36445e;
+  background: var(--station-board,#36445e);
 }
 .district-platform-tiles,
 .district-central-stop {
   display: flex;
   align-items: end;
-}
-.district-platform-tiles img {
-  display: block;
-  flex: 1 1 0;
-  width: 0;
-  min-width: 0;
-  aspect-ratio: 1;
-  height: auto;
-  image-rendering: pixelated;
 }
 #app .district-plaza .district-square {
   position: relative;
@@ -120,7 +111,6 @@
   background: url('/assets/district-transit/rel.webp') left top / 64px 15px repeat-x;
   image-rendering: pixelated;
 }
-.district-train-unit,
 .district-station-stairs,
 .district-central-stop,
 .district-crosswalk,
@@ -133,11 +123,6 @@
   background-repeat: no-repeat;
   image-rendering: pixelated;
 }
-.district-central-stop { width: calc(156px * var(--district-scale)); }
-.district-central-stop img {
-  width: calc(52px * var(--district-scale));
-  height: calc(52px * var(--district-scale));
-}
 .district-stop-sign {
   width: calc(12px * var(--district-scale));
   height: calc(32px * var(--district-scale));
@@ -145,9 +130,10 @@
 }
 .district-crosswalk {
   width: calc(51px * var(--district-scale));
-  height: calc(99px * var(--district-scale));
-  background-image: url('/assets/district-transit/zebra.webp');
+  height: calc(72px * var(--district-scale));
+  background-image: url('/assets/district-transit/arunika/marka-penyeberangan.webp');
   background-size: 100% 100%;
+  filter: brightness(var(--atm-land-light,1));
 }
 #app[data-scale='district'] .district-scene .district-street {
   height: calc(99px * var(--district-scale));
@@ -188,33 +174,64 @@
 .district-rail-supports {
   position: absolute;
   inset-inline: 0;
-  background: url('/assets/district-transit/pilar.webp') left top repeat-x;
   image-rendering: pixelated;
 }
 
-#app .district-scene [data-region='arunika'] .district-plaza {
+.district-scene-inner[data-region='embun'] {
+  --station-board:#344753;
+  --station-glass:#fff1c5bf;
+  --station-halo:#d9d6af43;
+  --station-reflection:#dacdb582;
+  --viaduct-edge:#46515a;
+  --viaduct-face:#869097;
+  --viaduct-shade:#505961;
+}
+.district-scene-inner[data-region='nirmala'] {
+  --station-board:#42553d;
+  --station-reflection:#ebcc8d86;
+  --viaduct-face:#a39b72;
+  --viaduct-shade:#635e48;
+}
+.district-scene-inner[data-region='savana'] {
+  --station-board:#695139;
+  --station-glass:#ffe4a4bf;
+  --station-reflection:#f4b67285;
+  --viaduct-edge:#735940;
+  --viaduct-face:#b6956d;
+  --viaduct-shade:#755842;
+}
+.district-scene-inner[data-region='cakrawala'] {
+  --station-board:#315654;
+  --station-glass:#f9edbdbf;
+  --station-reflection:#dfd7a582;
+  --viaduct-edge:#415854;
+  --viaduct-face:#8d9d8d;
+  --viaduct-shade:#4d6660;
+}
+
+#app .district-scene .district-scene-inner[data-region] .district-plaza {
   border-inline: 0;
   background: none;
 }
-#app .district-scene [data-region='arunika'] .district-square,
-#app .district-scene [data-region='arunika'] .district-clock-tower::before {
+#app .district-scene .district-scene-inner[data-region] .district-square,
+#app .district-scene .district-clock-tower::before {
   background: url('/assets/exterior/district/terrace-sandstone.webp') left bottom / calc(176px * var(--district-scale)) auto repeat;
 }
-#app .district-scene [data-region='arunika'] .district-square {
+#app .district-scene .district-scene-inner[data-region] .district-square {
   padding-bottom: calc(9px * var(--district-scale));
   background-size: calc(176px * var(--district-scale)) calc(36px * var(--district-scale));
   background-repeat: repeat-x;
 }
-.arunika-transit-prop {
+.district-transit-prop {
   display: block;
   position: relative;
 }
-.arunika-transit-prop img {
+.district-transit-prop img {
   display: block;
   image-rendering: pixelated;
   filter: brightness(var(--atm-land-light,1));
 }
-.arunika-transit-prop.has-lantern::after {
+.district-transit-prop.has-lantern::after {
   content: '';
   position: absolute;
   left: var(--lantern-x);
@@ -222,11 +239,11 @@
   width: calc(36px * var(--district-scale));
   aspect-ratio: 1;
   translate: -50% -50%;
-  background: radial-gradient(ellipse,#ffe6a7b8, #ffc47d48 36%,transparent 69%);
+  background: radial-gradient(ellipse,var(--station-glass,#ffe6a7b8), var(--station-halo,#ffc47d48) 36%,transparent 69%);
   opacity: var(--atm-lamp-alpha,0);
   pointer-events: none;
 }
-.arunika-street-props {
+.district-street-props {
   flex: none;
   display: flex;
   align-items: end;
@@ -236,35 +253,35 @@
   z-index: 2;
   padding: 0 3px calc(var(--district-frontage-height) - 3px);
 }
-.arunika-street-props img { width: auto; }
-.arunika-street-props .is-lentera img { height: calc(65px * var(--district-scale)); }
-.arunika-street-props .is-bangku img { height: calc(24px * var(--district-scale)); }
-.arunika-street-props .is-planter-bunga img { height: calc(28px * var(--district-scale)); }
-.arunika-street-props .is-pot-pohon img { height: calc(35px * var(--district-scale)); }
-.arunika-street-props .is-lentera::before {
+.district-street-props img { width: auto; }
+.district-street-props .is-lentera img { height: calc(65px * var(--district-scale)); }
+.district-street-props .is-bangku img { height: calc(24px * var(--district-scale)); }
+.district-street-props .is-planter-bunga img { height: calc(28px * var(--district-scale)); }
+.district-street-props .is-pot-pohon img { height: calc(35px * var(--district-scale)); }
+.district-street-props .is-lentera::before {
   content: '';
   position: absolute;
   inset: auto -15px -8px;
   height: calc(16px * var(--district-scale));
-  background: radial-gradient(ellipse,#ffc78385,transparent 69%);
+  background: radial-gradient(ellipse,var(--station-reflection,#ffc78385),transparent 69%);
   opacity: calc(var(--atm-lamp-alpha,0) * (.32 + var(--atm-damp,0) * .68));
   pointer-events: none;
 }
-.district-platform-tiles--arunika .arunika-transit-prop { flex: 1 1 0; min-width: 0; }
-.district-platform-tiles--arunika img { width: 100%; height: auto; aspect-ratio: auto; }
-.district-central-stop--arunika { width: calc(144px * var(--district-scale)); }
-.district-central-stop--arunika img { width: 100%; height: auto; }
-.district-central-stop--arunika .is-halte { width: 100%; }
-[data-region='arunika'] .district-arunika-train {
+.district-platform-tiles .district-transit-prop { flex: 1 1 0; min-width: 0; }
+.district-platform-tiles img { width: 100%; height: auto; aspect-ratio: auto; }
+.district-central-stop { width: calc(144px * var(--district-scale)); }
+.district-central-stop img { width: 100%; height: auto; }
+.district-central-stop .is-halte { width: 100%; }
+.district-train {
   position: absolute;
   inset: 0 auto auto 0;
   display: flex;
   align-items: end;
   filter: brightness(var(--atm-land-light,1));
 }
-[data-region='arunika'] .district-arunika-train[hidden] { display: none; }
-.district-arunika-train img { display: block; flex: none; width: auto; height: 100%; image-rendering: pixelated; }
-#app .district-scene [data-region='arunika'] .district-rail-supports {
+.district-train[hidden] { display: none; }
+.district-train img { display: block; flex: none; width: auto; height: 100%; image-rendering: pixelated; }
+#app .district-scene .district-rail-supports {
   display: flex;
   justify-content: space-around;
   background: none;
@@ -277,31 +294,25 @@
   width: calc(78px * var(--district-scale));
   image-rendering: pixelated;
 }
-[data-region='arunika'] .district-rail-line::after {
+.district-rail-line::after {
   content: '';
   position: absolute;
   inset: 100% 0 auto;
   height: calc(6px * var(--district-scale));
-  background: linear-gradient(#5b4e46 25%,#9b7c63 26% 69%,#634f44 70%);
+  background: linear-gradient(var(--viaduct-edge,#5b4e46) 25%,var(--viaduct-face,#9b7c63) 26% 69%,var(--viaduct-shade,#634f44) 70%);
 }
-.district-arunika-flight img {
+.district-station-flight img {
   display: block;
   width: 100%;
   height: 100%;
   filter: brightness(var(--atm-land-light,1));
 }
-.district-arunika-flight--upper img { clip-path: polygon(0 0,100% 0,100% 43%,0 100%); }
-.district-arunika-landing {
+.district-station-flight--upper img { clip-path: polygon(0 0,100% 0,100% 43%,0 100%); }
+.district-station-landing {
   height: calc(8px * var(--district-scale));
   background: linear-gradient(#e1c6a1 15%,#b49474 16% 78%,#765d50 79%);
   filter: brightness(var(--atm-land-light,1));
 }
-[data-region='arunika'] .district-crosswalk {
-  height: calc(72px * var(--district-scale));
-  background-image: url('/assets/district-transit/arunika/marka-penyeberangan.webp');
-  filter: brightness(var(--atm-land-light,1));
-}
-
 @media(max-width:560px) {
   #app .district-plaza .district-square {
     --square-width: min(78%, calc(100vw + 45px));

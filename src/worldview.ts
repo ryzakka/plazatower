@@ -6,7 +6,8 @@ import {describeDesign,projectDesign} from './district-projects';
 import {gameIcon,iconControl,type GameIcon} from './building-ui';
 import {transitWingRoom} from './facilities';
 import {focusDistrictFlows,mountDistrictTraffic} from './district-traffic';
-import {arunikaStreetProps,districtPlatform,mountDistrictTransit} from './district-transit';
+import {districtPlatform,mountDistrictTransit} from './district-transit';
+import {districtStreetProps} from './district-transit-art';
 import {openSeason,seasonButton} from './competitive-season-ui';
 import {districtWon} from './competition';
 import {memberShares,rankedDistricts} from './rivalry-ui-model';
@@ -24,7 +25,7 @@ import {streetFacilityInset,streetWingOffset,STREET_WING_OFFSET,paintBuildingShe
 import {ARUNIKA_ROOF_CLEARANCE,ARUNIKA_ROOF_OVERHANG,ARUNIKA_SIDE_DEPTH,loadArunikaFacade,loadArunikaInteriors,loadArunikaMaterials,loadArunikaRoofMaterials,districtDoorWidth,paintDistrictFacade,type FacadeRoom} from './district-facade';
 import {DISTRICTS,PROJECTS,districtCapacity,type Projection} from './world';
 import {SAVANA_DISTRICT,savanaBuildingSlot} from './savana-buildings';
-import {WORLD_REGIONS,cosmeticStage,drawStreetProp,drawLandmark,drawSkyline} from './world-art';
+import {WORLD_REGIONS,drawLandmark,drawSkyline} from './world-art';
 import {METRICS,type Metric,type RankRow,type PublicTower} from './competition';
 import {roomType,STRUCTURE_ASSET} from './catalog';
 import {transportAsset} from './transport-style';
@@ -368,12 +369,12 @@ function centerDistrictSquare(strip:HTMLElement){
  }
 }
 function district(root:HTMLElement,v:Projection|null){
- const online=!!v?.me,competition=v?.competition,local=getLocal(),region=DISTRICTS[selectedDistrict],s=competition?.skyline.find(x=>x.district===selectedDistrict);
+ const online=!!v?.me,competition=v?.competition,local=getLocal(),region=DISTRICTS[selectedDistrict];
  const capacity=districtCapacity(selectedDistrict);
  const home=!online||selectedDistrict===v?.me?.district;
  const visit=!home&&v?.visitDistrict?.id===selectedDistrict?v.visitDistrict:undefined;
  const districtView=home?competition:visit;
- const towers:ProfileTower[]=districtView?.towers??(online?[]:[local]);const pop=towers.reduce((n,t)=>n+t.population,0),totalHeight=towers.reduce((n,t)=>n+t.height,0),stage=cosmeticStage(towers.length,totalHeight,s?.completed.length??0);
+ const towers:ProfileTower[]=districtView?.towers??(online?[]:[local]);const pop=towers.reduce((n,t)=>n+t.population,0);
  const toolbar=make('header',undefined,'district-toolbar map-caption');
  const title=make('div',undefined,'district-identity game-page-identity');
  const identity=make('div');
@@ -516,9 +517,8 @@ function district(root:HTMLElement,v:Projection|null){
  map.append(strip,mapTools);
  root.append(map);
  const scene=make('div',undefined,'district-scene-inner');
- scene.dataset.region=regionKey(selectedDistrict);
- const streetFacade=scene.dataset.region==='arunika';
- if(streetFacade)scene.dataset.facade='street';
+ const regionArt=regionKey(selectedDistrict);
+ scene.dataset.region=regionArt;
  scene.style.setProperty('--district-scale',String(districtZoom/36));
  const land=make('div',undefined,'district-land');
  const nameRail=make('div',undefined,'district-name-rail');
@@ -599,16 +599,10 @@ function district(root:HTMLElement,v:Projection|null){
    namePositions.push({plot,label:meta});
   }
   land.append(plot);
-  if(streetFacade&&i%2===1&&i<capacity-1){
-   land.append(arunikaStreetProps(Math.floor(i/2)));
-  }else if(!streetFacade&&i%2===1&&i<9){
-   const prop=make('div',undefined,'street-prop');
-   prop.append(artCanvas(64,52,c=>drawStreetProp(c,stage,selectedDistrict),'street-prop-art'));
-   land.append(prop);
-  }
+  if(i%2===1&&i<capacity-1)land.append(districtStreetProps(Math.floor(i/2),regionArt));
  }
  const plaza=make('aside',undefined,'district-plaza');
- const platform=districtPlatform(streetFacade);
+ const platform=districtPlatform(selectedDistrict,regionArt);
  const square=make('section',undefined,'district-square');
  const squareHeading=make('div',undefined,'district-square-heading');
  squareHeading.append(make('h3','Alun-alun distrik'));
