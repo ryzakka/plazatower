@@ -7,8 +7,10 @@ import {ARUNIKA_INTERIOR_ASSET,paintIllustratedInterior} from './district-interi
 
 export const ARUNIKA_FACADE_ASSET='exterior/district/arunika-facade.png';
 export const ARUNIKA_MATERIALS_ASSET='exterior/district/arunika-walls.webp';
-export const ARUNIKA_ROOF_CLEARANCE=1.23;
+export const ARUNIKA_ROOF_MATERIALS_ASSET='exterior/district/arunika-roofs.webp';
+export const ARUNIKA_ROOF_CLEARANCE=1.55;
 export const ARUNIKA_SIDE_DEPTH=.255;
+export const ARUNIKA_ROOF_OVERHANG=.18;
 const tileSize=128;
 const tiles={wall:0,roof:2,awning:3,planter:4,pendant:5,occupant:7};
 const arunikaImages=new Map<string,Promise<HTMLImageElement|null>>();
@@ -29,6 +31,7 @@ function loadArunikaImage(asset:(path:string)=>string,path:string){
 export const loadArunikaFacade=(asset:(path:string)=>string)=>loadArunikaImage(asset,ARUNIKA_FACADE_ASSET);
 export const loadArunikaInteriors=(asset:(path:string)=>string)=>loadArunikaImage(asset,ARUNIKA_INTERIOR_ASSET);
 export const loadArunikaMaterials=(asset:(path:string)=>string)=>loadArunikaImage(asset,ARUNIKA_MATERIALS_ASSET);
+export const loadArunikaRoofMaterials=(asset:(path:string)=>string)=>loadArunikaImage(asset,ARUNIKA_ROOF_MATERIALS_ASSET);
 
 type ColorShift=readonly [number,number,number];
 const wallShifts:Record<FacadeFinish['wall'],ColorShift>={ivory:[0,0,0],sage:[-59,-18,-13],sand:[-10,-38,-64]};
@@ -37,15 +40,38 @@ const frames={
  espresso:{shadow:'#392e29',face:'#523d32',light:'#896346'},
  bottle:{shadow:'#27372d',face:'#496550',light:'#71866a'},
 } satisfies Record<FacadeFinish['frame'],Timber>;
-type RoofStyle={shift:ColorShift;ridge:string;finial:string;eave:string};
+type RoofStyle={shift:ColorShift;tone:ColorShift;ridge:string;finial:string;eave:string};
 const roofs={
- terracotta:{shift:[0,0,0],ridge:'#733d33',finial:'#cb8b6d',eave:'#514035'},
- charcoal:{shift:[-58,5,30],ridge:'#3d454e',finial:'#79858d',eave:'#313941'},
- moss:{shift:[-61,22,-11],ridge:'#3a5033',finial:'#85945a',eave:'#303c29'},
+ terracotta:{shift:[0,0,0],tone:[177,107,80],ridge:'#733d33',finial:'#cb8b6d',eave:'#514035'},
+ charcoal:{shift:[-58,5,30],tone:[91,100,111],ridge:'#3d454e',finial:'#79858d',eave:'#313941'},
+ moss:{shift:[-61,22,-11],tone:[107,125,76],ridge:'#3a5033',finial:'#85945a',eave:'#303c29'},
+ straw:{shift:[3,36,34],tone:[185,150,94],ridge:'#806039',finial:'#d9af7a',eave:'#59422f'},
+ navy:{shift:[-87,11,48],tone:[83,122,146],ridge:'#314d62',finial:'#9bb4c5',eave:'#344350'},
 } satisfies Record<FacadeFinish['roof'],RoofStyle>;
+const autoRoofMaterials={joglo:'tile',limasan:'tile',pelana:'wood',menara:'thatch',pesisir:'metal',lengkung:'tile',teras:'tile'} as const;
+const roofMaterialColumns={wood:0,thatch:1,metal:2} as const;
 
 const recoloredAtlases=new Map<string,HTMLCanvasElement>();
 const recoloredWalls=new Map<FacadeFinish['wall'],HTMLCanvasElement>();
+const recoloredRoofs=new Map<FacadeFinish['roof'],HTMLCanvasElement>();
+function roofMaterialAtlas(image:HTMLImageElement,color:FacadeFinish['roof']){
+ const cached=recoloredRoofs.get(color);
+ if(cached)return cached;
+ const canvas=document.createElement('canvas');
+ canvas.width=image.naturalWidth;
+ canvas.height=image.naturalHeight;
+ const ctx=canvas.getContext('2d');
+ if(!ctx)return image;
+ ctx.drawImage(image,0,0);
+ const data=ctx.getImageData(0,0,canvas.width,canvas.height),pixels=data.data,tone=roofs[color].tone;
+ for(let i=0;i<pixels.length;i+=4){
+  const light=(pixels[i]*.2126+pixels[i+1]*.7152+pixels[i+2]*.0722-128)*.86;
+  for(let c=0;c<3;c++)pixels[i+c]=tone[c]+light;
+ }
+ ctx.putImageData(data,0,0);
+ recoloredRoofs.set(color,canvas);
+ return canvas;
+}
 function wallAtlas(image:HTMLImageElement,wall:FacadeFinish['wall']){
  if(wall===DEFAULT_FACADE_FINISH.wall)return image;
  const cached=recoloredWalls.get(wall);
@@ -272,7 +298,7 @@ function paintFacadeBay(ctx:CanvasRenderingContext2D,tile:DrawTile,room:FacadeRo
  }
 }
 
-function paintRoofTier(ctx:CanvasRenderingContext2D,tile:DrawTile,
+function paintRoofTier(ctx:CanvasRenderingContext2D,surface:DrawWall,
  left:number,right:number,base:number,rise:number,slopeLeft:number,slopeRight:number,block:number,style:RoofStyle,curved=true){
  const top=base-rise;
  const shoulderLeft=left+slopeLeft,shoulderRight=right-slopeRight;
@@ -287,7 +313,7 @@ function paintRoofTier(ctx:CanvasRenderingContext2D,tile:DrawTile,
  ctx.save();
  ctx.clip();
  const repeat=block*.91;
- for(let x=left;x<right;x+=repeat)tile(tiles.roof,x,top,repeat,rise);
+ for(let x=left;x<right;x+=repeat)surface(x,top,repeat,rise);
  if(slopeRight){
   facet(ctx,'#39232250',[[shoulderRight,top],[right,base-curl],[right,base],[right-slopeRight*.80,base]]);
  }
@@ -302,8 +328,8 @@ function paintRoofTier(ctx:CanvasRenderingContext2D,tile:DrawTile,
  if(curved&&slopeRight)facet(ctx,style.ridge,[[right,base-curl-1],[right-curl*.70,base-curl*.46],[right-curl*1.6,base-1],[right,base-1]]);
 }
 
-function paintTimberGable(ctx:CanvasRenderingContext2D,mid:number,base:number,half:number,block:number,style:RoofStyle,timber:Timber){
- const top=base-block*.67;
+function paintTimberGable(ctx:CanvasRenderingContext2D,mid:number,base:number,half:number,rise:number,block:number,style:RoofStyle,timber:Timber){
+ const top=base-rise;
  const triangle=[[mid-half,base],[mid,top],[mid+half,base]] as const;
  facet(ctx,style.ridge,triangle);
  ctx.save();
@@ -374,16 +400,20 @@ function paintCurvedGable(ctx:CanvasRenderingContext2D,tile:DrawTile,wall:DrawWa
  fill(ctx,stone.edge,left,base+block*.027,width,block*.04);
 }
 
-function paintFacadeRoof(ctx:CanvasRenderingContext2D,tile:DrawTile,roof:ReturnType<typeof districtRoofSpans>[number],
+function paintFacadeRoof(ctx:CanvasRenderingContext2D,tile:DrawTile,surface:DrawWall,roof:ReturnType<typeof districtRoofSpans>[number],
  block:number,offsetX:number,ground:number,style:RoofStyle,side:number,wall:DrawWall,stone:Stone,timber:Timber,
- model:NonNullable<FacadeFinish['roofModel']>,planted:boolean){
+ options:ReturnType<typeof facadeFinishOptions>){
+ const model=options.roofModel,planted=options.detail==='balcony';
  const exposed=roof.leftEdge&&roof.rightEdge;
- const left=offsetX+roof.x*block-(roof.leftEdge?block*.11:0);
- const right=offsetX+roof.end*block+(roof.rightEdge?side:0);
+ const overhang={compact:-.071,standard:0,wide:ARUNIKA_ROOF_OVERHANG}[options.roofEaves]*block;
+ const left=offsetX+roof.x*block-(roof.leftEdge?block*.11+overhang:0);
+ const right=offsetX+roof.end*block+(roof.rightEdge?side+overhang:0);
  const width=right-left,base=ground-(roof.f+1)*block+block*.025;
  if(model==='teras'){
   fill(ctx,style.eave,left,base-block*.22,width,block*.32);
   wall(left,base-block*.20,width,block*.25);
+  if(options.roofMaterial!=='auto')for(let x=left;x<right;x+=block*.8)
+   surface(x,base-block*.16,Math.min(block*.8,right-x),block*.10);
   fill(ctx,style.ridge,left,base-block*.23,width,block*.065);
   fill(ctx,style.finial,left,base-block*.235,width,block*.027);
   for(let post=left+block*.12;post<right-block*.14;post+=block*.27)
@@ -394,24 +424,39 @@ function paintFacadeRoof(ctx:CanvasRenderingContext2D,tile:DrawTile,roof:ReturnT
   return;
  }
  if(exposed&&model==='lengkung'){
-  paintRoofTier(ctx,tile,left,right,base,block*.52,Math.min(block*.72,width*.33),Math.min(block*.72,width*.33),block,style,false);
+  paintRoofTier(ctx,surface,left,right,base,block*.52,Math.min(block*.72,width*.33),Math.min(block*.72,width*.33),block,style,false);
   paintCurvedGable(ctx,tile,wall,left+block*.095,right-block*.095,base,block,stone,timber,planted);
   return;
  }
  if(model==='limasan'||model==='pelana'){
   const slope=Math.min(block*(model==='limasan'?1.20:.77),width*.43);
-  paintRoofTier(ctx,tile,left,right,base,block*(exposed?.67:.36),roof.leftEdge?slope:0,roof.rightEdge?slope:0,block,style,false);
-  if(exposed&&model==='pelana')paintTimberGable(ctx,(left+right)/2,base-block*.18,Math.min(width*.36,block*.93),block,style,timber);
+  paintRoofTier(ctx,surface,left,right,base,block*(exposed?.53:.36),roof.leftEdge?slope:0,roof.rightEdge?slope:0,block,style,false);
+  if(exposed&&model==='pelana')paintTimberGable(ctx,(left+right)/2,base-block*.18,Math.min(width*.42,block*1.02),block*1.03,block,style,timber);
+  return;
+ }
+ if(model==='menara'){
+  const slope=Math.min(block*.88,width*.35);
+  paintRoofTier(ctx,surface,left,right,base,block*(exposed?.39:.31),roof.leftEdge?slope:0,roof.rightEdge?slope:0,block,style,false);
+  if(exposed){
+   const half=Math.min(block*.74,width*.31),center=(left+right)/2;
+   paintRoofTier(ctx,surface,center-half,center+half,base-block*.33,block*1.07,half*.94,half*.94,block,style,false);
+  }
+  return;
+ }
+ if(model==='pesisir'){
+  const middle=(left+right)/2,fold=width*.227;
+  paintRoofTier(ctx,surface,left,middle,base,block*.46,roof.leftEdge?fold:0,fold,block,style,false);
+  paintRoofTier(ctx,surface,middle,right,base,block*.38,fold,roof.rightEdge?fold:0,block,style,false);
   return;
  }
  const tiered=exposed&&roof.end-roof.x>=2;
  const rise=block*(tiered ? .60 : exposed ? .59 : .37);
  const slope=Math.min(block*1.03,width*.36);
- paintRoofTier(ctx,tile,left,right,base,rise,roof.leftEdge?slope:0,roof.rightEdge?slope:0,block,style);
+ paintRoofTier(ctx,surface,left,right,base,rise,roof.leftEdge?slope:0,roof.rightEdge?slope:0,block,style);
  if(tiered){
   const inset=Math.min(width*.19,block*.83),upperRise=block*.53,upperBase=base-rise+block*.165;
   const upperWidth=width-inset*2,upperSlope=Math.min(block*.83,upperWidth*.41);
-  paintRoofTier(ctx,tile,left+inset,right-inset,upperBase,upperRise,upperSlope,upperSlope,block,style);
+  paintRoofTier(ctx,surface,left+inset,right-inset,upperBase,upperRise,upperSlope,upperSlope,block,style);
   const center=(left+right)/2,tip=upperBase-upperRise;
   fill(ctx,style.ridge,center-block*.030,tip-block*.16,block*.060,block*.16);
   fill(ctx,style.ridge,center-block*.069,tip-block*.063,block*.138,block*.07);
@@ -543,10 +588,10 @@ function paintStreetEntrance(ctx:CanvasRenderingContext2D,lights:CanvasRendering
  }
 }
 
-export type FacadePresentation={illustrations?:HTMLImageElement;materials?:HTMLImageElement;layout?:FacadeLayout};
+export type FacadePresentation={illustrations?:HTMLImageElement;materials?:HTMLImageElement;roofMaterials?:HTMLImageElement;layout?:FacadeLayout};
 export function paintDistrictFacade(ctx:CanvasRenderingContext2D,lights:CanvasRenderingContext2D|null,image:HTMLImageElement,
  cells:readonly Cell[],rooms:readonly FacadeRoom[],block:number,offsetX:number,ground:number,finish?:Readonly<FacadeFinish>,
- {illustrations,materials,layout=[]}:FacadePresentation={}){
+ {illustrations,materials,roofMaterials,layout=[]}:FacadePresentation={}){
  const options=facadeFinishOptions(readFacadeFinish(finish));
  const atlas=facadeAtlas(image,options),roofStyle=roofs[options.roof],timber=frames[options.frame];
  const wallSource=materials&&wallAtlas(materials,options.wall);
@@ -560,6 +605,15 @@ export function paintDistrictFacade(ctx:CanvasRenderingContext2D,lights:CanvasRe
  const tile:DrawTile=(id,x,y,width,height)=>{
   const dx=Math.round(x),dy=Math.round(y);
   ctx.drawImage(atlas,id%4*tileSize,Math.floor(id/4)*tileSize,tileSize,tileSize,dx,dy,
+   Math.max(1,Math.round(x+width)-dx),Math.max(1,Math.round(y+height)-dy));
+ };
+ const roofMaterial=options.roofMaterial==='auto'?autoRoofMaterials[options.roofModel]:options.roofMaterial;
+ const roofColumn=roofMaterial!=='tile'?roofMaterialColumns[roofMaterial]:0;
+ const roofSource=roofMaterials&&roofMaterial!=='tile'?roofMaterialAtlas(roofMaterials,options.roof):null;
+ const roofSurface:DrawWall=(x,y,width,height)=>{
+  if(!roofSource){tile(tiles.roof,x,y,width,height);return;}
+  const dx=Math.round(x),dy=Math.round(y);
+  ctx.drawImage(roofSource,roofColumn*tileSize,0,tileSize,tileSize,dx,dy,
    Math.max(1,Math.round(x+width)-dx),Math.max(1,Math.round(y+height)-dy));
  };
  const wall:DrawWall=(x,y,w,h)=>{
@@ -638,5 +692,5 @@ export function paintDistrictFacade(ctx:CanvasRenderingContext2D,lights:CanvasRe
   }
  }
  for(const roof of districtRoofSpans(above))
-  paintFacadeRoof(ctx,tile,roof,block,offsetX,ground,roofStyle,sideWidth,wall,stone,timber,options.roofModel,options.detail==='balcony');
+  paintFacadeRoof(ctx,tile,roofSurface,roof,block,offsetX,ground,roofStyle,sideWidth,wall,stone,timber,options);
 }
