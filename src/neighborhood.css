@@ -1,38 +1,253 @@
-#neighborhood {
- width:min(35rem,calc(100vw - 16px));
- height:min(42rem,calc(100dvh - 20px));
- color:#49352e;
- background:#fcf0d6;
+/* The journal uses the tower's plum frame and parchment, with each scene
+   kept inside the scrollable page so the tabs stay reachable. */
+#app #neighborhood {
+ --plum:#372743;
+ --ink:#49302a;
+ --paper:#fff7df;
+ --edge:#bd8750;
+ --pad:clamp(8px,2.8vw,16px);
+ width:min(38rem,calc(100vw - 16px));
+ height:min(46rem,calc(100dvh - 20px));
+ max-height:calc(100dvh - 20px);
+ margin:auto;
+ padding:0;
+ border:3px solid #f8c368;
+ border-radius:14px;
+ box-shadow:0 0 0 3px #36203a,0 7px #251933,0 18px 50px #160f2888;
+ overflow:hidden;
+ color:var(--ink);
+ background:#f5dfb3;
+ font-size:15px;
+ line-height:1.35;
 }
-#neighborhood[open] {display:grid;grid-template-rows:auto auto auto minmax(0,1fr);gap:8px}
-#neighborhoodRank,.neighborhood-story {display:flex;align-items:center;gap:12px;font-size:.9rem}
-#neighborhoodRank b {color:#965118;white-space:nowrap;letter-spacing:1px;font-size:1.2rem}
-#neighborhoodTabs,.neighborhood-choices {display:flex;gap:5px}
-#neighborhoodTabs button,.neighborhood-choices button,#neighborhoodBody article button {
- display:inline-flex;align-items:center;justify-content:center;gap:5px;
- flex:1;min-width:0;min-height:44px;font-size:.9rem;padding:4px 7px;
+#app #neighborhood[open] {display:grid;grid-template-rows:auto auto auto minmax(0,1fr);gap:0}
+#app #neighborhood .dialog-head {
+ display:flex;align-items:center;gap:5px;margin:0;
+ background:linear-gradient(#614064,#382941);
+ padding:4px 8px;border:0;border-bottom:2px solid #28192f;
 }
-#neighborhoodTabs button[aria-pressed=false],.neighborhood-choices button:not(:first-child) {
- color:#583d32;background:#f9e8c4;border-color:#bf9765;
+#app #neighborhoodTitle {
+ flex:1;text-align:center;font-size:1.2rem;color:#ffeeba;
+ text-shadow:0 2px #27182b;
 }
-#neighborhoodBody {overflow:auto;overscroll-behavior:contain;padding:2px 4px 8px;min-height:0;line-height:1.38;overflow-wrap:anywhere}
-#neighborhoodBody article {
- display:flow-root;padding:12px;background:#fff7e4;border:1px solid #cfab76;border-radius:7px;
- margin-bottom:9px;box-shadow:0 2px #e9d0a7;
+#neighborhoodTitle::before,#neighborhoodTitle::after {content:"◆";color:#ffbd48;margin:0 10px;font-size:.75em}
+#app #neighborhoodRank {
+ display:flex;gap:14px;align-items:center;justify-content:center;
+ padding:9px var(--pad);background:#fff1cf;border-bottom:2px solid #cc9c63;
+ font-size:.9em;line-height:1.25;
 }
-#neighborhoodBody :is(p,small){font-size:.9rem;margin:4px 0 8px;display:block}
+#neighborhoodRank small,#neighborhoodBody .quest-prize small {
+ display:block;color:#87502a;font-size:.78rem;font-weight:700;
+}
+#neighborhoodRank .journal-stars {display:flex;align-items:center;gap:2px}
+#app #neighborhoodRank .game-icon {width:clamp(17px,5vw,27px);height:auto;image-rendering:pixelated}
+#neighborhoodTabs,.neighborhood-choices {display:flex;gap:6px}
+#app #neighborhoodTabs {padding:9px var(--pad);background:#e9c78f}
+#app :is(#neighborhoodTabs,#neighborhoodBody) button {
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:1;
+ padding:5px 8px;min-width:0;min-height:44px;
+ border:2px solid #946035;border-radius:8px;
+ background:linear-gradient(#fffcdf,#f8d599);
+ box-shadow:inset 0 2px #fff9,0 2px #925530;
+ color:#533227;font-size:.94rem;font-weight:750;
+}
+#app #neighborhoodTabs button[aria-pressed=true] {
+ color:#fff4c3;background:linear-gradient(#6a496a,#3b2d4a);
+ border-color:#382542;box-shadow:inset 0 2px #b8868b,0 2px #24182c;
+}
+#app #neighborhoodBody article button:first-of-type {
+ color:#fffde7;background:linear-gradient(#43865b,#236047);
+ border-color:#18452e;box-shadow:inset 0 2px #90c984,0 2px #143d28;
+ text-shadow:0 1px #194331;
+}
+#app :is(#neighborhoodTabs,#neighborhoodBody) button:active {transform:translateY(2px);box-shadow:none}
+#app #neighborhoodBody :is(.journal-line,button) .game-icon,#app #neighborhoodTabs .game-icon {
+ width:23px;height:23px;flex:none;object-fit:contain;image-rendering:pixelated;
+}
+#app #neighborhoodBody {
+ overflow:auto;overscroll-behavior:contain;min-height:0;overflow-wrap:anywhere;
+ padding:var(--pad);background:linear-gradient(#f4dcae,#faebcc);
+ border-top:1px solid #c69353;
+}
+#neighborhoodBody article,#neighborhoodBody .quest-prize.active {
+ padding:var(--pad);border:2px solid var(--edge);border-radius:10px;
+ background:var(--paper);margin-bottom:12px;box-shadow:inset 0 2px #fff,0 3px #ad773f40;
+}
+#neighborhoodBody :is(p,small) {display:block;color:#674837;margin:4px 0;font-size:.9em}
 #neighborhoodBody small[hidden] {display:none}
-#neighborhoodBody small {color:#695040;font-size:.82rem}
-#neighborhoodBody progress {width:100%;height:12px;display:block;accent-color:#4c724d;margin:7px 0}
-#neighborhoodBody .people-avatar,.neighborhood-request>img {float:left;margin:0 12px 6px 0}
-.neighborhood-request>img {width:25%;height:104px;object-fit:contain;object-position:bottom;image-rendering:pixelated}
-.neighborhood-story {padding:10px 3px;border-bottom:1px solid #dbbe91}
-.neighborhood-story b {color:#7a5132}
+#neighborhoodBody .journal-line {display:flex;gap:7px;align-items:center;font-weight:600}
+#neighborhoodBody .journal-line b {margin-left:auto;white-space:nowrap}
+#neighborhoodBody .journal-title {font-weight:800;font-size:1.05em;margin:0 0 9px}
+#neighborhoodBody .journal-note {display:flex;align-items:center;gap:14px}
+#neighborhoodBody .journal-note>.game-icon {width:48px;height:48px}
+#neighborhoodBody .journal-event {
+ display:grid;grid-template-columns:50px 1fr;align-items:start;font-size:.94em;
+}
+#neighborhoodBody .journal-event b {
+ background:#61405a;color:#fff2c9;text-align:center;border-radius:5px;font-size:.83em;
+ margin:7px 7px 0 0;padding:3px;
+}
+#neighborhoodBody .journal-event b:empty {visibility:hidden}
+#neighborhoodBody .journal-event span {position:relative;padding:9px 0 9px 16px;border-left:2px solid #cd9f64}
+#neighborhoodBody .journal-event span::before {
+ content:"";position:absolute;left:-5px;top:15px;width:6px;height:6px;
+ background:#ffca55;border:1px solid #955230;transform:rotate(45deg);
+}
+
+/* Request scene */
+#neighborhoodBody .quest-scene,#neighborhoodBody .district-scene {
+ position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;
+ margin:calc(-1 * var(--pad)) calc(-1 * var(--pad)) var(--pad);
+ min-height:clamp(164px,34vw,208px);border-radius:8px 8px 0 0;
+ border-bottom:2px solid #a66e3c;
+}
+#neighborhoodBody .quest-scene {
+ background:linear-gradient(#42194708,#42194759),url('/assets/home/distrik-senja-desktop.webp') center 55%/cover;
+ justify-content:flex-end;padding:22px 4% 14px 36%;
+}
+#neighborhoodBody .quest-portrait {
+ position:absolute;bottom:0;left:-3%;width:42%;height:100%;display:grid;place-items:center;
+ image-rendering:pixelated;filter:drop-shadow(3px 2px 0 #46233760);
+}
+#neighborhoodBody .quest-manager {height:100%;width:100%;object-fit:contain;object-position:center bottom;min-height:0}
+#neighborhoodBody .quest-portrait .people-avatar {
+ transform:scale(4);background-color:transparent;box-shadow:none;
+ filter:drop-shadow(0 0 0.5px #ffefa1);
+}
+#neighborhoodBody .quest-portrait .game-icon {
+ position:absolute;top:10%;right:16%;width:26px;height:26px;transform:rotate(12deg);
+}
+#neighborhoodBody .quest-speech {
+ position:relative;background:#fff9e8;box-shadow:0 4px #381f3b80,inset 0 -3px #f6dbac;
+ padding:0 clamp(11px,3vw,18px) 14px;width:100%;border:2px solid #40283e;border-radius:13px;
+}
+#neighborhoodBody .quest-speech::before {
+ content:"";position:absolute;top:55%;left:-8px;transform:rotate(45deg);
+ width:12px;height:12px;border:solid #40283e;border-width:0 0 2px 2px;background:#fff9e8;
+}
+#neighborhoodBody .quest-speech strong {
+ display:table;position:relative;margin:-15px 0 7px;padding:4px 12px;
+ background:var(--plum);color:#ffecaa;border:2px solid #ffca63;border-radius:7px;
+ box-shadow:0 0 0 1px #392338;font-size:.95em;
+}
+#neighborhoodBody .quest-speech p {font-size:1.06em;font-weight:550;color:#422d30;margin:0}
+#neighborhoodBody .quest-goal .journal-line {
+ font-size:.9em;color:#785024;font-weight:750;margin-bottom:5px;
+}
+#neighborhoodBody .quest-goal b {color:#fff6d1;background:var(--plum);padding:3px 10px;border-radius:6px}
+#neighborhoodBody .quest-goal strong {font-size:1.1em}
+#neighborhoodBody progress {
+ display:block;margin:7px 0;width:100%;appearance:none;height:14px;border-radius:5px;
+ background:#553d4d;border:2px solid #422e3b;overflow:hidden;
+ --fill:linear-gradient(#a9e969 35%,#58b564 36%,#3c904e);
+}
+#neighborhoodBody progress::-webkit-progress-bar {background:transparent}
+#neighborhoodBody progress::-webkit-progress-value {background:var(--fill)}
+#neighborhoodBody progress::-moz-progress-bar {background:var(--fill)}
+#neighborhoodBody .quest-prize {
+ display:flex;gap:10px;align-items:center;background:linear-gradient(110deg,#ffe39c,#fff2ca);
+ padding:8px 10px;border:1px solid #dfac58;border-radius:7px;margin:12px 0;
+}
+#neighborhoodBody .quest-prize .gift {width:44px;height:44px;image-rendering:pixelated}
+#neighborhoodBody .quest-prize small {margin:0}
+#neighborhoodBody .quest-prize.active {
+ margin-top:0;background:radial-gradient(circle at 10% 50%,#fff9cd,transparent 24%),
+  linear-gradient(110deg,#ffd265,#fff0c6);
+}
+#neighborhoodBody .quest-prize.active .gift {width:clamp(40px,12vw,62px);height:auto}
+#neighborhoodBody .quest-prize .journal-line {margin-left:auto;font-size:.9em;white-space:nowrap}
+#app #neighborhoodBody .neighborhood-choices button:last-child {
+ background:none;border:1px solid #d2ae78;box-shadow:none;color:#814137;
+}
+
+/* Resident profiles & shops */
+#neighborhoodBody .journal-person,#neighborhoodBody .shop-worker,#neighborhoodBody .shop-stats {
+ display:flex;align-items:center;gap:12px;
+}
+#neighborhoodBody .journal-person {
+ padding-bottom:9px;border-bottom:1px dashed #ca9758;margin-bottom:10px;
+}
+#neighborhoodBody .journal-person strong {color:var(--plum);font-size:1.12em}
+#neighborhoodBody .journal-person p {margin:2px 0 0}
+#neighborhoodBody .people-avatar {flex:none;background-color:#ffdfa3;border-radius:9px;box-shadow:0 0 0 2px #c4884c}
+#neighborhoodBody .journal-stats {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#neighborhoodBody .journal-stat {font-size:.9em}
+#neighborhoodBody .journal-stat .journal-line {gap:4px}
+#neighborhoodBody .journal-stat progress {height:11px}
+#neighborhoodBody .journal-stats .journal-stat:nth-child(2) progress {--fill:linear-gradient(#ffaac0 32%,#ee6180 33%)}
+#neighborhoodBody :is(.journal-shop,.district-coop) progress,
+#neighborhoodBody .journal-stats .journal-stat:first-child progress {--fill:linear-gradient(#ffec88 32%,#ec9c22 33%)}
+#neighborhoodBody .journal-profile {display:grid;grid-template-columns:1fr auto;align-items:start}
+#neighborhoodBody .journal-profile>:is(.journal-person,.journal-stats) {grid-column:1/-1}
+#neighborhoodBody .journal-profile details {grid-row:3;grid-column:1/-1;margin-top:5px}
+#neighborhoodBody .journal-profile summary {
+ display:list-item;cursor:pointer;width:44%;padding:12px 0;min-height:44px;font-weight:750;
+}
+#neighborhoodBody .journal-profile details .journal-line {font-size:.92em;margin-top:8px}
+#neighborhoodBody .journal-profile button {grid-row:3;grid-column:2;margin-top:5px}
+#neighborhoodBody .shop-front {width:32%;height:70px;object-fit:contain;image-rendering:pixelated}
+#neighborhoodBody .shop-worker {padding:6px 0;border-top:1px dashed #cfa064;font-size:.93em}
+#neighborhoodBody .shop-worker span:last-child {margin-left:auto;white-space:nowrap}
+#neighborhoodBody .shop-stats {flex-wrap:wrap;font-size:.9em;justify-content:space-between;padding:6px 0 10px}
+#neighborhoodBody :is(.journal-shop,.district-coop) button {margin:8px 5px 0 0}
+
+/* District panorama */
+#neighborhoodBody .district-scene {
+ background:linear-gradient(#7bc4f9,#fff4cb);min-height:128px;padding:14px;align-items:flex-start;
+}
+#neighborhoodBody .district-scene img {position:absolute;z-index:-1;bottom:0;left:0;width:100%;image-rendering:pixelated}
+#neighborhoodBody .district-scene .far {height:84%}
+#neighborhoodBody .district-scene .grove {height:38%}
+#neighborhoodBody .district-scene.rain {background:linear-gradient(#82869c,#bbdbe1)}
+#neighborhoodBody .rain::before {
+ content:"";position:absolute;inset:0;z-index:0;
+ background:repeating-linear-gradient(115deg,transparent 0 13px,#e5faff66 14px,transparent 16px 32px);
+}
+#neighborhoodBody .district-scene div {
+ position:relative;background:#382743ea;padding:7px 13px;color:#fff3c6;border:2px solid #ffce7a;border-radius:8px;
+}
+#neighborhoodBody .district-scene small {color:white;margin:0}
+#neighborhoodBody .district-scene strong {font-size:1.15em}
+#neighborhoodBody .district-now .journal-line+.journal-line {margin-top:8px}
+#neighborhoodBody .district-coop p {margin:10px 0}
 .neighborhood-recap {white-space:normal;overflow-wrap:anywhere}
-@media(max-width:430px){
- #neighborhood {padding:9px}
- #neighborhoodBody article {padding:9px}
- #neighborhoodTabs button,.neighborhood-choices button {font-size:.8rem;padding:4px;gap:2px}
- #neighborhoodTabs img,.neighborhood-choices img {width:19px;height:19px}
- #neighborhoodRank {font-size:.8rem}
+@media(max-width:480px) {
+ #app #neighborhood {font-size:14px}
+ #app #neighborhoodTitle {font-size:1.05rem}
+ #app #neighborhoodRank {gap:8px;font-size:.89em}
+ #app :is(#neighborhoodTabs,#neighborhoodBody) button {padding:4px;gap:3px;font-size:.84rem}
+ #app #neighborhoodBody :is(.journal-line,button) .game-icon,#app #neighborhoodTabs .game-icon {width:19px;height:19px}
+ #neighborhoodBody .quest-portrait .people-avatar {transform:scale(3.2)}
+ #neighborhoodBody .quest-portrait .game-icon {width:20px;height:20px;right:10%}
+ #neighborhoodBody .quest-speech p {font-size:1em}
+ #neighborhoodBody .quest-prize {padding:6px;gap:6px}
+ #neighborhoodBody .quest-prize .gift {width:34px;height:34px}
+ #neighborhoodBody .journal-stats {gap:6px}
+ #neighborhoodBody .journal-stats .journal-line {display:grid;grid-template-columns:auto 1fr}
+ #neighborhoodBody .journal-stats b {grid-column:1/-1;margin:0}
+ #neighborhoodBody .shop-front {height:56px}
+}
+@media(max-height:660px) {
+ #app #neighborhoodRank {padding-block:4px}
+ #app #neighborhoodTabs {padding-block:5px}
+ #neighborhoodBody .quest-scene {min-height:130px;padding-block:19px 8px}
+ #neighborhoodBody .quest-portrait .people-avatar {transform:scale(2.7)}
+ #neighborhoodBody .quest-prize {margin:7px 0}
+ #neighborhoodBody .quest-goal progress {margin:4px 0}
+ #neighborhoodBody .quest-speech {padding-bottom:9px}
+}
+@media(max-height:500px) {
+ #app #neighborhood .dialog-head,#app #neighborhoodTabs {padding-block:2px}
+ #app #neighborhoodRank {padding-block:3px}
+ #neighborhoodRank small {display:inline;margin-right:6px}
+ #neighborhoodBody .quest-scene {min-height:134px}
+}
+@media(prefers-reduced-motion:no-preference) {
+ #neighborhoodBody .quest-portrait {animation:journal-appear .28s ease-out}
+ #neighborhoodBody .quest-speech {animation:journal-appear .22s .08s ease-out backwards}
+ #neighborhoodBody :is(.gift,.quest-portrait .game-icon) {animation:journal-pop .4s .27s ease-out}
+ #neighborhoodBody .rain::before {animation:journal-rain 1.5s linear infinite}
+ @keyframes journal-rain {to {background-position:-35.3px 0}}
+ @keyframes journal-appear {from {opacity:0;transform:translateY(9px)}}
+ @keyframes journal-pop {50% {transform:translateY(-4px) rotate(-8deg)}}
 }
