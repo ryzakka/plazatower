@@ -63,7 +63,6 @@ button.statistics-legend-row[aria-pressed=true] { background:#e5eddc;border-colo
 }
 @media(max-width:460px) {
  #app #buildingStatisticsTabs button { font-size:.72rem;padding-inline:.08rem; }
- #app #buildingStatisticsTabs img { display:none; }
  .statistics-distribution { grid-template-columns:minmax(0,1fr);gap:.45rem; }
  .statistics-donut { max-width:7.4rem; }
  .statistics-columns-plot { gap:.18rem; }

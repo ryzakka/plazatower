@@ -182,7 +182,7 @@ export function renderFinance(root:HTMLElement,economy:Economy){
   }
   const grids=node('div',undefined,'finance-ledgers');
   grids.append(incomeLedger(amounts),expenseLedger(amounts,day.tax));
-  body.append(grids,node('p','Laporan menghitung hasil operasional. Proyek, pembelian stok gudang, transfer, dan konversi dicatat di luar laba-rugi ini.','finance-note'));
+  body.append(grids,node('p','Laba operasional di luar proyek, belanja stok gudang, transfer, dan konversi.','finance-note'));
   if(economy.history.includes(day)){
    const closing=node('dl',undefined,'finance-ledger');
    closing.append(ledgerRow('Saldo setelah penutupan',day.balance,gameIcon('money')));

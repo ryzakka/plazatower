@@ -1,7 +1,7 @@
 import type {StockPage} from './resources-ui';
 import {BLUEPRINT_FIELDS,LEGENDARY_BLUEPRINT,type BlueprintInventory} from './blueprints';
 import {shopNode,shopTile} from './storefront-ui';
-import {markNavigation,setInterfacePath} from './interface-navigation';
+import {markNavigation} from './interface-navigation';
 import {openGuide} from './player-guide';
 import './inventory-ui.css';
 
@@ -77,7 +77,6 @@ export function initInventory(dialog:HTMLDialogElement,options:Options){
   dialog.dataset.page=page;
   markNavigation(tabs,tab=>tab.dataset.inventory===section);
   markNavigation(stockTabs,tab=>tab.dataset.stockPage===page);
-  setInterfacePath(dialog,section==='stock'&&options.hasStockPages()?['Stok',stockTabs.find(tab=>tab.dataset.stockPage===page)?.textContent?.trim()??'Barang']:[]);
   refresh(true);
  }
 
@@ -114,7 +113,7 @@ export function mountInventoryBlueprints(root:HTMLElement,state:()=>BlueprintInv
  const section=shopNode('section',undefined,'inventory-blueprints');
  const grid=shopNode('div',undefined,'store-grid');
  const empty=shopNode('p','Belum ada cetak biru di inventaris.','manage-note');
- const market=shopNode('button','Buka Pasar Riset','secondary');market.type='button';market.onclick=openResearch;
+ const market=shopNode('button','Pasar riset','secondary');market.type='button';market.onclick=openResearch;
  section.append(empty,grid,market);
  root.append(section);
  let previous:string|undefined;

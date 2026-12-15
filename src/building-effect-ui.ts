@@ -1,3 +1,4 @@
+import {gameImage} from './building-ui';
 import type {MarketPricing} from './market-pricing';
 import {BUILDING_EFFECT_ICONS} from './activity-icons';
 import {floorName} from './building';
@@ -24,8 +25,12 @@ function targetLabel(option:Target){
 export function mountBuildingEffectShop(root:HTMLElement,state:()=>View,submit:(op:Record<string,unknown>)=>Promise<boolean>,openSupplier:()=>void,openShop?:()=>void){
  const balance=shopNode('p',undefined,'effects-shop-balance');
  const grid=shopNode('div',undefined,'store-grid');
- const empty=shopNode('p','Belum ada item pakai tersimpan.','manage-note');
- if(openShop)root.append(grid,empty,shopButton('Buka Toko Efek Gedung',openShop));
+ const empty=shopNode('p','Belum ada item.','manage-note');
+ if(openShop){
+  empty.classList.add('empty-items');
+  empty.prepend(gameImage('inventory-items/umum/kotak_hadiah.webp',''));
+  root.append(grid,empty,shopButton('Cari efek gedung',openShop));
+ }
  else root.append(balance,grid);
  let pending=false,signature='',updateDetail:(()=>void)|undefined;
 

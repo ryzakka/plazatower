@@ -92,7 +92,7 @@
 }
 #app #dailyRecapShortcut[hidden],#app.building-open #dailyRecapShortcut,#app.world-expanded #dailyRecapShortcut,#app.visiting #dailyRecapShortcut { display:none; }
 #app #dailyRecap[open] {
- display:block!important;position:fixed;inset:0;margin:auto;max-height:85dvh;overflow:auto;width:min(460px,calc(100% - 22px));
+ display:flex;flex-direction:column;position:fixed;inset:0;margin:auto;overflow:hidden;width:min(460px,calc(100% - 22px));
 }
 #app #dailyRecap:not([open]) { display:none!important; }
 #app #dailyRecap .actions { justify-content:flex-end;gap:.45rem; }

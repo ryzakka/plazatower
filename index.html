@@ -318,11 +318,11 @@
 </dialog><dialog id="manage" class="manage-dialog management-dashboard" aria-labelledby="manageTitle">
  <header class="resource-top"><h2 id="manageTitle">Kelola gedung</h2><button type="button" id="manageGuide" class="secondary icon-control" aria-label="Panduan kelola gedung" title="Panduan kelola gedung" data-game-icon="guide"></button><button type="button" id="manageClose" aria-label="Tutup kelola gedung" data-game-icon="close" class="icon-control" title="Tutup kelola gedung"></button></header>
  <nav id="manageTabs" class="page-tabs" aria-label="Halaman kelola gedung">
-  <button id="manageSummary" data-game-icon="overview" type="button" aria-controls="manageOverview">Ringkasan</button>
+  <button id="manageSummary" data-game-icon="overview" type="button" aria-controls="manageOverview" aria-label="Ringkasan"><span class="manage-tab-wide">Ringkasan</span><span class="manage-tab-compact" aria-hidden="true">Ringkas</span></button>
   <button id="manageOperations" data-game-icon="power" type="button" aria-controls="manageBody" aria-label="Operasional"><span class="manage-tab-wide">Operasional</span><span class="manage-tab-compact" aria-hidden="true">Operasi</span></button>
   <button id="manageUse" data-game-icon="housing" type="button" aria-controls="manageBody" hidden><span id="manageUseLabel">Hunian</span></button>
-  <button id="manageMaintenance" data-game-icon="technician" type="button" aria-controls="manageBody">Perawatan</button>
-  <button id="managePolicies" data-game-icon="housingPolicy" type="button" aria-controls="manageBody" hidden>Kebijakan</button>
+  <button id="manageMaintenance" data-game-icon="technician" type="button" aria-controls="manageBody" aria-label="Perawatan"><span class="manage-tab-wide">Perawatan</span><span class="manage-tab-compact" aria-hidden="true">Rawat</span></button>
+  <button id="managePolicies" data-game-icon="housingPolicy" type="button" aria-controls="manageBody" hidden aria-label="Kebijakan"><span class="manage-tab-wide">Kebijakan</span><span class="manage-tab-compact" aria-hidden="true">Aturan</span></button>
  </nav>
  <section id="manageOverview" aria-label="Ringkasan gedung">
   <section class="manage-overview-hero">
@@ -341,12 +341,14 @@
    <div data-game-icon="business"><span>Ruangan<strong id="roomStat"></strong></span></div>
   </div>
   <p id="debtStat" class="debt-notice" hidden></p>
-  <div class="manage-entry-links" role="group" aria-label="Tindak lanjut dan laporan gedung">
+  <div class="manage-priorities" role="group" aria-label="Perlu perhatian">
    <button id="manageIssue" class="secondary" type="button" data-game-icon="technician" hidden><span></span></button>
    <button id="manageApplications" class="secondary" type="button" data-game-icon="lease" aria-controls="manageBody" hidden><span>Kontrak masuk</span></button>
-   <button id="manageStatistics" class="secondary" type="button" data-game-icon="overview" aria-haspopup="dialog" aria-controls="statisticsDialog">Statistik gedung</button>
-   <button id="manageStories" class="secondary" type="button" data-game-icon="district" aria-haspopup="dialog" aria-controls="neighborhood" hidden><span>Kisah gedung</span></button>
-   <button id="manageDaily"  class="secondary" type="button" data-game-icon="ledger" aria-haspopup="dialog" aria-controls="dailyRecap" hidden>Rekap harian</button>
+  </div>
+  <div class="manage-entry-links" role="group" aria-label="Kisah dan laporan gedung">
+   <button id="manageStatistics" class="secondary" type="button" data-game-icon="overview" aria-haspopup="dialog" aria-controls="statisticsDialog" aria-label="Statistik gedung">Statistik</button>
+   <button id="manageStories" class="secondary" type="button" data-game-icon="chat" aria-haspopup="dialog" aria-controls="neighborhood" hidden>Kisah<span></span></button>
+   <button id="manageDaily"  class="secondary" type="button" data-game-icon="ledger" aria-haspopup="dialog" aria-controls="dailyRecap" hidden>Rekap</button>
   </div>
  </section>
  <p id="resourceFeedback" class="resource-feedback" role="status" hidden></p><div id="manageBody" hidden></div>
@@ -381,7 +383,7 @@
  <nav id="economyTabs" class="page-tabs" aria-label="Halaman ekonomi">
   <button type="button" data-economy="finance" data-game-icon="ledger">Keuangan</button>
   <button type="button" data-economy="wallet" data-game-icon="money">Dompet</button>
-  <button type="button" data-economy="market" data-game-icon="market">Pasar Distrik</button>
+  <button type="button" data-economy="market" data-game-icon="market">Pasar distrik</button>
  </nav>
  <div id="economyBody"></div>
 </dialog>
@@ -398,10 +400,10 @@
   <button type="button" data-inventory="stock" data-game-icon="shelfStock">Stok</button>
   <button type="button" data-inventory="orders" data-game-icon="truck">Kiriman</button>
   <button type="button" data-inventory="items" data-game-icon="items">Item</button>
-  <button type="button" data-inventory="blueprints" data-game-icon="blueprint">Cetak Biru</button>
+  <button type="button" data-inventory="blueprints" data-game-icon="blueprint">Cetak biru</button>
  </nav>
  <nav id="inventoryStockTabs" class="page-tabs" aria-label="Kategori stok" hidden>
-  <button type="button" data-stock-page="shops" data-game-icon="shelfStock">Stok toko</button>
+  <button type="button" data-stock-page="shops" data-game-icon="shelfStock">Rak gerai</button>
   <button type="button" data-stock-page="warehouses" data-game-icon="warehouse">Gudang</button>
   <button type="button" data-stock-page="goods" data-game-icon="stock">Barang</button>
  </nav>
@@ -501,6 +503,7 @@
   <h3 id="playerQuickTitle">Pintasan</h3>
   <div class="hub-grid">
    <button id="playerNotices" class="hub-card" type="button"><img src="/assets/paket_ui_apartemen_36/kontrol/notifikasi.png" alt="">Notifikasi<span id="playerNoticeTotal" hidden></span></button>
+   <button id="playerStories" class="hub-card" type="button" data-game-icon="chat" aria-haspopup="dialog" aria-controls="neighborhood" hidden>Kisah gedung</button>
    <button id="playerTime" class="hub-card" type="button" data-game-icon="clock">Waktu virtual</button>
   </div>
  </section>
@@ -516,7 +519,7 @@
   <h3 id="playerHelpTitle">Bantuan &amp; pengaturan</h3>
   <div class="hub-grid">
    <button id="playerSettings" class="hub-card" type="button"><img src="/assets/paket_ui_apartemen_36/navigasi/pengaturan.png" alt="">Pengaturan</button>
-   <button id="playerGuide" class="hub-card" type="button" data-game-icon="guide">Panduan bermain</button>
+   <button id="playerGuide" class="hub-card" type="button" data-game-icon="guide">Panduan</button>
    <button id="playerHome" class="hub-card" type="button"><img src="/assets/paket_ui_apartemen_jilid4/ikon/beranda.png" alt="">Beranda</button>
   </div>
  </section>
@@ -528,27 +531,33 @@
  <header class="dialog-head">
   <button id="serviceBack" type="button" class="interface-back icon-control" hidden data-game-icon="back" aria-label="Kembali ke halaman sebelumnya" title="Kembali ke halaman sebelumnya"></button>
   <h2 id="serviceTitle" tabindex="-1">Layanan Distrik</h2>
+  <button type="button" id="serviceRefresh" class="secondary icon-control" data-game-icon="refresh" aria-label="Segarkan layanan distrik" title="Segarkan layanan distrik"></button>
   <button id="serviceClose" type="button" aria-label="Tutup layanan" data-game-icon="close" class="icon-control" title="Tutup layanan"></button>
  </header>
  <nav id="serviceTabs" class="page-tabs" aria-label="Layanan distrik">
   <button type="button" data-service="neighbors" data-game-icon="neighbors">Tetangga</button>
-  <button type="button" data-service="projects" data-game-icon="district">Proyek distrik</button>
-  <button type="button" data-service="jobs" data-game-icon="openings" hidden>Bursa Kerja</button>
+  <button type="button" data-service="projects" data-game-icon="district">Proyek</button>
+  <button type="button" data-service="jobs" data-game-icon="openings" hidden>Bursa kerja</button>
  </nav>
- <div class="service-toolbar"><p id="serviceStatus" role="status"></p><button type="button" id="serviceRefresh" class="secondary icon-control" data-game-icon="refresh" aria-label="Segarkan layanan distrik" title="Segarkan layanan distrik"></button></div>
+ <div class="service-toolbar"><p id="serviceStatus" role="status"></p></div>
  <div id="serviceBody"></div>
 </dialog>
 <dialog id="statisticsDialog" class="manage-dialog statistics-dialog" aria-labelledby="statisticsTitle">
  <header class="dialog-head"><button id="statisticsBack" type="button" class="interface-back icon-control" hidden data-game-icon="back" aria-label="Kembali ke Kelola" title="Kembali ke Kelola"></button><h2 id="statisticsTitle"><span id="statisticsLabel">Statistik</span></h2><button type="button" id="statisticsClose" aria-label="Tutup statistik" data-game-icon="close" class="icon-control" title="Tutup statistik"></button></header>
  <nav id="statisticsTabs" class="page-tabs" aria-label="Halaman statistik"></nav>
  <nav id="buildingStatisticsTabs" class="page-tabs" aria-label="Statistik gedung" hidden>
-  <button type="button" data-building-statistics="overview" data-game-icon="overview" aria-controls="statisticsBody">Ringkasan</button>
+  <button type="button" data-building-statistics="overview" data-game-icon="overview" aria-label="Ringkasan" aria-controls="statisticsBody">Ringkas</button>
   <button type="button" data-building-statistics="finance" data-game-icon="ledger" aria-controls="statisticsBody">Keuangan</button>
-  <button type="button" data-building-statistics="visits" data-game-icon="business" aria-controls="statisticsBody">Kunjungan</button>
+  <button type="button" data-building-statistics="visits" data-game-icon="business" aria-label="Kunjungan" aria-controls="statisticsBody">Tamu</button>
   <button type="button" data-building-statistics="workers" data-game-icon="operator" aria-controls="statisticsBody">Pekerja</button>
   <button type="button" data-building-statistics="residents" data-game-icon="housing" aria-controls="statisticsBody">Penghuni</button>
  </nav>
  <div id="statisticsScroll"><div id="statisticsBody"></div><div id="statisticsFlows" hidden></div></div>
 </dialog>
-<dialog id="noticeDialog" class="manage-dialog interface-notices"><header class="dialog-head"><h2>Notifikasi</h2><button id="noticeClose" aria-label="Tutup" data-game-icon="close" class="icon-control" title="Tutup"></button></header><div id="noticeEntryLinks" role="group" aria-label="Tindak lanjut gedung"><button type="button" id="noticeStories" data-game-icon="district" hidden><span>Permintaan</span></button><button type="button" id="noticeApplications"  data-game-icon="lease" hidden><span>Kontrak masuk</span></button><button type="button" id="noticeJobs" data-game-icon="openings" hidden>Bursa Kerja</button><button type="button" id="noticeDaily" data-game-icon="ledger" hidden>Rekap harian</button><button type="button" id="noticeMaintenance" data-game-icon="technician" hidden><span>Perbaikan</span></button></div><div id="noticeBody"></div><button id="noticeRead" class="secondary icon-control" data-game-icon="read" aria-label="Tandai semua dibaca" title="Tandai semua dibaca"></button></dialog>
+<dialog id="noticeDialog" class="manage-dialog interface-notices"><header class="dialog-head"><h2>Notifikasi</h2><button id="noticeRead" class="secondary icon-control" data-game-icon="read" aria-label="Tandai semua dibaca" title="Tandai semua dibaca"></button><button id="noticeClose" aria-label="Tutup" data-game-icon="close" class="icon-control" title="Tutup"></button></header>
+ <div class="notice-content">
+ <div id="noticeEntryLinks" role="group" aria-label="Tindak lanjut gedung"><button type="button" id="noticeStories" data-game-icon="chat" hidden><span>Permintaan</span></button><button type="button" id="noticeApplications"  data-game-icon="lease" hidden><span>Kontrak masuk</span></button><button type="button" id="noticeJobs" data-game-icon="openings" hidden>Bursa kerja</button><button type="button" id="noticeDaily" data-game-icon="ledger" hidden>Rekap harian</button><button type="button" id="noticeMaintenance" data-game-icon="technician" hidden><span>Perbaikan</span></button></div>
+ <div id="noticeBody"></div>
+ </div>
+</dialog>
 <button id="onlineOpen" hidden type="button">Akun online</button></main><script type="module" src="/src/main.ts"></script></body></html>
