@@ -279,7 +279,17 @@
   </div>
 </dialog><dialog id="floorMap" class="manage-dialog"><header class="dialog-head"><h2>Peta lantai</h2><button id="floorMapClose" aria-label="Tutup peta lantai" data-game-icon="close" class="icon-control" title="Tutup peta lantai"></button></header><p class="floor-map-help">Pilih lantai untuk menggeser kamera. Kotak hijau = struktur selesai. Slot kosong tetap dapat dipilih.</p><div id="floorMapBody"></div></dialog><div id="worldStatusSlot"><p id="status" role="status" aria-live="polite">Memuat dunia…</p></div>
 <aside id="inspectionLegend" hidden aria-label="Legenda pemeriksaan"><header><strong>Pemeriksaan gedung</strong><button id="inspectionClose" aria-label="Tutup pemeriksaan" data-game-icon="close" class="icon-control" title="Tutup pemeriksaan"></button></header><div class="inspect-key"><span class="good">Baik</span><span class="warn">Sebagian</span><span class="bad">Bermasalah</span><span class="provider">Sumber</span><span class="neutral">Tidak berlaku</span></div><small id="inspectionHint"></small></aside><p id="placementHint" hidden role="status"></p><div id="worldContextSlot"><section id="contextStrip" hidden aria-label="Objek terpilih"><img id="contextImage" alt=""><div class="context-copy"><strong id="contextName"></strong><small id="contextMeta"></small><select id="contextChoice" aria-label="Pilih ruangan atau jalur bertumpuk" hidden></select></div><div class="context-actions"><span id="contextOperation" class="unit-operations" hidden></span><button id="contextDetail" class="icon-control" data-game-icon="unitDetails" aria-label="Detail unit" title="Detail unit"></button><button id="contextRemove" hidden>Hancurkan</button></div><button id="contextClose" aria-label="Tutup pilihan" data-game-icon="close" class="icon-control" title="Tutup pilihan"></button></section></div><button id="dailyRecapShortcut" type="button" hidden></button>
-<dialog id="dailyRecap" class="manage-dialog" aria-labelledby="dailyRecapTitle">
+<dialog id="neighborhood" class="manage-dialog" aria-labelledby="neighborhoodTitle">
+ <header class="dialog-head"><h2 id="neighborhoodTitle">Kisah gedung</h2><button id="neighborhoodClose" class="icon-control" aria-label="Tutup" data-game-icon="close"></button></header>
+ <div id="neighborhoodRank"></div>
+ <nav aria-label="Kisah gedung" id="neighborhoodTabs">
+  <button data-game-icon="ledger" aria-controls="neighborhoodBody">Kisah</button>
+  <button aria-controls="neighborhoodBody">Warga</button>
+  <button data-game-icon="calendar" aria-controls="neighborhoodBody">Distrik</button>
+ </nav>
+ <section id="neighborhoodBody" tabindex="0"></section>
+</dialog>
+<dialog id="dailyRecap"  class="manage-dialog" aria-labelledby="dailyRecapTitle">
  <header class="dialog-head"><h2 id="dailyRecapTitle">Rekap harian</h2><button id="dailyRecapClose" aria-label="Tutup rekap" data-game-icon="close" class="icon-control" title="Tutup rekap"></button></header>
  <div id="dailyRecapBody"></div><div class="actions"><button id="dailyRecapFinance">Lihat laba-rugi</button><button id="dailyRecapOk" data-game-icon="accept">Lanjut bermain</button></div>
 </dialog>
@@ -335,7 +345,8 @@
    <button id="manageIssue" class="secondary" type="button" data-game-icon="technician" hidden><span></span></button>
    <button id="manageApplications" class="secondary" type="button" data-game-icon="lease" aria-controls="manageBody" hidden><span>Kontrak masuk</span></button>
    <button id="manageStatistics" class="secondary" type="button" data-game-icon="overview" aria-haspopup="dialog" aria-controls="statisticsDialog">Statistik gedung</button>
-   <button id="manageDaily" class="secondary" type="button" data-game-icon="ledger" aria-haspopup="dialog" aria-controls="dailyRecap" hidden>Rekap harian</button>
+   <button id="manageStories" class="secondary" type="button" data-game-icon="district" aria-haspopup="dialog" aria-controls="neighborhood" hidden><span>Kisah gedung</span></button>
+   <button id="manageDaily"  class="secondary" type="button" data-game-icon="ledger" aria-haspopup="dialog" aria-controls="dailyRecap" hidden>Rekap harian</button>
   </div>
  </section>
  <p id="resourceFeedback" class="resource-feedback" role="status" hidden></p><div id="manageBody" hidden></div>
@@ -539,5 +550,5 @@
  </nav>
  <div id="statisticsScroll"><div id="statisticsBody"></div><div id="statisticsFlows" hidden></div></div>
 </dialog>
-<dialog id="noticeDialog" class="manage-dialog interface-notices"><header class="dialog-head"><h2>Notifikasi</h2><button id="noticeClose" aria-label="Tutup" data-game-icon="close" class="icon-control" title="Tutup"></button></header><div id="noticeEntryLinks" role="group" aria-label="Tindak lanjut gedung"><button type="button" id="noticeApplications" data-game-icon="lease" hidden><span>Kontrak masuk</span></button><button type="button" id="noticeJobs" data-game-icon="openings" hidden>Bursa Kerja</button><button type="button" id="noticeDaily" data-game-icon="ledger" hidden>Rekap harian</button><button type="button" id="noticeMaintenance" data-game-icon="technician" hidden><span>Perbaikan</span></button></div><div id="noticeBody"></div><button id="noticeRead" class="secondary icon-control" data-game-icon="read" aria-label="Tandai semua dibaca" title="Tandai semua dibaca"></button></dialog>
+<dialog id="noticeDialog" class="manage-dialog interface-notices"><header class="dialog-head"><h2>Notifikasi</h2><button id="noticeClose" aria-label="Tutup" data-game-icon="close" class="icon-control" title="Tutup"></button></header><div id="noticeEntryLinks" role="group" aria-label="Tindak lanjut gedung"><button type="button" id="noticeStories" data-game-icon="district" hidden><span>Permintaan</span></button><button type="button" id="noticeApplications"  data-game-icon="lease" hidden><span>Kontrak masuk</span></button><button type="button" id="noticeJobs" data-game-icon="openings" hidden>Bursa Kerja</button><button type="button" id="noticeDaily" data-game-icon="ledger" hidden>Rekap harian</button><button type="button" id="noticeMaintenance" data-game-icon="technician" hidden><span>Perbaikan</span></button></div><div id="noticeBody"></div><button id="noticeRead" class="secondary icon-control" data-game-icon="read" aria-label="Tandai semua dibaca" title="Tandai semua dibaca"></button></dialog>
 <button id="onlineOpen" hidden type="button">Akun online</button></main><script type="module" src="/src/main.ts"></script></body></html>

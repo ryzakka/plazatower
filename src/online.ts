@@ -71,6 +71,10 @@ const select=(options:{value:string;label:string}[])=>{const x=document.createEl
 const fmt=(n:number)=>n.toLocaleString('id-ID');
 export const onlineView=()=>enabled?view:null;
 export const onlineBusy=()=>busy;
+const syncWaiters=new Set<()=>void>();
+export function waitForOnlineSync(){
+ return busy?new Promise<void>(resolve=>syncWaiters.add(resolve)):Promise.resolve();
+}
 export const onlineMode=()=>enabled;
 function status(s:string){setMoneyText($('onlineStatus'),s);setMoneyText($('serviceStatus'),s);}
 function dialog(){return $<HTMLDialogElement>('onlineDialog');}
@@ -340,6 +344,8 @@ export async function remote(op:Record<string,unknown>,quiet=false){
   status('Tersinkron dengan server.');finishHomeEntry();if(!quiet){notify(mutation?'Tindakan diterima server.':'Data berhasil diperbarui.');if(dialog().open)render();if(serviceDialog().open&&servicePage!=='projects')renderService();}return true;
  }catch(e){const msg=describeFailure(e,mutation);status(msg);if(!quiet)notify(msg,true);return false;}finally{
   clearTimeout(timeout);busy=false;
+  for(const resolve of syncWaiters)resolve();
+  syncWaiters.clear();
   if(!mutation&&requestedDistrict!==undefined){
    document.dispatchEvent(new CustomEvent('plaza:district-snapshot',{
     detail:{district:requestedDistrict,available:view?.visitDistrict?.id===requestedDistrict},

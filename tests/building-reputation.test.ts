@@ -31,7 +31,7 @@ const satisfied=[homes(3,2,2,1),homes(4,2,1,1),homes(7,2,2,0)];
 const residentBadge=buildingReputation('housing',satisfied,7);
 check(residentBadge?.kind==='retention'&&residentBadge.renewed===5&&residentBadge.due===6&&residentBadge.recurring===2,
  'renewals and resident-day complaints both contribute');
-check(!buildingReputation('housing',satisfied.map(row=>homes(row.day,0,0,0)),7),'a week without due leases cannot earn the title');
+check(buildingReputation('housing',satisfied.map(row=>homes(row.day,0,0,0)),7),'resident assessments count before real-time leases come due');
 check(!buildingReputation('housing',satisfied.map(row=>homes(row.day,2,2,3)),7),'recurring complaints can disqualify a highly occupied building');
 
 const queue=newQueue('food',1,1,1,1,[8,0,0],0);
