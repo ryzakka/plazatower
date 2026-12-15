@@ -10,7 +10,8 @@ import './tower-navigation.css';
 import {focusBuildingHours,renderBuildingHours} from './building-hours-ui';
 import {buildingHoursAt,buildingOpenAt,clockHour,hoursLabel,opensAt,overlappingHours,publicGateOpen,publicHourAt} from './building-hours';
 import {focusMallAgency,focusMallPolicy,focusMallStock,renderMallPolicies} from './mall-policy-ui';
-import {mallOpening,mallPolicyAt,mallUnitPolicy} from './mall-policy';
+import {residentWage} from './resident-finances';
+import {mallOpening,mallPolicyAt,mallUnitPolicy,starterMallCounter,ownerCounter} from './mall-policy';
 import {BUILDING_PERMITS,permitAllows,permitForUnit,type BuildingPermit} from './building-permits';
 import {mountBuildingEffectShop} from './building-effect-ui';
 import {buildingActivities} from './building-activities';
@@ -68,6 +69,8 @@ import {mountVisitorInspection} from './visitor-inspection';
 import {personAt,visitorActivity,ROOM_ACTIVITY_LABELS,type PersonCard,type PersonSpot} from './tower-people-details';
 import {VisitorWalkers,visitingNpc} from './visitor-walkers';
 import {TowerQueueActors,type QueuePosition} from './tower-queue-actors';
+import {refreshNeighborhood,openNeighborhood} from './neighborhood-ui';
+import {residentRoutes,tripFrame,type ResidentTrip} from './resident-trips';
 import {residentRoutine,roomPerformance,visibleShopStaff,type RoomActivity} from './tower-life';
 import {visitorModel,visitRoom} from './visitor-model';
 import {DEFAULT_POLICY} from './economic-policy';
@@ -264,7 +267,7 @@ function updateApplicationShortcut(){
  notice.hidden=!count;
  setApplicationNotice(count);
 }
-function stats(){refreshRecapBalance();updateMaintenanceAlert();updateApplicationShortcut();refreshActivity();renderStarterChecklist();updateEconomyHud();updateLandShortcut();setHudMoney($('cashStat'),game.local,ownCurrency());refreshJobs();const land=currentLandQuote(Number($<HTMLInputElement>('landCount').value));setMoneyText($('landCost'),land?buildPaymentText(land.local,land.global):'—');$('landStat').textContent=`${b.land} / ${MAX_LAND} blok`;updateBuildCounts();$('floorStat').textContent=`${new Set(b.cells.filter(c=>c.f>=0).map(c=>c.f)).size} lantai`;$('roomStat').textContent=`${b.rooms.filter(r=>!isFrontTransport(r.type)).length} ruang`;$<HTMLButtonElement>('expand').disabled=blocked||economy.bankrupt||game.local<0||b.land>=MAX_LAND;}
+function stats(){refreshNeighborhood(blocked||!!visitor||economy.bankrupt);refreshRecapBalance();updateMaintenanceAlert();updateApplicationShortcut();refreshActivity();renderStarterChecklist();updateEconomyHud();updateLandShortcut();setHudMoney($('cashStat'),game.local,ownCurrency());refreshJobs();const land=currentLandQuote(Number($<HTMLInputElement>('landCount').value));setMoneyText($('landCost'),land?buildPaymentText(land.local,land.global):'—');$('landStat').textContent=`${b.land} / ${MAX_LAND} blok`;updateBuildCounts();$('floorStat').textContent=`${new Set(b.cells.filter(c=>c.f>=0).map(c=>c.f)).size} lantai`;$('roomStat').textContent=`${b.rooms.filter(r=>!isFrontTransport(r.type)).length} ruang`;$<HTMLButtonElement>('expand').disabled=blocked||economy.bankrupt||game.local<0||b.land>=MAX_LAND;}
 type Mode='view'|'structure'|'room'|'remove'|'exterior';let mode:Mode='view';let removalTool:DemolitionTarget['kind']|undefined;let selected='entry';let transportVisible=true,transportSelect=false;let focusRoom:Room|undefined;let focusStructure:Cell|undefined;let choices:Room[]=[];let quickRemovalPending=false;
 let world:Tower|undefined;
 let basementMode:FacadeMode='street',visitBasementMode:FacadeMode='cutaway';
@@ -443,9 +446,11 @@ function renderStarterChecklist(){
  const panel=$<HTMLDetailsElement>('starterChecklist');
  if(!onlineMode()&&!visitor&&!blocked)observeTutorial(b,management);
  const state=management.tutorial??readTutorial(undefined);
- const stage=state.stage;
- const hidden=stage==='done'||blocked||economy.bankrupt||!!visitor||(onlineMode()&&onlineView()?.me?.status!=='active');
  const me=onlineView()?.me,permit=me?.buildingPermit;
+ const first=me?.community?.firstSuccess||economy.people?.residents.length&&permit==='housing'||
+  permit==='mall'&&(Object.values(economy.report?.rooms??{}).some(r=>r.sold>0)||Object.values(ownLiveDay()?.sales??{}).some(r=>r.sold>0));
+ const stage=state.stage==='district'&&permit&&!first?'stock':state.stage;
+ const hidden=stage==='done'||blocked||economy.bankrupt||!!visitor||(onlineMode()&&onlineView()?.me?.status!=='active');
  const scope=me?`${me.id}:${me.joinedAt}`:'local';
  $('tutorialDock').hidden=hidden;
  panel.hidden=hidden||!!state.scene;
@@ -457,7 +462,7 @@ function renderStarterChecklist(){
  }
  rpgTutorial.render();
  if(hidden)return;
- if(stage==='district'&&rpgTutorialScope===scope){panel.open=true;rpgTutorialScope=undefined;}
+ if(state.stage==='district'&&rpgTutorialScope===scope){panel.open=true;rpgTutorialScope=undefined;}
  if(stage==='welcome'&&openedTutorialScope!==scope){
   panel.open=true;
   openedTutorialScope=scope;
@@ -502,7 +507,14 @@ function renderStarterChecklist(){
  const moreFoundation=minimum>foundation&&!!task&&task.id!=='structure'&&!building;
  const waitingForDay=stage==='stock'&&active&&!earned&&(housing&&(accepted||!unsigned)||mall&&
   (planned||!!access&&snapshot.rooms.get(roomKey(access))?.active===true));
- const signature=JSON.stringify([state,scope,permit,unit&&roomKey(unit),active,unsigned,accepted,earned,building,
+ const counter=mall&&onlineMode()?starterMallCounter(b):undefined;
+ const saved=mallPolicyAt(management.mallPolicy,economy.day+2,management.agencyOptOut);
+ const shift=counter&&saved.units[roomKey(counter)];
+ const jobs=onlineView()?.jobMarket;
+ const canGuard=counter&&!jobs?.units.some(u=>u.hasOpening&&roomKey(u.room)===roomKey(counter))&&
+  !jobs?.hires.some(h=>h.owned&&roomKey(h.room)===roomKey(counter));
+ const suggestShift=canGuard&&(!shift?.owner||shift.shift!=='peak')&&(stage==='stock'||goalStage);
+ const signature=JSON.stringify([state,scope,stage,suggestShift,permit,unit&&roomKey(unit),active,unsigned,accepted,earned,building,
   access&&roomKey(access),planned,waitingForDay?economy.nextAt:0,minimum,b.land,foundation,game.jobs.length,housingGoal,mallGoal]);
  if(signature===tutorialSignature)return;
  tutorialSignature=signature;
@@ -589,6 +601,9 @@ function renderStarterChecklist(){
   else option(contractCount?`Kontrak masuk · ${contractCount}`:'Kontrak masuk',openHousingApplications);
  }else if(mallGoal)option('Tinjau biaya & permintaan',()=>openStatistics('building',undefined,false,false,'finance'));
  else if(stage==='district')option('Lihat Distrik',()=>{setPanel(false);changeScale('district');});
+ if(suggestShift&&counter)option('Besok jaga 11–19 · nonaktifkan agensi gedung',()=>void remote({
+  action:'mallPolicy',section:'unit',...counter,starterShift:true,value:{...shift,owner:true,shift:'peak'}
+ }));
  const move=async(skip=false,dismiss=false)=>{
   if(tutorialPending||visitor||blocked||economy.bankrupt)return;
   tutorialPending=true;
@@ -596,7 +611,7 @@ function renderStarterChecklist(){
   controls.forEach(button=>button.disabled=true);
   try{
    if(onlineMode()){
-    if(!await remote({action:'tutorial',stage,skip,dismiss}))return;
+    if(!await remote({action:'tutorial',stage:state.stage,skip,dismiss}))return;
    }else{
     if(dismiss)dismissTutorial(management);
     else{
@@ -1481,7 +1496,7 @@ class Tower extends Phaser.Scene {
  private queueActors!:TowerQueueActors;
  private roomPeople!:Phaser.GameObjects.Container;
  private roomActors=new Map<string,{room:Room;image:Phaser.GameObjects.Image;character:number;seed:number;x:number;y:number;
-  wide:boolean;office?:boolean;resident?:string;employee?:string;profile?:ResidentProfile;work?:Room;worksElsewhere?:boolean;activity?:RoomActivity}>();
+  wide:boolean;office?:boolean;resident?:string;employee?:string;profile?:ResidentProfile;work?:Room;worksElsewhere?:boolean;activity?:RoomActivity;trip?:ResidentTrip;out?:Pick<PersonCard,'activity'|'place'|'headingTo'>}>();
  private roomActorScope?:string;
  private visitorWalkers!:VisitorWalkers;
  private npcBubbles!:NpcBubbles;
@@ -2229,12 +2244,12 @@ if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;focusStructure=undefine
    }});
   }
   for(const {image,card} of this.queueVisitors.values())add(image,card);
-  for(const [id,{room,image,character,activity,profile,resident,employee}] of this.roomActors){
+  for(const [id,{room,image,character,activity,profile,resident,employee,out}] of this.roomActors){
    if(!activity||!image.visible)continue;
    const person=profile?resident:employee;
    add(image,{id:'room/'+id,role:profile?'resident':'staff',
     name:person?residentName(person):profile?'Penghuni':'Pegawai gerai',
-    character,activity:ROOM_ACTIVITY_LABELS[activity],place:personRoom(room),
+    character,activity:ROOM_ACTIVITY_LABELS[activity],place:personRoom(room),...out,
    });
   }
   for(const [id,{round,sprite,character,sample}] of this.duty.people()){
@@ -2355,6 +2370,9 @@ if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;focusStructure=undefine
      if(room)for(const id of staff)work.set(id,room);
     }
    }
+   const available=(r:Room)=>!!state.snapshot.rooms.get(roomKey(r))?.active;
+   const route=!visitor&&hour>=7&&(hour<8||hour>=17&&hour<21)
+    ?residentRoutes(state.b,available,r=>available(r)&&publicTransport(r)):undefined;
    let workers=0,residents=0;
    for(const slot of [0,1]){
     for(const room of state.b.rooms){
@@ -2382,7 +2400,10 @@ if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;focusStructure=undefine
      const image=this.roomActors.get(actorKey)?.image??this.npcImage(x,y,char,46);
      if(!image.parentContainer)this.roomPeople.add(image);
      const characterSeed=id?personSeed(id):seed;
-     this.roomActors.set(actorKey,{room,image,character:char,seed:characterSeed,x,y,wide,
+     const bio=id?view?.me?.community?.residents[id]:undefined;
+     const trip=id&&route&&!work.has(id)?route(room,hour,characterSeed,person?.life?.profile??residentProfile(room.type,characterSeed),
+      districtWorkers.has(id),bio?.energy??70,economy.day):undefined;
+     this.roomActors.set(actorKey,{room,image,character:char,seed:characterSeed,x,y,wide,trip,
       office:home?undefined:!!profile(type).office,
       profile:home?person?.life?.profile??residentProfile(room.type,characterSeed):undefined,
       resident:id,employee:home||visitor?undefined:economy.people?.staff[key]?.[slot],
@@ -2407,10 +2428,25 @@ if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;focusStructure=undefine
     image.setVisible(false);
     continue;
    }
+   actor.out=undefined;
    let activity:RoomActivity;
    if(actor.profile){
     const working=actor.work?roomOpen(actor.work):!!actor.worksElsewhere&&hour>=8&&hour<17;
     const routine=residentRoutine(hour,seed,roomActive(room),working,actor.profile);
+    const trip=this.motion&&actor.trip;
+    const pos=trip&&roomActive(trip.target)&&roomActive(room)&&tripFrame(trip,hour,seed);
+    if(trip&&pos&&!working){
+     const dx=pos.leg?(pos.leg.b.x-pos.leg.a.x)*(pos.back?-1:1):0;
+     const pose=pos.standing||pos.kind==='lift'?'front':dx<0?'left':'right';
+     const target=pos.back?room:trip.target;
+     actor.activity='home';
+     actor.out={activity:pos.back?'Pulang':pos.arrived||trip.commute?trip.activity:'Menuju '+roomType(target.type)!.name,
+      place:personRoom(target),headingTo:!pos.arrived};
+     image.setPosition((pos.x+.5)*CELL,yFor(pos.f)+CELL-12).setAlpha(floorAlpha(pos.f))
+      .setFrame(npcFrame(character,pose,pos.standing||pos.kind!=='walk'?0:Math.floor(now/155)))
+      .setVisible(floorVisible(pos.f)&&!(pos.kind==='lift'&&doorMotion(pos.p).hidden));
+     continue;
+    }
     if(routine==='away'){image.setVisible(false);continue;}
     activity=routine;
    }else{
@@ -2433,7 +2469,7 @@ if(!inLand(b,x,f)){if(mode==='view'){focusRoom=undefined;focusStructure=undefine
  const targets=b.rooms.filter(r=>{
   const t=roomType(r.type)!,d=report?.rooms[roomKey(r)];
   if(!active(r)||!d)return false;
-  if(t.kind==='relaxation')return (publicOpen||homes.length>0)&&(report?.population??0)>0&&h>=7&&h<21;
+  if(t.kind==='relaxation')return (visitor||!economy.people?.residents.length)&&(publicOpen||homes.length>0)&&(report?.population??0)>0&&h>=7&&h<21;
   return t.kind==='business'&&publicOpen&&openAt(r,h)&&(visitor||!displayQueue(r))&&(d.sold>0||profile(t).office&&d.staff>0);
  });
  const activity=targets.reduce((n,r)=>{const d=report!.rooms[roomKey(r)];return n+d.sold+d.staff;},0);
@@ -2634,6 +2670,15 @@ function showOrder(t:Target,q:ReturnType<typeof quote>){
  $('orderFootprint').textContent=`${type?.width??1} blok × ${type?.height??1} lantai${type&&isFrontTransport(type.id)?' · Lapis transportasi':''}`;
  $('orderBenefits').replaceChildren(...(type?[buildingEffects(type,1,!!management.resources,false),utilityPreview(type,1,!!management.resources)]:[]));
  $('orderEffect').textContent=type?roomEffect(type):'Petak lantai untuk jalur akses atau ruangan.';
+ if(type?.kind==='business'&&onlineView()?.me?.buildingPermit==='mall'&&t.kind==='room'){
+  const policy=mallPolicyAt(management.mallPolicy,economy.day+2,management.agencyOptOut);
+  const job=profile(type);
+  if(ownerCounter(b,policy)&&job.staff&&!job.office){
+   const rules=mallUnitPolicy(policy,roomKey(t),job.group);
+   const cost=Math.round(Math.ceil(residentWage(type)*1.35)*mallOpening(rules.shift,job).hours/job.hours);
+   $('orderEffect').textContent+=' Pemilik tetap di kedai. '+(rules.agency?'Jika staf kurang, agensi sekitar '+localMoney(cost)+' per petugas per hari.':'Tanpa pekerja distrik, gerai ini tidak bisa melayani. Agensi nonaktif.');
+  }
+ }
  $('orderTitle').textContent=`${nameFor(t)} · ${t.kind==='room'?roomLocation(t):`${floorName(t.f)} · Blok ${t.x+1}`}`;
  $('orderDetail').replaceChildren(
   economyTile('money',q.global?'Biaya konstruksi (Global)':'Biaya total',buildPaymentText(q.cost,q.global),
@@ -4126,6 +4171,12 @@ function openDailyRecap(){
  if(cashChange!==undefined)finance.append(row('Perubahan saldo hari itu',localMoney(cashChange)));
  finance.append(el('p','Saldo mencakup belanja stok, konstruksi, dan transaksi lain di luar laba-rugi operasional.','manage-note'));
  body.replaceChildren(finance);
+ const c=onlineView()?.me?.community;
+ if(c){
+  const entry=action('★ '+c.stars+' · '+(c.stories.find(s=>s.day===r.day)?.text??c.next),()=>openNeighborhood('dailyRecap','Rekap harian'));
+  entry.className='secondary neighborhood-recap';
+  body.append(entry);
+ }
  const permit=onlineView()?.me?.buildingPermit;
  const dialog=$<HTMLDialogElement>('dailyRecap');
  const unread=unreadRecapDays();
@@ -4917,7 +4968,7 @@ function applyOnline(v:Projection){
   world?.home();world?.draw();stats();
  }
  return;
- }setCurrencyDistrict(p.district);refreshNoticeScope('online:'+p.id);const first=!serverFingerprint||serverScope!==p.id;serverScope=p.id;if(first){$('dailyRecapShortcut').hidden=true;setDailyNotice(false);$('salePulse').hidden=true;}const fingerprint=JSON.stringify([permitPending,p.district,p.buildingPermit,p.game,p.management,p.economy,p.achievements,p.research,p.researchJob,p.blueprints,p.packUnlocks,v.packs,v.rate,v.economicPolicy,v.people,v.jobMarket,v.brandLicenses]);if(!first&&serverFingerprint===fingerprint){if((economyPage==='exchange'||economyPage==='competition')&&economyDialog.open)renderEconomy();shopHub.refresh();refreshWorld();renderStatistics();return;}serverFingerprint=fingerprint;$('noticeJobs').hidden=!v.jobMarket||p.status!=='active'||permitPending;const old=inspected,previousDay=first?p.economy.day:economy.day,previousAt=first?undefined:economy.liveDay?.at,previousCredit=first?0:economy.liveDay?.credited??0;game=p.game;b=game.building;management=p.management;economy=p.economy;economy.rate=v.rate;const enteringPermitView=permitPending&&!blocked;blocked=permitPending;saveWarning='';inspected=old?(exactRoom(b,old.x,old.f,old.type)??(old.type===BUS_TERMINAL?exactRoom(b,old.x,old.f,LARGE_TERMINAL):undefined)):undefined;document.querySelector('.devtag')!.textContent='ONLINE · '+p.identity.name;$('reset').hidden=true;if(first){world?.focusTower();setMode('view');}
+ }setCurrencyDistrict(p.district);refreshNoticeScope('online:'+p.id);const first=!serverFingerprint||serverScope!==p.id;serverScope=p.id;if(first){$('dailyRecapShortcut').hidden=true;setDailyNotice(false);$('salePulse').hidden=true;}const fingerprint=JSON.stringify([permitPending,p.district,p.buildingPermit,p.game,p.management,p.economy,p.community?.request,v.neighborhood?.jobs,p.achievements,p.research,p.researchJob,p.blueprints,p.packUnlocks,v.packs,v.rate,v.economicPolicy,v.people,v.jobMarket,v.brandLicenses]);if(!first&&serverFingerprint===fingerprint){if((economyPage==='exchange'||economyPage==='competition')&&economyDialog.open)renderEconomy();shopHub.refresh();refreshWorld();renderStatistics();return;}serverFingerprint=fingerprint;$('noticeJobs').hidden=!v.jobMarket||p.status!=='active'||permitPending;const old=inspected,previousDay=first?p.economy.day:economy.day,previousAt=first?undefined:economy.liveDay?.at,previousCredit=first?0:economy.liveDay?.credited??0;game=p.game;b=game.building;management=p.management;economy=p.economy;economy.rate=v.rate;const enteringPermitView=permitPending&&!blocked;blocked=permitPending;saveWarning='';inspected=old?(exactRoom(b,old.x,old.f,old.type)??(old.type===BUS_TERMINAL?exactRoom(b,old.x,old.f,LARGE_TERMINAL):undefined)):undefined;document.querySelector('.devtag')!.textContent='ONLINE · '+p.identity.name;$('reset').hidden=true;if(first){world?.focusTower();setMode('view');}
  if(enteringPermitView){
   setMode('view');setPanel(false);setInspection('none');closeViewTools();
   focusRoom=undefined;focusStructure=undefined;choices=[];

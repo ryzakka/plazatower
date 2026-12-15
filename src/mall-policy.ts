@@ -86,8 +86,12 @@ export function starterMallCounter(building:Building){
  });
  return shops.length===1&&shops[0].type==='drink'?shops[0]:undefined;
 }
+// A second outlet does not end an existing shift. The owner can still serve only one counter.
+export function ownerCounter(building:Building,policy:Readonly<MallPolicy>){
+ return building.rooms.find(room=>room.type==='drink'&&policy.units[room.f+':'+room.x+':drink']?.owner);
+}
 export function mallOwnerOperates(building:Building,key:string,policy:Readonly<MallPolicy>){
- const counter=policy.units[key]?.owner&&starterMallCounter(building);
+ const counter=ownerCounter(building,policy);
  return !!counter&&key===`${counter.f}:${counter.x}:${counter.type}`;
 }
 export function mallOpening(shift:MallShift,base:{start:number;hours:number}){

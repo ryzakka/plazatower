@@ -145,6 +145,12 @@ export function showDistrictBuildingDetails(tower:PublicBuilding & PublicTower,t
   }));
  }
  renderLikes(tower);
+ if(tower.stars){
+  const stars=document.createElement('span');
+  stars.textContent='★'.repeat(tower.stars);
+  stars.setAttribute('aria-label',tower.stars+' bintang');
+  actions.append(stars);
+ }
  const reputation=reputationBadge(tower);
  const enter=document.createElement('button');
  enter.type='button';
@@ -210,9 +216,9 @@ function showReputation(name:string,reputation:BuildingReputation){
   row('Antrean terlayani',reputation.served,reputation.arrived);
   rule.textContent=`Target pelayanan ${reputation.goal}% dari antrean yang tercatat.`;
  }else{
-  row('Kontrak diperpanjang',reputation.renewed,reputation.due);
+  if(reputation.due)row('Kontrak diperpanjang',reputation.renewed,reputation.due);
   row('Keluhan beruntun',reputation.recurring,reputation.assessed);
-  rule.textContent=`Target perpanjangan ${reputation.goal}%. Batas keluhan beruntun ${reputation.complaintLimit}% dari penilaian harian penghuni.`;
+  rule.textContent=!reputation.due?`Belum ada kontrak jatuh tempo. Batas keluhan beruntun ${reputation.complaintLimit}%.`:`Target perpanjangan ${reputation.goal}%. Batas keluhan beruntun ${reputation.complaintLimit}% dari penilaian harian penghuni.`;
  }
  dialog.append(header,building,period,list,rule);
  if(reputation.grace){

@@ -23,6 +23,7 @@ function dailyMetrics(report:Report){
   conditionDepartures:homes.reduce((n,home)=>n+(home.housing?.departuresByReason?.conditions??0),0),
   rentDepartures:homes.reduce((n,home)=>n+(home.housing?.departuresByReason?.rentIncrease??0),0),
   sales:shops.reduce((total,shop)=>total+shop.sold,0),
+  unattended:shops.filter(shop=>shop.jobs>0&&!shop.staff&&shop.mall&&!shop.mall.staffAgency&&!shop.mall.owner).length,
   salesCapacity:shops.reduce((total,shop)=>total+shop.capacity,0),
   stores:stores.length,
   stockedSales:stores.reduce((total,store)=>total+store.sold,0),
@@ -86,6 +87,7 @@ function housingOpportunity(d:DailyMetrics,showContracts:boolean):Opportunity{
 }
 
 function mallOpportunity(d:DailyMetrics,loss:ReturnType<typeof mallLoss>):Opportunity{
+ if(d.unattended)return {title:'Cari petugas gerai',detail:d.unattended+' gerai tanpa petugas. Rekrut pekerja distrik atau izinkan agensi untuk gerai tersebut.',action:'staff'};
  if((d.salesCapacity||d.stockouts)&&!d.sales&&(d.arrivals??d.queue?.arrived)===0){
   return {title:'Datangkan pembeli',detail:'Belum ada pembeli yang tercatat. Periksa Halte Kota atau akses pengunjung sebelum menjadwalkan promosi.',action:'buyers'};
  }

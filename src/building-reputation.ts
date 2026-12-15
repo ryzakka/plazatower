@@ -5,7 +5,7 @@ export const REPUTATION_DAYS=7;
 const MIN_ACTIVITY_DAYS=3;
 const SERVICE_MIN=24;
 const SERVICE_GOAL=85;
-const RENEWAL_MIN=6;
+const ASSESSMENT_MIN=6;
 const RENEWAL_GOAL=80;
 const COMPLAINT_LIMIT=20;
 
@@ -59,7 +59,7 @@ export function buildingReputation(permit:BuildingPermit|undefined,history:reado
    recurring:a.recurring+b.recurring}),{due:0,renewed:0,assessed:0,recurring:0});
   const days=samples.length;
   return {facts:{kind:'retention',days,from,through,...total,goal:RENEWAL_GOAL,complaintLimit:COMPLAINT_LIMIT,grace:false},
-   earned:from>=1&&days>=MIN_ACTIVITY_DAYS&&total.due>=RENEWAL_MIN&&total.renewed*100>=RENEWAL_GOAL*total.due
+   earned:from>=1&&days>=MIN_ACTIVITY_DAYS&&total.assessed>=ASSESSMENT_MIN&&total.renewed*100>=RENEWAL_GOAL*total.due
     &&total.recurring*100<=COMPLAINT_LIMIT*total.assessed};
  };
  const today=measure(day);

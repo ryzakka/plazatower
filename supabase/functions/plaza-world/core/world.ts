@@ -1,5 +1,6 @@
 import {buildingHoursAt,readOperatingHours} from './building-hours.ts';
-import {mallAgency,mallGroup,mallPolicyAt,mallShift,mallUnitPolicy,queueMallPolicy,readMallOverride,readMallRestock,starterMallCounter,stockoutMode,type MallPolicy} from './mall-policy.ts';
+import {neighborhoodEffects,neighborhoodView,requestAction,settleNeighborhood,type Community} from './neighborhood.ts';
+import {mallAgency,mallGroup,mallPolicyAt,mallShift,mallUnitPolicy,queueMallPolicy,readMallOverride,readMallRestock,ownerCounter,starterMallCounter,stockoutMode,type MallPolicy} from './mall-policy.ts';
 import {autoHaulThreshold,housingPolicyAt} from './housing-policy.ts';
 import {acceptHousingApplications,respondHousingApplication} from './housing-applications.ts';
 import {jobCommand,jobMarketView,notifyRemovedWorkplace,plannedJobs,reconcileJobs,relocateEmployedResidents,type DistrictJobs} from './district-jobs.ts';
@@ -51,8 +52,8 @@ export const RESEARCH=[
  ...HOUSING_SYSTEMS,
 ];
 export type Identity={name:string;emblem:string;color:string};
-export type Member={unitUnlocks?:string[];staffRulesNotice?:true;presenceAt?:number;buildingPermit?:BuildingPermit;permitAssignedAt?:number;permitNoticeReadAt?:number;permitArchive?:PermitArchive;brandOutcomes?:Partial<Record<string,PartnershipOutcome>>;packMarket?:PackMarket;packUnlocks?:string[];blueprints?:BlueprintInventory;joinedAt?:number;achievements?:AchievementState;id:string;district:number;slot:number;identity:Identity;game:Game;management:Management;economy:Economy;lastSeen:number;status:'active'|'dormant'|'bankrupt';frozenAt:number|null;transferSeason:number;sent:number;seasonIncome:number;priorIncome:number;research:Record<string,number>;researchJob:{id:string;ends:number;cost:number;globalCost?:number}|null;contribution:number;international:Record<string,number>;lastAction:number;receipts:string[]};
-export type District={liveDayAt?:number;dayLengthMs?:number;lastSettledAt?:number;mobility?:MobilityDay[];economicPolicy?:EconomicPolicy;nextAt:number;rate:number;market:Record<string,MarketLine>;projects:Project[]};
+export type Member={community?:Community;unitUnlocks?:string[];staffRulesNotice?:true;presenceAt?:number;buildingPermit?:BuildingPermit;permitAssignedAt?:number;permitNoticeReadAt?:number;permitArchive?:PermitArchive;brandOutcomes?:Partial<Record<string,PartnershipOutcome>>;packMarket?:PackMarket;packUnlocks?:string[];blueprints?:BlueprintInventory;joinedAt?:number;achievements?:AchievementState;id:string;district:number;slot:number;identity:Identity;game:Game;management:Management;economy:Economy;lastSeen:number;status:'active'|'dormant'|'bankrupt';frozenAt:number|null;transferSeason:number;sent:number;seasonIncome:number;priorIncome:number;research:Record<string,number>;researchJob:{id:string;ends:number;cost:number;globalCost?:number}|null;contribution:number;international:Record<string,number>;lastAction:number;receipts:string[]};
+export type District={festivalUntil?:number;liveDayAt?:number;dayLengthMs?:number;lastSettledAt?:number;mobility?:MobilityDay[];economicPolicy?:EconomicPolicy;nextAt:number;rate:number;market:Record<string,MarketLine>;projects:Project[]};
 export type Chat={id:string;sender:string;name:string;district:number|null;senderDistrict?:number;text:string;at:number};
 type TransferHistory={transferSeason:number;sent:number;seasonIncome:number;priorIncome:number};
 type ReceiptHistory={at:number;ids:string[]};
@@ -356,7 +357,7 @@ function advanceWorldSlice(w:World,now:number,limit:number,clockNow:number,setti
  const finances=!!w.liveSalesEnabled&&w.customerExperienceEnabled!==false;
  const planned=()=>w.members.filter(p=>p.district===d&&p.economy.liveDay?.at===dist.nextAt);
  const notifyJob=(id:string,message:string)=>pushNotice(w,id,message,now);
- const inputs=(a:Member[],at=now)=>{const effects=projectEffects(dist);return a.map(p=>({...p,jobStaff:plannedJobs(w,p,at),economyLevel:p.research.economy??0,projectBonus:effects.quality,satisfactionBonus:effects.satisfaction}));};
+ const inputs=(a:Member[],at=now)=>{const effects=projectEffects(dist);return a.map(p=>({...p,neighborhood:p.buildingPermit?neighborhoodEffects(p,dist):undefined,jobStaff:plannedJobs(w,p,at),economyLevel:p.research.economy??0,projectBonus:effects.quality,satisfactionBonus:effects.satisfaction}));};
  if(!active(w,d).length&&!planned().length&&dist.nextAt<=now){dist.nextAt=Math.floor(now/DAY)*DAY+DAY;dist.dayLengthMs=DAY;delete dist.lastSettledAt;delete dist.liveDayAt;dist.rate=baseExchangeRate;dist.market={};dist.mobility=[];}
  let count=0;while(dist.nextAt<=now&&count<limit){const at=dist.nextAt,clock=nextDay(at,clockNow,dist.dayLengthMs);const policy=policyForDay(at-dist.dayLengthMs);const hadPlan=dist.liveDayAt===at||planned().length>0;
  // Execute only the elapsed, eligible sales before closing. A dormant member earns nothing after the inactivity deadline.
@@ -365,7 +366,7 @@ function advanceWorldSlice(w:World,now:number,limit:number,clockNow:number,setti
  finishProjects(w,d,at);for(const p of active(w,d)){if(at>=p.lastSeen+DORMANT){p.status='dormant';p.frozenAt=p.lastSeen+DORMANT;pushNotice(w,p.id,'Gedung memasuki status dorman.',at);continue;}finalize(w,p,at);}
  const a=active(w,d);const participants=hadPlan?planned():a;
  reconcileJobs(w,d,at-1,notifyJob);
- if(participants.length){refreshDistrictRate(w,d);const result=hadPlan?closeLiveDistrict(inputs(participants),at,(w.mobilityPolicy??DEFAULT_MOBILITY).enabled):settleDistrict(inputs(a,at-1),at,{...policy,baseExchangeRate},(w.mobilityPolicy??DEFAULT_MOBILITY).enabled,w.supplyEnabled!==false,false,at-1,finances);if(result){for(const p of participants){if(p.economy.report)earnBlueprints(p.blueprints??=emptyBlueprints(),p.economy.report);observeUnitMilestone(w,p,at);}if(result.mobility)dist.mobility=keepMobility(dist.mobility,result.mobility,(w.mobilityPolicy??DEFAULT_MOBILITY).historyDays);dist.rate=result.rate;dist.market=result.market;dist.lastSettledAt=at;}for(const p of participants){roll(p,at);p.seasonIncome+=p.economy.report?.income??0;p.economy.lastAt=at;if(p.status==='active')finalize(w,p,at);}refreshDistrictRate(w,d);for(const p of active(w,d))if(p.economy.report)p.economy.report.rate=dist.rate;}
+ if(participants.length){refreshDistrictRate(w,d);const result=hadPlan?closeLiveDistrict(inputs(participants),at,(w.mobilityPolicy??DEFAULT_MOBILITY).enabled):settleDistrict(inputs(a,at-1),at,{...policy,baseExchangeRate},(w.mobilityPolicy??DEFAULT_MOBILITY).enabled,w.supplyEnabled!==false,false,at-1,finances);if(result){settleNeighborhood(w,d,participants,at);for(const p of participants){if(p.economy.report)earnBlueprints(p.blueprints??=emptyBlueprints(),p.economy.report);observeUnitMilestone(w,p,at);}if(result.mobility)dist.mobility=keepMobility(dist.mobility,result.mobility,(w.mobilityPolicy??DEFAULT_MOBILITY).historyDays);dist.rate=result.rate;dist.market=result.market;dist.lastSettledAt=at;}for(const p of participants){roll(p,at);p.seasonIncome+=p.economy.report?.income??0;p.economy.lastAt=at;if(p.status==='active')finalize(w,p,at);}refreshDistrictRate(w,d);for(const p of active(w,d))if(p.economy.report)p.economy.report.rate=dist.rate;}
  else if(!hadPlan||!a.length){dist.rate=baseExchangeRate;dist.market={};dist.mobility=[];}
  for(const p of w.members)if(p.district===d)settleBrandPartnerships(w,p,at);
  delete dist.liveDayAt;Object.assign(dist,clock);for(const p of active(w,d)){
@@ -611,6 +612,7 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number,p
   if(!op.liked&&likes.includes(id))ratings[target]=likes.filter(player=>player!==id);
   return yes;
  }
+ if(a==='communityRequest')return requestAction(p,op);
  if(a==='tutorial'&&!e.bankrupt){
   if(m.tutorial?.scene&&p.buildingPermit){
    if(op.scene!==m.tutorial.scene)return no('Adegan tutorial sudah berubah.');
@@ -626,6 +628,7 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number,p
  const notifyJob=(id:string,message:string)=>pushNotice(w,id,message,now);
  const finishRemoval=()=>{
   if(r){
+   if(p.community)delete p.community.shops[roomKey(r)];
    if(roomType(r.type)?.kind==='housing')relocateEmployedResidents(w,p,r,now,notifyJob);
    else notifyRemovedWorkplace(w,p,r,notifyJob);
   }
@@ -683,7 +686,7 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number,p
     ?stockoutMode(value)?{...saved.units[key],stockout:value}:undefined
     :readMallOverride(value);
    if(!unit)return no('Pengecualian unit tidak valid.');
-   if(section==='unit'&&unit.owner&&starterMallCounter(g.building)!==r)return no('Jaga sendiri tersedia saat hanya ada satu Kedai Minuman.');
+   if(section==='unit'&&unit.owner&&starterMallCounter(g.building)!==r&&ownerCounter(g.building,saved)!==r)return no('Jaga sendiri tersedia saat hanya ada satu Kedai Minuman.');
    if(section==='unit'&&unit.owner&&(w.districtJobs?.openings.some(job=>job.employer===p.id&&job.room===key)
     ||w.districtJobs?.hires.some(job=>job.employer===p.id&&job.room===key)))
     return no('Jaga sendiri tersedia untuk kedai tanpa lowongan atau kontrak kerja aktif.');
@@ -692,7 +695,8 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number,p
    const units={...saved.units};
    if(Object.keys(unit).length)units[key]=unit;
    else delete units[key];
-   change={units};
+   change=op.starterShift===true&&section==='unit'&&unit.owner&&unit.shift==='peak'&&starterMallCounter(g.building)===r
+    ?{units,agency:'none'}:{units};
   }else return no('Pengaturan toko tidak valid.');
   m.mallPolicy=queueMallPolicy(m.mallPolicy,e.day+1,!!m.agencyOptOut,change);
   result=yes;
@@ -968,7 +972,7 @@ export function projection(w:World,id:string,now:number,historyAfter?:number,bro
  const permitCase=classification==='mixed'&&p?{kind:'mixed' as const,plot:p.slot,...takeoverQuote(p)}
   :classification==='unassigned'?{kind:'unassigned' as const}:undefined;
  const permitRegulation=permit&&p?.permitNoticeReadAt!==permitsAt?{kind:'classified' as const,permit}:undefined;
- return {now,presence,permitsAt,permitCase,permitRegulation,relocation:relocation?{archive:relocation.archive,local:relocation.local,global:relocation.global}:undefined,baseExchangeRate,progressionVersion:1,marketPricing:pricing?{
+ return {now,presence,neighborhood:p?.status==='active'&&p.buildingPermit?neighborhoodView(w,p):undefined,permitsAt,permitCase,permitRegulation,relocation:relocation?{archive:relocation.archive,local:relocation.local,global:relocation.global}:undefined,baseExchangeRate,progressionVersion:1,marketPricing:pricing?{
   research:pricing.research,researchUnits:pricing.researchUnits,constructionUnits:pricing.constructionUnits,landPermitFees:pricing.landPermitFees,
   premium:pricing.premium,effects:pricing.effects,managers:pricing.managers,packs:pricing.packs,
  }:undefined,packs:p?.status==='active'?publicPacks(p.packMarket):[],brandLicenses:p?.status==='active'

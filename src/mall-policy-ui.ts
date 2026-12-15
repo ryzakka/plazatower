@@ -4,7 +4,7 @@ import {roomType} from './catalog';
 import {localMoney,setMoneyText} from './currency-ui';
 import type {Economy} from './economy';
 import {disclosure,save,select} from './housing-policy-ui';
-import {MALL_GROUPS,MALL_RESTOCK_LEVELS,MALL_SHIFTS,mallPolicyAt,mallUnitPolicy,starterMallCounter,type MallPolicy} from './mall-policy';
+import {MALL_GROUPS,MALL_RESTOCK_LEVELS,MALL_SHIFTS,mallPolicyAt,mallUnitPolicy,ownerCounter,starterMallCounter,type MallPolicy} from './mall-policy';
 import {roomKey,type Management} from './management';
 import {managerAutomation} from './manager-catalog';
 import {merchandise,orderSpace,resourceLayout,roomActive,stockOrderPlan,TRUCKS_PER_DOCK,warehouseShipments,type ResourceSnapshot} from './resources';
@@ -205,7 +205,7 @@ function unitPolicies(outlets:Room[],next:Readonly<MallPolicy>,active:Readonly<M
  selectedRoom=roomKey(known??outlets.find(r=>roomKey(r)===selectedRoom)??outlets[0]);
  const chosen=select('Unit toko',roomOptions,selectedRoom);
  const editor=text('div','','mall-unit-rules');
- const counter=starterMallCounter(c.building);
+ const counter=ownerCounter(c.building,next)??starterMallCounter(c.building);
  function draw(){
   const room=outlets.find(r=>roomKey(r)===chosen.control.value)!;
   const key=roomKey(room),unit=next.units[key],rules=mallUnitPolicy(active,key,roomProfile(roomType(room.type)!).group);
@@ -222,7 +222,7 @@ function unitPolicies(outlets:Room[],next:Readonly<MallPolicy>,active:Readonly<M
   if(hasStock)effective.push(rules.restock?'Ikut pengadaan otomatis':'Dilewati manajer');
   editor.replaceChildren(text('p',`Berlaku · ${effective.join(' · ')}`,'housing-hint'));
   if(hasStock)editor.append(restock.field,text('p','Toko yang dilewati masih bisa menerima stok dari pesanan manual.','housing-hint'));
-  if(eligible)editor.append(owner.field,text('small','Saat dijaga sendiri, pemilik melayani selama jam buka dengan satu loket dan kapasitas lebih kecil.','housing-hint'));
+  if(eligible)editor.append(owner.field,text('small','Satu loket tetap dijaga saat ekspansi. Gerai lain mengikuti aturan agensi gedung.','housing-hint'));
   editor.append(agency.field,hours.field,save('Simpan aturan unit',()=>submit('unit',{
    ...(hasStock&&restock.control.value==='no'?{restock:false}:undefined),
    ...(agency.control.value!=='inherit'?{agency:agency.control.value==='yes'}:undefined),
