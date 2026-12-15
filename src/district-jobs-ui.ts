@@ -10,7 +10,7 @@ import {gameIcon,gameImage,iconControl,setGameIcon,type GameIcon} from './buildi
 import {markNavigation} from './interface-navigation';
 import {postableJobUnits} from './district-jobs';
 import {RESIDENT_CLASSES,RESIDENT_PROFILES} from './tower-operations';
-import {jobProfession,PROFESSIONS,professionOf,trainingCost,type Profession} from './resident-career';
+import {SENIOR_XP,LEAD_BONUS,GRADUATE_DISCOUNT,jobProfession,PROFESSIONS,professionOf,trainingCost,type Profession} from './resident-career';
 import './district-jobs.css';
 
 type Market=NonNullable<Projection['jobMarket']>;
@@ -98,18 +98,34 @@ function offerMetrics(offer:Opening){
  metrics.append(salary,label('vacantPosition',`${offer.slots} posisi kosong`));
  return metrics;
 }
-function hireCard(hire:Hire){
+function hireCard(hire:Hire,board?:Board){
  const card=node('article',undefined,'job-hire');
  const status=jobStatuses[hire.status];
  card.append(residentLine(hire.resident,`${roomName(hire.room)} · ${hire.employer}`),
   label(status.icon,status.label,status.tone),node('strong',`${localMoney(hire.salary)} / hari`));
+ if(board&&!hire.lead&&!hire.nextSalary)card.append(node('small','Pengalaman karier · '+hire.xp+' XP','job-note'));
+ if(hire.lead)card.append(label('upgrade','Kepala sif · Produktivitas +'+LEAD_BONUS+'%','positive'));
+ else if(hire.nextSalary)card.append(label('remainingTime','Besok · Kepala sif · '+localMoney(hire.nextSalary)+'/hari'));
+ else if(board&&hire.promotion){
+  const salary=hire.promotion;
+  const choice=node('details',undefined,'job-promotion');
+  const summary=node('summary','Promosi kepala sif');
+  summary.prepend(gameIcon('upgrade'));
+  const accept=button('Naikkan gaji · '+localMoney(salary)+'/hari',()=>board.submit({
+   action:'promoteResident',...hire.room,resident:hire.resident,listing:hire.listing,expectedSalary:salary
+  }),'primary','accept','lead:'+hire.resident);
+  accept.disabled=board.member.game.local<salary;
+  choice.append(summary,node('p','Mulai besok · Produktivitas +'+LEAD_BONUS+'% saat bertugas. Gaji naik '+localMoney(salary-hire.salary)+'/hari selama kontrak.','job-note'),accept);
+  if(accept.disabled)choice.append(node('small','Saldo belum cukup untuk satu hari gaji.','job-note'));
+  card.append(choice);
+ }
  if(hire.seeking)card.append(node('small','Dapat mencari lowongan lain.','job-note'));
  return card;
 }
-function hiresList(hires:Hire[],own=false){
+function hiresList(hires:Hire[],board?:Board){
  const list=markList();
- for(const hire of hires)list.append(hireCard(hire));
- return hires.length?list:empty('operator',own?'Belum ada pegawai bursa':'Belum ada penempatan dari bursa');
+ for(const hire of hires)list.append(hireCard(hire,board));
+ return hires.length?list:empty('operator',board?'Belum ada pegawai bursa':'Belum ada penempatan dari bursa');
 }
 
 function renderPosting(root:HTMLElement,c:Board){
@@ -242,6 +258,8 @@ function renderResidentOpenings(root:HTMLElement,c:Board,person:Resident){
  root.append(listing,node('p','Biaya penempatan dipotong saat lamaran diterima.','job-note'));
 }
 function renderCareer(root:HTMLElement,c:Board,person:Resident){
+ const bio=c.member.community?.residents[person.id];
+ if(bio)root.append(label('operator',(bio.xp>=SENIOR_XP?'Senior':'Pengalaman')+' · '+bio.xp+' XP'));
  const roles=c.market.hires.filter(hire=>hire.resident===person.id);
  if(roles.length)root.append(hiresList(roles));
  else if(person.job){
@@ -252,6 +270,9 @@ function renderCareer(root:HTMLElement,c:Board,person:Resident){
  const panel=node('section',undefined,'job-training');
  const heading=node('h4','Pelatihan karier');heading.prepend(gameIcon('build'));panel.append(heading);
  const training=person.career?.training;
+ const graduate=bio?.graduate??person.career?.graduate;
+ const costFor=(job:Profession)=>trainingCost(job,graduate);
+ if(graduate)panel.append(label('upgrade','Lulusan · Pelatihan −'+GRADUATE_DISCOUNT+'%','positive'));
  if(training){
   const days=Math.max(1,Math.ceil((training.endsAt-c.now)/(c.member.economy.dayLengthMs??300_000)));
   panel.append(label('clock',`${PROFESSIONS[training.profession]} · ${days} hari virtual tersisa`,'warning'));
@@ -261,13 +282,13 @@ function renderCareer(root:HTMLElement,c:Board,person:Resident){
   for(const [id,name] of Object.entries(PROFESSIONS))if(id!==professionOf(person))select.add(new Option(name,id));
   const start=submitButton('Latih');start.dataset.jobFocus='train';
   const update=()=>{
-   const cost=trainingCost(select.value as Profession);
+   const cost=costFor(select.value as Profession);
    setMoneyText(start,`Latih · ${localMoney(cost)}`);
    start.disabled=c.member.game.local<cost;
   };
   select.onchange=update;update();
   form.append(field('Bidang baru',select),label('clock','2 hari virtual'),start);
-  form.onsubmit=event=>{event.preventDefault();c.submit({action:'trainResident',resident:person.id,profession:select.value,expectedLocal:trainingCost(select.value as Profession)});};
+  form.onsubmit=event=>{event.preventDefault();c.submit({action:'trainResident',resident:person.id,profession:select.value,expectedLocal:costFor(select.value as Profession)});};
   panel.append(form);
  }
  root.append(panel);
@@ -339,7 +360,10 @@ export function renderJobMarket(root:HTMLElement,view:Projection,selection:JobSe
   markNavigation(nav.querySelectorAll('button'),b=>b.dataset.page===page);
   body.replaceChildren();
   if(page==='relocation'){renderRelocations(body,c);return;}
-  if(page==='staff'){body.append(hiresList(c.market.hires,true));return;}
+  if(page==='staff'){
+   if(c.market.hires.length)body.append(node('p','Satu kepala sif per gerai · Pegawai aktif dengan '+SENIOR_XP+' XP.','job-note'));
+   body.append(hiresList(c.market.hires,c));return;
+  }
   if(mall){renderEmployer(body,c);return;}
   const person=residents.find(entry=>entry.id===selection.resident)??residents[0];
   if(!person){body.append(empty('housing','Belum ada penghuni','Penghuni akan muncul setelah pindah masuk.'));return;}

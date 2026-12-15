@@ -86,8 +86,8 @@ const serviceLabels:Record<ServicePage,string>={
  projects:'Proyek distrik',neighbors:'Tetangga',transfer:'Transfer Lokal',chat:'Obrolan publik',jobs:'Bursa Kerja',
 };
 let jobSelection:JobSelection={},jobSignature='';
-export function openDistrictJobs(selection:{resident?:string;unit?:string}={}){
- jobSelection={...selection,page:selection.resident?'career':'openings',posting:!!selection.unit};
+export function openDistrictJobs(selection:{resident?:string;unit?:string;staff?:boolean}={}){
+ jobSelection={...selection,page:selection.staff?'staff':selection.resident?'career':'openings',posting:!!selection.unit};
  openService('jobs');
 }
 function mallVacancies(v:Projection|null){
@@ -101,7 +101,7 @@ function updateMallVacancyAlert(v:Projection|null){
  if(label.textContent!==text)label.textContent=text;
  $('mallVacancyOpen').hidden=!count;
 }
-const jobMarketSignature=(v:Projection)=>JSON.stringify([v.me?.id,v.me?.game.local,v.jobMarket,v.people?.residents.map(p=>[p.id,p.job,p.life?.profile,p.life?.class,p.career])]);
+const jobMarketSignature=(v:Projection)=>JSON.stringify([v.me?.id,v.me?.game.local,v.me?.economy.day,v.jobMarket,v.people?.residents.map(p=>[p.id,p.job,p.life?.profile,p.life?.class,p.career])]);
 const walletDialog=()=>$<HTMLDialogElement>('economyDialog');
 let transferRecipient:string|undefined;
 let neighborsSignature='';

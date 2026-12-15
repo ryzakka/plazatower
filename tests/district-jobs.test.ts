@@ -63,7 +63,43 @@ advanceWorld(world,next+1);
 check(board(owner.id,next+1).hires[0].status==='paused','an inactive shop preserves the job during temporary closure');
 toggle(mall.management,store);
 
+// The offer is server-priced, scoped to one active employment and starts at a day boundary.
+const branch=structuredClone(world),[apartments,employer]=branch.members;
+const promo={action:'promoteResident',...store,resident:applicant,listing,expectedSalary:106};
+const promote=(who:string,op:Record<string,unknown>=promo)=>command(branch,who,op,next+2).ok;
+const boardAfter=(id:string)=>projection(branch,id,next+2).jobMarket!.hires[0];
+check(!promote(mall.id),'a new employee cannot skip the experience requirement');
+const bio=apartments.community!.residents[applicant];
+bio.xp=10;
+check(boardAfter(mall.id).promotion===106&&!boardAfter(owner.id).promotion,'only the employer receives the promotion action');
+check(!promote(owner.id)&&!promote(mall.id,{...promo,expectedSalary:1})&&!promote(mall.id,{...promo,listing:999}),'wrong owner, stale price and stale employment are refused');
+const initial=employer.game.local;
+check(promote(mall.id)&&!promote(mall.id)&&employer.game.local===initial,'promotion is scheduled once and no advance payroll is charged');
+check(boardAfter(owner.id).nextSalary===106&&boardAfter(owner.id).salary===96,'housing can see both current and pending salary');
+const second=apartments.economy.people!.residents[1].id;
+apartments.community!.residents[second].xp=10;
+const duplicate=structuredClone(branch);
+duplicate.districtJobs!.hires.push({...duplicate.districtJobs!.hires[0],resident:second,leadAt:undefined});
+check(!command(duplicate,mall.id,{...promo,resident:second},next+2).ok,'one lead per shop including scheduled leads');
+const baseline=structuredClone(world);
+advanceWorld(baseline,next+DAY);
+advanceWorld(branch,next+DAY);
+const promoted=employer.economy.liveDay!;
+check(promoted.sales[roomKey(store)].payroll===106&&apartments.economy.people!.residents.find(r=>r.id===applicant)?.finance?.salary===106,
+ 'the promoted salary reaches the correct wallet and matches payroll');
+check(promoted.report.rooms[roomKey(store)].productivity>baseline.members[1].economy.liveDay!.report.rooms[roomKey(store)].productivity,'a working lead improves productivity');
+const wagesBefore=apartments.economy.people!.residents.find(r=>r.id===applicant)!.finance!.bank;
+advanceWorld(branch,next+DAY);
+check(apartments.economy.people!.residents.find(r=>r.id===applicant)!.finance!.bank===wagesBefore,'repeated sync cannot duplicate the raise');
+const student=apartments.economy.people!.residents[1];
+apartments.community!.residents[student.id].graduate=true;
+const course={action:'trainResident',resident:student.id,profession:'food',expectedLocal:230};
+const beforeTraining=apartments.game.local;
+check(!command(branch,owner.id,{...course,expectedLocal:1},next+DAY+1).ok&&command(branch,owner.id,course,next+DAY+1).ok&&apartments.game.local===beforeTraining-230,
+ 'a graduate receives the server-priced 20 percent course discount');
 const relocation=structuredClone(world),relocatedOwner=relocation.members[0],newLandlord=relocation.members[2];
+relocatedOwner.community!.residents[applicant].xp=15;
+relocatedOwner.community!.residents[applicant].graduate=true;
 check(command(relocation,relocatedOwner.id,{action:'demolish',kind:'room',...home},next+5).ok,'housing can be demolished while the resident is employed');
 check(relocation.districtJobs?.displaced?.[0]?.person.id===applicant&&relocation.districtJobs.hires.some(h=>h.resident===applicant),'displaced worker’s position is retained for district relocation');
 const offer=projection(relocation,newLandlord.id,next+5).jobMarket!.relocationUnits[0];
@@ -71,6 +107,9 @@ check(offer&&command(relocation,newLandlord.id,{action:'houseDisplacedResident',
 advanceWorld(relocation,next+DAY);
 check(newLandlord.economy.people?.residents.some(p=>p.id===applicant)&&relocation.districtJobs?.hires.some(h=>h.resident===applicant&&h.origin===newLandlord.id),'district move preserves the resident ID, job and new home');
 
+const moved=newLandlord.economy.people!.residents.find(r=>r.id===applicant)!;
+check(moved.career?.experience===15&&moved.career?.graduate&&projection(relocation,mall.id,next+DAY).jobMarket!.hires[0].promotion===106,
+ 'relocation preserves graduation, seniority and eligibility');
 check(send(mall.id,{action:'demolish',kind:'room',...store},next+10).ok,'shop can close permanently at mid-day');
 check(!board(owner.id,next+10).hires.length&&!board(receiver.id,next+10).openings.length,'demolition removes contracts and outstanding vacancies');
 check(mall.economy.liveDay?.sales[roomKey(store)].payroll===wage,'the open-day payroll survives demolition');
