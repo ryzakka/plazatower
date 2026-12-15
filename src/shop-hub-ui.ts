@@ -10,12 +10,10 @@ const departments=[
   {id:'supplier',name:'Katalog Pemasok',art:GAME_ICONS.orderStock,tone:'stock'},
   {id:'managers',name:'Bursa Manajer',art:()=>avatar({avatarId:'arsitek-lk',avatarBackgroundId:'01'},'large'),tone:'manager'},
  ]},
- {name:'Riset & lisensi',shops:[
+ {name:'Pengembangan',shops:[
   {id:'research',name:'Pasar Riset',art:RESEARCH_ACTIVITY_ICON,tone:'research'},
   {id:'licenses',name:'Lisensi Jenama',art:'specialty-stores/brand/lenovo.webp',tone:'license',wide:true},
- ]},
- {name:'Efek & tampilan',shops:[
-  {id:'effects',name:'Toko Efek Gedung',art:BUILDING_EFFECT_ICONS.discount,tone:'effect'},
+  {id:'effects',name:'Efek gedung',art:BUILDING_EFFECT_ICONS.discount,tone:'effect'},
  ]},
  {name:'Paket & saldo',shops:[
   {id:'packs',name:'Pasar Paket',art:'pack-market/biru.webp',tone:'packs'},

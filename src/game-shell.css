@@ -154,31 +154,6 @@
 #app .manage-dialog:not(.entry-screen,.unit-inspector,.shop-dialog,.title-subdialog,.globe-district-sheet) {
  background-color: var(--game-paper);
 }
-#app :is(#manage,#economyDialog,#inventoryDialog,#serviceDialog,#statisticsDialog,#playerMenu,#noticeDialog,#shopDialog)
- > :is(.dialog-head,.resource-top,.shop-head) {
- background: linear-gradient(var(--game-raised), var(--game-rail));
- color: var(--game-light);
- border-bottom: 1px solid var(--game-edge);
- border-radius: 6px 6px 0 0;
- padding: 4px 8px;
-}
-#app :is(#manage,#economyDialog,#inventoryDialog,#serviceDialog,#statisticsDialog,#playerMenu,#noticeDialog,#shopDialog)
- > :is(.dialog-head,.resource-top,.shop-head) h2 {
- color: var(--game-light);
- font-size: clamp(15px, 3.4vw, 19px);
- line-height: 1.2;
-}
-#app :is(#manage,#economyDialog,#inventoryDialog,#serviceDialog,#statisticsDialog,#playerMenu,#noticeDialog,#shopDialog)
- > :is(.dialog-head,.resource-top,.shop-head) button:last-child {
- min-width: 44px;
- min-height: 44px;
- padding: 2px;
- border-radius: 4px;
- background: var(--game-deep) !important;
- color: var(--game-light);
- border: 1px solid #a4815878;
- box-shadow: none;
-}
 #app .manage-dialog::backdrop { background: #1a172c88; }
 #app .manage-dialog.unit-inspector::backdrop { background: #19152b38; }
 #app .manage-dialog :is(button,select,input):focus-visible { outline-color: #6e4779; }

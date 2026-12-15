@@ -76,7 +76,10 @@ export function waitForOnlineSync(){
  return busy?new Promise<void>(resolve=>syncWaiters.add(resolve)):Promise.resolve();
 }
 export const onlineMode=()=>enabled;
-function status(s:string){setMoneyText($('onlineStatus'),s);setMoneyText($('serviceStatus'),s);}
+function status(s:string,showInService=true){
+ setMoneyText($('onlineStatus'),s);
+ setMoneyText($('serviceStatus'),showInService?s:'');
+}
 function dialog(){return $<HTMLDialogElement>('onlineDialog');}
 function open(){dialog().classList.toggle('entry-screen',$<HTMLDialogElement>('homeDialog').open); $('localMode').textContent=$<HTMLDialogElement>('homeDialog').open?'Kembali ke beranda':'Kembali ke mode uji lokal';if(!dialog().open)dialog().showModal();}
 type ServicePage='projects'|'neighbors'|'transfer'|'chat'|'jobs';
@@ -128,7 +131,8 @@ export function openService(page:ServicePage,recipient?:string){
 function renderService(){
  const root=$('serviceBody'),panel=serviceDialog(),p=view?.me;
  const active=!!(enabled&&p?.status==='active'&&view);
- $('serviceTitle').textContent=servicePage==='neighbors'||servicePage==='projects'?'Layanan Distrik':serviceLabels[servicePage];
+ $('serviceTitle').textContent=servicePage==='transfer'||servicePage==='chat'?serviceLabels[servicePage]
+  :active&&p&&view?'Layanan · '+view.districts[p.district].name:'Layanan distrik';
  panel.dataset.page=servicePage;
  $('serviceBack').hidden=!(returningToWallet()||returningToNeighbors());
  const closeLabel=servicePage==='chat'?'Tutup obrolan':'Tutup layanan';
@@ -139,7 +143,7 @@ function renderService(){
  document.querySelector<HTMLElement>('[data-service="jobs"]')!.hidden=!view?.jobMarket;
  markNavigation(document.querySelectorAll<HTMLButtonElement>('[data-service]'),tab=>tab.dataset.service===servicePage);
  setInterfacePath(panel,servicePage==='transfer'?(returningToNeighbors()?['Layanan Distrik','Tetangga']:['Ekonomi','Dompet']):
-  active&&p&&view?[view.districts[p.district].name]:[]);
+  []);
  if(!active||!p||!view){
   chat=undefined;root.replaceChildren(node('h3',serviceLabels[servicePage]));
   $('serviceStatus').textContent=configured?'Perlu gedung online aktif.':'Dunia online belum dikonfigurasi.';
@@ -341,7 +345,7 @@ export async function remote(op:Record<string,unknown>,quiet=false){
   if(dataOut.view&&typeof dataOut.view==='object'&&Array.isArray((dataOut.view as Projection).districts))applyView(dataOut.view as Projection);
   else if(dataOut.ok)throw new OnlineFailure('Snapshot server tidak lengkap.',true);
   if(!dataOut.ok){const reason=typeof dataOut.reason==='string'?dataOut.reason:'Permintaan gagal';status(reason);if(!quiet){notify(reason,true);if(serviceDialog().open&&dataOut.view&&servicePage!=='projects')renderService();}return false;}
-  status('Tersinkron dengan server.');finishHomeEntry();if(!quiet){notify(mutation?'Tindakan diterima server.':'Data berhasil diperbarui.');if(dialog().open)render();if(serviceDialog().open&&servicePage!=='projects')renderService();}return true;
+  status('Tersinkron dengan server.',false);finishHomeEntry();if(!quiet){notify(mutation?'Tindakan diterima server.':'Data berhasil diperbarui.');if(dialog().open)render();if(serviceDialog().open&&servicePage!=='projects')renderService();}return true;
  }catch(e){const msg=describeFailure(e,mutation);status(msg);if(!quiet)notify(msg,true);return false;}finally{
   clearTimeout(timeout);busy=false;
   for(const resolve of syncWaiters)resolve();

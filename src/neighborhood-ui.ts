@@ -247,13 +247,17 @@ export function refreshNeighborhood(hidden:boolean){
  const view=onlineView(),p=view?.me,c=p?.community,r=c?.request;
  const hide=hidden||!view?.neighborhood||!p;
  el('manageStories').hidden=hide;
+ el('playerStories').hidden=hide;
  el('noticeStories').hidden=hide||!r||!!r.accepted||(r.later??0)>(p?.economy.day??0);
  const label=el('manageStories').querySelector('span')!;
- const copy=!el('noticeStories').hidden?'Kisah gedung · Baru':'Kisah gedung · ★ '+(c?.stars??1);
+ const fresh=!el('noticeStories').hidden;
+ const copy=fresh?'Baru':'★ '+(c?.stars??1);
+ el('manageStories').classList.toggle('new-request',fresh);
  if(label.textContent!==copy)label.textContent=copy;
  if(modal.open){if(hide)modal.close();else render();}
 }
 el('neighborhoodClose').onclick=()=>modal.close();
+el('playerStories').onclick=()=>openNeighborhood('playerMenu','Menu pemain');
 el('manageStories').onclick=()=>openNeighborhood('manage','Kelola gedung');
 el('noticeStories').onclick=()=>openNeighborhood('noticeDialog','Notifikasi');
 tabs.forEach((b,i)=>b.onclick=()=>{tab=i;render(true);});

@@ -22,29 +22,203 @@
 #app #shopDialog.interface-linked .shop-head #shopClose {grid-column:3}
 #app #shopDialog[open]:has(> .interface-path:not([hidden])) {grid-template-rows:auto auto minmax(0,1fr)}
 #app .interface-linked #economyBack {font-size:.78rem;min-width:44px}
-#app :is(#economyTabs,#serviceTabs,#statisticsTabs) {grid-template-columns:repeat(3,minmax(0,1fr))}
-#app :is(#economyTabs,#serviceTabs,#statisticsTabs,#manageTabs,#inventoryTabs,#inventoryStockTabs) button {min-width:0;min-height:44px;overflow-wrap:anywhere}
-#app :is(#economyTabs,#serviceTabs,#statisticsTabs,#inventoryTabs,#inventoryStockTabs) button[aria-current=page] {background:#4e6b54;color:#fff5df;border-color:#3d5543}
-#app .manage-entry-links {display:flex;flex-wrap:wrap;gap:.45rem;padding-top:.45rem}
-#app .manage-entry-links button {min-height:44px;text-align:start}
-#app #inventoryTabs {grid-template-columns:repeat(4,minmax(0,1fr))}
 #app #inventoryDialog[data-page=blueprints] .inventory-blueprints {display:grid;gap:.65rem;justify-items:start}
 #app #inventoryDialog[data-page=blueprints] .inventory-blueprints .store-grid {width:100%}
 #app #worldContent .district-toolbar {display:grid;gap:.3rem;max-width:calc(100% - 6rem)}
 #app #worldContent .district-toolbar .district-toolbar-actions {justify-content:flex-start;margin:0;gap:.3rem}
 #app #worldContent .district-toolbar-actions button {min-height:40px;padding-inline:.45rem}
-#app #noticeEntryLinks {display:flex;flex-wrap:wrap;gap:.45rem;padding-block:.42rem}
-#app #noticeEntryLinks:not(:has(button:not([hidden]))) {display:none}
-#app #noticeEntryLinks button {min-height:44px}
 @media (max-width:700px) {
  #app #quickNav > button {flex:1 1 16.666%;padding-inline:1px;font-size:clamp(.6rem,2.75vw,.74rem)}
  #app #quickNav > button img {width:24px;height:24px}
  #app .interface-path {padding:.35rem .55rem}
- #app :is(#economyTabs,#serviceTabs,#statisticsTabs,#inventoryTabs,#inventoryStockTabs) button {font-size:.73rem;padding-inline:.25rem}
  #app #shopDialog.interface-linked .shop-head h2 {font-size:1rem}
 }
 @media (max-width:480px) {
  #app #worldContent .district-toolbar {max-width:calc(100% - 4rem)}
  #app #worldContent .district-toolbar-actions button {font-size:.72rem;gap:.24rem;padding-inline:.36rem}
  #app #worldContent .district-toolbar-actions .game-icon {width:16px;height:16px}
+}
+
+/* A shared frame for the main game menus. Keep contents independently scrollable. */
+#app :is(#manage,#inventoryDialog,#economyDialog,#shopDialog,#serviceDialog,#statisticsDialog,#playerMenu,#noticeDialog,#dailyRecap) {
+ --menu-pad:clamp(8px,2.5vw,16px);
+ --menu-surface:linear-gradient(#fffbdf,#f9dda7);
+ --menu-ink:#51332b;
+ --menu-tint:linear-gradient(#694a68,#3c2e49);
+ border-radius:12px;
+ background:var(--game-paper);
+ box-shadow:0 0 0 2px #f0bc70,0 0 0 4px #38243b,0 7px #251933,0 18px 52px #160f2888;
+ padding:0;
+ max-width:calc(100vw - 16px);
+ max-height:calc(100dvh - max(22px,env(safe-area-inset-top) + env(safe-area-inset-bottom)));
+}
+#app :is(#manage,#inventoryDialog,#economyDialog,#shopDialog,#serviceDialog,#statisticsDialog,#playerMenu,#noticeDialog,#dailyRecap) > header {
+ display:flex;align-items:center;flex:none;gap:3px;
+ background:var(--menu-tint);color:#fff1cd;
+ margin:0;padding:4px 7px;border-radius:10px 10px 0 0;border-bottom:2px solid #332037;
+}
+#app :is(#manage,#inventoryDialog,#economyDialog,#shopDialog,#serviceDialog,#statisticsDialog,#playerMenu,#noticeDialog,#dailyRecap) > header h2 {
+ flex:1;min-width:0;padding:0 5px;margin:0;text-align:start;justify-content:flex-start;
+ font-size:clamp(1.05rem,3.6vw,1.29rem);line-height:1.18;
+ overflow-wrap:anywhere;text-shadow:0 2px #26192d;color:#ffedbf;
+}
+#app :is(#manage,#inventoryDialog,#economyDialog,#shopDialog,#serviceDialog,#statisticsDialog,#playerMenu,#noticeDialog,#dailyRecap) > header :is(.icon-control,.interface-linked-back) {
+ margin:0;padding:0;box-shadow:none;border-radius:7px;
+}
+#app :is(#manage,#inventoryDialog,#economyDialog,#shopDialog,#serviceDialog,#statisticsDialog,#playerMenu,#noticeDialog,#dailyRecap) > header .icon-control {
+ background:transparent!important;border:1px solid transparent;box-shadow:none;
+}
+#app .manage-dialog > header button:focus-visible {outline:2px solid var(--game-gold)}
+#app .manage-dialog > header button:hover {filter:brightness(1.22)}
+#app #serviceDialog:has(#serviceBack:not([hidden])) .interface-linked-back,
+#app #economyDialog:has(#economyBack:not([hidden])) .interface-linked-back {display:none}
+#app #serviceDialog .service-toolbar:has(#serviceStatus:empty) {display:none}
+#app #serviceDialog .service-toolbar {margin:0;padding:5px var(--menu-pad)}
+#app #serviceStatus {margin:0}
+#app :is(#serviceBody,#economyBody,#manageOverview,.notice-content) {
+ padding:var(--menu-pad);min-width:0;overscroll-behavior:contain;
+}
+/* Anchor tab bars independently of the current page's height. */
+#app :is(#manage,#economyDialog,#inventoryDialog,#shopDialog,#serviceDialog,#statisticsDialog)[open] {
+ --menu-offset:max(12px,env(safe-area-inset-top),min(6dvh,calc((100dvh - 590px)/2)));
+ inset:var(--menu-offset) 0 auto;
+ margin:0 auto;
+ max-height:calc(100dvh - var(--menu-offset) - max(12px,env(safe-area-inset-bottom)));
+}
+#app #dailyRecapBody {min-height:0;overflow:auto;padding:var(--menu-pad);overscroll-behavior:contain}
+#app #dailyRecap .actions {flex:none;margin:0;padding:6px var(--menu-pad);border-top:1px solid #d2ad79}
+#app #dailyRecap .actions button {flex:1;padding:4px;min-height:44px;min-width:0}
+#app #manage #staffBuildReminder {padding:8px;gap:6px}
+#app #manage #staffBuildActions button {flex:1;padding:5px;font-size:.88rem}
+#app #manage #staffBuildReminder :is(h3,p) {margin:0}
+#app #inventoryBody .resource-heading {margin:0;font-size:.94rem}
+#app #inventoryBody .resource-heading button {margin-left:auto}
+#app #manage .resource-overview-group .resource-metrics {margin-top:8px}
+#app #inventoryDialog #inventoryBody {padding:var(--menu-pad)}
+#app #inventoryDialog #inventoryBody>button {min-height:44px}
+#app #inventoryDialog .empty-items:not([hidden]) {
+ display:flex;align-items:center;gap:10px;margin:0 0 10px;
+ padding:12px;background:#fff5dd;border:1px solid #ce9e67;border-radius:8px;
+}
+#app #inventoryDialog .empty-items img {width:36px;height:36px;image-rendering:pixelated}
+#app #inventoryDialog .empty-items:not([hidden])+button {width:100%}
+#app #manageOverview .manage-overview-hero {margin:0 0 9px}
+#app #manageOverview .summary-stats {margin:9px 0;gap:6px}
+#app #manageOverview .summary-stats>div {min-width:0}
+#app #manageOverview .summary-stats strong {font-variant-numeric:tabular-nums}
+
+/* Equal space for each available tab, even when offline or a permit hides one. */
+#app .manage-dialog > .page-tabs:not([hidden]),
+#app #manageBody .resource-tabs:not([hidden]) {
+ display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);
+ gap:6px;padding:8px var(--menu-pad) 10px;flex:none;overflow:visible;
+ background:#ebcb97;margin:0;border:0;border-bottom:1px solid #c08c57;
+}
+#app .manage-dialog > .page-tabs button:not([hidden]),
+#app #manageBody .resource-tabs button {
+ display:flex;align-items:center;justify-content:center;gap:5px;
+ padding:5px;min-width:0;min-height:44px;line-height:1.16;
+ border-radius:7px;border:1px solid #ac7843;
+ font-size:.93rem;font-weight:700;
+ background:var(--menu-surface);color:var(--menu-ink);
+ box-shadow:0 2px #9a602f,inset 0 2px #fff7;
+ white-space:normal;overflow-wrap:anywhere;
+}
+#app :is(#inventoryTabs,#manageTabs,#economyTabs,#serviceTabs,#statisticsTabs) button[aria-pressed=true]:not([hidden]),
+#app #manageBody .resource-tabs button[aria-selected=true] {
+ color:#fff1bc;background:var(--menu-tint);border-color:#392740;
+ box-shadow:0 2px #27192d,inset 0 2px #bc8a90,inset 0 -3px #efbd60;
+}
+#app .manage-dialog > :is(#inventoryStockTabs,#buildingStatisticsTabs):not([hidden]),
+#app #manageBody .resource-tabs:not([hidden]) {
+ background:#fff1ce;padding-block:4px 6px;
+}
+#app .manage-dialog > :is(#inventoryStockTabs,#buildingStatisticsTabs) button:not([hidden]),
+#app #manageBody .resource-tabs button {
+ border:0;border-radius:5px;box-shadow:none;color:#624534;background:none;
+}
+#app .manage-dialog > :is(#inventoryStockTabs,#buildingStatisticsTabs) button[aria-pressed=true]:not([hidden]),
+#app #manageBody .resource-tabs button[aria-selected=true] {
+ background:#466950;color:#fff7df;box-shadow:inset 0 -3px #284637;
+}
+#app .manage-dialog > .page-tabs button .game-icon,#app #manageBody .resource-tabs button .game-icon {
+ display:block;flex:none;width:22px;height:22px;object-fit:contain;image-rendering:pixelated;
+}
+#app .manage-dialog > .page-tabs button:active {transform:translateY(1px)}
+#app .manage-dialog > .page-tabs button:focus-visible {outline:2px solid currentColor;outline-offset:-4px}
+
+/* Actions, reports and shortcuts */
+#app #manage .manage-entry-links,#app .manage-priorities,#app #noticeEntryLinks,#app #playerMenu .hub-grid {
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:7px;
+}
+#app #manage .manage-entry-links,#app #playerMenu .hub-grid {
+ grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);
+}
+#app #noticeEntryLinks,#app .manage-priorities {margin-bottom:10px}
+#app :is(#noticeEntryLinks,.manage-priorities):not(:has(button:not([hidden]))) {display:none}
+#app :is(#noticeEntryLinks,#manageOverview .manage-entry-links,#manageOverview .manage-priorities,#playerMenu .hub-grid) button:not([hidden]) {
+ display:flex;align-items:center;justify-content:center;gap:6px;
+ min-height:48px;padding:7px;min-width:0;border-radius:8px;
+ border:1px solid #b57e49;border-image:none;background:var(--menu-surface);color:var(--menu-ink);
+ font-size:.91rem;line-height:1.22;text-align:center;font-weight:700;white-space:normal;
+ box-shadow:inset 0 2px #fff8,0 2px #b3804d;
+}
+#app :is(#noticeEntryLinks,#manageOverview,#playerMenu .hub-grid) button img {width:24px;height:24px;object-fit:contain;flex:none}
+#app #manageOverview .manage-priorities button:not([hidden]) {
+ color:#fffbe2;background:linear-gradient(#4e855c,#276249);border-color:#224530;box-shadow:inset 0 2px #91bf79,0 2px #254b39;
+}
+#app #manageOverview .manage-priorities #manageIssue:not([hidden]) {background:#984939;border-color:#7c382d;box-shadow:0 2px #693026}
+#app #manageStories {position:relative}
+#app #manageStories span {font-size:.76rem;color:#74421b}
+#app #manageStories.new-request span,#app #playerMenu #playerNoticeTotal:not([hidden]) {
+ position:absolute;right:1px;top:-6px;color:#fff3d1;background:#9c3746;border-radius:8px;
+ padding:1px 6px;border:1px solid #ffe4a4;font-size:.72rem;
+}
+#app #playerMenu .hub-card {position:relative}
+#app #playerMenu :is(.hub-section,.hub-identity) {margin:var(--menu-pad)}
+#app #playerMenu .hub-section h3,#app #noticeBody h3 {margin:6px 0 8px;font-size:.96rem;color:#69452d}
+#app #noticeDialog[open] {display:flex;flex-direction:column;overflow:hidden;width:min(35rem,calc(100vw - 16px))}
+#app #noticeDialog .notice-content {overflow:auto;min-height:0}
+#app #noticeBody .notice-line {padding:8px 5px}
+#app #noticeBody .notice-line button {display:flex;gap:5px;align-items:center;flex:1;min-width:0;font-size:.91rem}
+#app #noticeBody .notice-line img {width:23px;height:23px}
+#app #noticeBody details {margin-top:8px;border-top:1px solid #cb9f68}
+#app #noticeBody summary {padding:12px 5px;min-height:44px;cursor:pointer;font-weight:700}
+#app #noticeBody .notice-quiet {margin:8px 0;color:#715444;font-size:.92rem}
+
+#app #manage #resource-panel {min-block-size:0;padding:var(--menu-pad);scrollbar-gutter:auto}
+#app #manage .resource-subpage {margin:4px var(--menu-pad) 0}
+#app #manage .resource-overview {display:flex;flex-wrap:wrap;gap:7px}
+#app #manage .resource-overview-card {flex:1 1 125px;min-width:0;min-height:62px;gap:8px;padding:8px}
+#app #manage .resource-overview-count.inactive {color:#91372b}
+#app #manage .resource-overview-card small {font-size:.82rem}
+#app #manage .resource-overview-card .game-icon {width:26px;height:26px}
+#app #manage .resource-overview-group+.resource-overview-group {margin-top:13px}
+#app #shopBody .shop-directory {grid-template-columns:1fr}
+#app #shopBody .shop-directory-grid {grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+#app #shopBody .shop-department {border:0;padding:0;background:none}
+#app #shopBody .store-slot-caption {text-align:center}
+
+@media(max-width:760px) {
+ #app .manage-dialog > .page-tabs:not([hidden]) {gap:4px;padding:6px 6px 8px}
+ #app .manage-dialog > .page-tabs button:not([hidden]),#app #manageBody .resource-tabs button {
+  padding:4px 1px;gap:3px;flex-direction:column;font-size:clamp(11px,2.9vw,13px);
+ }
+ #app .manage-dialog > .page-tabs button .game-icon,#app #manageBody .resource-tabs button .game-icon {width:20px;height:20px}
+ #app #manage .resource-overview-card {padding:6px;gap:5px}
+ #app #manage .resource-overview-card small {font-size:.78rem}
+ #app #manage .resource-overview-card .game-icon {width:22px;height:22px}
+ #app :is(#manageOverview .manage-entry-links,#playerMenu .hub-grid) button:not([hidden]) {
+  flex-direction:column;font-size:.86rem;gap:4px;padding:6px 3px;min-height:64px;
+ }
+ #app #manageStories:not(.new-request) span {position:absolute;right:4px;top:4px;font-size:.7rem}
+ #app #noticeEntryLinks button:not([hidden]) {font-size:.84rem}
+}
+@media(max-height:500px) and (min-width:580px) {
+ #app .manage-dialog > .page-tabs button:not([hidden]),#app #manageBody .resource-tabs button {flex-direction:row}
+}
+@media(max-height:500px) {
+ #app .manage-dialog > .page-tabs:not([hidden]) {padding-block:3px 5px}
+ #app .manage-dialog > .page-tabs button:not([hidden]) {min-height:44px}
+ #app #manage .resource-subpage {margin-top:0}
 }
