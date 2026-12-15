@@ -7,6 +7,7 @@ import type {HousingLease} from './housing-policy.ts';
 export type ResidentFinance={
  bank:number;cash:number;salary:number;rentPaid:number;
  period:number;bankHeld:number;cashHeld:number;
+ familyGiven?:number;familyReceived?:number;
  rentDue?:number;feesDue?:number;feesPaid?:number;arrears?:number;arrearsDays?:number;arrearsPaid?:number;
 };
 type HousingInvoice={fees:number;lease:HousingLease;renewalArrearsPaid?:number};
@@ -24,7 +25,7 @@ export function residentAccounts(members:PeopleMember[]):ResidentAccounts{
 export function readResidentFinance(value:unknown):value is ResidentFinance{
  if(!value||typeof value!=='object')return false;
  const f=value as ResidentFinance;
- return [f.bank,f.cash,f.salary,f.rentPaid,f.period,f.bankHeld,f.cashHeld,f.rentDue??0,f.feesDue??0,f.feesPaid??0,f.arrears??0,f.arrearsDays??0,f.arrearsPaid??0]
+ return [f.bank,f.cash,f.salary,f.rentPaid,f.period,f.bankHeld,f.cashHeld,f.familyGiven??0,f.familyReceived??0,f.rentDue??0,f.feesDue??0,f.feesPaid??0,f.arrears??0,f.arrearsDays??0,f.arrearsPaid??0]
   .every(n=>Number.isSafeInteger(n)&&n>=0)&&f.bankHeld<=f.bank&&f.cashHeld<=f.cash;
 }
 
@@ -56,6 +57,7 @@ export function openResidentPeriod(person:Resident,period:number,salary:number,r
  const f=person.finance??={bank:starter*3+rent*3,cash:starter,salary:0,rentPaid:0,period:0,bankHeld:0,cashHeld:0};
  if(f.period>=period)return f;
  f.period=period;
+ delete f.familyGiven;delete f.familyReceived;
  f.bankHeld=f.cashHeld=0;
  f.salary=salary;
  f.bank+=salary;
@@ -76,6 +78,22 @@ export function openResidentPeriod(person:Resident,period:number,salary:number,r
  return f;
 }
 export const residentAvailable=(f:ResidentFinance)=>f.cash+f.bank-f.cashHeld-f.bankHeld;
+// Both invoices have been charged. Cover only today's unpaid rent and fees, keeping
+// the giver's next housing bill and any reserved shopping funds intact.
+export function supportHousehold(giver:ResidentFinance,receiver:ResidentFinance){
+ if(giver===receiver||giver.period!==receiver.period||giver.arrears||giver.familyGiven||receiver.familyReceived)return;
+ const reserve=(giver.rentDue??0)+(giver.feesDue??0);
+ const rent=Math.max(0,(receiver.rentDue??0)-receiver.rentPaid);
+ const fees=Math.max(0,(receiver.feesDue??0)-(receiver.feesPaid??0));
+ const due=Math.min(rent+fees,receiver.arrears??0,residentAvailable(giver)-reserve);
+ if(due<=0)return;
+ const paid=collect(giver,due);
+ giver.familyGiven=receiver.familyReceived=paid;
+ receiver.rentPaid+=Math.min(paid,rent);
+ receiver.feesPaid=(receiver.feesPaid??0)+Math.max(0,paid-rent);
+ receiver.arrears=(receiver.arrears??0)-paid;
+ if(!receiver.arrears)receiver.arrearsDays=0;
+}
 export function reserveResidentPurchase(person:Resident,cls:CustomerClass,price:number):ResidentPurchase|undefined{
  const f=person.finance;
  if(!f||residentAvailable(f)<price)return;

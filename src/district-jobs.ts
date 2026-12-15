@@ -8,17 +8,17 @@ import {mallOwnerOperates,mallPolicyAt} from './mall-policy';
 import {initializePeople,shopJobs,type Resident} from './people';
 import {residentWage} from './resident-finances';
 import {housingCapacity} from './room-profile';
-import {isProfession,jobProfession,professionOf,trainingCost} from './resident-career';
+import {isProfession,jobProfession,professionOf,trainingCost,SENIOR_XP,leadSalary} from './resident-career';
 import {LEASE_DAYS,LEASE_TERM_MS} from './tower-operations';
 import type {Member,World} from './world';
 
 type Employer={employer:string;room:string;district:number;salary:number};
 type Opening=Employer&{id:number;slots:number};
 type Applicant={resident:string;origin:string;listing:number};
-type Hire=Employer&Applicant&{startsAt:number;pausedAt?:number};
+type Hire=Employer&Applicant&{startsAt:number;pausedAt?:number;leadAt?:number};
 type Displaced={person:Resident;origin:string;district:number;expiresAt:number;placement?:{owner:string;lease:HousingLease;startsAt:number}};
 export type DistrictJobs={next:number;openings:Opening[];applications:Applicant[];hires:Hire[];displaced?:Displaced[]};
-export type JobStaffPlan={held:string[];shops:Record<string,{reserved:number;hires:{resident:string;salary:number}[]}>};
+export type JobStaffPlan={held:string[];shops:Record<string,{reserved:number;hires:{resident:string;salary:number;lead?:true}[]}>};
 type Notice=(id:string,message:string)=>void;
 type Blocked=(a:string,b:string)=>boolean;
 type Snapshot=ReturnType<typeof simulate>;
@@ -74,6 +74,16 @@ function vacancy(w:World,opening:Employer,at:number,snapshot?:Snapshot){
  return shop.active?Math.max(0,shop.need-staff.size):0;
 }
 
+function promotionOffer(w:World,p:Member,h:Hire,at:number){
+ if(p.buildingPermit!=='mall'||p.economy.bankrupt||h.employer!==p.id||h.district!==p.district||
+  h.startsAt>at||h.leadAt!==undefined||h.pausedAt!==undefined)return;
+ const origin=member(w,h.origin),person=resident(origin,h.resident);
+ if(!origin||origin.district!==p.district||!person||
+  (origin.community?.residents[h.resident]?.xp??person.career?.experience??0)<SENIOR_XP)return;
+ if(w.districtJobs?.hires.some(other=>other.employer===p.id&&other.room===h.room&&other.leadAt!==undefined||
+  other.resident===h.resident&&other.startsAt>at))return;
+ return leadSalary(h.salary);
+}
 export function jobCommand(w:World,p:Member,room:Room|undefined,op:Record<string,unknown>,now:number,blocked:Blocked,notify:Notice):Result{
  if(p.buildingPermit!=='mall'&&p.buildingPermit!=='housing')return fail('Bursa kerja tersedia untuk menara berizin.');
  initializePeople(p);
@@ -91,10 +101,21 @@ export function jobCommand(w:World,p:Member,room:Room|undefined,op:Record<string
   displaced.placement={owner:p.id,lease:leaseOffer(key,rent,policy,wifiLevel(policy,p.research.housingWifi??0),operatingCost),startsAt:next};
   return ok;
  }
+ if(op.action==='promoteResident'){
+  const h=state.hires.find(h=>h.resident===op.resident&&h.listing===op.listing&&h.employer===p.id);
+  if(!h||!room||roomKey(room)!==h.room||blocked(p.id,h.origin)||temporaryClosure(p,room,now))
+   return fail('Pilih pegawai aktif di gerai ini.');
+  const salary=promotionOffer(w,p,h,now);
+  if(!salary||salary!==op.expectedSalary)return fail('Periksa kembali syarat promosi dan gaji.');
+  if(p.game.local<salary)return fail('Siapkan saldo untuk satu hari gaji kepala sif.');
+  h.leadAt=next;
+  notify(h.origin,'Seorang penghuni diangkat menjadi kepala sif mulai hari virtual berikutnya.');
+  return ok;
+ }
  if(op.action==='trainResident'){
   if(p.buildingPermit!=='housing'||!person||!isProfession(op.profession))return fail('Pilih penghuni dan bidang pelatihan.');
   if(person.career?.training||professionOf(person)===op.profession)return fail('Bidang ini sudah dikuasai atau penghuni sedang berlatih.');
-  const cost=trainingCost(op.profession);
+  const cost=trainingCost(op.profession,p.community?.residents[person.id]?.graduate??person.career?.graduate);
   if(op.expectedLocal!==cost||p.game.local<cost)return fail('Periksa kembali biaya dan saldo pelatihan.');
   p.game.local-=cost;
   (person.career??={}).training={profession:op.profession,endsAt:next+(w.districts[p.district].dayLengthMs??LEGACY_DAY)};
@@ -228,6 +249,7 @@ export function plannedJobs(w:World,p:Member,at:number):JobStaffPlan|undefined{
  for(const h of unique.values())if(h.employer===p.id&&roomAtKey(p,h.room)){
   const room=shops[h.room]??={reserved:0,hires:[]};
   if(state.displaced?.some(entry=>entry.person.id===h.resident))room.reserved++;
+  else if(h.leadAt!==undefined&&h.leadAt<=at)room.hires.push({resident:h.resident,salary:leadSalary(h.salary),lead:true});
   else room.hires.push({resident:h.resident,salary:h.salary});
  }
  for(const entry of state.openings)if(entry.employer===p.id){
@@ -260,7 +282,13 @@ export function jobMarketView(w:World,p:Member,at:number,blocked:Blocked){
   const employer=member(w,h.employer),room=roomAtKey(employer,h.room);
   if(!employer||!room)return [];
   const status=h.startsAt>at?'scheduled':temporaryClosure(employer,room,at,inspect(employer))?'paused':'working';
-  return [{resident:h.resident,room,employer:employer.identity.name,owned:h.employer===p.id,salary:h.salary,status,
+  const lead=h.leadAt!==undefined&&h.leadAt<=at;
+  const origin=member(w,h.origin);
+  const xp=origin?.community?.residents[h.resident]?.xp??resident(origin,h.resident)?.career?.experience??0;
+  const promotion=status==='working'&&!blocked(h.employer,h.origin)?promotionOffer(w,p,h,at):undefined;
+  return [{resident:h.resident,room,employer:employer.identity.name,owned:h.employer===p.id,listing:h.listing,
+   salary:lead?leadSalary(h.salary):h.salary,lead,promotion,xp,
+   nextSalary:!lead&&h.leadAt!==undefined?leadSalary(h.salary):undefined,status,
    seeking:status==='paused'&&h.pausedAt!==undefined&&at-h.pausedAt>=2*DAY}];
  });
  const units=p.buildingPermit==='mall'?p.game.building.rooms.flatMap(room=>{
@@ -313,7 +341,10 @@ export function relocateEmployedResidents(w:World,p:Member,room:Room,at:number,n
    moveResident(p,person,available,lease);
    notify(p.id,'Penghuni pindah ke unit kosong di gedungmu dan mempertahankan pekerjaannya.');
   }else{
-   (w.districtJobs.displaced??=[]).push({person:structuredClone(person),origin:p.id,district:p.district,expiresAt:at+2*(economy.dayLengthMs??DAY)});
+   // Keep the two career milestones when the old tower removes its community record.
+   const displaced=structuredClone(person),bio=p.community?.residents[person.id];
+   if(bio)displaced.career={...displaced.career,experience:bio.xp,graduate:bio.graduate};
+   (w.districtJobs.displaced??=[]).push({person:displaced,origin:p.id,district:p.district,expiresAt:at+2*(economy.dayLengthMs??DAY)});
    people.residents=people.residents.filter(entry=>entry!==person);
    notify(p.id,'Penghuni mencari hunian pengganti di distrik. Posisi kerjanya dicadangkan sementara.');
   }

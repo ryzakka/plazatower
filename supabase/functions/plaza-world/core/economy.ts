@@ -1,7 +1,8 @@
 import type {RetentionSample} from './building-reputation.ts';
 import type {QueueSeating} from './waiting-rooms.ts';
 import {buildingHoursAt,openingWindows,overlappingHours,hoursIn,opensAt,type OpeningWindow} from './building-hours.ts';
-import {districtDemand,rememberBuyer,teamSkill,type NeighborhoodEffects} from './neighborhood.ts';
+import {LEAD_BONUS} from './resident-career.ts';
+import {householdComfort,districtDemand,rememberBuyer,teamSkill,type NeighborhoodEffects} from './neighborhood.ts';
 import {mallOpening,mallPolicyAt,mallUnitPolicy,ownerCounter,trackStockout,type StockoutShift} from './mall-policy.ts';
 import {campaignOn,FAST_SERVICE_RATE,FEVER_SECONDS,FEVER_VISIT_LIMIT,FEVER_VISITS_PER_SHOP,FLOOR_VISIT_SHARE,MALL_EVENTS,feverArrivals,serviceGroup,VISITOR_DISCOUNT,VISITOR_PROMO_RATE,type FeverWindow} from './building-effect-shop.ts';
 import {BRAND_AD_SHARE,operatingPartnership,recordBrandSales} from './brand-licenses.ts';
@@ -9,7 +10,7 @@ import {managerMultiplier} from './manager-catalog.ts';
 import {recordDailyFinance,type DayLedger} from './finance.ts';
 import {BASE_EXCHANGE_RATE,LOCAL_CURRENCY,formatCurrency,indexedExchangeRate,isLegacyRate,normalizeExchangeRate,validExchangeRate,type Currency} from './currency.ts';
 import {initializePeople,readPeople,settlePeople,shopJobs,type People,type Resident} from './people.ts';
-import {openResidentPeriod,payResidentPurchase,releaseResidentPurchase,reserveResidentPurchase,residentAccounts,residentAvailable,residentWage,settleRenewalArrears,withdrawResidentPurchase,type ResidentAccounts,type ResidentPurchase} from './resident-finances.ts';
+import {supportHousehold,openResidentPeriod,payResidentPurchase,releaseResidentPurchase,reserveResidentPurchase,residentAccounts,residentAvailable,residentWage,settleRenewalArrears,withdrawResidentPurchase,type ResidentAccounts,type ResidentPurchase} from './resident-finances.ts';
 import {advanceResources,enableResources,finishRepairs,reserveLeft,inventoryCount,merchandise,resourceLayout,restockDailyShops,sellFromStock,settleResources,startAutomaticRepairs,starterLeft,takeHaulExpense} from './resources.ts';
 import {newQueue,advanceQueue,queueStats,queueCorridor,regularQueueHasSpace,receiveRedirect,finishQueue,type CustomerQueue,type QueueStats,type CustomerClass} from './customer-queue.ts';
 import {recordVisitorCue,trimVisitorMoves,visitorFacility,visitorId,visitorNeeds,type VisitorMovement} from './visitor-needs.ts';
@@ -215,7 +216,9 @@ export function settleDistrict(members:DistrictMember[],at:number,policy:Settlem
     const payment=renewal?settleRenewalArrears(person,at,existing):undefined;
     const contract=renewal?offer:existing;
     const totalCost=contract.rent+housingShare(meter,contract,sum(c));
-    const assessment=assessResident(person.life,assessHome(r,s,totalCost/base),comfort+(amenities?.[person.life.profile]??0),housingInterest,e.day+1,monitoring,operatingAt);
+    const household=neighborhood?.households[person.id];
+    const extra=household?householdComfort(household.family):0;
+    const assessment=assessResident(person.life,assessHome(r,s,totalCost/base),comfort+extra+(amenities?.[person.life.profile]??0),housingInterest,e.day+1,monitoring,operatingAt);
     retention.assessed++;
     if(assessment.life.complaints>=2)retention.recurring++;
     if(renewal)retention.due++;
@@ -318,6 +321,7 @@ export function settleDistrict(members:DistrictMember[],at:number,policy:Settlem
  const wages=new Map<string,number>();
  const payroll=new Map<RoomDay,number>();
  const skill=new Map<RoomDay,number>();
+ const supervisors=new Set<RoomDay>();
  const residents=new Map(members.flatMap(member=>(member.economy.people?.residents??[]).map(person=>[person.id,person] as const)));
  if(finances||contexts.some(c=>c.terms))for(const [i,shop] of assignments.entries()){
   const {c,r,t,d}=businesses[i],job=members[c.index].jobStaff?.shops[roomKey(r)];
@@ -328,6 +332,7 @@ export function settleDistrict(members:DistrictMember[],at:number,policy:Settlem
    wages.set(id,agreed??residentWage(t));total+=agreed??0;
    if(agreed&&person&&professionOf(person)===jobProfession(t))qualified++;
   }
+  if(job?.hires.some(h=>h.lead&&shop.staff.includes(h.resident)))supervisors.add(d);
   if(total)payroll.set(d,total);
   if(qualified)skill.set(d,qualified);
  }
@@ -361,7 +366,16 @@ export function settleDistrict(members:DistrictMember[],at:number,policy:Settlem
     const i=person.life?.class??0;
     const lease=contracts&&contracts[index];
     const invoice=lease?{fees:fees[index],lease,renewalArrearsPaid:c.renewalPayments.get(person.id)}:undefined;
-    const account=openResidentPeriod(person,at,wages.get(person.id)??person.career?.outside??0,rent&&lease?lease.rent:rent,baseBudget[i],invoice);
+    openResidentPeriod(person,at,wages.get(person.id)??person.career?.outside??0,rent&&lease?lease.rent:rent,baseBudget[i],invoice);
+   }
+   if(terms&&c.neighborhood)for(const person of people){
+    const household=c.neighborhood.households[person.id];
+    if(!household?.family)continue;
+    const mate=people.find(x=>x.id===household.partner);
+    if(person.finance&&mate?.finance)supportHousehold(person.finance,mate.finance);
+   }
+   for(const [index,person] of people.entries()){
+    const i=person.life?.class??0,lease=contracts&&contracts[index],account=person.finance!;
     shoppers[i].push(person);
     const amount=account.rentPaid+(lease?(account.feesPaid??0)+(account.arrearsPaid??0):0);
     d.revenue+=amount;
@@ -405,7 +419,8 @@ export function settleDistrict(members:DistrictMember[],at:number,policy:Settlem
   const labor=unattended?0:owner ? .85 : d.jobs===0?1:.35+.65*staff/d.jobs;
   const experience=1+((d.mall?.zoning??0)-Math.min(18,d.mall?.crowd??0))/100;
   const skilled=1+.1*(skill.get(d)??0)/Math.max(1,d.jobs)+teamSkill(c.neighborhood?.staff,c.e.people?.staff[roomKey(r)])/100;
-  const efficiency=clamp(labor*(s.comfort+s.relax+s.synergy)/100*s.qualityFactor*experience*skilled,0,1.35);
+  const leadership=supervisors.has(d)?1+LEAD_BONUS/100:1;
+  const efficiency=clamp(leadership*labor*(s.comfort+s.relax+s.synergy)/100*s.qualityFactor*experience*skilled,0,1.35);
   d.productivity=Math.round(efficiency*100);
   d.capacity=p.office?d.jobs:Math.floor(t.width*p.capacity*s.capacityFactor*efficiency*hours/16*policy.serviceCapacity*managerMultiplier(c.m.managers,'sales',t)*serviceSpeed(c.m,t,c.e.day));
   if(p.office){d.sold=Math.round(d.staff*hours/opening.hours);d.revenue=d.sold*cost;d.activity=d.jobs?d.staff/d.jobs:0;}

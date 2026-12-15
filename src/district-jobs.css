@@ -278,3 +278,8 @@
  #app #serviceDialog .job-tabs .job-action {font-size:.74rem;gap:.18rem}
  #app #serviceDialog .job-tabs .game-icon {width:16px;height:16px}
 }
+
+#app #serviceDialog .job-promotion {min-width:0;border-top:1px solid #dbbe91}
+#app #serviceDialog .job-promotion summary {cursor:pointer;min-height:44px;align-content:center;font-weight:700;color:#634423}
+#app #serviceDialog .job-promotion img {vertical-align:middle;margin-right:.4rem}
+#app #serviceDialog .job-promotion .job-action {width:100%;min-height:44px;white-space:normal;overflow-wrap:anywhere}

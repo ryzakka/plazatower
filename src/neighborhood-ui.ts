@@ -4,7 +4,8 @@ import {roomType} from './catalog';
 import {localMoney} from './currency-ui';
 import {openLinkedPanel} from './interface-navigation';
 import {MALL_GROUPS} from './mall-policy';
-import {requests} from './neighborhood';
+import {GRADUATE_DISCOUNT,SENIOR_XP} from './resident-career';
+import {householdLinks,householdComfort,requests} from './neighborhood';
 import {onlineView,openDistrictJobs,remote,waitForOnlineSync} from './online';
 import {roomKey} from './management';
 import {personSeed,residentName} from './people';
@@ -47,7 +48,7 @@ function render(reset=false){
  const view=onlineView(),info=view?.neighborhood,p=view?.me;
  if(!info||!p){modal.close();return;}
  const c=p.community,day=p.economy.day,q=c?.request,housing=p.buildingPermit==='housing';
- const signature=JSON.stringify([p.id,day,tab,q,info.jobs,info.partner,info.calendar]);
+ const signature=JSON.stringify([p.id,day,tab,q,view.jobMarket?.hires,info.jobs,info.partner,info.calendar]);
  if(!reset&&last===signature)return;
  last=signature;
  const scroll=reset?0:body.scrollTop;
@@ -100,19 +101,26 @@ function render(reset=false){
   }
  }else if(tab===1&&housing){
   const people=p.economy.people?.residents??[];
+  const links=householdLinks(people,c?.residents??{});
   if(!people.length)card('Belum ada penghuni','Terima kontrak untuk menyambut penghuni pertama.');
   for(const person of people){
    const id=person.id,bio=c?.residents[id],wallet=person.finance;
    const row=card(residentName(id),bio?.goal??'Baru pindah');
    row.prepend(personAvatar(id));
    if(bio){
+    const role=view.jobMarket?.hires.find(h=>h.resident===id&&h.lead)?'Kepala sif'
+     :bio.employed?bio.xp>=SENIOR_XP?'Senior':'Bekerja':'Tanpa tugas distrik';
     row.append(text('p','Energi '+bio.energy+' · Bahagia '+bio.joy+' · Betah '+bio.bond),
-     text('small',(bio.graduate?'Lulus · ':'')+(bio.employed?bio.xp>=10?'Senior':'Bekerja':'Tanpa tugas distrik')+' · XP '+bio.xp));
-    if(bio.friend&&bio.socialDays>=4)row.append(text('p',(bio.family?'Keluarga':bio.partner?'Pasangan':'Teman')+' · '+residentName(bio.friend)));
+     text('small',(bio.graduate?'Pelatihan −'+GRADUATE_DISCOUNT+'% · ':'')+role+' · XP '+bio.xp));
+    const link=links[id];
+    if(link)row.append(text('p',(link.family?'Keluarga':'Pasangan')+' · '+residentName(link.partner)+' · Kenyamanan +'+householdComfort(link.family)));
+    else if(bio.friend&&bio.socialDays>=4)row.append(text('p','Teman · '+residentName(bio.friend)));
     if(bio.favorite)row.append(text('p','Favorit · '+(bio.product??'')+' di '+bio.favorite));
    }
    if(wallet)row.append(text('p','Tabungan '+localMoney(wallet.bank)));
-   if(!bio?.employed)row.append(jobs(id));
+   if(wallet?.familyGiven)row.append(text('small','Membantu biaya keluarga · '+localMoney(wallet.familyGiven)));
+   if(wallet?.familyReceived)row.append(text('small','Dibantu keluarga · '+localMoney(wallet.familyReceived)));
+   row.append(jobs(id));
   }
  }else if(tab===1){
   if(!c||!Object.keys(c.shops).length)card('Belum ada rekap gerai','Nilai gerai diperbarui saat pergantian hari.');
@@ -122,6 +130,10 @@ function render(reset=false){
    row.append(meter(s.popularity,100,'Popularitas'),text('small','Popularitas '+s.popularity+' / 100'));
    const staff=p.economy.people?.staff[key]??[];
    if(staff.length)row.append(text('p',staff.map(id=>residentName(id)+' · '+(c?.staff[personSeed(id)]??0)+' XP').join(' • ')));
+   if(view.jobMarket?.hires.some(h=>roomKey(h.room)===key&&h.promotion)){
+    row.append(button('upgrade','Tinjau promosi',()=>openLinkedPanel(modal,el('serviceDialog') as HTMLDialogElement,
+     ()=>openDistrictJobs({staff:true}),'Kisah gedung')));
+   }
    if(view.jobMarket?.units.some(u=>roomKey(u.room)===key&&(u.slots>0||u.hasOpening)))row.append(jobs(undefined,key));
   }
   if(c&&Object.keys(c.shops).length)body.append(text('small','Pelanggan tetap berbelanja di gerai yang sama pada hari berbeda. Popularitas dan langganan menarik lebih banyak pembeli.'));

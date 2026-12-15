@@ -218,7 +218,8 @@ function profile(c:Controls,p:Person,shop?:Shop){
    facts.append(name,value);
    amounts.push(value);
   }
-  finance.append(financeTitle,facts,missing);body.append(finance);
+  const assistance=node('p',undefined,'manage-note');assistance.hidden=true;
+  finance.append(financeTitle,facts,assistance,missing);body.append(finance);
   let displayed='',displayedLease='',displayedHistory='',displayedProfile='';
   refresh=controls=>{
    renderJob(controls);
@@ -255,6 +256,8 @@ function profile(c:Controls,p:Person,shop?:Shop){
     }
    }
    facts.hidden=!account;missing.hidden=!!account;
+   assistance.hidden=!account?.familyReceived&&!account?.familyGiven;
+   if(!assistance.hidden)setMoneyText(assistance,(account?.familyGiven?'Bantuan diberikan · ':'Bantuan diterima · ')+localMoney(account?.familyReceived??account?.familyGiven??0));
    if(!account)return;
    const values=[account.salary,account.bank,account.cash,account.bankHeld+account.cashHeld,account.rentPaid,account.feesPaid??0,account.arrears??0,account.arrearsPaid??0];
    const signature=values.join(',');

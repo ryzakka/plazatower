@@ -2,6 +2,7 @@ import type {Member,World} from './world';
 import type {Report,RoomDay} from './economy';
 import type {Result} from './building';
 import {districtWeather} from './district-weather';
+import {SENIOR_XP} from './resident-career';
 import {DAY} from './day-clock';
 import {roomType} from './catalog';
 import {merchandise} from './resources';
@@ -24,10 +25,10 @@ export function districtCalendar(district:number,end:number,length=DAY){
   festivalIn:phase>=5&&name==='Festival distrik'?0:untilFestival,next:events[upcoming][0],inDays:phase<5?5-phase:12-phase,festival:phase>=5&&name==='Festival distrik'};
 }
 export type NeighborhoodEffects={comfort:number;visits:number;trend?:MarketGroup;rainy:boolean;
- staff:Record<number,number>;shops:Record<string,{appeal:number}>};
+ households:Record<string,{partner:string;family:boolean}>;staff:Record<number,number>;shops:Record<string,{appeal:number}>};
 type Story={day:number;text:string};
 type Biography={days:number;energy:number;joy:number;bond:number;xp:number;employed:boolean;graduate:boolean;
- savings:boolean;friend?:string;socialDays:number;partner?:boolean;family?:boolean;favorite?:string;product?:string;goal:string};
+ savings:boolean;supported?:boolean;friend?:string;socialDays:number;partner?:boolean;family?:boolean;favorite?:string;product?:string;goal:string};
 type Favorite={shop:string;product:string};
 type Shop={popularity:number;regulars:number;buyers:Record<number,{last:number;days:number}>;skill:number};
 type RequestKind='welcome'|'rest'|'study'|'serve'|'variety'|'crew';
@@ -75,6 +76,18 @@ export function neighborhoodView(w:World,p:Member){
  return {calendar:districtCalendar(p.district,d.nextAt,d.dayLengthMs),jobs:jobs.count,partner:jobs.partners.has(p.id),
   festivalUntil:d.festivalUntil,effects:{comfort,visits}};
 }
+export const householdComfort=(family:boolean)=>family?8:4;
+export function householdLinks(people:Resident[],residents:Community['residents']){
+ const links:NeighborhoodEffects['households']={};
+ const homes=new Map(people.map(person=>[person.id,person.home]));
+ for(const {id,home} of people){
+  const bio=residents[id],other=bio?.friend;
+  if(!other||!bio.partner||homes.get(other)!==home)continue;
+  const mate=residents[other];
+  if(mate?.partner&&mate.friend===id)links[id]={partner:other,family:!!(bio.family&&mate.family)};
+ }
+ return links;
+}
 export function neighborhoodEffects(p:Member,d:World['districts'][number]):NeighborhoodEffects{
  const calendar=districtCalendar(p.district,d.nextAt,d.dayLengthMs),c=p.community;
  const bonus=Number((d.festivalUntil??0)>=d.nextAt)+Number((c?.partnerUntil??0)>=d.nextAt)
@@ -83,7 +96,8 @@ export function neighborhoodEffects(p:Member,d:World['districts'][number]):Neigh
  for(const [key,s] of Object.entries(c?.shops??{})){
   shops[key]={appeal:Math.min(.2,s.popularity/1000+s.regulars*.02)};
  }
- return {shops,staff:c?.staff??{},trend:calendar.group,rainy:calendar.rainy,
+ const households=householdLinks(p.economy.people?.residents??[],c?.residents??{});
+ return {shops,households,staff:c?.staff??{},trend:calendar.group,rainy:calendar.rainy,
   visits:bonus+Number(!!calendar.group),comfort:bonus+Number(calendar.group==='health'||calendar.group==='daily')};
 }
 export function requestAction(p:Member,op:Record<string,unknown>):Result{
@@ -140,33 +154,46 @@ function updateResidents(p:Member,c:Community,people:Resident[],workers:Set<stri
  for(const person of people){
   const list=byHome.get(person.home)??[];list.push(person);byHome.set(person.home,list);
  }
+ // Keep existing couples together even if a move-in changes the order of residents.
+ const couples=new Map<string,Resident>();
+ for(const group of byHome.values()){
+  const candidates=group.filter(x=>x.life?.profile==='family');
+  const pair=(a:Resident,b:Resident)=>{couples.set(a.id,b);couples.set(b.id,a);};
+  for(const person of candidates){
+   const previous=c.residents[person.id];
+   const mate=candidates.find(x=>x.id===previous?.friend&&c.residents[x.id]?.friend===person.id);
+   if(mate)pair(person,mate);
+  }
+  const remaining=candidates.filter(x=>!couples.has(x.id));
+  for(let i=1;i<remaining.length;i+=2)pair(remaining[i-1],remaining[i]);
+ }
  for(const person of people){
   const {id,life,finance}=person,old=c.residents[id],name=residentName(id),days=(old?.days??0)+1;
   const employed=workers.has(id),student=life?.profile==='student';
   const joy=cap(life?.satisfaction??50),energy=cap((old?.energy??70)*.6+joy*.4+(employed?-4:6)-(life?.complaints?8:0));
   const bond=cap((old?.bond??0)+(joy>=70?6:joy<45?-8:1));
-  const xp=(old?.xp??0)+Number(employed&&energy>=35);
-  const graduate=!!old?.graduate||student&&days>=7&&joy>=65;
+  const xp=(old?.xp??person.career?.experience??0)+Number(employed&&energy>=35);
+  const graduate=!!old?.graduate||!!person.career?.graduate||student&&days>=7&&joy>=65;
   const savings=!!old?.savings||!!finance&&finance.salary>0&&finance.bank>=finance.salary*3&&!finance.arrears;
-  const friend=byHome.get(person.home)?.find(x=>x.id!==id)?.id;
-  const socialDays=friend&&joy>=65?(friend===old?.friend?old.socialDays:0)+1:0;
-  const companion=byHome.get(person.home)?.find(x=>x.id===friend);
-  const pair=!!friend&&life?.profile==='family'&&companion?.life?.profile==='family'
-   &&byHome.get(person.home)?.find(x=>x.id!==friend)?.id===id&&(companion.life.satisfaction>=65);
-  const partner=pair&&socialDays>=14;
-  const family=partner&&socialDays>=28&&bond>=80;
+  const companion=couples.get(id);
+  const friend=companion?.id??byHome.get(person.home)?.find(x=>x.id!==id)?.id;
+  const prior=friend&&old?.friend===friend?old:undefined;
+  const socialDays=(prior?.socialDays??0)+Number(!!friend&&joy>=65&&(companion?.life?.satisfaction??65)>=65);
+  const partner=!!companion&&(!!prior?.partner||socialDays>=14);
+  const family=partner&&(!!prior?.family||socialDays>=28&&bond>=80);
   const pick=favorites.get(personSeed(id));
   const favorite=pick?.shop??old?.favorite,product=pick?.product??old?.product;
-  const goal=student&&!graduate?'Lulus kuliah':!employed?'Cari kerja di distrik':!savings?'Tabung 3 kali gaji':xp<10?'Naik jabatan':'Menetap dengan nyaman';
-  records[id]={days,joy,energy,bond,xp,employed,graduate,savings,friend,socialDays,partner,family,favorite,product,goal};
+  const goal=student&&!graduate?'Lulus kuliah':!employed?'Cari kerja di distrik':!savings?'Tabung 3 kali gaji':xp<SENIOR_XP?'Menjadi pegawai senior':'Menetap dengan nyaman';
+  records[id]={days,joy,energy,bond,xp,employed,graduate,savings,supported:!!finance?.familyReceived,friend,socialDays,partner,family,favorite,product,goal};
   const tell=(text:string)=>story(p,c,name+' '+text);
   if(!old)tell('pindah masuk.');
-  if(graduate&&!old?.graduate)tell('lulus kuliah!');
+  if(graduate&&!old?.graduate&&!person.career?.graduate)tell('lulus kuliah!');
   if(employed&&!old?.employed)tell(xp<=1?'mulai bekerja di distrik.':'kembali bekerja di distrik.');
   if(!employed&&old?.employed)tell('selesai bertugas dan mencari pekerjaan baru.');
-  if(xp===10&&old?.xp===9)tell('naik menjadi pegawai senior.');
+  if(xp===SENIOR_XP&&old?.xp===SENIOR_XP-1)tell('naik menjadi pegawai senior.');
+  if(finance?.familyReceived&&!old?.supported)tell('mendapat bantuan biaya hunian dari keluarga.');
   if(savings&&!old?.savings)tell('berhasil menabung tiga kali gaji.');
-  if(friend&&socialDays===4)tell('berteman dengan '+residentName(friend)+'.');
+  if(friend&&socialDays===4&&prior?.socialDays!==4)tell('berteman dengan '+residentName(friend)+'.');
   if(friend&&id<friend&&partner&&!old?.partner)tell('dan '+residentName(friend)+' kini berpasangan.');
   if(friend&&id<friend&&family&&!old?.family)tell('dan '+residentName(friend)+' membentuk keluarga.');
   if(favorite&&favorite!==old?.favorite)tell('jadi langganan '+favorite+'.');

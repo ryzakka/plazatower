@@ -636,7 +636,7 @@ export function command(w:World,id:string,op:Record<string,unknown>,now:number,p
   pruneEconomy(e,g.building);
   reconcileJobs(w,p.district,now,notifyJob);
  };
- if(['trainResident','postJob','closeJob','applyJob','withdrawJob','decideJob','houseDisplacedResident'].includes(String(a))){
+ if(['promoteResident','trainResident','postJob','closeJob','applyJob','withdrawJob','decideJob','houseDisplacedResident'].includes(String(a))){
   if(a==='postJob'&&r&&[e.day+1,e.day+2].some(day=>mallPolicyAt(m.mallPolicy,day,m.agencyOptOut).units[roomKey(r)]?.owner))
    return no('Simpan aturan Pakai pegawai dan tunggu hingga berlaku sebelum membuka lowongan.');
   reconcileJobs(w,p.district,now,notifyJob);
